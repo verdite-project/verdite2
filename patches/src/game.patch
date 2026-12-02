@@ -1,8 +1,16 @@
 diff --git a/src/game/actor_runtime.cpp b/src/game/actor_runtime.cpp
-index 996314dae7abd716ac6464c71f3f494ca7fb6683..f84a9d34d9f09287832c8342b24793eada1edae4 100644
+index 996314dae7abd716ac6464c71f3f494ca7fb6683..040ab99aed1b9778565b09d6227575c93dcb58fd 100644
 --- a/src/game/actor_runtime.cpp
 +++ b/src/game/actor_runtime.cpp
-@@ -1504,7 +1504,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
+@@ -11,6 +11,7 @@
+ #include <kf/game/audio.h>
+ #include <kf/game/effect.h>
+ #include <kf/game/map_object.h>
++#include <stdarg.h>
+ 
+ ActorStateGame actor_status;
+ 
+@@ -1504,7 +1505,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
      default:
          break;
      }
@@ -12,6 +20,33 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..f84a9d34d9f09287832c8342b24793ea
  }
  
  void actor_update_motion_animation(AnimationClip first,
+@@ -1665,7 +1667,25 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
+                                  s32 position_mode, ...)
+ {
+ 
+-    const s32 *arguments = &position_mode;
++    /* Port: the original walks its variable arguments from &position_mode, as
++     * they lie in the MIPS argument area, and in some modes reads words past the
++     * ones passed. Copy the words each mode's callers pass into an array of the
++     * same shape; the words no caller passes read as 0. */
++    s32 argument_words[6] = {0};
++    const s32 *arguments = argument_words;
++    {
++        va_list list;
++        s32 passed = position_mode == ACTOR_EFFECT_POSITION_ROTATED_OFFSET ? 4
++                   : position_mode == ACTOR_EFFECT_POSITION_TWO_VERTICES ? 3 : 2;
++        s32 i;
++
++        argument_words[0] = position_mode;
++        va_start(list, position_mode);
++        for (i = 1; i <= passed; i++) {
++            argument_words[i] = va_arg(list, s32);
++        }
++        va_end(list);
++    }
+     Actor *current = actor_status.current;
+     const VECTOR *player = &cur_avatar_status.camera_position;
+     s32 first;
 diff --git a/src/game/effect_magic_impact.cpp b/src/game/effect_magic_impact.cpp
 index 1c6cd596b43cf89dabca79f7f3815b6de8d57c17..1b15e7dd949ac7bf12e36979bd346e75221b7fa0 100644
 --- a/src/game/effect_magic_impact.cpp
@@ -25,6 +60,455 @@ index 1c6cd596b43cf89dabca79f7f3815b6de8d57c17..1b15e7dd949ac7bf12e36979bd346e75
      } else {
          record->cooldown--;
          return COLLISION_HIT_NONE;
+diff --git a/src/game/effect_runtime.cpp b/src/game/effect_runtime.cpp
+index 1c5bf452c220695cece4c46b952f62e9be0860fa..33e9a7d2208387365016d89cce1d0728d2661c56 100644
+--- a/src/game/effect_runtime.cpp
++++ b/src/game/effect_runtime.cpp
+@@ -8,6 +8,7 @@
+ #include <kf/game/player.h>
+ #include <psyq/libc.h>
+ #include <kf/game/asset.h>
++#include <kf/platform/variadic_words.h>
+ 
+ u32 effect_trail_next_slot = 0;
+ 
+@@ -97,8 +98,12 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+     s32 length_squared;
+     u16 third_parameter;
+ 
+-    s32 *va = (s32 *)&direction;
++    /* Port: the variable arguments are read through VariadicWords (see its header). */
++    va_list list;
++    VariadicWords va;
+ 
++    va_start(list, direction);
++    variadic_words_start(&va, &list, (long)direction);
+     record = effect_pool_find_free();
+ 
+     if (record != NULL) {
+@@ -212,7 +217,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             break;
+         case EFFECT_KIND_FALLING_DROP_EMITTER:
+         {
+-            u16 value = va[1];
++            u16 value = variadic_word(&va, 1);
+             record->render_flags = EFFECT_RENDER_HIDDEN;
+             record->updates_remaining = 50;
+             record->cache_tail.payload.falling_drop_emitter.actor_index = value;
+@@ -241,7 +246,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->lighting_override_index = LIGHTING_EFFECT;
+             record->lighting_blend_q12 = FIXED12_ONE;
+             record->updates_remaining = 45;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->rotation.vz = rand() >> RANDOM_ANGLE_SHIFT;
+             record->cache_tail.payload.collision_latch.impact_handled = 0;
+@@ -253,7 +258,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             u8 parameter;
+ 
+             record->render_flags = EFFECT_RENDER_HIDDEN;
+-            parameter = va[1];
++            parameter = variadic_word(&va, 1);
+             record->updates_remaining = 70;
+             fanout->actor_index = parameter;
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_5);
+@@ -269,9 +274,9 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->direction.vx += (rand() >> 9) - 32;
+             record->direction.vy += (rand() >> 9) - 32;
+             record->direction.vz += (rand() >> 9) - 32;
+-            attachment->parent_index = va[1];
+-            attachment->actor_index = va[2];
+-            attachment->vertex_index = va[3];
++            attachment->parent_index = variadic_word(&va, 1);
++            attachment->actor_index = variadic_word(&va, 2);
++            attachment->vertex_index = variadic_word(&va, 3);
+             record->updates_remaining = 70;
+             break;
+         }
+@@ -283,7 +288,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->direction.vx += (rand() >> 8) - 64;
+             record->direction.vy += (rand() >> 8) - 64;
+             record->direction.vz += (rand() >> 8) - 64;
+-            target->actor_index = va[1];
++            target->actor_index = variadic_word(&va, 1);
+             record->updates_remaining = 100;
+             record->cooldown = 3;
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_9);
+@@ -329,8 +334,8 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+                 &record->cache_tail.payload.ring_wave;
+ 
+             effect_pool_initialize_scaled(record, EFFECT_MODEL_PROJECTILE, FIXED12_ONE);
+-            kind8->parent_index = va[1];
+-            kind8->vertical_step = va[2];
++            kind8->parent_index = variadic_word(&va, 1);
++            kind8->vertical_step = variadic_word(&va, 2);
+             record->updates_remaining = 50;
+             break;
+         }
+@@ -350,7 +355,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->scale_z = 3000;
+             record->scale_y = 3000;
+             record->scale_x = 3000;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             targeting->emissions_remaining = 0;
+             record->updates_remaining = 150;
+@@ -374,7 +379,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->scale_x = FIXED12_ONE;
+             record->lighting_override_index = LIGHTING_EFFECT;
+             record->lighting_blend_q12 = FIXED12_ONE;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             slot = effect_trail_next_slot;
+             rows = record->cache_tail.payload.trail.rows = effect_trails_table[slot];
+@@ -403,30 +408,30 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->scale_z = FIXED12_ONE;
+             record->scale_y = FIXED12_ONE;
+             record->scale_x = FIXED12_ONE;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             break;
+         }
+         case EFFECT_KIND_DROP_THEN_SHRINK_ALT_MODEL:
+             effect_pool_initialize_scaled(record, EFFECT_MODEL_DROP_THEN_SHRINK_ALT, FIXED12_ONE);
+             record->updates_remaining = 100;
+-            record->cache_tail.payload.drop_then_shrink.remaining = va[1];
++            record->cache_tail.payload.drop_then_shrink.remaining = variadic_word(&va, 1);
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_121);
+             break;
+         case EFFECT_KIND_DROP_THEN_SHRINK:
+             effect_pool_initialize_scaled(record, EFFECT_MODEL_DROP_THEN_SHRINK, FIXED12_ONE);
+             record->updates_remaining = 100;
+-            record->cache_tail.payload.drop_then_shrink.remaining = va[1];
++            record->cache_tail.payload.drop_then_shrink.remaining = variadic_word(&va, 1);
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_103);
+             break;
+         case EFFECT_KIND_PULSE_COLUMN_ALT_MODEL:
+             effect_pool_initialize_scaled(record, EFFECT_MODEL_PULSE_COLUMN_ALT, FIXED12_ONE);
+-            record->scale_y = va[1];
++            record->scale_y = variadic_word(&va, 1);
+             record->updates_remaining = 15;
+             break;
+         case EFFECT_KIND_PULSE_COLUMN:
+             effect_pool_initialize_scaled(record, EFFECT_MODEL_COLUMN, FIXED12_ONE);
+-            record->scale_y = va[1];
++            record->scale_y = variadic_word(&va, 1);
+             record->updates_remaining = 15;
+             break;
+         case EFFECT_KIND_GROWING_SHOCK_ALT_MODEL:
+@@ -445,7 +450,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->scale_z = 0;
+             record->scale_y = 0;
+             record->scale_x = 0;
+-            value = va[1];
++            value = variadic_word(&va, 1);
+             record->cache_tail.payload.scale_step_argument.scale_step = value / 4;
+             break;
+         }
+@@ -465,7 +470,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->scale_z = 0;
+             record->scale_y = 0;
+             record->scale_x = 0;
+-            value = va[1];
++            value = variadic_word(&va, 1);
+             record->cache_tail.payload.scale_step_argument.scale_step = value / 4;
+             break;
+         }
+@@ -479,7 +484,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->base_render_id = EFFECT_MODEL_IMPACT_BURST;
+             record->render_id = EFFECT_MODEL_IMPACT_BURST;
+             record->updates_remaining = EFFECT_KIND_118_UPDATES;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_118);
+             break;
+@@ -505,9 +510,9 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->lighting_blend_q12 = FIXED12_ONE;
+             record->scale_z = 0;
+             record->scale_x = 0;
+-            record->cache_tail.payload.expanding_ring.max_scale = va[1];
+-            record->cache_tail.payload.expanding_ring.scale_step = va[2];
+-            third_parameter = va[3];
++            record->cache_tail.payload.expanding_ring.max_scale = variadic_word(&va, 1);
++            record->cache_tail.payload.expanding_ring.scale_step = variadic_word(&va, 2);
++            third_parameter = variadic_word(&va, 3);
+             record->cache_tail.payload.expanding_ring.radial_damage_parameter = third_parameter;
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_2);
+             break;
+@@ -537,16 +542,16 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->render_id = EFFECT_MODEL_AIMED_MISSILE;
+             record->lighting_override_index = LIGHTING_RELAY_SEEKER;
+             record->lighting_blend_q12 = FIXED12_ONE;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->scale_z = 30000;
+             record->scale_y = 30000;
+             record->scale_x = 30000;
+-            aim->max_length = va[2];
+-            aim->scale = va[3];
+-            aim->turn_step = va[4];
+-            aim->close_scale = va[5];
+-            record->updates_remaining = va[6];
++            aim->max_length = variadic_word(&va, 2);
++            aim->scale = variadic_word(&va, 3);
++            aim->turn_step = variadic_word(&va, 4);
++            aim->close_scale = variadic_word(&va, 5);
++            record->updates_remaining = variadic_word(&va, 6);
+             break;
+         }
+         case EFFECT_KIND_HOMING_DROP:
+@@ -559,7 +564,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->render_id = EFFECT_MODEL_AIMED_MISSILE;
+             record->lighting_override_index = LIGHTING_EFFECT;
+             record->lighting_blend_q12 = FIXED12_ONE;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->rotation.vy += (rand() >> 7) - 128;
+             record->rotation.vx += (rand() >> 7) - 128;
+@@ -579,7 +584,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->scale_z = 0;
+             record->scale_y = 0;
+             record->scale_x = 0;
+-            record->cache_tail.payload.delayed_burst.ticks_remaining = va[1];
++            record->cache_tail.payload.delayed_burst.ticks_remaining = variadic_word(&va, 1);
+             break;
+         }
+         case EFFECT_KIND_TRIPLE_BURST_LINEAR:
+@@ -595,7 +600,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->lighting_override_index = LIGHTING_EFFECT;
+             record->lighting_blend_q12 = FIXED12_ONE;
+             record->updates_remaining = 45;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->scale_z = 5000;
+             record->scale_y = 5000;
+@@ -611,7 +616,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             effect_pool_initialize_scaled(record, EFFECT_MODEL_COLUMN, FIXED12_ONE);
+             record->scale_y = 0;
+             kind46->phase = EFFECT_STAGE_TRACK;
+-            parameter = va[1];
++            parameter = variadic_word(&va, 1);
+             record->direction.vy = 0;
+             kind46->linked_effect_index = parameter;
+             break;
+@@ -629,7 +634,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->scale_y = 0;
+             record->scale_x = 0;
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_45);
+-            record->cache_tail.payload.scale_step_argument.scale_step = va[1];
++            record->cache_tail.payload.scale_step_argument.scale_step = variadic_word(&va, 1);
+             break;
+         }
+         case EFFECT_KIND_HIDDEN_GROWTH_TRAIL:
+@@ -648,7 +653,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             {
+                 const SVECTOR *angles;
+ 
+-                angles = (const SVECTOR *)va[1];
++                angles = (const SVECTOR *)variadic_word(&va, 1);
+                 record->rotation = *angles;
+                 record->cache_tail.payload.collision_latch.impact_handled = 0;
+                 effect_play_spatial_sound(record, EFFECT_SOUND_KIND_34);
+@@ -666,7 +671,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->lighting_override_index = LIGHTING_EFFECT;
+             record->lighting_blend_q12 = FIXED12_ONE;
+             record->updates_remaining = 50;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_40);
+             break;
+@@ -682,7 +687,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->base_render_id = EFFECT_MODEL_SPRAY;
+             record->render_id = EFFECT_MODEL_SPRAY;
+             record->updates_remaining = 50;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->rotation.vy += (rand() >> 6) - 256;
+             random_x = rand();
+@@ -709,7 +714,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->lighting_override_index = LIGHTING_EFFECT;
+             record->lighting_blend_q12 = FIXED12_ONE;
+             record->updates_remaining = 45;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->cache_tail.payload.collision_latch.impact_handled = 0;
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_34);
+@@ -729,7 +734,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->lighting_override_index = LIGHTING_EFFECT;
+             record->lighting_blend_q12 = FIXED12_ONE;
+             record->updates_remaining = 45;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->cache_tail.payload.collision_latch.impact_handled = 0;
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_34);
+@@ -753,14 +758,14 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+         {
+             EffectParticleMotion *motion =
+                 &record->cache_tail.payload.particle;
+-            s32 scale = va[1];
++            s32 scale = variadic_word(&va, 1);
+             EffectRenderId render_id =
+-                enum_decode<EffectRenderId>(va[4]);
++                enum_decode<EffectRenderId>(variadic_word(&va, 4));
+ 
+             effect_pool_initialize_scaled(record, render_id, scale);
+-            motion->scale_step = *(u16 *)(va + 2);
+-            record->updates_remaining = *(u16 *)(va + 3);
+-            motion->vertical_step = *(u16 *)(va + 5);
++            motion->scale_step = (u16)variadic_word(&va, 2);
++            record->updates_remaining = (u16)variadic_word(&va, 3);
++            motion->vertical_step = (u16)variadic_word(&va, 5);
+             break;
+         }
+         case EFFECT_KIND_LOWER_BOUND_RIPPLE:
+@@ -774,10 +779,10 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->base_render_id = EFFECT_MODEL_LOWER_BOUND_RIPPLE;
+             record->render_id = EFFECT_MODEL_LOWER_BOUND_RIPPLE;
+             record->scale_y = 0;
+-            scale = va[1];
++            scale = variadic_word(&va, 1);
+             record->scale_z = scale;
+             record->scale_x = scale;
+-            record->cache_tail.payload.lower_bound_ripple.amplitude = va[2];
++            record->cache_tail.payload.lower_bound_ripple.amplitude = variadic_word(&va, 2);
+             if ((s32)(effect_k102_sound_cooldown_time - cdrom_ctl.state.frame_count) >= 0) {
+                 break;
+             }
+@@ -878,7 +883,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->animation_clip = ANIMATION_CLIP_STATIC_OBJECT_FIRST;
+             record->lighting_override_index = LIGHTING_NONE;
+             record->render_id = record->base_render_id;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->rotation.vz = 0;
+             record->cache_tail.payload.ballistic.age = 0;
+@@ -895,7 +900,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->animation_clip = ANIMATION_CLIP_STATIC_OBJECT_FIRST;
+             record->lighting_override_index = LIGHTING_NONE;
+             record->render_id = record->base_render_id;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->rotation.vz = 0;
+             record->cache_tail.payload.ballistic.age = 0;
+@@ -912,7 +917,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->animation_clip = ANIMATION_CLIP_STATIC_OBJECT_FIRST;
+             record->lighting_override_index = LIGHTING_NONE;
+             record->render_id = record->base_render_id;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->rotation.vz = 0;
+             record->cache_tail.payload.ballistic.age = 0;
+@@ -930,7 +935,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->animation_clip = ANIMATION_CLIP_STATIC_OBJECT_FIRST;
+             record->lighting_override_index = LIGHTING_NONE;
+             record->render_id = record->base_render_id;
+-            angles = (const SVECTOR *)va[1];
++            angles = (const SVECTOR *)variadic_word(&va, 1);
+             record->rotation = *angles;
+             record->rotation.vz = 0;
+             record->cache_tail.payload.ballistic.age = 0;
+@@ -943,9 +948,9 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             record->direction.vy = 0;
+             record->direction.vx = 0;
+             record->phase = EFFECT_KIND23_PHASE_ATTACHED;
+-            record->cache_tail.payload.attached_release.actor_index = va[1];
+-            record->cache_tail.payload.attached_release.vertex_index = va[2];
+-            third_parameter = va[3];
++            record->cache_tail.payload.attached_release.actor_index = variadic_word(&va, 1);
++            record->cache_tail.payload.attached_release.vertex_index = variadic_word(&va, 2);
++            third_parameter = variadic_word(&va, 3);
+             record->cache_tail.payload.attached_release.release_animation_phase = third_parameter;
+             effect_play_spatial_sound(record, EFFECT_SOUND_KIND_23);
+             break;
+@@ -960,7 +965,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+ 
+             effect_pool_initialize_scaled(record, EFFECT_MODEL_PARTICLE, EFFECT_SCALE_ONE_QUARTER);
+             record->updates_remaining = 20;
+-            target->effect_index = va[1];
++            target->effect_index = variadic_word(&va, 1);
+             record->direction.vx += (rand() >> 8) - 64;
+             record->direction.vy += (rand() >> 8) - 64;
+             record->direction.vz += (rand() >> 8) - 64;
+@@ -979,6 +984,7 @@ EffectRecord *effect_construct_record(u8 damage_multiplier_tenths, EffectType ty
+             break;
+         }
+     }
++    va_end(list);
+     return record;
+ }
+ 
+@@ -1170,12 +1176,15 @@ void effect_spawn_motion(EffectRecord *record, s32 position_mode,
+                          s32 motion_mode, s32 scale, s32 scale_step, s32 updates_remaining,
+                          s32 render_id, s32 vertical_step, ...)
+ {
+-    s32 *args;
++    /* Port: the variable arguments are read through VariadicWords (see its header). */
++    va_list list;
++    VariadicWords args;
+     SVECTOR motion;
+     VECTOR position_delta;
+     VECTOR transformed;
+ 
+-    args = &vertical_step;
++    va_start(list, vertical_step);
++    variadic_words_start(&args, &list, vertical_step);
+     if (position_mode == -1) {
+         position_delta.vx = position_delta.vy = position_delta.vz = 0;
+     } else {
+@@ -1185,22 +1194,23 @@ void effect_spawn_motion(EffectRecord *record, s32 position_mode,
+ 
+     switch (motion_mode) {
+     case EFFECT_MOTION_SAMPLED_VERTEX:
+-        effect_sample_rotated_vertex(record, args[2], &transformed,
+-                                     (const SVECTOR *)args[3]);
++        effect_sample_rotated_vertex(record, variadic_word(&args, 2), &transformed,
++                                     (const SVECTOR *)variadic_word(&args, 3));
+         copyVector(&motion, &transformed);
+-        motion_mode = args[1];
++        motion_mode = variadic_word(&args, 1);
+         break;
+     case EFFECT_MOTION_RANDOM_RANGE:
+-        motion.vx = (rand() * args[1] >> 15) + (u16)args[2];
+-        motion.vy = (rand() * args[3] >> 15) + (u16)args[4];
+-        motion.vz = (rand() * args[5] >> 15) + (u16)args[6];
++        motion.vx = (rand() * variadic_word(&args, 1) >> 15) + (u16)variadic_word(&args, 2);
++        motion.vy = (rand() * variadic_word(&args, 3) >> 15) + (u16)variadic_word(&args, 4);
++        motion.vz = (rand() * variadic_word(&args, 5) >> 15) + (u16)variadic_word(&args, 6);
+         addVector(&position_delta, &record->position);
+         effect_construct_record(10, EFFECT_TYPE_NONE, EFFECT_KIND_PARTICLE, &position_delta, &motion,
+                       scale, scale_step, updates_remaining, render_id, vertical_step);
++        va_end(list);
+         return;
+     case EFFECT_MOTION_STATIONARY:
+         motion.vx = motion.vy = motion.vz = 0;
+-        motion_mode = args[1];
++        motion_mode = variadic_word(&args, 1);
+         break;
+     default:
+         pitch_yaw_to_forward_vector((const struct EulerAngles *)&record->rotation,
+@@ -1219,6 +1229,7 @@ void effect_spawn_motion(EffectRecord *record, s32 position_mode,
+     addVector(&position_delta, &record->position);
+     effect_construct_record(10, EFFECT_TYPE_NONE, EFFECT_KIND_PARTICLE, &position_delta, &motion,
+                   scale, scale_step, updates_remaining, render_id, vertical_step);
++    va_end(list);
+ }
+ 
+ b32 effect_scatter_lower_bound(const VECTOR *origin, s32 count, s32 spread,
 diff --git a/src/game/floor_item_find_free.cpp b/src/game/floor_item_find_free.cpp
 index 5cbe9ebc3fc5ff7c0902fbbe0204adaf2653bc39..54af3aa9a4dbf866eaa6b68c7fa5e958b25aaa0f 100644
 --- a/src/game/floor_item_find_free.cpp
@@ -39,10 +523,18 @@ index 5cbe9ebc3fc5ff7c0902fbbe0204adaf2653bc39..54af3aa9a4dbf866eaa6b68c7fa5e958
              item->rect.h = height;
              item->pixels = (u_long *)memory_allocate(
 diff --git a/src/game/main.cpp b/src/game/main.cpp
-index d133eab01e801028b7c097d046b59f50116a6c4c..6000938a676c2f57d142528b6827939ddc7d0420 100644
+index d133eab01e801028b7c097d046b59f50116a6c4c..8e8aa3bb4a992df1f9477c5208befc68248156a5 100644
 --- a/src/game/main.cpp
 +++ b/src/game/main.cpp
-@@ -51,7 +51,7 @@ enum {
+@@ -18,6 +18,7 @@
+ #include <psyq/kernel.h>
+ #include <psyq/pad.h>
+ #include <psyq/sdk.h>
++#include <kf/platform/game_hooks.h>
+ 
+ static u32 main_unreferenced_sdata_word = 0;
+ static u8 main_unreferenced_sdata_bytes[4] = {
+@@ -51,7 +52,7 @@ enum {
  
  extern "C" void main(void)
  {
@@ -51,6 +543,43 @@ index d133eab01e801028b7c097d046b59f50116a6c4c..6000938a676c2f57d142528b6827939d
      CdInit();
      PadInit(0);
      InitCARD(1);
+@@ -138,6 +139,8 @@ void game_main_loop(void)
+                                      FIXED12_ONE, 0, -128);
+     main_end_flag = GAME_MAIN_RUNNING;
+     do {
++        /* Verdite: agent requests that reload an area run where the game's own reloads do. */
++        kf_hook_game_between_updates();
+         reset_collision_rows_and_overlay();
+         map_object_update_actions();
+         player_update_frame();
+diff --git a/src/game/map_cell_pattern_place.cpp b/src/game/map_cell_pattern_place.cpp
+index ee8f75e27707a15c5af1282d0cdd28ae3fb60bd2..b4f0a9a5e08e9a61c156c5f0b8916f7dbe0cfcd8 100644
+--- a/src/game/map_cell_pattern_place.cpp
++++ b/src/game/map_cell_pattern_place.cpp
+@@ -85,6 +85,23 @@ void map_cell_copy_rotated_fields(MapLayerMask layer_select, s32 source_x, s32 s
+     }
+ 
+     rotation = -(rotation >> 10) & MAP_CELL_QUARTER_TURN_MASK;
++    /* Port: some region data asks for a copy at cell 255 (a door with no cells
++     * to copy). Retail copies through whatever RAM lies past the grid there; the
++     * port's memory is laid out differently, so a copy that leaves the grid is
++     * skipped. A quarter turn swaps the destination's width and height. */
++    {
++        s32 destination_width = (rotation & 1) ? height : width;
++        s32 destination_height = (rotation & 1) ? width : height;
++
++        if (width <= 0 || height <= 0 ||
++            source_x < 0 || source_z < 0 ||
++            source_x + width > MAP_WORLD_GRID_SIDE || source_z + height > MAP_WORLD_GRID_SIDE ||
++            destination_x < 0 || destination_z < 0 ||
++            destination_x + destination_width > MAP_WORLD_GRID_SIDE ||
++            destination_z + destination_height > MAP_WORLD_GRID_SIDE) {
++            return;
++        }
++    }
+     switch (enum_decode<QuarterTurn>(rotation)) {
+     case QUARTER_TURN_0:
+         inner_step = 1;
 diff --git a/src/game/map_object_pool.cpp b/src/game/map_object_pool.cpp
 index 315ea7e3cad9429c75b03793b70e5ffb60b4888c..e5bfb60c3e942a8d154b3cc2d6ddb75e52f280c3 100644
 --- a/src/game/map_object_pool.cpp
@@ -85,6 +614,133 @@ index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..e97040cef891a9be315bf3487b13c205
          return NULL;
      }
      return block;
+diff --git a/src/game/player_damage.cpp b/src/game/player_damage.cpp
+index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb4a4a8167 100644
+--- a/src/game/player_damage.cpp
++++ b/src/game/player_damage.cpp
+@@ -70,6 +70,19 @@ enum {
+     PLAYER_DAMAGE_SECTOR_TILT_NEG_X_NEG_Z
+ };
+ 
++/* Port: the reactions copy an 8-byte SVECTOR, and retail passed the 6-byte
++ * angles, copying the next stack halfword into the unused pad. */
++static SVECTOR damage_motion(const struct EulerAngles *angles)
++{
++    SVECTOR motion;
++
++    motion.vx = angles->x;
++    motion.vy = angles->y;
++    motion.vz = angles->z;
++    motion.pad = 0;
++    return motion;
++}
++
+ void player_apply_damage_reaction(const VECTOR *origin, s32 damage, s32 reaction_flags)
+ {
+     struct EulerAngles angles;
+@@ -155,7 +168,11 @@ void player_apply_damage_reaction(const VECTOR *origin, s32 damage, s32 reaction
+             angles.z = -intensity;
+         }
+         angles.y = 0;
+-        player_begin_rotation_only_damage_reaction(&direction, (const SVECTOR *)&angles, duration);
++        {
++            SVECTOR motion = damage_motion(&angles);
++
++            player_begin_rotation_only_damage_reaction(&direction, &motion, duration);
++        }
+         return;
+     }
+ 
+@@ -197,7 +214,11 @@ void player_apply_damage_reaction(const VECTOR *origin, s32 damage, s32 reaction
+         break;
+     }
+     angles.y = 0;
+-    player_begin_moving_damage_reaction(&direction, (const SVECTOR *)&angles, duration);
++    {
++        SVECTOR motion = damage_motion(&angles);
++
++        player_begin_moving_damage_reaction(&direction, &motion, duration);
++    }
+ }
+ 
+ enum {
+diff --git a/src/game/player_runtime.cpp b/src/game/player_runtime.cpp
+index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..c9b9449b9906d120d467a37fde94530099505252 100644
+--- a/src/game/player_runtime.cpp
++++ b/src/game/player_runtime.cpp
+@@ -23,6 +23,7 @@
+ #include <kf/game/menu.h>
+ #include <kf/game/pool.h>
+ #include <kf/lib/types.h>
++#include <stdarg.h>
+ 
+ PlayerMagicSpawnRecord player_magic_spawn_records[5] = {
+     { {
+@@ -651,10 +652,11 @@ void player_dispatch_magic_effect(EffectKind effect_id, ...)
+     s32 target_scale;
+     s32 simple_scale;
+     s32 case3_z;
+-    char *arguments;
++    /* Port: the one variable argument is read with va_arg, not from &effect_id. */
++    va_list arguments;
+     const VECTOR *override_position;
+ 
+-    arguments = (char *)&effect_id;
++    va_start(arguments, effect_id);
+ 
+     switch (effect_id) {
+     case EFFECT_KIND_GROUND_GROWTH_SCATTER:
+@@ -843,7 +845,7 @@ sequence_effect: {
+         goto probe_rotation_effect;
+     case EFFECT_KIND_SPRAY_SEEKER:
+         player_probe_view_target_and_vectors(50, NULL, &direction, &distance);
+-        override_position = *(const VECTOR **)(arguments += 4);
++        override_position = va_arg(arguments, const VECTOR *);
+         position = *override_position;
+         goto emit_rotation_effect;
+     case EFFECT_KIND_GROUND_GROWTH_SCATTER_WEAPON:
+@@ -851,14 +853,14 @@ sequence_effect: {
+         const VECTOR *override_position;
+ 
+         player_probe_view_target_and_vectors(550, NULL, &direction, &distance);
+-        override_position = *(const VECTOR **)(arguments += 4);
++        override_position = va_arg(arguments, const VECTOR *);
+         position = *override_position;
+         goto emit_simple_effect;
+     }
+     case EFFECT_KIND_CHARGED_BURST:
+     {
+         const VECTOR *override_position;
+-        override_position = *(const VECTOR **)(arguments += 4);
++        override_position = va_arg(arguments, const VECTOR *);
+         position = *override_position;
+         goto emit_simple_effect;
+     }
+@@ -902,6 +904,7 @@ sequence_effect: {
+     default:
+         break;
+     }
++    va_end(arguments);
+ }
+ 
+ void player_sample_weapon_world_vertex(s32 vertex_index, VECTOR *output)
+diff --git a/src/game/render_models.cpp b/src/game/render_models.cpp
+index aecc3560724057c62bfedd4f4b16d3439e6cfce9..8c8960fa664f15c2f447d22565ae7868f0ae3fff 100644
+--- a/src/game/render_models.cpp
++++ b/src/game/render_models.cpp
+@@ -86,6 +86,12 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
+     s32 green;
+     s32 blue;
+ 
++    /* Port: an effect can be drawn the frame before its model's on-demand read
++     * lands (region 6 to 7). Retail then reads the low-RAM words a NULL model
++     * points at; the port draws nothing until the model is loaded. */
++    if (scene_display_sys.asset_registry_entries[asset_index] == NULL) {
++        return;
++    }
+     SetRotMatrix(&scene_display_sys.render_state.view_matrix);
+     SetTransMatrix(&scene_display_sys.render_state.view_matrix);
+     if (world_matrix != NULL) {
 diff --git a/src/game/resource_startup.cpp b/src/game/resource_startup.cpp
 index e99e520b7b15155e62075a5c6ed36b989bcd9660..a53b0dd30437df1c41590f23b4d86e38856690e9 100644
 --- a/src/game/resource_startup.cpp

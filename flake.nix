@@ -11,7 +11,7 @@
       pkgs32 = pkgs.pkgsi686Linux;
     in {
       devShells.${system}.default = (pkgs32.mkShell.override { stdenv = pkgs32.clangStdenv; }) {
-        packages = with pkgs; [ cmake ninja pkg-config python3 git ] ++ (with pkgs32; [ sdl3 libGL libglvnd ]);
+        packages = with pkgs; [ cmake ninja pkg-config python3 git doctest ] ++ (with pkgs32; [ sdl3 libGL libglvnd ]);
       };
     };
 }

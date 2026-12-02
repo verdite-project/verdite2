@@ -21,7 +21,7 @@ Until this branch carries Verdite2's features, `main` stays the shipping build.
 ## Layout
 
 ```
-decomp/        submodule: Voicedrew11/kings-field-2-decomp, branch us-port-native, pinned at 3331f97; read-only
+decomp/        submodule: Voicedrew11/kings-field-2-decomp, branch us-port-native, pinned at 7decba6; read-only
 patches/       Verdite2's edits to the generated game code, one diff per copied directory
                (patches/src/game.patch, ...); patches/BASE names the export they are relative to
 port/          platform layer, renderer, audio, the PlayStation library runtime, the library headers:
@@ -145,8 +145,43 @@ with its story text, the spell gallery, the in-engine scenes and the credits ren
 by eye); the run ended at the 400 s watchdog still in the credits, so the hand back to OPEN is not yet
 seen.
 
-Not reached: the other seven regions' modules (linked, not visited by the script), the hand back from
-END to OPEN, and memory card writes (a save from the game).
+Agent channel and regions, 2026-12-02: libverdite's agent channel is carried (`libverdite/`, from
+verdite1-decomp, unchanged) with a KF2 adapter (`port/src/platform/agent.cpp`): `KF_SHELL=1` opens
+the command channel on 127.0.0.1:27900, `KF_AGENT=1` prints a state line a second. Commands:
+`state`, `press`, `release`, `warp <region 0..7>`, `quit`. The adapter reads GAME through
+`port/game/bridge.cpp`, compiled as a GAME unit (`kf/platform/game_bridge.h`), and the warp runs from
+a hook at the top of GAME's main loop (`kf/platform/game_hooks.h`, one line in `patches/`). The warp
+frees effects as the reload after death does, reloads through `player_reload_map_resources` (the
+menu's load path) and stands the player on open floor (a cell whose floor probe gives exactly its
+elevation, as do its four neighbours) nearest the region's objects.
+
+A warp tour (regions 1 to 7, then 0) runs all eight region modules: each region renders, its enemies
+act, and a level-1 player dies in regions 3 and 5 (the game then restarts, as it does). Under the
+sanitizer build the tour finishes with no AddressSanitizer errors after these port fixes in
+`patches/`:
+
+- **Variable arguments.** `actor_dispatch_group_effect`, `effect_construct_record`,
+  `effect_spawn_motion` and `player_dispatch_magic_effect` read their variable arguments as words
+  from the last named parameter's address, as they lie in the MIPS argument area. That is undefined
+  in C and read a sanitizer redzone. They now read through `va_arg`
+  (`kf/platform/variadic_words.h`, which keeps the word-array view and fetches each word on first
+  use); words `actor_dispatch_group_effect` reads past those passed read as 0.
+- **Damage reactions** passed a 6-byte `EulerAngles` where an 8-byte `SVECTOR` is copied; they now
+  pass an `SVECTOR` with a zero pad.
+- **Region data copying cells at 255** (a door with no cells) wrote far past the 80x80 grid in retail;
+  copies that leave the grid are skipped.
+- **A model drawn before its read lands** (an effect in region 7 after region 6) read through a NULL
+  registry entry; the model is not drawn until it is loaded.
+- **FDAT17** read `event_item_counters_table[159]`, past the table: the address is `_svm_vab_pg + 0x27`
+  (VAB 9's program table, as FDAT11 tests). Fixed in the decomp (`7decba6`, and `82abf0f` on
+  `us/fdat-modules`), carried here as `patches/src/fdat17.patch` until the next export.
+
+Known UBSan reports, all retail behaviour with no memory error: `collision_query.cpp:44` (row -1),
+`map_object_action_update.cpp:925` and `:954` (index 635), `effect_pool_sweep.cpp:35` (the magic
+record pointer formed for effect kinds 64 and up, not read for them).
+
+Not reached: the hand back from END to OPEN, and memory card writes (saving needs a save point; the
+warp does not yet place the player at one).
 
 ## Not yet carried from Verdite2 (`main`)
 
@@ -171,8 +206,8 @@ port of the RecompOne patch.
 ## Order
 
 1. Push `us-port-native` to GitHub, so that a fresh clone of this branch can fetch the pin.
-2. Done 2026-12-02: the FDAT area modules are reconstructed in the decomp and linked here. Next is a
-   pad script or warp that visits each region, to exercise all eight modules.
+2. Done 2026-12-02: the FDAT area modules are reconstructed in the decomp and linked here, and the
+   agent's warp runs all eight.
 3. Done 2026-12-02: movie decoding, movie sound (there is no CD-DA), END.EXE runs.
 4. Carry Verdite2's features from the list above, one at a time, each as its own commit on this branch,
    starting with the rendering features that the port's renderer can take.

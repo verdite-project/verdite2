@@ -144,11 +144,18 @@ if(NOT EMSCRIPTEN)
 endif()
 
 # Platform, renderer, audio and the transitional PlayStation library runtime.
+# libverdite: the game-agnostic library the Verdite ports share (Verdite1's
+# libverdite/, its agent channel so far). Nothing from the game on its include path.
+add_library(verdite STATIC libverdite/src/agent.cpp)
+target_include_directories(verdite PUBLIC libverdite/include)
+target_compile_options(verdite PRIVATE -Wall -Wextra -Werror)
+
 add_library(kf_port STATIC
   port/src/audio/codec.cpp
   port/src/audio/xa.cpp
   port/src/audio/sound.cpp
   port/src/platform/controls.cpp
+  port/src/platform/agent.cpp
   port/src/platform/host.cpp
   port/src/renderer/renderer.cpp
   port/src/renderer/textures.cpp
@@ -163,7 +170,7 @@ add_library(kf_port STATIC
   port/src/runtime/press.cpp
   port/src/runtime/sound.cpp)
 target_include_directories(kf_port PUBLIC port/include)
-target_link_libraries(kf_port PUBLIC SDL3::SDL3)
+target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite)
 target_compile_options(kf_port PRIVATE -Wall -Wextra -Werror)
 
 # ---- The four original programs ---------------------------------------------------------------------
@@ -200,6 +207,8 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     if(program MATCHES "^fdat")
       # A region module runs inside GAME: see cmake/area_unit.cpp.in.
       file(STRINGS "${KF_WRAPPER_SOURCE}" unit_includes REGEX "^#include <")
+      # The wrapper copies the unit's includes: configure again when they change.
+      set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${KF_WRAPPER_SOURCE}")
       list(JOIN unit_includes "\n" KF_WRAPPER_INCLUDES)
       configure_file("${CMAKE_SOURCE_DIR}/cmake/area_unit.cpp.in" "${wrapper}" @ONLY)
     else()
@@ -208,6 +217,10 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     set_source_files_properties("${wrapper}" PROPERTIES COMPILE_DEFINITIONS "${unit_defines}")
     list(APPEND program_wrappers "${wrapper}")
   endforeach()
+  if(program STREQUAL "game")
+    # The port's bridge into GAME (kf/platform/game_bridge.h) is compiled as a GAME unit.
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/bridge.cpp")
+  endif()
   add_library(kf_program_${program} OBJECT ${program_wrappers})
   target_include_directories(kf_program_${program} PRIVATE
     ${CMAKE_SOURCE_DIR}/port/include/psx-sdk ${CMAKE_SOURCE_DIR}/port/include ${KF_SRC}/include)
@@ -234,3 +247,11 @@ add_executable(xa_test tests/xa_test.cpp port/src/audio/xa.cpp)
 target_include_directories(xa_test PRIVATE port/include)
 target_compile_options(xa_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME xa COMMAND xa_test)
+
+# libverdite's agent tests (doctest comes from the nix shell)
+find_package(doctest CONFIG QUIET)
+if(doctest_FOUND)
+  add_executable(verdite_tests libverdite/tests/main.cpp libverdite/tests/agent.cpp)
+  target_link_libraries(verdite_tests PRIVATE verdite doctest::doctest)
+  add_test(NAME libverdite COMMAND verdite_tests)
+endif()

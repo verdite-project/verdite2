@@ -1,0 +1,157 @@
+#include <kf/platform/agent.h>
+#include <kf/platform/game_bridge.h>
+#include <kf/platform/game_hooks.h>
+#include <kf/platform/host.h>
+
+#include <verdite/agent.h>
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstdlib>
+#include <optional>
+#include <string>
+
+namespace kf {
+namespace {
+constexpr int default_port = 27900; // Verdite1 27901, Verdite3 27903
+constexpr std::uint64_t ns_per_ms = 1000000;
+constexpr long default_hold_ms = 150, max_hold_ms = 600000;
+
+struct Press {
+    u32 buttons = 0;
+    std::uint64_t until_ns = 0;
+};
+Press press;
+bool quit_requested;
+std::optional<int> warp_request; // a region, loaded between updates
+
+struct ButtonName {
+    const char *name;
+    u32 mask; // PlayStation pad bits, as PadRead reports them
+};
+constexpr std::array<ButtonName, 14> button_names = {{
+    {"up", 0x1000}, {"down", 0x4000}, {"left", 0x8000}, {"right", 0x2000},
+    {"l1", 0x0004}, {"r1", 0x0008}, {"l2", 0x0001}, {"r2", 0x0002},
+    {"triangle", 0x0010}, {"circle", 0x0020}, {"cross", 0x0040}, {"square", 0x0080},
+    {"start", 0x0800}, {"select", 0x0100}}};
+
+std::string snapshot() {
+    const KfGamePlayer player = kf_game_player();
+    char text[384];
+    int n = std::snprintf(text, sizeof text, "{\"inArea\":%s,\"clockMs\":%llu",
+                          player.in_area ? "true" : "false",
+                          static_cast<unsigned long long>(host_clock_ns() / ns_per_ms));
+    if (player.in_area)
+        n += std::snprintf(text + n, sizeof text - static_cast<std::size_t>(n),
+                           ",\"region\":%d,\"hp\":%d,\"maxHp\":%d,\"mp\":%d,\"maxMp\":%d,\"pos\":[%d,%d,%d]",
+                           player.region, player.hp, player.max_hp, player.mp, player.max_mp, player.x, player.y,
+                           player.z);
+    return std::string(text, static_cast<std::size_t>(n)) + "}";
+}
+
+std::string do_state(verdite::AgentArgs) { return verdite::json_ok("state", ",\"state\":" + snapshot()); }
+
+std::optional<u32> buttons_named(const std::string &names) {
+    u32 buttons = 0;
+    for (std::size_t at = 0; at <= names.size();) {
+        const std::size_t end = std::min(names.find('+', at), names.size());
+        const std::string name = names.substr(at, end - at);
+        const auto entry = std::find_if(button_names.begin(), button_names.end(),
+                                        [&](const ButtonName &button) { return name == button.name; });
+        if (entry == button_names.end())
+            return std::nullopt;
+        buttons |= entry->mask;
+        at = end + 1;
+    }
+    return buttons;
+}
+
+std::string do_press(verdite::AgentArgs args) {
+    if (args.empty() || args.size() > 2)
+        return verdite::json_error("press <button>[+<button>...] [holdMs=150]");
+    const auto buttons = buttons_named(args[0]);
+    if (!buttons)
+        return verdite::json_error("no such button in '" + args[0] + "'; try help");
+    long hold = default_hold_ms;
+    if (args.size() > 1) {
+        char *end = nullptr;
+        hold = std::strtol(args[1].c_str(), &end, 10);
+        if (*end || hold < 1 || hold > max_hold_ms)
+            return verdite::json_error("holdMs must be 1..600000");
+    }
+    press = {*buttons, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
+    return verdite::json_ok("press", ",\"button\":" + verdite::json_quote(args[0]) + ",\"holdMs\":" + std::to_string(hold));
+}
+
+std::string do_release(verdite::AgentArgs) {
+    press = {};
+    return verdite::json_ok("release");
+}
+
+std::string do_warp(verdite::AgentArgs args) {
+    char *end = nullptr;
+    const long region = args.size() == 1 ? std::strtol(args[0].c_str(), &end, 10) : -1;
+    if (args.size() != 1 || *end || region < 0 || region >= KF_GAME_REGION_COUNT)
+        return verdite::json_error("warp <region 0..7>");
+    if (!kf_game_player().in_area)
+        return verdite::json_error("no area is loaded");
+    warp_request = static_cast<int>(region);
+    return verdite::json_ok("warp", ",\"region\":" + std::to_string(region));
+}
+
+std::string do_quit(verdite::AgentArgs) {
+    quit_requested = true;
+    return verdite::json_ok("quit");
+}
+} // namespace
+
+void agent_start() {
+    verdite::AgentConfig config;
+    config.tag = "KF2";
+    config.port = verdite::agent_port_from(std::getenv("KF_SHELL"), default_port);
+    config.beacon = verdite::agent_switch_from(std::getenv("KF_AGENT"));
+    config.snapshot = snapshot;
+    if (!config.port && !config.beacon)
+        return;
+    std::string buttons;
+    for (const auto &entry : button_names)
+        buttons += (buttons.empty() ? "" : " ") + std::string(entry.name);
+    verdite::agent_start(config, {
+        {"state", "state - the player and region as JSON", do_state},
+        {"press", "press <button>[+<button>...] [holdMs=150] - hold pad buttons, replacing the last press: " + buttons, do_press},
+        {"release", "release - let go of the pressed buttons", do_release},
+        {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
+        {"quit", "quit - exit the game", do_quit},
+    });
+}
+
+void agent_poll() {
+    if (!verdite::agent_active())
+        return;
+    verdite::agent_poll();
+    if (quit_requested) {
+        // Let the client thread send the reply first.
+        SDL_Delay(100);
+        host_shutdown();
+        std::exit(0);
+    }
+}
+
+u32 agent_buttons() {
+    return press.buttons && host_clock_ns() < press.until_ns ? press.buttons : 0;
+}
+} // namespace kf
+
+extern "C" void kf_hook_game_between_updates(void) {
+    if (!kf::warp_request)
+        return;
+    const int region = *kf::warp_request;
+    kf::warp_request.reset();
+    const char *why = kf_game_warp(region);
+    verdite::agent_note(why ? "{\"warp\":" + std::to_string(region) + ",\"error\":" + verdite::json_quote(why) + "}"
+                            : "{\"warp\":" + std::to_string(region) + ",\"region\":" +
+                                  std::to_string(kf_game_player().region) + "}");
+}

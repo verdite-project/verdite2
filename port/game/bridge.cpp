@@ -1,0 +1,160 @@
+// GAME's half of the port's bridge (kf/platform/game_bridge.h). Compiled into
+// GAME like an original unit (same namespace and sections), so it reads the
+// game's state and calls its functions directly.
+#include <kf/psx/libc.h>
+#include <kf/platform/game_bridge.h>
+
+#pragma clang section bss = "kf_game_bss" data = "kf_game_data"
+namespace kf_game {
+#include <kf/game/callback.h>
+#include <kf/game/effect.h>
+#include <kf/game/map_cell.h>
+#include <kf/game/map_object.h>
+#include <kf/game/player.h>
+#include <kf/game/resources.h>
+
+namespace bridge {
+// The new-game spawn: a place inside the 80x80 tile map. The reload snaps to
+// the floor at the player's position and indexes the tile map there unclamped.
+constexpr s32 park_x = 0x00011800;
+constexpr s32 park_y = -0x3200;
+constexpr s32 park_z = 0x00018000;
+
+bool in_tile_map(s32 x, s32 z) {
+    const u32 tile_x = static_cast<u32>(x >> MAP_CELL_POSITION_SHIFT);
+    const u32 tile_z = static_cast<u32>(z >> MAP_CELL_POSITION_SHIFT);
+    return tile_x < MAP_WORLD_GRID_SIDE && tile_z < MAP_WORLD_GRID_SIDE;
+}
+
+// The centre of the region's map objects; false when the region placed none.
+bool map_objects_centre(VECTOR *centre) {
+    long long sum_x = 0, sum_y = 0, sum_z = 0;
+    long long count = 0;
+    for (const MapObject &object : map_objects_slots.objects) {
+        if (object.action == MAP_OBJECT_OP_NONE)
+            continue;
+        sum_x += object.position.vx;
+        sum_y += object.position.vy;
+        sum_z += object.position.vz;
+        ++count;
+    }
+    if (count == 0)
+        return false;
+    centre->vx = static_cast<s32>(sum_x / count);
+    centre->vy = static_cast<s32>(sum_y / count);
+    centre->vz = static_cast<s32>(sum_z / count);
+    return true;
+}
+struct Landing {
+    s32 x, y, z;
+    u16 layer_index;
+};
+
+// A cell's floor on one layer: the height the game's own probe finds at the
+// cell's centre, when it is exactly the cell's elevation (no wall, step or pit).
+bool floor_height(s32 cell_x, s32 cell_z, u16 layer_index, s32 *height) {
+    if (cell_x < 0 || cell_z < 0 || cell_x >= MAP_WORLD_GRID_SIDE || cell_z >= MAP_WORLD_GRID_SIDE)
+        return false;
+    const MapOccupancyLayer &layer = pl_ext_7540.map_cells[cell_z][cell_x].layer[layer_index];
+    if (layer.object_index == MAP_CELL_NO_OBJECT_INDEX)
+        return false;
+    const s32 x = (cell_x << MAP_CELL_POSITION_SHIFT) + MAP_CELL_SIZE / 2;
+    const s32 z = (cell_z << MAP_CELL_POSITION_SHIFT) + MAP_CELL_SIZE / 2;
+    const s32 expected = -static_cast<s32>(layer.elevation) * (1 << MAP_CELL_ELEVATION_SHIFT);
+    const MapLayerMask mask = layer_index == 0 ? MAP_LAYER_FIRST : MAP_LAYER_SECOND;
+    if (collision_sample_map_layer_height(mask, x, z, PLAYER_COLLISION_RADIUS, PLAYER_HEIGHT) != expected)
+        return false;
+    *height = expected;
+    return true;
+}
+
+// Open floor: the cell and its four neighbours are floor at one height.
+bool open_floor(s32 cell_x, s32 cell_z, u16 layer_index, s32 *height) {
+    if (!floor_height(cell_x, cell_z, layer_index, height))
+        return false;
+    constexpr s32 steps[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (const auto &step : steps) {
+        s32 neighbour;
+        if (!floor_height(cell_x + step[0], cell_z + step[1], layer_index, &neighbour) || neighbour != *height)
+            return false;
+    }
+    return true;
+}
+
+// The open floor cell nearest to near, on either layer.
+bool nearest_open_floor(const VECTOR &near, Landing *landing) {
+    const s32 near_x = near.vx >> MAP_CELL_POSITION_SHIFT;
+    const s32 near_z = near.vz >> MAP_CELL_POSITION_SHIFT;
+    long best = -1;
+    for (s32 cell_z = 0; cell_z < MAP_WORLD_GRID_SIDE; ++cell_z)
+        for (s32 cell_x = 0; cell_x < MAP_WORLD_GRID_SIDE; ++cell_x) {
+            const long distance = long(cell_x - near_x) * (cell_x - near_x) + long(cell_z - near_z) * (cell_z - near_z);
+            if (best >= 0 && distance >= best)
+                continue;
+            for (u16 layer_index = 0; layer_index < 2; ++layer_index) {
+                s32 height;
+                if (!open_floor(cell_x, cell_z, layer_index, &height))
+                    continue;
+                best = distance;
+                *landing = {(cell_x << MAP_CELL_POSITION_SHIFT) + MAP_CELL_SIZE / 2, height,
+                            (cell_z << MAP_CELL_POSITION_SHIFT) + MAP_CELL_SIZE / 2, layer_index};
+                break;
+            }
+        }
+    return best >= 0;
+}
+} // namespace bridge
+} // namespace kf_game
+
+using namespace kf_game;
+
+extern "C" KfGamePlayer kf_game_player(void) {
+    KfGamePlayer player{};
+    const PlayerVitals &vitals = cur_avatar_status.vitals;
+    // GAME clears the player until an area is up, so the maximum HP says whether there is one.
+    player.in_area = vitals.maximum_hp != 0;
+    player.region = asset_status.current_map_region_id;
+    player.x = cur_avatar_status.camera_position.vx;
+    player.y = cur_avatar_status.camera_position.vy;
+    player.z = cur_avatar_status.camera_position.vz;
+    player.hp = vitals.current_hp;
+    player.max_hp = vitals.maximum_hp;
+    player.mp = vitals.current_mp;
+    player.max_mp = vitals.maximum_mp;
+    return player;
+}
+
+extern "C" const char *kf_game_warp(int region) {
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    if (region < 0 || region >= KF_GAME_REGION_COUNT)
+        return "no such region (0 to 7)";
+    VECTOR &position = cur_avatar_status.camera_position;
+    if (!bridge::in_tile_map(position.vx, position.vz)) {
+        position.vx = bridge::park_x;
+        position.vy = bridge::park_y;
+        position.vz = bridge::park_z;
+    }
+    const int from = asset_status.current_map_region_id;
+    // As the reload after death does: effects may draw models the new region
+    // does not load.
+    for (EffectRecord &effect : effect_status.records)
+        effect.type = EFFECT_SLOT_FREE;
+    // The menu's load path: region data, models, textures, sounds and score.
+    player_reload_map_resources(region, region, region, region, region, RESOURCE_REQUEST_KEEP);
+    if (from == region)
+        return nullptr;
+    // The reload kept the previous region's position, where the new region may
+    // have no floor; stand on open floor near the new region's objects instead.
+    VECTOR centre = position;
+    bridge::map_objects_centre(&centre);
+    bridge::Landing landing;
+    if (!bridge::nearest_open_floor(centre, &landing))
+        return "the region has no open floor to stand on";
+    position.vx = landing.x;
+    position.vy = landing.y;
+    position.vz = landing.z;
+    cur_avatar_status.map_layer_index = landing.layer_index;
+    player_sync_position_to_map();
+    return nullptr;
+}

@@ -1,3 +1,4 @@
+#include <kf/platform/agent.h>
 #include <kf/audio/sound.h>
 #include <kf/platform/controls.h>
 #include <kf/platform/host.h>
@@ -268,6 +269,7 @@ void host_poll() {
         while (SDL_PollEvent(&event))
             process_event(event);
         sound_poll();
+        agent_poll();
         if (host.focused)
             return;
         platform_yield(unfocused_poll_interval_ns);

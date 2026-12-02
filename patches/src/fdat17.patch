@@ -1,0 +1,30 @@
+diff --git a/src/fdat17/area.cpp b/src/fdat17/area.cpp
+index b482c589c976916515091b1d0f655658b5509732..7444553afed9517a2905eaa38d9bb303de884629 100644
+--- a/src/fdat17/area.cpp
++++ b/src/fdat17/area.cpp
+@@ -2,6 +2,7 @@
+ #include <kf/game/map_cell.h>
+ #include <kf/game/collision_cache.h>
+ #include <kf/game/audio.h>
++#include <kf/lib/audio.h>
+ #include <kf/game/animation.h>
+ #include <kf/game/callback.h>
+ #include <kf/game/event_counter.h>
+@@ -93,7 +94,7 @@ void func_8019f1c4(const VECTOR *position, const PlayerViewRotation *rotation,
+ 
+ void func_8019f29c(void)
+ {
+-    if (event_item_counters_table[159] != 0) {
++    if (_svm_vab_pg[0x27] != 0) {
+         cur_evt_state.control.bytes[82] = 1;
+     }
+ }
+@@ -111,7 +112,7 @@ void func_8019f32c(void)
+     if (cur_evt_state.control.bytes[17] != 0) {
+         func_8019f160();
+     }
+-    if (event_item_counters_table[159] != 0) {
++    if (_svm_vab_pg[0x27] != 0) {
+         cur_evt_state.control.bytes[82] = 1;
+     }
+ }
