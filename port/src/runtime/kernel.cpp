@@ -218,9 +218,20 @@ void kf_psx_note_unported(const char *what) { warn_once(what); }
 void StopCallback(void) {}
 
 // ------------------------------------------------------------ program loading
+// KF_START_PROGRAM=END.EXE (or GAME.EXE) replaces the first program PSX.EXE
+// loads, for diagnostic runs of a program that is otherwise reached only by play.
+const char *first_program_override(const char *requested) {
+    static bool first = true;
+    if (!first)
+        return requested;
+    first = false;
+    const char *start = std::getenv("KF_START_PROGRAM");
+    return start && *start ? start : requested;
+}
+
 long Load(const char *name, struct EXEC *header) {
     const char *base = std::strchr(name, ':');
-    base = base ? base + 1 : name;
+    base = first_program_override(base ? base + 1 : name);
     for (std::size_t i = 0; i < programs.size(); ++i) {
         if (std::strncmp(base, programs[i].disc_name, std::strlen(programs[i].disc_name)) == 0) {
             std::memset(header, 0, sizeof *header);

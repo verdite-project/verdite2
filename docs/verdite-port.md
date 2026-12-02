@@ -92,7 +92,7 @@ loader path, which nix's libglvnd needs on Fedora. Options: `--disc IMAGE.cue|bi
 The sanitizer build: `nix develop -c cmake --preset sanitize`, then the same run with
 `build/sanitize/verdite2` (the script runs the `linux` build only).
 
-Headless diagnostics, from the decomp's `port-notes.md`: `KF_CAPTURE=DIR` writes every
+Headless diagnostics, from the decomp's `port-notes.md` (and `KF_START_PROGRAM=END.EXE`, added here): `KF_CAPTURE=DIR` writes every
 `KF_CAPTURE_INTERVAL`-th presented frame (default 60) as a PPM; `KF_PAD_SCRIPT="TICK:MASK,..."` holds
 pad masks by 60 Hz host tick (Cross is `40`, Start is `800`); `SDL_VIDEO_DRIVER=offscreen` runs with no
 window. `KF_WATCHDOG=SECONDS` prints the stack when a stall is hit.
@@ -139,6 +139,12 @@ loop's 60 Hz. Measured: about 15 video frames a second, and 4 seconds of decoded
 Not checked by ear. VRAM writes that do not wrap are one texture upload (they were one per row, which
 held the movies to 12 frames a second on Mesa's software GL).
 
+END.EXE, 2026-12-02: `KF_START_PROGRAM=END.EXE` makes the runtime load END in place of PSX.EXE's
+first program (OPEN), so the ending runs without playing through. Headless, 400 s: the ending movie
+with its story text, the spell gallery, the in-engine scenes and the credits render (captures checked
+by eye); the run ended at the 400 s watchdog still in the credits, so the hand back to OPEN is not yet
+seen.
+
 Not reached: the other seven regions' modules (linked, not visited by the script), CD-DA (the disc has none)
 audio (serial), END.EXE (linked, not run), and memory card writes.
 
@@ -167,7 +173,7 @@ port of the RecompOne patch.
 1. Push `us-port-native` to GitHub, so that a fresh clone of this branch can fetch the pin.
 2. Done 2026-12-02: the FDAT area modules are reconstructed in the decomp and linked here. Next is a
    pad script or warp that visits each region, to exercise all eight modules.
-3. Movie decoding and movie sound are done (2026-12-02); there is no CD-DA. Next: END.EXE.
+3. Done 2026-12-02: movie decoding, movie sound (there is no CD-DA), END.EXE runs.
 4. Carry Verdite2's features from the list above, one at a time, each as its own commit on this branch,
    starting with the rendering features that the port's renderer can take.
 5. Decide whether `libverdite/` comes over for the agent channel and the settings menu, once a feature
