@@ -16,16 +16,21 @@ float past_deadzone(float value, float deadzone) {
 }
 } // namespace
 
-PreviewTurn PreviewTurner::update(RawSticks sticks, float deadzone) {
+PreviewTurn PreviewTurner::update(RawSticks sticks, float deadzone, GyroTurn gyro) {
     const float x = past_deadzone(sticks.right_x, deadzone);
     const float y = past_deadzone(sticks.right_y, deadzone);
-    if (!options_.enabled || (x == 0.0f && y == 0.0f)) {
+    // The pad turned left brings the near side right, as the stick pushed right
+    // does; tipped back, it brings the near side down.
+    const s32 gyro_yaw = static_cast<s32>(std::lround(-gyro.yaw));
+    const s32 gyro_tilt = static_cast<s32>(std::lround(-gyro.pitch));
+    if (!options_.enabled || (x == 0.0f && y == 0.0f && gyro_yaw == 0 && gyro_tilt == 0)) {
         tilt_ -= tilt_ / (1 << tilt_ease_shift);
         return {false, 0, tilt_};
     }
     // Right brings the side nearest the eye to the right; down brings it down.
-    const s32 yaw_step = static_cast<s32>(std::lround(-x * options_.turn_rate));
-    tilt_ = std::clamp(tilt_ + static_cast<s32>(std::lround(-y * options_.turn_rate)), -tilt_limit, tilt_limit);
+    const s32 yaw_step = static_cast<s32>(std::lround(-x * options_.turn_rate)) + gyro_yaw;
+    tilt_ = std::clamp(tilt_ + static_cast<s32>(std::lround(-y * options_.turn_rate)) + gyro_tilt, -tilt_limit,
+                       tilt_limit);
     return {true, yaw_step, tilt_};
 }
 } // namespace kf

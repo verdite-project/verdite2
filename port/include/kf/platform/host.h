@@ -2,6 +2,7 @@
 #define KF_PLATFORM_HOST_H
 
 #include <kf/platform/analog.h>
+#include <kf/platform/gyro.h>
 #include <kf/platform/types.h>
 
 namespace kf {
@@ -32,6 +33,8 @@ void host_mouse_motion(float dx, float dy);
 u32 host_read_pad();
 // The gamepad's sticks (or the agent's), -1 to 1, right and down positive.
 RawSticks host_read_sticks();
+// The pad's gyroscope turn since the last call (gyro.h); empty without one.
+GyroTurn host_take_gyro();
 Renderer *host_renderer();
 // Shows the renderer's current display area and swaps the window.
 void host_present();

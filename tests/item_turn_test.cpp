@@ -29,6 +29,11 @@ int main() {
     for (int i = 0; i < 80; ++i)
         eased = turner.update({0, 0, 0, 0}, 0.15f);
     expect(!eased.holding && eased.tilt > -16 && eased.tilt <= 0, "let go: the tip eases back");
+    PreviewTurner held(ItemTurnOptions{true, 100.0f});
+    const PreviewTurn turned = held.update({0, 0, 0, 0}, 0.15f, GyroTurn{30.0f, -20.0f});
+    expect(turned.holding && turned.yaw_step == -30 && turned.tilt == 20, "the gyro alone turns it, as the pad turns");
+    const PreviewTurn both = held.update({0, 0, 1.0f, 0}, 0.15f, GyroTurn{10.0f, 0.0f});
+    expect(both.yaw_step == -110, "the gyro adds to the stick");
     PreviewTurner off(ItemTurnOptions{false, 100.0f});
     expect(!off.update({0, 0, 1.0f, 1.0f}, 0.15f).holding, "off: never holding");
     if (failures == 0)

@@ -39,6 +39,8 @@ struct HostState {
     MouseLook mouse_look;
     bool mouse_captured;
     WheelSteps menu_wheel; // the wheel in the menus (menu_mouse.h)
+    GyroAccumulator gyro;
+    Uint64 gyro_sample_ns; // the last gyro sample's sensor time
     std::uint64_t turbo_clock_ns; // the clock under turbo
 };
 HostState host;
@@ -113,12 +115,21 @@ void bind_inputs() {
     }
 }
 
+// Streams the gamepad's gyroscope, if it has one (the item turn reads it).
+void enable_gyro() {
+    host.gyro_sample_ns = 0;
+    if (host.gamepad && SDL_GamepadHasSensor(host.gamepad, SDL_SENSOR_GYRO) &&
+        !SDL_SetGamepadSensorEnabled(host.gamepad, SDL_SENSOR_GYRO, true))
+        std::fprintf(stderr, "kf2: the gamepad's gyroscope: %s\n", SDL_GetError());
+}
+
 void open_available_gamepad() {
     int count = 0;
     auto *ids = SDL_GetGamepads(&count);
     for (int i = 0; i < count && !host.gamepad; ++i)
         host.gamepad = SDL_OpenGamepad(ids[i]);
     SDL_free(ids);
+    enable_gyro();
 }
 
 void process_keyboard_event(const SDL_KeyboardEvent &event) {
@@ -174,6 +185,17 @@ void process_event(const SDL_Event &event) {
     case SDL_EVENT_GAMEPAD_ADDED:
         if (!host.gamepad)
             host.gamepad = SDL_OpenGamepad(event.gdevice.which);
+        enable_gyro();
+        break;
+    case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
+        if (host.focused && host.gamepad && event.gsensor.which == SDL_GetGamepadID(host.gamepad) &&
+            event.gsensor.sensor == SDL_SENSOR_GYRO) {
+            const Uint64 at = event.gsensor.sensor_timestamp;
+            if (host.gyro_sample_ns != 0 && at > host.gyro_sample_ns)
+                host.gyro.add(event.gsensor.data[0], event.gsensor.data[1],
+                              static_cast<float>(at - host.gyro_sample_ns) / static_cast<float>(ns_per_second));
+            host.gyro_sample_ns = at;
+        }
         break;
     case SDL_EVENT_GAMEPAD_REMOVED:
         if (host.gamepad && event.gdevice.which == SDL_GetGamepadID(host.gamepad)) {
@@ -429,6 +451,8 @@ u32 left_stick_as_dpad() {
 } // namespace
 
 RawSticks host_read_sticks() { return read_sticks(); }
+
+GyroTurn host_take_gyro() { return host.gyro.take(host_clock_ns()); }
 
 u32 host_read_pad() {
     host_poll();

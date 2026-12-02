@@ -492,7 +492,18 @@ builds that model's rotation with x inside the yaw, so a tip would roll the item
 Verdite2's camera-relative tip needs its own rotation. Checked 2026-12-02: a herb on the first area's
 shore picked up with the stick held right; the hook turned it by hand (-96 a frame against the game's
 +64) for the stick's 2.5 s, then the game's spin resumed; no new sanitizer reports. The agent's `npcs`
-now lists the items lying to pick up too. Not yet: the tip on pickup, the mouse, the gyro.
+now lists the items lying to pick up too.
+
+The gyroscope turns both, 2026-12-02 (`port/include/kf/platform/gyro.h`): the host streams a pad's
+gyroscope if it has one, integrates its rates into angle units (under 0.05 rad/s is a still hand, as
+Verdite2's), and the turner adds the turn since the last draw to the stick's, one to one: the pad
+turned left brings the near side right, tipped back brings it down. Motion nobody took for 200 ms is
+dropped, so a turn made in play does not arrive when a turning screen opens. `tests/gyro_test.cpp`
+and `tests/item_turn_test.cpp`. The agent's virtual gamepad has a gyroscope and `padgyro <pitch> <yaw>
+<ms>` streams it. Checked 2026-12-02: the herb picked up with the virtual pad turning right at 3 rad/s
+for 2.5 s turned 65 units a draw (3 rad/s at about 30 draws a second) and the spin resumed after;
+under the sanitizers only the known reports. Not tried with a real pad, so which way reads as natural
+in the hand is not judged. Not yet: the tip on pickup, the mouse, gyro aim with the bow.
 
 ## Gear comparison
 
@@ -548,7 +559,7 @@ port of the RecompOne patch.
 - **Frame rate and timing**: 60+ fps, frame pacing and smoothing. The next large piece of work; see
   "Frame rate: what the design must handle" below.
 - **Audio**: enhanced audio quality, positional audio.
-- **Input**: gyro, pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
+- **Input**: gyro aim with the bow, pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
   tip of an item held up on pickup. Enemy turn speed, the map key,

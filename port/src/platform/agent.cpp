@@ -54,6 +54,11 @@ struct MouseButtonHold {
     std::uint64_t until_ns = 0;
 };
 MouseButtonHold mouse_button_hold;
+struct GyroStream {
+    float rates[3] = {}; // radians a second about x, y, z
+    std::uint64_t until_ns = 0;
+};
+GyroStream gyro_stream;
 
 void push_mouse_button(Uint8 button, bool down) {
     SDL_Event event{};
@@ -203,6 +208,9 @@ bool attach_virtual_pad() {
     desc.button_mask = (1u << SDL_GAMEPAD_BUTTON_COUNT) - 1;
     desc.axis_mask = (1u << SDL_GAMEPAD_AXIS_COUNT) - 1;
     desc.name = "kf2 agent gamepad";
+    static const SDL_VirtualJoystickSensorDesc sensors[] = {{SDL_SENSOR_GYRO, 200.0f}};
+    desc.nsensors = 1;
+    desc.sensors = sensors;
     const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
     if (id == 0)
         return false;
@@ -230,6 +238,26 @@ std::string do_pad_button(verdite::AgentArgs args) {
     SDL_SetJoystickVirtualButton(virtual_pad, button, true);
     pad_button_hold = {button, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
     return verdite::json_ok("padbutton", ",\"button\":" + verdite::json_quote(args[0]));
+}
+
+std::string do_pad_gyro(verdite::AgentArgs args) {
+    if (args.size() != 3)
+        return verdite::json_error("padgyro <pitch rad/s> <yaw rad/s> <ms>");
+    float rate[2];
+    for (int i = 0; i < 2; ++i) {
+        char *end = nullptr;
+        rate[i] = std::strtof(args[static_cast<std::size_t>(i)].c_str(), &end);
+        if (*end || !(rate[i] >= -40.0f && rate[i] <= 40.0f))
+            return verdite::json_error("each rate must be -40..40 rad/s");
+    }
+    char *end = nullptr;
+    const long hold = std::strtol(args[2].c_str(), &end, 10);
+    if (*end || hold < 1 || hold > max_hold_ms)
+        return verdite::json_error("ms must be 1..600000");
+    if (!attach_virtual_pad())
+        return verdite::json_error(std::string("no virtual gamepad: ") + SDL_GetError());
+    gyro_stream = {{rate[0], rate[1], 0.0f}, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
+    return verdite::json_ok("padgyro");
 }
 
 std::string do_click(verdite::AgentArgs args) {
@@ -365,6 +393,7 @@ void agent_start() {
         {"stick", "stick <leftX> <leftY> <rightX> <rightY> [holdMs=150] - hold the analog sticks, -1..1, right and down positive", do_stick},
         {"key", "key <SDL key name> [holdMs=150] - press a keyboard key through the window's events, as a person would", do_key},
         {"padbutton", "padbutton <SDL gamepad button name> [holdMs=150] - press a button of a virtual gamepad, as a person would", do_pad_button},
+        {"padgyro", "padgyro <pitch rad/s> <yaw rad/s> <ms> - turn the virtual gamepad's gyroscope", do_pad_gyro},
         {"click", "click <left|right|wheelup|wheeldown> - a mouse click or a wheel notch, as SDL events", do_click},
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
@@ -383,6 +412,14 @@ void agent_poll() {
     if (!verdite::agent_active())
         return;
     verdite::agent_poll();
+    if (virtual_pad && gyro_stream.until_ns != 0) {
+        const bool streaming = host_clock_ns() < gyro_stream.until_ns;
+        const float still[3] = {};
+        SDL_SendJoystickVirtualSensorData(virtual_pad, SDL_SENSOR_GYRO, SDL_GetTicksNS(),
+                                          streaming ? gyro_stream.rates : still, 3);
+        if (!streaming)
+            gyro_stream = {};
+    }
     if (mouse_button_hold.button != 0 && host_clock_ns() >= mouse_button_hold.until_ns) {
         push_mouse_button(mouse_button_hold.button, false);
         mouse_button_hold = {};

@@ -9,6 +9,7 @@
 // kf_hook_item_pickup_turn (game_hooks.h) each time it draws. Game thread.
 
 #include <kf/platform/analog.h>
+#include <kf/platform/gyro.h>
 #include <kf/platform/types.h>
 
 namespace kf {
@@ -27,8 +28,10 @@ struct PreviewTurn {
 class PreviewTurner {
 public:
     explicit PreviewTurner(ItemTurnOptions options = {}) : options_(options) {}
-    // One draw of the preview with these sticks; deadzone as the analog look's.
-    PreviewTurn update(RawSticks sticks, float deadzone);
+    // One draw of the preview with these sticks (deadzone as the analog
+    // look's) and the gyroscope's turn since the last draw, which turns the
+    // item as the pad turns, one to one, on top of the stick.
+    PreviewTurn update(RawSticks sticks, float deadzone, GyroTurn gyro = {});
     void reset() { tilt_ = 0; }
 
 private:

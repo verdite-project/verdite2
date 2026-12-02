@@ -18,12 +18,14 @@ void item_turn_set_options(const ItemTurnOptions &options) {
 
 // Game thread: menu_update_item_preview.
 extern "C" KfPreviewTurn kf_hook_item_preview_turn(void) {
-    const kf::PreviewTurn turn = kf::turner.update(kf::host_read_sticks(), kf::analog_options().look_deadzone);
+    const kf::PreviewTurn turn =
+        kf::turner.update(kf::host_read_sticks(), kf::analog_options().look_deadzone, kf::host_take_gyro());
     return {turn.holding ? 1 : 0, turn.yaw_step, turn.tilt};
 }
 
 // Game thread: event_map_object_interact's hold.
 extern "C" KfPreviewTurn kf_hook_item_pickup_turn(void) {
-    const kf::PreviewTurn turn = kf::pickup_turner.update(kf::host_read_sticks(), kf::analog_options().look_deadzone);
+    const kf::PreviewTurn turn =
+        kf::pickup_turner.update(kf::host_read_sticks(), kf::analog_options().look_deadzone, kf::host_take_gyro());
     return {turn.holding ? 1 : 0, turn.yaw_step, 0};
 }
