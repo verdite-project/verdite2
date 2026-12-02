@@ -426,6 +426,21 @@ raises SIGSEGV to test it. Checked 2026-12-02: in the first area, `crash` left a
 matched the agent's last `state`, and the exit status was a segfault's (139).
 `tests/crash_report_test.cpp`.
 
+## NPC conversations
+
+Verdite2's NpcDialogue, carried 2026-12-02 (`kf/platform/conversation.h`, `gameplay.npc_dialogue`, off
+by default as in Verdite2). King's Field III style: while an NPC's line is up, Interact
+(`pad_action_mask`) goes straight to the next line and Cancel (`pad_menu_mask`) ends the conversation;
+at the end Interact repeats the last line, as talking again does. GAME's talk routine
+(`event_target_stream_execute`) shows one line a call and keeps its place, so when the line viewer
+(`menu_show_transition_image`, which now reports its closing buttons) was closed with Interact and the
+NPC opens no menu after talking (`post_stream_menu_action` above `EVENT_POST_STREAM_INVENTORY_CHOICE`),
+the routine runs its script again from the cursor, as a new talk would, without the talk and return
+animations in between. A conversation ended with Cancel keeps Cancel in both pad words while it is
+held, so it does not open the menu. Checked 2026-12-02 with the fisherman in the first area: one talk,
+three Interacts each going straight to the next line, Cancel ending it with no menu after.
+`tests/conversation_test.cpp`. The agent gains `npcs` and `teleport x z yaw` for tests like this one.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -438,7 +453,7 @@ has it. The options so far:
 {"display": {"resolution_scale": 4, "aspect": "4:3", "hud_at_edges": true,
              "true_color": true},
  "gameplay": {"reload_on_death": true, "enemy_turn": 1.5,
-              "cursor_memory": false},
+              "cursor_memory": false, "npc_dialogue": false},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},

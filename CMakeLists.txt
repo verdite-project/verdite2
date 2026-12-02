@@ -168,6 +168,7 @@ add_library(kf_port STATIC
   port/src/platform/map_key.cpp
   port/src/platform/cursor_memory.cpp
   port/src/platform/crash_report.cpp
+  port/src/platform/conversation.cpp
   port/src/platform/settings.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
@@ -296,6 +297,10 @@ add_executable(crash_report_test tests/crash_report_test.cpp port/src/platform/c
 target_include_directories(crash_report_test PRIVATE port/include)
 target_compile_options(crash_report_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME crash_report COMMAND crash_report_test)
+add_executable(conversation_test tests/conversation_test.cpp port/src/platform/conversation.cpp)
+target_include_directories(conversation_test PRIVATE port/include)
+target_compile_options(conversation_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME conversation COMMAND conversation_test)
 # GAME's model heap, compiled as GAME compiles it (the patched decomp source).
 add_executable(memory_arena_test tests/memory_arena_test.cpp)
 target_include_directories(memory_arena_test PRIVATE

@@ -35,6 +35,16 @@ const char *kf_game_open_map(void);
 // For testing: the item's held count (event_item_counters_table) set to count;
 // null, or why not.
 const char *kf_game_set_item_count(int item, int count);
+// For testing: the actors in use whose group starts with a talk script (the
+// NPCs), up to capacity; returns how many were written.
+struct KfTalker {
+    int actor; // index in actor_status.actors
+    int x, y, z;
+};
+int kf_game_find_talkers(struct KfTalker *talkers, int capacity);
+// For testing: the player moved to (x, z), facing yaw, and placed on the map
+// as an area load places them; null, or why not.
+const char *kf_game_teleport(int x, int z, int yaw);
 
 // Kills the player as a hit that takes the last HP does (player_death_begin).
 // Only from kf_hook_game_between_updates. Returns NULL, or why it could not.

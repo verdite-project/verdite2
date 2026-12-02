@@ -67,6 +67,15 @@ void kf_hook_menu_cursor_record(long page, long id, long row);
 // Where an Equipment sub menu's list opens: on id (what is equipped), or left
 // alone when it is not in the list or cursor memory is off.
 void kf_hook_menu_cursor_place_on(long id, const unsigned char *ids, long count, KfMenuCursor *cursor);
+
+// Conversations (kf/platform/conversation.h). A talk begins; a line (a
+// transition image) closed with these buttons down; whether the talk goes on
+// to the NPC's next line now (once per Interact); whether the conversation was
+// ended with Cancel, which is also the menu button.
+void kf_hook_talk_begin(void);
+void kf_hook_talk_line_closed(unsigned long buttons, unsigned long interact_mask, unsigned long cancel_mask);
+long kf_hook_talk_next_line(void);
+long kf_hook_talk_ended_by_cancel(void);
 long kf_hook_enemy_turn_acceleration(long acceleration);
 
 #ifdef __cplusplus

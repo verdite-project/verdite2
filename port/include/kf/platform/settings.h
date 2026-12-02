@@ -7,6 +7,7 @@
 // it. Each option's key is its dotted path ("controls.analog.turn_sensitivity").
 
 #include <kf/platform/analog.h>
+#include <kf/platform/conversation.h>
 #include <kf/platform/cursor_memory.h>
 #include <kf/platform/death_reload.h>
 #include <kf/platform/enemy_turn.h>
@@ -37,6 +38,7 @@ struct Settings {
     DeathReloadOptions death_reload;
     EnemyTurnOptions enemy_turn;
     CursorMemoryOptions cursor_memory;
+    ConversationOptions conversation;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none
 };

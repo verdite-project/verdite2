@@ -186,6 +186,34 @@ std::string do_warp(verdite::AgentArgs args) {
     return verdite::json_ok("warp", ",\"region\":" + std::to_string(region));
 }
 
+std::string do_npcs(verdite::AgentArgs) {
+    std::array<KfTalker, 32> talkers{};
+    const int count = kf_game_find_talkers(talkers.data(), static_cast<int>(talkers.size()));
+    std::string list;
+    for (int i = 0; i < count; ++i) {
+        const KfTalker &t = talkers[static_cast<std::size_t>(i)];
+        list += (i ? "," : "") + std::string("{\"actor\":") + std::to_string(t.actor) + ",\"pos\":[" +
+                std::to_string(t.x) + "," + std::to_string(t.y) + "," + std::to_string(t.z) + "]}";
+    }
+    return verdite::json_ok("npcs", ",\"npcs\":[" + list + "]");
+}
+
+std::string do_teleport(verdite::AgentArgs args) {
+    if (args.size() != 3)
+        return verdite::json_error("teleport <x> <z> <yaw>");
+    std::array<long, 3> values{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        char *end = nullptr;
+        values[i] = std::strtol(args[i].c_str(), &end, 10);
+        if (*end)
+            return verdite::json_error("teleport takes whole numbers");
+    }
+    if (const char *why = kf_game_teleport(static_cast<int>(values[0]), static_cast<int>(values[1]),
+                                           static_cast<int>(values[2])))
+        return verdite::json_error(why);
+    return verdite::json_ok("teleport");
+}
+
 std::string do_crash(verdite::AgentArgs) {
     // For testing the crash report: a fatal signal, as a bad read would raise.
     std::raise(SIGSEGV);
@@ -249,6 +277,8 @@ void agent_start() {
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
+        {"npcs", "npcs - the actors with a talk script and their positions (testing)", do_npcs},
+        {"teleport", "teleport <x> <z> <yaw> - move the player there, facing yaw (testing)", do_teleport},
         {"crash", "crash - die of SIGSEGV now, to test the crash report", do_crash},
         {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},

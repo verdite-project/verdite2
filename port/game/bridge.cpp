@@ -6,6 +6,7 @@
 
 #pragma clang section bss = "kf_game_bss" data = "kf_game_data"
 namespace kf_game {
+#include <kf/game/actor.h>
 #include <kf/game/callback.h>
 #include <kf/game/card.h>
 #include <kf/game/event_counter.h>
@@ -204,6 +205,34 @@ extern "C" const char *kf_game_set_item_count(int item, int count) {
     if (count < 0 || count > 255)
         return "count must be 0..255";
     event_item_counters_table[item] = static_cast<u8>(count);
+    return nullptr;
+}
+
+extern "C" int kf_game_find_talkers(KfTalker *talkers, int capacity) {
+    constexpr u8 free_slot = 0xFF;
+    constexpr u32 group_count = sizeof(actor_status.target_groups) / sizeof(actor_status.target_groups[0]);
+    int found = 0;
+    for (int index = 0; index < ACTOR_CAPACITY && found < capacity; ++index) {
+        const Actor &actor = actor_status.actors[index];
+        if (enum_encode<u8>(actor.slot_state) == free_slot || actor.group_index >= group_count)
+            continue;
+        const TargetCandidate *script = actor_status.target_groups[actor.group_index].targets[0].pointer;
+        if (script == NULL || script->type != ACTOR_TARGET_EVENT_STREAM)
+            continue;
+        talkers[found++] = {index, static_cast<int>(actor.position.vx), static_cast<int>(actor.position.vy),
+                            static_cast<int>(actor.position.vz)};
+    }
+    return found;
+}
+
+extern "C" const char *kf_game_teleport(int x, int z, int yaw) {
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    cur_avatar_status.camera_position.vx = x;
+    cur_avatar_status.camera_position.vz = z;
+    cur_avatar_status.camera_rotation.angles[1] = static_cast<s16>(yaw & 0xFFF);
+    cur_avatar_status.camera_rotation_target.angles[1] = static_cast<s16>(yaw & 0xFFF);
+    player_sync_position_to_map();
     return nullptr;
 }
 

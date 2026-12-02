@@ -81,6 +81,28 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..c9cd2635adceda761353b18dc991af2d
      Actor *current = actor_status.current;
      const VECTOR *player = &cur_avatar_status.camera_position;
      s32 first;
+diff --git a/src/game/display_pool_fade.cpp b/src/game/display_pool_fade.cpp
+index a5b367da760ec2a9eba31345235cc59ec8c9f21c..8cc2589a82f50befce4bc6efc83a881cc7e5f4cc 100644
+--- a/src/game/display_pool_fade.cpp
++++ b/src/game/display_pool_fade.cpp
+@@ -26,6 +26,8 @@
+ #include <kf/game/menu.h>
+ #include <kf/game/notification_quad.h>
+ #include <kf/game/notify.h>
++#include <kf/platform/game_hooks.h>
++#include <kf/game/game.h>
+ 
+ enum {
+     MENU_FADE_NEUTRAL_SHADE = 128
+@@ -288,6 +290,8 @@ void menu_show_transition_image(u16 archive_slot, u16 archive_entry)
+             break;
+         }
+     }
++    /* Port: which button closed the line (kf/platform/conversation.h). */
++    kf_hook_talk_line_closed(PadRead(1), pad_action_mask, pad_menu_mask);
+     menu_fade_transition(frame, -MENU_TRANSITION_FADE_STEP);
+     LoadImage(&menu_transition_rect,
+               (u_long *)scene_display_sys.display_state.primitive_buffers[1].end);
 diff --git a/src/game/effect_magic_impact.cpp b/src/game/effect_magic_impact.cpp
 index 1c6cd596b43cf89dabca79f7f3815b6de8d57c17..1b15e7dd949ac7bf12e36979bd346e75221b7fa0 100644
 --- a/src/game/effect_magic_impact.cpp
@@ -568,6 +590,76 @@ index 6517212832540461698519f74b74559ab46cf727..3d300fa9c5eadf5fc9d2798bcc885fd6
              }
          }
          step = block->size + sizeof(*block);
+diff --git a/src/game/event_target_stream.cpp b/src/game/event_target_stream.cpp
+index f11deec63d07eec1b09e9d2b03873bde20fc50e1..85ee91b707a262a9a87a865d935906505781139e 100644
+--- a/src/game/event_target_stream.cpp
++++ b/src/game/event_target_stream.cpp
+@@ -13,6 +13,9 @@
+ #include <kf/lib/enum.h>
+ #include <kf/lib/types.h>
+ #include <kf/lib/null.h>
++#include <kf/platform/game_hooks.h>
++#include <kf/game/game.h>
++#include <psyq/pad.h>
+ 
+ enum {
+     EVENT_MARKER_CLEAR = 0,
+@@ -85,6 +88,7 @@ void event_target_stream_execute(Actor *actor)
+     AnimationClip saved_state;
+     s32 old_counter;
+     s32 choice;
++    s32 chained_lines = 0; /* Port: conversations */
+ 
+     if (candidate == NULL) {
+         return;
+@@ -94,6 +98,7 @@ void event_target_stream_execute(Actor *actor)
+     }
+     restore_state = FALSE;
+     repeat = 0;
++    kf_hook_talk_begin();
+     if (candidate->params.event_stream.cursor_offset == 0) {
+         cur_evt_state.control.fields.stream_actor_definition_id = actor->definition_id;
+     }
+@@ -107,6 +112,7 @@ void event_target_stream_execute(Actor *actor)
+         candidate->params.event_stream.marker_state = EVENT_MARKER_CLEAR;
+     }
+ 
++next_line:
+     for (;;) {
+         switch (*cursor) {
+         case EVENT_STREAM_REWIND_MARKER:
+@@ -184,6 +190,19 @@ void event_target_stream_execute(Actor *actor)
+     }
+ 
+ after_script:
++    /* Port: with nothing after the talk, a line closed with Interact goes on to
++       the NPC's next line, as talking again would, without the return and talk
++       animations in between (restore_state stays set). The guard is not a limit
++       anyone reaches: every line needs a press. */
++    if ((candidate->params.event_stream.post_stream_menu_action & EVENT_POST_STREAM_MENU_MASK) >
++            EVENT_POST_STREAM_INVENTORY_CHOICE &&
++        chained_lines < 256 && kf_hook_talk_next_line()) {
++        chained_lines++;
++        cur_evt_state.control.fields.stream_actor_definition_id = actor->definition_id;
++        cursor = event_target_stream_resolve_cursor(actor);
++        repeat = 0;
++        goto next_line;
++    }
+     old_counter = event_item_counters_table[enum_encode<u8>(ITEM_FALL_SURVIVAL_CONSUMABLE)];
+     switch (candidate->params.event_stream.post_stream_menu_action & EVENT_POST_STREAM_MENU_MASK) {
+     case EVENT_POST_STREAM_BUY_SELL:
+@@ -220,4 +239,11 @@ after_script:
+     }
+     cur_evt_state.interaction_handled = TRUE;
+     player_clear_motion();
++    /* Port: Cancel is also the menu button. player_clear_motion dropped it from
++       this update's buttons, so the next would see a new press and open the
++       menu; while it is still down it is kept in both words. */
++    if (kf_hook_talk_ended_by_cancel() && (PadRead(1) & pad_menu_mask) != 0) {
++        cur_avatar_status.pad_buttons.current |= pad_menu_mask;
++        cur_avatar_status.pad_buttons.previous |= pad_menu_mask;
++    }
+ }
 diff --git a/src/game/floor_item_find_free.cpp b/src/game/floor_item_find_free.cpp
 index 5cbe9ebc3fc5ff7c0902fbbe0204adaf2653bc39..54af3aa9a4dbf866eaa6b68c7fa5e958b25aaa0f 100644
 --- a/src/game/floor_item_find_free.cpp
