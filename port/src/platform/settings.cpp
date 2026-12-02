@@ -23,7 +23,8 @@ struct NumberOption {
     float &(*field)(Settings &);
     float lowest, highest;
 };
-constexpr std::array<NumberOption, 9> numbers = {{
+constexpr std::array<NumberOption, 10> numbers = {{
+    {"gameplay.enemy_turn", [](Settings &s) -> float & { return s.enemy_turn.multiplier; }, 1.0f, 4.0f},
     {"controls.analog.turn_sensitivity", [](Settings &s) -> float & { return s.analog.turn_sensitivity; }, 0.1f, 4.0f},
     {"controls.analog.pitch_sensitivity", [](Settings &s) -> float & { return s.analog.pitch_sensitivity; }, 0.1f, 4.0f},
     {"controls.analog.move_sensitivity", [](Settings &s) -> float & { return s.analog.move_sensitivity; }, 0.1f, 2.0f},

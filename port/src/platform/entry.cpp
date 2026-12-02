@@ -1,5 +1,6 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/death_reload.h>
+#include <kf/platform/enemy_turn.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/settings.h>
 #include <kf/platform/host.h>
@@ -128,6 +129,7 @@ int main(int argc, char **argv) {
     for (const std::string &problem : kf::settings_load(settings_path))
         std::fprintf(stderr, "kf2: %s\n", problem.c_str());
     kf::death_reload_set_options(kf::settings().death_reload);
+    kf::enemy_turn_set_options(kf::settings().enemy_turn);
     kf::psx::set_saves_directory(saves);
     std::printf("kf2: memory card directory %s\n", saves);
     kf::fuzz_configure();

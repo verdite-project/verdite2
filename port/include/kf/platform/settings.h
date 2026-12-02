@@ -8,6 +8,7 @@
 
 #include <kf/platform/analog.h>
 #include <kf/platform/death_reload.h>
+#include <kf/platform/enemy_turn.h>
 #include <kf/platform/mouse_look.h>
 
 #include <string>
@@ -32,6 +33,7 @@ struct Settings {
     AnalogOptions analog;
     MouseLookOptions mouse;
     DeathReloadOptions death_reload;
+    EnemyTurnOptions enemy_turn;
 };
 
 // Main thread, before host_start: reads path and applies every option. Returns

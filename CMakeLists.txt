@@ -163,6 +163,7 @@ add_library(kf_port STATIC
   port/src/platform/analog.cpp
   port/src/platform/mouse_look.cpp
   port/src/platform/death_reload.cpp
+  port/src/platform/enemy_turn.cpp
   port/src/platform/settings.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
@@ -271,6 +272,10 @@ add_executable(mouse_look_test tests/mouse_look_test.cpp port/src/platform/mouse
 target_include_directories(mouse_look_test PRIVATE port/include)
 target_compile_options(mouse_look_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME mouse_look COMMAND mouse_look_test)
+add_executable(enemy_turn_test tests/enemy_turn_test.cpp port/src/platform/enemy_turn.cpp)
+target_include_directories(enemy_turn_test PRIVATE port/include)
+target_compile_options(enemy_turn_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME enemy_turn COMMAND enemy_turn_test)
 
 # libverdite's agent tests (doctest comes from the nix shell)
 find_package(doctest CONFIG QUIET)

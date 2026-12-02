@@ -42,6 +42,12 @@ long kf_hook_picture_margin(void);
 // display.hud_at_edges off.
 long kf_hook_hud_shift(long x);
 
+// A creature's turn at the player (actor_turn_toward_angle, its target within
+// a few units of the player's bearing): the top speed and acceleration it turns
+// with instead (kf/platform/enemy_turn.h).
+long kf_hook_enemy_turn_speed(long max_speed);
+long kf_hook_enemy_turn_acceleration(long acceleration);
+
 #ifdef __cplusplus
 }
 #endif

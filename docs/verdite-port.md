@@ -321,6 +321,19 @@ the console's arithmetic is kept exactly. Reads back to the game are still 15-bi
 2026-12-02: the first area's capture went from 363 distinct colours (every pixel on the 15-bit grid)
 to 9,790; the title, its fade and the HUD unchanged by eye.
 
+## Enemy turn speed
+
+Verdite2's EnemyTurn, carried 2026-12-02 without its tracking while standing
+(`kf/platform/enemy_turn.h`, `gameplay.enemy_turn`, 1-4, x1.5 by default as Verdite1 found best; 1 is
+the game's own). Every creature turn goes through `actor_turn_toward_angle`; the patch there checks
+whether the target is within 16 angle units of the player's bearing (a chase: Verdite2 measured the
+chase's heading within 3 of it, and wander headings are random), and if so asks
+`kf_hook_enemy_turn_speed` and `kf_hook_enemy_turn_acceleration`: the top speed times the multiplier,
+the acceleration times its square, so any turn takes 1/k the time, a step capped at a quarter turn.
+Checked 2026-12-02: standing in region 1, the creatures' chase turns came through scaled (11 to 17 at
+x1.5); `tests/enemy_turn_test.cpp`; 6 fuzz runs of 5 game minutes under the sanitizers.
+Not carried: Verdite2's turning at the player while standing.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
