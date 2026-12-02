@@ -6,6 +6,7 @@
 #include <kf/platform/types.h>
 
 #include <cstddef>
+#include <span>
 
 namespace kf::psx {
 enum class Program : u8 { Psx, Open, Game, End, Count };
@@ -34,6 +35,9 @@ void interrupts_dispatch();
 bool interrupt_enabled(unsigned long descriptor, long spec);
 // Continues an interrupt-driven sector stream; returns false when idle.
 bool cd_service_stream();
+// The bytes of the movie frame StGetNext handed out, from start to its end;
+// empty when start is not inside that frame.
+std::span<const u8> cd_stream_frame(const void *start);
 
 // Called from VSync: presents the display area and advances the frame clock.
 void gpu_present();

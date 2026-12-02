@@ -158,6 +158,7 @@ add_library(kf_port STATIC
   port/src/runtime/gpu.cpp
   port/src/runtime/gte.cpp
   port/src/runtime/kernel.cpp
+  port/src/runtime/mdec.cpp
   port/src/runtime/press.cpp
   port/src/runtime/sound.cpp)
 target_include_directories(kf_port PUBLIC port/include)
@@ -221,3 +222,10 @@ add_executable(verdite2 port/src/platform/entry.cpp ${KF_PROGRAM_OBJECTS})
 target_link_libraries(verdite2 PRIVATE kf_port ${KF_GLES_LIBRARY})
 target_compile_options(verdite2 PRIVATE -Wall -Wextra)
 install(TARGETS verdite2 RUNTIME DESTINATION bin)
+
+# ---- Unit tests -------------------------------------------------------------------------------------
+enable_testing()
+add_executable(mdec_test tests/mdec_test.cpp port/src/runtime/mdec.cpp)
+target_include_directories(mdec_test PRIVATE port/src/runtime port/include)
+target_compile_options(mdec_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME mdec COMMAND mdec_test)

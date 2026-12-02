@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstring>
+#include <optional>
 #include <vector>
 
 // CD-ROM library calls served synchronously from the disc image. Reads finish
@@ -49,6 +50,16 @@ void lba_to_location(u32 lba, CdlLOC *location) {
 }
 
 u16 le16(const u8 *bytes) { return static_cast<u16>(bytes[0] | (bytes[1] << 8)); }
+u32 le32(const u8 *bytes) { return u32(le16(bytes)) | u32(le16(bytes + 2)) << 16; }
+}
+
+std::span<const u8> cd_stream_frame(const void *start) {
+    const auto *begin = cd.frame.data();
+    const auto *end = begin + cd.frame.size();
+    const auto *at = static_cast<const u8 *>(start);
+    if (!cd.frame_locked || at < begin || at >= end)
+        return {};
+    return {at, end};
 }
 
 bool cd_service_stream() {
@@ -197,13 +208,19 @@ void StSetStream(u_long, u_long, u_long, void (*)(), void (*)()) {
     cd.frame_locked = false;
 }
 
-// Assembles the next movie frame from consecutive stream sectors. The frame is
-// held in runtime storage until StFreeRing releases it.
+// Assembles the next movie frame from its stream sectors, each placed by its
+// own chunk index; audio and other sectors interleaved with them are skipped.
+// The frame is held in runtime storage until StFreeRing releases it.
 u_long StGetNext(u_long **addr, u_long **header) {
     if (!cd.streaming || cd.frame_locked)
         return 1;
+    // A frame's sectors lie within this many sectors of its first.
+    constexpr int sector_search_limit = 256;
     std::array<kf::u8, sector_bytes> sector{};
-    for (int guard = 0; guard < 64; ++guard) {
+    std::optional<kf::u32> frame_number;
+    kf::u16 chunks_seen = 0;
+    kf::u16 chunk_count = 0;
+    for (int guard = 0; guard < sector_search_limit; ++guard) {
         if (!disc_read_sector(cd.location, sector.data())) {
             cd.streaming = false;
             return 1;
@@ -213,18 +230,24 @@ u_long StGetNext(u_long **addr, u_long **header) {
             continue;
         const kf::u16 index = le16(sector.data() + 4);
         const kf::u16 count = le16(sector.data() + 6);
-        if (index != 0 || count == 0)
+        const kf::u32 number = le32(sector.data() + 8);
+        if (count == 0 || index >= count)
             continue;
-        std::memcpy(cd.frame_header.data(), sector.data(), stream_header_bytes);
-        cd.frame.assign(std::size_t(count) * stream_payload_bytes, 0);
-        std::memcpy(cd.frame.data(), sector.data() + stream_header_bytes, stream_payload_bytes);
-        for (kf::u16 i = 1; i < count; ++i) {
-            if (!disc_read_sector(cd.location, sector.data()))
-                break;
-            ++cd.location;
-            std::memcpy(cd.frame.data() + std::size_t(i) * stream_payload_bytes, sector.data() + stream_header_bytes,
-                        stream_payload_bytes);
+        if (!frame_number) {
+            // Start at a frame's first chunk.
+            if (index != 0)
+                continue;
+            frame_number = number;
+            chunk_count = count;
+            std::memcpy(cd.frame_header.data(), sector.data(), stream_header_bytes);
+            cd.frame.assign(std::size_t(count) * stream_payload_bytes, 0);
+        } else if (number != *frame_number || count != chunk_count) {
+            continue;
         }
+        std::memcpy(cd.frame.data() + std::size_t(index) * stream_payload_bytes,
+                    sector.data() + stream_header_bytes, stream_payload_bytes);
+        if (++chunks_seen < chunk_count)
+            continue;
         *addr = reinterpret_cast<u_long *>(cd.frame.data());
         *header = reinterpret_cast<u_long *>(cd.frame_header.data());
         cd.frame_locked = true;
