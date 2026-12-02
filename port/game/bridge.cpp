@@ -7,6 +7,9 @@
 #pragma clang section bss = "kf_game_bss" data = "kf_game_data"
 namespace kf_game {
 #include <kf/game/callback.h>
+#include <kf/game/card.h>
+#include <kf/game/event_counter.h>
+#include <kf/game/item.h>
 #include <kf/game/effect.h>
 #include <kf/game/map_cell.h>
 #include <kf/game/map_object.h>
@@ -170,5 +173,47 @@ extern "C" const char *kf_game_open_save_menu(void) {
     event_world_state_save_slot(asset_status.active_resource_ids[RESOURCE_SLOT_MAP_REGION]);
     player_render_frame_and_release_pool();
     menu_card_save_browser();
+    return nullptr;
+}
+
+extern "C" int kf_game_death_reload_slot(void) {
+    // The game's own revival (player_update_frame's death arm) comes first.
+    const bool revives = event_item_counters_table[enum_encode<u8>(ITEM_FULL_RESTORE)] != 0 &&
+                         (cur_evt_state.control.fields.post_death_reload_flags & EVENT_POST_DEATH_RELOAD_ENABLED) != 0;
+    return revives ? 0 : memory_card_loaded_slot;
+}
+
+extern "C" const char *kf_game_reload_save(int slot) {
+    if (cur_avatar_status.death_state != PLAYER_REACTION_DEATH)
+        return "the player is not dead";
+    if (slot < 1 || slot > 9)
+        return "no such slot";
+    memory_card_start();
+    const s32 result = memory_card_read_slot(slot);
+    memory_card_stop();
+    if (result != CARD_READ_OK)
+        return "the save could not be read";
+    // As the death arm does before its own reload: effects may draw models the
+    // region does not load.
+    for (EffectRecord &effect : effect_status.records)
+        effect.type = EFFECT_SLOT_FREE;
+    // Out of the death reaction and its camera offsets; held at frame 31, the
+    // fade has not begun.
+    player_reset_view();
+    // The in-game menu's load (player_handle_interaction_and_menu, MENU_RESULT_GAME_LOADED).
+    player_restore_equipment_effects();
+    const s32 resource = asset_status.active_resource_ids[0];
+    player_reload_map_resources(resource, resource, resource, resource, resource, RESOURCE_REQUEST_KEEP);
+    player_clear_motion();
+    return nullptr;
+}
+
+extern "C" const char *kf_game_kill_player(void) {
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    if (cur_avatar_status.death_state == PLAYER_REACTION_DEATH)
+        return "the player is already dead";
+    cur_avatar_status.vitals.current_hp = 0;
+    player_death_begin(NULL);
     return nullptr;
 }

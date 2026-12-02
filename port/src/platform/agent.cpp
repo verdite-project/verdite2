@@ -1,4 +1,5 @@
 #include <kf/platform/agent.h>
+#include <kf/platform/death_reload.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
@@ -34,6 +35,7 @@ StickHold stick_hold;
 bool quit_requested;
 std::optional<int> warp_request; // a region, loaded between updates
 bool save_menu_request;          // the save point's menu, opened between updates
+bool kill_request;               // the player dies between updates
 
 struct ButtonName {
     const char *name;
@@ -153,6 +155,13 @@ std::string do_save_menu(verdite::AgentArgs) {
     return verdite::json_ok("savemenu");
 }
 
+std::string do_kill(verdite::AgentArgs) {
+    if (!kf_game_player().in_area)
+        return verdite::json_error("no area is loaded");
+    kill_request = true;
+    return verdite::json_ok("kill");
+}
+
 std::string do_quit(verdite::AgentArgs) {
     quit_requested = true;
     return verdite::json_ok("quit");
@@ -178,6 +187,7 @@ void agent_start() {
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
+        {"kill", "kill - the player dies before the next update, as a hit taking the last HP kills", do_kill},
         {"quit", "quit - exit the game", do_quit},
     });
 }
@@ -207,6 +217,13 @@ std::optional<RawSticks> agent_sticks() {
 
 extern "C" void kf_hook_game_between_updates(void) {
     kf::fuzz_between_updates();
+    kf::death_reload_between_updates();
+    if (kf::kill_request) {
+        kf::kill_request = false;
+        const char *why = kf_game_kill_player();
+        verdite::agent_note(why ? "{\"kill\":\"refused\",\"error\":" + verdite::json_quote(why) + "}"
+                                : "{\"kill\":\"done\"}");
+    }
     if (kf::save_menu_request) {
         kf::save_menu_request = false;
         const char *why = kf_game_open_save_menu();

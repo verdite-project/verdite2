@@ -706,7 +706,7 @@ index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb
  
  enum {
 diff --git a/src/game/player_runtime.cpp b/src/game/player_runtime.cpp
-index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..b0981b33b7b58cd76fd750ac8775d9f8628a843e 100644
+index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..85464754051937a3d0260954def00dcdcc1a59df 100644
 --- a/src/game/player_runtime.cpp
 +++ b/src/game/player_runtime.cpp
 @@ -23,6 +23,8 @@
@@ -821,6 +821,17 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..b0981b33b7b58cd76fd750ac8775d9f8
          strafe = cur_avatar_status.strafe_velocity + (cur_avatar_status.movement_step_limit >> 2);
          if (strafe > cur_avatar_status.movement_step_limit) {
              cur_avatar_status.strafe_velocity = cur_avatar_status.movement_step_limit;
+@@ -2676,6 +2698,10 @@ void player_update_frame(void)
+             player_reset_status();
+             render_frames_with_color_overlay(COLOR_OVERLAY_ADD, FIXED12_ONE, 0, -512);
+         }
++        /* Port: held after the animation while the port reloads the last save. */
++        if (cur_avatar_status.death_transition_frame == 32 && kf_hook_player_death_hold()) {
++            cur_avatar_status.death_transition_frame = 31;
++        }
+         if (cur_avatar_status.death_transition_frame > 31) {
+             if (cur_avatar_status.death_transition_frame < 65) {
+                 s32 shade = fixed_lerp_q12(0, 255,
 diff --git a/src/game/render_models.cpp b/src/game/render_models.cpp
 index aecc3560724057c62bfedd4f4b16d3439e6cfce9..8c8960fa664f15c2f447d22565ae7868f0ae3fff 100644
 --- a/src/game/render_models.cpp

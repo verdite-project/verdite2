@@ -162,6 +162,7 @@ add_library(kf_port STATIC
   port/src/platform/agent.cpp
   port/src/platform/analog.cpp
   port/src/platform/mouse_look.cpp
+  port/src/platform/death_reload.cpp
   port/src/platform/settings.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp

@@ -30,6 +30,20 @@ const char *kf_game_warp(int region);
 // or why it could not.
 const char *kf_game_open_save_menu(void);
 
+// Kills the player as a hit that takes the last HP does (player_death_begin).
+// Only from kf_hook_game_between_updates. Returns NULL, or why it could not.
+const char *kf_game_kill_player(void);
+
+// The memory card slot (1 to 3) a dead player's save can be reloaded from: the
+// one last saved to or loaded this session. 0 when there is none, or when the
+// game will revive the player itself (the full-restore item).
+int kf_game_death_reload_slot(void);
+
+// Reloads slot as the in-game menu's load does, out of the death sequence.
+// Only from kf_hook_game_between_updates. Returns NULL, or why it could not
+// (the player is then still dead, and the game goes on as it would have).
+const char *kf_game_reload_save(int slot);
+
 #ifdef __cplusplus
 }
 #endif

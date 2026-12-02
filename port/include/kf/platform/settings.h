@@ -7,6 +7,7 @@
 // it. Each option's key is its dotted path ("controls.analog.turn_sensitivity").
 
 #include <kf/platform/analog.h>
+#include <kf/platform/death_reload.h>
 #include <kf/platform/mouse_look.h>
 
 #include <string>
@@ -16,6 +17,7 @@ namespace kf {
 struct Settings {
     AnalogOptions analog;
     MouseLookOptions mouse;
+    DeathReloadOptions death_reload;
 };
 
 // Main thread, before host_start: reads path and applies every option. Returns

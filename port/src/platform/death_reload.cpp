@@ -1,0 +1,61 @@
+#include <kf/platform/death_reload.h>
+#include <kf/platform/game_bridge.h>
+#include <kf/platform/game_hooks.h>
+#include <kf/platform/host.h>
+
+#include <verdite/agent.h>
+
+#include <cstdio>
+#include <string>
+
+namespace kf {
+namespace {
+constexpr std::uint64_t ns_per_ms = 1'000'000;
+
+struct DeathReload {
+    DeathReloadOptions options;
+    bool holding;          // the death is held for a reload
+    std::uint64_t died_ns; // host clock at the hold's start
+    bool gave_up;          // this death goes on as the game would have it
+};
+DeathReload death;
+
+void report(const std::string &line) {
+    std::printf("kf2: %s\n", line.c_str());
+    verdite::agent_note("{\"deathReload\":" + verdite::json_quote(line) + "}");
+}
+} // namespace
+
+void death_reload_set_options(const DeathReloadOptions &options) { death.options = options; }
+
+void death_reload_between_updates() {
+    if (!death.holding || host_clock_ns() - death.died_ns < death_hold_ms * ns_per_ms)
+        return;
+    death.holding = false;
+    const int slot = kf_game_death_reload_slot();
+    const char *why = slot ? kf_game_reload_save(slot) : "no save to reload";
+    if (why) {
+        death.gave_up = true;
+        report(std::string("reload on death: ") + why);
+        return;
+    }
+    report("reloaded slot " + std::to_string(slot) + " after a death");
+}
+} // namespace kf
+
+// Game thread: GAME's death sequence, each update while it is held.
+extern "C" int kf_hook_player_death_hold(void) {
+    using namespace kf;
+    if (death.gave_up) {
+        // The update after a refusal is past frame 31; the next death starts afresh.
+        death.gave_up = false;
+        return 0;
+    }
+    if (death.holding)
+        return 1;
+    if (!death.options.enabled || kf_game_death_reload_slot() == 0)
+        return 0;
+    death.holding = true;
+    death.died_ns = host_clock_ns();
+    return 1;
+}

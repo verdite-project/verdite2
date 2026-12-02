@@ -26,6 +26,11 @@ enum KfPlayerAxis {
 // own D-pad branches run then.
 int kf_hook_player_axis(enum KfPlayerAxis axis, long limit, long step, long *velocity);
 
+// The death sequence, each update once its animation is over and before the
+// fade: nonzero holds it there (the port will reload the last save), 0 lets
+// the game go on to its own revival or new game.
+int kf_hook_player_death_hold(void);
+
 #ifdef __cplusplus
 }
 #endif

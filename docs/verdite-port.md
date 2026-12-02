@@ -255,6 +255,23 @@ and stopped there, back again returned to the same yaw, 50 up and down pitched 7
 `tests/mouse_look_test.cpp` covers the signs, the stop, the carry and the off switch. Not checked:
 the capture itself with a real mouse (the runs are headless).
 
+## Reload on death
+
+Verdite2's AutoReload, carried 2026-12-02 (`kf/platform/death_reload.h`). King's Field II has no
+retry: a death without the full-restore item starts a new game in region 0. One line in
+`patches/` holds the death sequence at frame 31, after the animation and the game's own fall-survival
+check and before the fade, and asks `kf_hook_player_death_hold`; 2 s of host-clock time later the
+port reloads, between updates, the slot last saved to or loaded this session
+(`memory_card_loaded_slot`), through the in-game menu's load: `memory_card_read_slot`,
+`player_restore_equipment_effects`, a reload of the save's region, `player_clear_motion`. With no
+save this session, with the full-restore item (the game revives the player itself), or when the read
+fails, the death goes on as the game has it. Setting `gameplay.reload_on_death` (on).
+
+The agent's `kill` kills the player as a last hit does (`player_death_begin`). Checked 2026-12-02,
+also under ASan and UBSan: saved in region 2, died in region 4, back at the saved position and HP in
+region 2 after 2 s (the note `{"deathReload":"reloaded slot 1 after a death"}`); without a save the
+game's own new game in region 0.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -264,7 +281,8 @@ writes the file yet; that comes with a settings page. cJSON is vendored in `thir
 has it. The options so far:
 
 ```json
-{"controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
+{"gameplay": {"reload_on_death": true},
+ "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
  "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false}}}
@@ -286,7 +304,7 @@ port of the RecompOne patch.
 - **Frame rate and timing**: 60+ fps, consistent game speed, frame pacing and smoothing.
 - **Audio**: enhanced audio quality, positional audio.
 - **Input**: rebinding, gyro. The twin-stick controls, mouse look and the settings file are in.
-- **Gameplay**: automatic save reload after death, the gear comparison on the equip and buy prompts,
+- **Gameplay**: the gear comparison on the equip and buy prompts,
   NPC dialogue, area warp and map keys (`main`'s `NpcDialogue`, `AreaWarp`, `MapKey` patches).
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.
 - **Tools and launcher**: the crash dumps, the
