@@ -503,7 +503,18 @@ and `tests/item_turn_test.cpp`. The agent's virtual gamepad has a gyroscope and 
 <ms>` streams it. Checked 2026-12-02: the herb picked up with the virtual pad turning right at 3 rad/s
 for 2.5 s turned 65 units a draw (3 rad/s at about 30 draws a second) and the spin resumed after;
 under the sanitizers only the known reports. Not tried with a real pad, so which way reads as natural
-in the hand is not judged. Not yet: the tip on pickup, the mouse, gyro aim with the bow.
+in the hand is not judged. Not yet: the tip on pickup, the mouse.
+
+**Gyro aim with a drawn bow** (`controls.gyro_aim`, on), 2026-12-02: while the Bow or the Arbalest is
+drawn (`kf_game_bow_drawn`: the weapon 16 or 17, `weapon_attack_phase` 0 or more and
+`weapon_attack_mode` 0, the drawn state Verdite2 found at `0x801994A4`/`0x801994AE`), the pad's turn
+steers the view one to one on top of the stick or the mouse (`GyroAim` in `gyro.h`; tipping takes the
+mouse's pitch inversion). Otherwise the gyro's turn is spent on nothing. The agent's `equip <weapon id>`
+equips a held weapon through `player_equip_weapon`, and `bow` reports the drawn state. Checked
+2026-12-02: the bow equipped with five arrows; the virtual pad turning 1 rad/s for 1.5 s left the view
+alone with the bow lowered and turned it 1,062 units with Square held (1.5 rad is 978; the stream's own
+timing); under the sanitizers only the known reports. Not tried with a real pad. Verdite2's rumble
+with the bow is not carried.
 
 ## Gear comparison
 
@@ -539,7 +550,7 @@ has it. The options so far:
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
  "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
- "keys": {"cross": ["K", "Space"]}, "buttons": {"cross": ["a"]}, "map_key": "M",
+ "keys": {"cross": ["K", "Space"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true,
   "item_turn": true}}
 ```
 
@@ -559,7 +570,7 @@ port of the RecompOne patch.
 - **Frame rate and timing**: 60+ fps, frame pacing and smoothing. The next large piece of work; see
   "Frame rate: what the design must handle" below.
 - **Audio**: enhanced audio quality, positional audio.
-- **Input**: gyro aim with the bow, pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
+- **Input**: rumble, pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
   tip of an item held up on pickup. Enemy turn speed, the map key,

@@ -8,6 +8,8 @@
 // arrive all at once when a turning screen opens. Host thread for add,
 // any one thread for take.
 
+#include <kf/platform/types.h>
+
 #include <cstdint>
 
 namespace kf {
@@ -31,6 +33,23 @@ public:
 private:
     GyroTurn pending_;
     std::uint64_t last_take_ns_ = 0;
+};
+// Gyro aim: while a bow is drawn, the pad's turn steers the view one to one,
+// on top of the stick or the mouse (Verdite2's GyroAim). The player update asks
+// per axis; this splits one update's turn into whole units of turn (Left
+// positive, as the game's buttons push it) and pitch (up positive), carrying
+// the fractions. Game thread.
+class GyroAim {
+public:
+    // Once an update: the gyro's turn since the last, whether a bow is drawn
+    // (otherwise the turn is spent on nothing), and the look's pitch inversion.
+    void begin_update(GyroTurn turn, bool bow_drawn, bool invert_pitch);
+    s32 turn_share() const { return turn_; }
+    s32 pitch_share() const { return pitch_; }
+
+private:
+    float turn_carry_ = 0.0f, pitch_carry_ = 0.0f;
+    s32 turn_ = 0, pitch_ = 0;
 };
 } // namespace kf
 

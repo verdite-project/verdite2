@@ -1,5 +1,6 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/analog.h>
+#include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/mouse_look.h>
 #include <kf/platform/settings.h>
@@ -40,6 +41,7 @@ struct HostState {
     bool mouse_captured;
     WheelSteps menu_wheel; // the wheel in the menus (menu_mouse.h)
     GyroAccumulator gyro;
+    GyroAim gyro_aim;
     Uint64 gyro_sample_ns; // the last gyro sample's sensor time
     std::uint64_t turbo_clock_ns; // the clock under turbo
 };
@@ -493,15 +495,23 @@ extern "C" int kf_hook_player_axis(enum KfPlayerAxis axis, long limit, long step
     constexpr AnalogAxis axes[] = {AnalogAxis::forward, AnalogAxis::strafe, AnalogAxis::turn, AnalogAxis::pitch};
     if (axis < KF_PLAYER_AXIS_FORWARD || axis > KF_PLAYER_AXIS_PITCH)
         return 0;
+    // The turn is asked first each update: the gyro's turn is split then.
+    if (axis == KF_PLAYER_AXIS_TURN) {
+        const MouseLookOptions &look = host.mouse_look.options();
+        host.gyro_aim.begin_update(host_take_gyro(), look.gyro_aim && kf_game_bow_drawn(), look.invert_pitch);
+    }
+    const s32 aimed = axis == KF_PLAYER_AXIS_TURN    ? host.gyro_aim.turn_share()
+                      : axis == KF_PLAYER_AXIS_PITCH ? host.gyro_aim.pitch_share()
+                                                     : 0;
     if (const auto looked = host.mouse_look.velocity(axes[axis])) {
-        *velocity = *looked;
+        *velocity = *looked + aimed;
         return 1;
     }
     const auto steered = analog_velocity(axes[axis], static_cast<s32>(*velocity),
                                          {static_cast<s32>(limit), static_cast<s32>(step)}, read_sticks());
-    if (!steered)
+    if (!steered && aimed == 0)
         return 0;
-    *velocity = *steered;
+    *velocity = steered.value_or(0) + aimed;
     return 1;
 }
 

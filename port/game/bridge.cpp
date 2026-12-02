@@ -225,6 +225,21 @@ extern "C" int kf_game_find_talkers(KfTalker *talkers, int capacity) {
     return found;
 }
 
+extern "C" int kf_game_bow_drawn(void) {
+    const ObjectId weapon = cur_avatar_status.equipped_weapon_id;
+    return (weapon == ITEM_BOW || weapon == ITEM_ARBALEST) && cur_avatar_status.weapon_attack_phase >= 0 &&
+           cur_avatar_status.weapon_attack_mode == ANIMATION_CLIP_FIRST;
+}
+
+extern "C" const char *kf_game_equip_weapon(int weapon_id) {
+    if (weapon_id < 0 || weapon_id > enum_value(ITEM_ARBALEST))
+        return "not a weapon id";
+    if (event_item_counters_table[weapon_id] == 0)
+        return "the player does not hold it";
+    player_equip_weapon(static_cast<ObjectId>(weapon_id));
+    return nullptr;
+}
+
 extern "C" int kf_game_find_pickups(KfTalker *pickups, int capacity) {
     int found = 0;
     int index = 0;

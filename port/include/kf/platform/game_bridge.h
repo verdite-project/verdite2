@@ -16,6 +16,12 @@ struct KfGamePlayer {
     int yaw, pitch; // the camera's target angles, 4096 a turn
 };
 struct KfGamePlayer kf_game_player(void);
+// Whether the player holds a bow or the arbalest drawn (an arrow nocked, not
+// yet loosed): the gyro aims then. Game thread.
+int kf_game_bow_drawn(void);
+// For testing: equips a weapon the player holds, as the Equipment page does;
+// null on success, else why not.
+const char *kf_game_equip_weapon(int weapon_id);
 
 // The regions with a code module (FDAT.T entries 2, 5, ... 23).
 enum { KF_GAME_REGION_COUNT = 8 };

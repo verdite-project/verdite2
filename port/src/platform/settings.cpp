@@ -49,7 +49,8 @@ struct ToggleOption {
     const char *key;
     bool &(*field)(Settings &);
 };
-constexpr std::array<ToggleOption, 13> toggles = {{
+constexpr std::array<ToggleOption, 14> toggles = {{
+    {"controls.gyro_aim", [](Settings &s) -> bool & { return s.mouse.gyro_aim; }},
     {"gameplay.enemy_track", [](Settings &s) -> bool & { return s.enemy_turn.track; }},
     {"gameplay.gear_compare", [](Settings &s) -> bool & { return s.gear_compare.enabled; }},
     {"controls.item_turn", [](Settings &s) -> bool & { return s.item_turn.enabled; }},

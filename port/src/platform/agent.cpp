@@ -260,6 +260,20 @@ std::string do_pad_gyro(verdite::AgentArgs args) {
     return verdite::json_ok("padgyro");
 }
 
+std::string do_equip(verdite::AgentArgs args) {
+    char *end = nullptr;
+    const long id = args.size() == 1 ? std::strtol(args[0].c_str(), &end, 10) : -1;
+    if (args.size() != 1 || *end)
+        return verdite::json_error("equip <weapon id>");
+    if (const char *why = kf_game_equip_weapon(static_cast<int>(id)))
+        return verdite::json_error(why);
+    return verdite::json_ok("equip", ",\"bowDrawn\":" + std::to_string(kf_game_bow_drawn()));
+}
+
+std::string do_bow(verdite::AgentArgs) {
+    return verdite::json_ok("bow", ",\"drawn\":" + std::to_string(kf_game_bow_drawn()));
+}
+
 std::string do_click(verdite::AgentArgs args) {
     if (args.size() != 1)
         return verdite::json_error("click <left|right|wheelup|wheeldown>");
@@ -394,6 +408,8 @@ void agent_start() {
         {"key", "key <SDL key name> [holdMs=150] - press a keyboard key through the window's events, as a person would", do_key},
         {"padbutton", "padbutton <SDL gamepad button name> [holdMs=150] - press a button of a virtual gamepad, as a person would", do_pad_button},
         {"padgyro", "padgyro <pitch rad/s> <yaw rad/s> <ms> - turn the virtual gamepad's gyroscope", do_pad_gyro},
+        {"equip", "equip <weapon id> - equip a weapon the player holds (testing)", do_equip},
+        {"bow", "bow - whether a bow is drawn (testing)", do_bow},
         {"click", "click <left|right|wheelup|wheeldown> - a mouse click or a wheel notch, as SDL events", do_click},
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},

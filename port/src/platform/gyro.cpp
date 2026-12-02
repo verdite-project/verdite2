@@ -21,6 +21,20 @@ void GyroAccumulator::add(float pitch_rate, float yaw_rate, float seconds) {
     pending_.yaw += past_rest(yaw_rate) * seconds * units_per_radian;
 }
 
+void GyroAim::begin_update(GyroTurn turn, bool bow_drawn, bool invert_pitch) {
+    if (!bow_drawn) {
+        *this = GyroAim();
+        return;
+    }
+    // The pad turned left turns the view left; tipped back, looks up.
+    const float turn_wanted = turn.yaw + turn_carry_;
+    const float pitch_wanted = (invert_pitch ? -turn.pitch : turn.pitch) + pitch_carry_;
+    turn_ = static_cast<s32>(std::trunc(turn_wanted));
+    pitch_ = static_cast<s32>(std::trunc(pitch_wanted));
+    turn_carry_ = turn_wanted - static_cast<float>(turn_);
+    pitch_carry_ = pitch_wanted - static_cast<float>(pitch_);
+}
+
 GyroTurn GyroAccumulator::take(std::uint64_t now_ns) {
     const bool stale = now_ns - last_take_ns_ > stale_ns;
     last_take_ns_ = now_ns;

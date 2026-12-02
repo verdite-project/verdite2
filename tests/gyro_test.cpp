@@ -56,9 +56,21 @@ void bad_samples() {
     const GyroTurn turn = gyro.take(10 * ms);
     expect(std::fabs(turn.yaw - 0.1f * 4096.0f / (2.0f * pi)) < 0.5f, "only the long sample, clamped");
 }
+void aim_only_with_the_bow() {
+    GyroAim aim;
+    aim.begin_update({10.0f, 5.0f}, false, false);
+    expect(aim.turn_share() == 0 && aim.pitch_share() == 0, "no bow: no aim");
+    aim.begin_update({10.5f, -3.0f}, true, false);
+    expect(aim.turn_share() == 10 && aim.pitch_share() == -3, "drawn: one to one");
+    aim.begin_update({0.5f, 0.0f}, true, false);
+    expect(aim.turn_share() == 1, "the halves carry");
+    aim.begin_update({0.0f, 4.0f}, true, true);
+    expect(aim.pitch_share() == -4, "inverted pitch");
+}
 } // namespace
 
 int main() {
+    aim_only_with_the_bow();
     a_quarter_turn();
     rest_is_still();
     stale_motion_is_dropped();

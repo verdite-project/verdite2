@@ -18,6 +18,7 @@ struct MouseLookOptions {
     float turn_per_pixel = 1.5f;  // angle units (4096 a turn) per pixel of motion
     float pitch_per_pixel = 1.5f;
     bool invert_pitch = false;
+    bool gyro_aim = true; // controls.gyro_aim: a pad's gyroscope aims a drawn bow (gyro.h)
 };
 
 class MouseLook {
