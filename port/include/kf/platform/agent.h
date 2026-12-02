@@ -5,7 +5,10 @@
 // a command channel on 127.0.0.1 (KF_SHELL=1, or a port number), on
 // libverdite's agent. A program can watch and drive the game without a person.
 
+#include <kf/platform/analog.h>
 #include <kf/platform/types.h>
+
+#include <optional>
 
 namespace kf {
 // Reads KF_SHELL and KF_AGENT; starts nothing when both are off.
@@ -14,6 +17,8 @@ void agent_start();
 void agent_poll();
 // The pad buttons an agent's press holds now (PlayStation pad bits).
 u32 agent_buttons();
+// The stick deflection an agent's stick command holds now; empty when none.
+std::optional<RawSticks> agent_sticks();
 }
 
 #endif // KF_PLATFORM_AGENT_H

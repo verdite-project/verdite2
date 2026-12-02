@@ -225,6 +225,22 @@ python3 scripts/fuzz.py --disc GAME.cue --check-determinism --runs 4
 What it found, 2026-12-02: nothing new. 16 runs of 20 game minutes (all eight regions reached) and 12
 runs of 10 under ASan and UBSan; the only sanitizer reports were the three known ones above.
 
+## Analog sticks
+
+Twin stick, carried 2026-12-02 after Verdite1's `analog.h`: the left stick walks and strafes, the right
+turns and looks; tank mode puts walk and turn on the left. GAME's `player_update_camera_rotation` and
+`player_update_horizontal_motion` each ask `kf_hook_player_axis` first, one line per axis in
+`patches/`, and run their own D-pad branches when it says the stick is centred, so a released stick
+decays as a released button does. Full deflection is the D-pad's rate, eased by its step; a small one
+carries its fraction from update to update (libverdite's `verdite/stick.h`, copied unchanged). While
+the player update is asking (it stops in menus and loading), the left stick is not also the D-pad.
+
+The agent's `stick <lx> <ly> <rx> <ry> [holdMs]` holds the sticks. Checked 2026-12-02: full forward
+moved exactly as far as the D-pad's Up in 1.5 s (9,452), half about 40%, back the opposite way; the
+right stick turned 630 angle units in 0.6 s, as D-pad right does, and looked up and down.
+`tests/analog_test.cpp` covers the signs, easing, carry, tank mode and the off switch. The options
+(sensitivity, deadzones, curves, inverts) have no settings file yet: they are the defaults.
+
 ## Not yet carried from Verdite2 (`main`)
 
 Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
@@ -236,7 +252,7 @@ port of the RecompOne patch.
   `main` (`GPU_RENDERER.md`, `RENDERING.md`); here each needs a design against the port's renderer.
 - **Frame rate and timing**: 60+ fps, consistent game speed, frame pacing and smoothing.
 - **Audio**: enhanced audio quality, positional audio.
-- **Input**: keyboard and mouse, the twin-stick FPS controls, analog tuning, gyro.
+- **Input**: keyboard and mouse, analog tuning (a settings file), gyro. The twin-stick controls are in.
 - **Gameplay**: automatic save reload after death, the gear comparison on the equip and buy prompts,
   NPC dialogue, area warp and map keys (`main`'s `NpcDialogue`, `AreaWarp`, `MapKey` patches).
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.

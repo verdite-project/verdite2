@@ -26,6 +26,11 @@ struct Press {
     std::uint64_t until_ns = 0;
 };
 Press press;
+struct StickHold {
+    RawSticks sticks{};
+    std::uint64_t until_ns = 0;
+};
+StickHold stick_hold;
 bool quit_requested;
 std::optional<int> warp_request; // a region, loaded between updates
 bool save_menu_request;          // the save point's menu, opened between updates
@@ -48,9 +53,10 @@ std::string snapshot() {
                           static_cast<unsigned long long>(host_clock_ns() / ns_per_ms));
     if (player.in_area)
         n += std::snprintf(text + n, sizeof text - static_cast<std::size_t>(n),
-                           ",\"region\":%d,\"hp\":%d,\"maxHp\":%d,\"mp\":%d,\"maxMp\":%d,\"pos\":[%d,%d,%d]",
+                           ",\"region\":%d,\"hp\":%d,\"maxHp\":%d,\"mp\":%d,\"maxMp\":%d,\"pos\":[%d,%d,%d],"
+                           "\"yaw\":%d,\"pitch\":%d",
                            player.region, player.hp, player.max_hp, player.mp, player.max_mp, player.x, player.y,
-                           player.z);
+                           player.z, player.yaw, player.pitch);
     return std::string(text, static_cast<std::size_t>(n)) + "}";
 }
 
@@ -88,8 +94,30 @@ std::string do_press(verdite::AgentArgs args) {
     return verdite::json_ok("press", ",\"button\":" + verdite::json_quote(args[0]) + ",\"holdMs\":" + std::to_string(hold));
 }
 
+std::string do_stick(verdite::AgentArgs args) {
+    if (args.size() < 4 || args.size() > 5)
+        return verdite::json_error("stick <leftX> <leftY> <rightX> <rightY> [holdMs=150], each -1..1, right and down positive");
+    float axes[4];
+    for (int i = 0; i < 4; ++i) {
+        char *end = nullptr;
+        axes[i] = std::strtof(args[static_cast<std::size_t>(i)].c_str(), &end);
+        if (*end || !(axes[i] >= -1.0f && axes[i] <= 1.0f))
+            return verdite::json_error("each axis must be -1..1");
+    }
+    long hold = default_hold_ms;
+    if (args.size() == 5) {
+        char *end = nullptr;
+        hold = std::strtol(args[4].c_str(), &end, 10);
+        if (*end || hold < 1 || hold > max_hold_ms)
+            return verdite::json_error("holdMs must be 1..600000");
+    }
+    stick_hold = {{axes[0], axes[1], axes[2], axes[3]}, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
+    return verdite::json_ok("stick", ",\"holdMs\":" + std::to_string(hold));
+}
+
 std::string do_release(verdite::AgentArgs) {
     press = {};
+    stick_hold = {};
     return verdite::json_ok("release");
 }
 
@@ -131,7 +159,8 @@ void agent_start() {
     verdite::agent_start(config, {
         {"state", "state - the player and region as JSON", do_state},
         {"press", "press <button>[+<button>...] [holdMs=150] - hold pad buttons, replacing the last press: " + buttons, do_press},
-        {"release", "release - let go of the pressed buttons", do_release},
+        {"stick", "stick <leftX> <leftY> <rightX> <rightY> [holdMs=150] - hold the analog sticks, -1..1, right and down positive", do_stick},
+        {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
         {"quit", "quit - exit the game", do_quit},
@@ -152,6 +181,12 @@ void agent_poll() {
 
 u32 agent_buttons() {
     return press.buttons && host_clock_ns() < press.until_ns ? press.buttons : 0;
+}
+
+std::optional<RawSticks> agent_sticks() {
+    if (host_clock_ns() >= stick_hold.until_ns)
+        return std::nullopt;
+    return stick_hold.sticks;
 }
 } // namespace kf
 

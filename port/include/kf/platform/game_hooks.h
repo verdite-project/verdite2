@@ -12,6 +12,20 @@ extern "C" {
 // area, so requests that reload one run here.
 void kf_hook_game_between_updates(void);
 
+// The player update's steered velocities (player_update_camera_rotation,
+// player_update_horizontal_motion), signed as its buttons push them.
+enum KfPlayerAxis {
+    KF_PLAYER_AXIS_FORWARD, // Up
+    KF_PLAYER_AXIS_STRAFE,  // R1, right
+    KF_PLAYER_AXIS_TURN,    // Left
+    KF_PLAYER_AXIS_PITCH    // R2, looks up
+};
+// The axis's velocity from the analog sticks into *velocity, from its value
+// now, the most the D-pad reaches (limit) and its change per update (step).
+// Returns 0, leaving *velocity alone, while the stick is centred: the game's
+// own D-pad branches run then.
+int kf_hook_player_axis(enum KfPlayerAxis axis, long limit, long step, long *velocity);
+
 #ifdef __cplusplus
 }
 #endif

@@ -706,18 +706,19 @@ index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb
  
  enum {
 diff --git a/src/game/player_runtime.cpp b/src/game/player_runtime.cpp
-index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..c9b9449b9906d120d467a37fde94530099505252 100644
+index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..b0981b33b7b58cd76fd750ac8775d9f8628a843e 100644
 --- a/src/game/player_runtime.cpp
 +++ b/src/game/player_runtime.cpp
-@@ -23,6 +23,7 @@
+@@ -23,6 +23,8 @@
  #include <kf/game/menu.h>
  #include <kf/game/pool.h>
  #include <kf/lib/types.h>
 +#include <stdarg.h>
++#include <kf/platform/game_hooks.h>
  
  PlayerMagicSpawnRecord player_magic_spawn_records[5] = {
      { {
-@@ -651,10 +652,11 @@ void player_dispatch_magic_effect(EffectKind effect_id, ...)
+@@ -651,10 +653,11 @@ void player_dispatch_magic_effect(EffectKind effect_id, ...)
      s32 target_scale;
      s32 simple_scale;
      s32 case3_z;
@@ -731,7 +732,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..c9b9449b9906d120d467a37fde945300
  
      switch (effect_id) {
      case EFFECT_KIND_GROUND_GROWTH_SCATTER:
-@@ -843,7 +845,7 @@ sequence_effect: {
+@@ -843,7 +846,7 @@ sequence_effect: {
          goto probe_rotation_effect;
      case EFFECT_KIND_SPRAY_SEEKER:
          player_probe_view_target_and_vectors(50, NULL, &direction, &distance);
@@ -740,7 +741,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..c9b9449b9906d120d467a37fde945300
          position = *override_position;
          goto emit_rotation_effect;
      case EFFECT_KIND_GROUND_GROWTH_SCATTER_WEAPON:
-@@ -851,14 +853,14 @@ sequence_effect: {
+@@ -851,14 +854,14 @@ sequence_effect: {
          const VECTOR *override_position;
  
          player_probe_view_target_and_vectors(550, NULL, &direction, &distance);
@@ -757,7 +758,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..c9b9449b9906d120d467a37fde945300
          position = *override_position;
          goto emit_simple_effect;
      }
-@@ -902,6 +904,7 @@ sequence_effect: {
+@@ -902,6 +905,7 @@ sequence_effect: {
      default:
          break;
      }
@@ -765,6 +766,61 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..c9b9449b9906d120d467a37fde945300
  }
  
  void player_sample_weapon_world_vertex(s32 vertex_index, VECTOR *output)
+@@ -1853,7 +1857,13 @@ enum {
+ 
+ void player_update_camera_rotation(void)
+ {
+-    if (cur_avatar_status.pad_buttons.current & pad_turn_left_mask) {
++    long analog; /* Port: the analog sticks, ahead of the D-pad (kf/platform/analog.h). */
++
++    analog = cur_avatar_status.yaw_step;
++    if (kf_hook_player_axis(KF_PLAYER_AXIS_TURN, cur_avatar_status.turn_step_limit,
++            cur_avatar_status.turn_step_limit >> PLAYER_YAW_ACCEL_SHIFT, &analog)) {
++        cur_avatar_status.yaw_step = analog;
++    } else if (cur_avatar_status.pad_buttons.current & pad_turn_left_mask) {
+         cur_avatar_status.yaw_step += cur_avatar_status.turn_step_limit >> PLAYER_YAW_ACCEL_SHIFT;
+         if (cur_avatar_status.yaw_step > cur_avatar_status.turn_step_limit) {
+             cur_avatar_status.yaw_step = cur_avatar_status.turn_step_limit;
+@@ -1879,7 +1889,10 @@ void player_update_camera_rotation(void)
+         (cur_avatar_status.camera_rotation_target.angles[1] + cur_avatar_status.yaw_step)
+         & ANGLE_WRAP_MASK;
+ 
+-    if (cur_avatar_status.pad_buttons.current & pad_look_up_mask) {
++    analog = cur_avatar_status.pitch_step;
++    if (kf_hook_player_axis(KF_PLAYER_AXIS_PITCH, PLAYER_PITCH_STEP_LIMIT, PLAYER_PITCH_STEP, &analog)) {
++        cur_avatar_status.pitch_step = analog;
++    } else if (cur_avatar_status.pad_buttons.current & pad_look_up_mask) {
+         cur_avatar_status.pitch_step += PLAYER_PITCH_STEP;
+         if (cur_avatar_status.pitch_step > PLAYER_PITCH_STEP_LIMIT) {
+             cur_avatar_status.pitch_step = PLAYER_PITCH_STEP_LIMIT;
+@@ -1927,8 +1940,13 @@ void player_update_horizontal_motion(void)
+     s32 forward_square;
+     s32 strafe_square;
+     s16 magnitude;
++    long analog; /* Port: the analog sticks, ahead of the D-pad (kf/platform/analog.h). */
+ 
+-    if (cur_avatar_status.pad_buttons.current & pad_move_forward_mask) {
++    analog = cur_avatar_status.forward_velocity;
++    if (kf_hook_player_axis(KF_PLAYER_AXIS_FORWARD, cur_avatar_status.movement_step_limit,
++            cur_avatar_status.movement_step_limit >> 2, &analog)) {
++        cur_avatar_status.forward_velocity = analog;
++    } else if (cur_avatar_status.pad_buttons.current & pad_move_forward_mask) {
+         forward = cur_avatar_status.forward_velocity + (cur_avatar_status.movement_step_limit >> 2);
+         if (forward > cur_avatar_status.movement_step_limit) {
+             cur_avatar_status.forward_velocity = cur_avatar_status.movement_step_limit;
+@@ -1954,7 +1972,11 @@ void player_update_horizontal_motion(void)
+         }
+     }
+ 
+-    if (cur_avatar_status.pad_buttons.current & pad_strafe_right_mask) {
++    analog = cur_avatar_status.strafe_velocity;
++    if (kf_hook_player_axis(KF_PLAYER_AXIS_STRAFE, cur_avatar_status.movement_step_limit,
++            cur_avatar_status.movement_step_limit >> 2, &analog)) {
++        cur_avatar_status.strafe_velocity = analog;
++    } else if (cur_avatar_status.pad_buttons.current & pad_strafe_right_mask) {
+         strafe = cur_avatar_status.strafe_velocity + (cur_avatar_status.movement_step_limit >> 2);
+         if (strafe > cur_avatar_status.movement_step_limit) {
+             cur_avatar_status.strafe_velocity = cur_avatar_status.movement_step_limit;
 diff --git a/src/game/render_models.cpp b/src/game/render_models.cpp
 index aecc3560724057c62bfedd4f4b16d3439e6cfce9..8c8960fa664f15c2f447d22565ae7868f0ae3fff 100644
 --- a/src/game/render_models.cpp

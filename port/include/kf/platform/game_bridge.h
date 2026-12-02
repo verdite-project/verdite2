@@ -13,6 +13,7 @@ struct KfGamePlayer {
     int region;  // the loaded region, 0 to 7
     int x, y, z; // world position; y grows downward
     int hp, max_hp, mp, max_mp;
+    int yaw, pitch; // the camera's target angles, 4096 a turn
 };
 struct KfGamePlayer kf_game_player(void);
 

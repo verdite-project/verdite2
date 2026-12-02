@@ -146,7 +146,7 @@ endif()
 # Platform, renderer, audio and the transitional PlayStation library runtime.
 # libverdite: the game-agnostic library the Verdite ports share (Verdite1's
 # libverdite/, its agent channel so far). Nothing from the game on its include path.
-add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/state_trace.cpp)
+add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
 target_compile_options(verdite PRIVATE -Wall -Wextra -Werror)
 
@@ -156,6 +156,7 @@ add_library(kf_port STATIC
   port/src/audio/sound.cpp
   port/src/platform/controls.cpp
   port/src/platform/agent.cpp
+  port/src/platform/analog.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
   port/src/renderer/renderer.cpp
@@ -248,12 +249,17 @@ add_executable(xa_test tests/xa_test.cpp port/src/audio/xa.cpp)
 target_include_directories(xa_test PRIVATE port/include)
 target_compile_options(xa_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME xa COMMAND xa_test)
+add_executable(analog_test tests/analog_test.cpp port/src/platform/analog.cpp)
+target_include_directories(analog_test PRIVATE port/include)
+target_link_libraries(analog_test PRIVATE verdite)
+target_compile_options(analog_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME analog COMMAND analog_test)
 
 # libverdite's agent tests (doctest comes from the nix shell)
 find_package(doctest CONFIG QUIET)
 if(doctest_FOUND)
   add_executable(verdite_tests libverdite/tests/main.cpp libverdite/tests/agent.cpp
-    libverdite/tests/fuzz.cpp libverdite/tests/state_trace.cpp)
+    libverdite/tests/fuzz.cpp libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp)
   target_link_libraries(verdite_tests PRIVATE verdite doctest::doctest)
   add_test(NAME libverdite COMMAND verdite_tests)
 endif()

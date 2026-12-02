@@ -1,4 +1,6 @@
 #include <kf/platform/agent.h>
+#include <kf/platform/analog.h>
+#include <kf/platform/game_hooks.h>
 #include <kf/platform/fuzz.h>
 #include <kf/audio/sound.h>
 #include <kf/platform/controls.h>
@@ -28,6 +30,7 @@ struct HostState {
     Uint64 epoch, paused_ns, pause_start;
     bool focused;
     bool turbo;
+    std::uint64_t player_steered_ns; // when the player update last asked for an axis
     std::uint64_t turbo_clock_ns; // the clock under turbo
 };
 HostState host;
@@ -40,6 +43,10 @@ constexpr u32 gamepad_axis_control_first = 100;
 constexpr u32 gamepad_axis_positive_first = gamepad_axis_control_first + 1;
 constexpr int gamepad_axis_deadzone = 16000;
 constexpr std::size_t renderer_error_capacity = 2048;
+// The player update asks for its axes every game update; this long without
+// a request, the game is in a menu or loading, and the left stick is a D-pad.
+constexpr Uint64 player_steering_lapse_ns = 200 * ns_per_millisecond;
+constexpr float stick_full_scale = 32767.0f;
 
 void platform_yield(Uint64 nanoseconds) {
 #ifdef __EMSCRIPTEN__
@@ -87,10 +94,6 @@ void bind_inputs() {
     };
     for (const auto &button : buttons)
         input_bind(input, {InputDevice::gamepad, static_cast<u32>(button.code)}, button.action);
-    input_bind(input, {InputDevice::gamepad, gamepad_axis_control_first + SDL_GAMEPAD_AXIS_LEFTX * 2}, Action::pad_left);
-    input_bind(input, {InputDevice::gamepad, gamepad_axis_positive_first + SDL_GAMEPAD_AXIS_LEFTX * 2}, Action::pad_right);
-    input_bind(input, {InputDevice::gamepad, gamepad_axis_control_first + SDL_GAMEPAD_AXIS_LEFTY * 2}, Action::pad_up);
-    input_bind(input, {InputDevice::gamepad, gamepad_axis_positive_first + SDL_GAMEPAD_AXIS_LEFTY * 2}, Action::pad_down);
     input_bind(input, {InputDevice::gamepad, gamepad_axis_positive_first + SDL_GAMEPAD_AXIS_LEFT_TRIGGER * 2}, Action::pad_l2);
     input_bind(input, {InputDevice::gamepad, gamepad_axis_positive_first + SDL_GAMEPAD_AXIS_RIGHT_TRIGGER * 2}, Action::pad_r2);
 }
@@ -317,6 +320,39 @@ void host_wait_frame() {
     host_wait_until_tick(host_clock_tick() + 1);
 }
 
+namespace {
+bool player_steering() {
+    return host.player_steered_ns != 0 && host_clock_ns() - host.player_steered_ns < player_steering_lapse_ns;
+}
+
+float stick_axis(SDL_GamepadAxis axis) {
+    if (!host.gamepad || !host.focused)
+        return 0.0f;
+    return std::clamp(SDL_GetGamepadAxis(host.gamepad, axis) / stick_full_scale, -1.0f, 1.0f);
+}
+
+RawSticks read_sticks() {
+    if (const auto held = agent_sticks())
+        return *held;
+    return {stick_axis(SDL_GAMEPAD_AXIS_LEFTX), stick_axis(SDL_GAMEPAD_AXIS_LEFTY),
+            stick_axis(SDL_GAMEPAD_AXIS_RIGHTX), stick_axis(SDL_GAMEPAD_AXIS_RIGHTY)};
+}
+
+// The left stick as the D-pad, for menus, or for play with the sticks off.
+u32 left_stick_as_dpad() {
+    if (!host.gamepad || !host.focused || (analog_options().enabled && player_steering()))
+        return 0;
+    const Sint16 x = SDL_GetGamepadAxis(host.gamepad, SDL_GAMEPAD_AXIS_LEFTX);
+    const Sint16 y = SDL_GetGamepadAxis(host.gamepad, SDL_GAMEPAD_AXIS_LEFTY);
+    u32 buttons = 0;
+    if (y < -gamepad_axis_deadzone) buttons |= 1u << 12;
+    if (y > gamepad_axis_deadzone) buttons |= 1u << 14;
+    if (x < -gamepad_axis_deadzone) buttons |= 1u << 15;
+    if (x > gamepad_axis_deadzone) buttons |= 1u << 13;
+    return buttons;
+}
+} // namespace
+
 u32 host_read_pad() {
     host_poll();
     const u32 actions = host.input.pending.held;
@@ -332,7 +368,7 @@ u32 host_read_pad() {
     for (std::size_t i = 0; i < bits.size(); ++i)
         if (actions & action_bit(static_cast<Action>(i)))
             buttons |= bits[i];
-    return buttons;
+    return buttons | left_stick_as_dpad();
 }
 
 Renderer *host_renderer() { return &host.renderer; }
@@ -348,3 +384,18 @@ void host_present() {
     }
 }
 } // namespace kf
+
+// Game thread: GAME's player update, once per axis per update.
+extern "C" int kf_hook_player_axis(enum KfPlayerAxis axis, long limit, long step, long *velocity) {
+    using namespace kf;
+    host.player_steered_ns = std::max<std::uint64_t>(host_clock_ns(), 1);
+    constexpr AnalogAxis axes[] = {AnalogAxis::forward, AnalogAxis::strafe, AnalogAxis::turn, AnalogAxis::pitch};
+    if (axis < KF_PLAYER_AXIS_FORWARD || axis > KF_PLAYER_AXIS_PITCH)
+        return 0;
+    const auto steered = analog_velocity(axes[axis], static_cast<s32>(*velocity),
+                                         {static_cast<s32>(limit), static_cast<s32>(step)}, read_sticks());
+    if (!steered)
+        return 0;
+    *velocity = *steered;
+    return 1;
+}

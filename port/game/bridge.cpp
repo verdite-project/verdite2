@@ -123,6 +123,8 @@ extern "C" KfGamePlayer kf_game_player(void) {
     player.max_hp = vitals.maximum_hp;
     player.mp = vitals.current_mp;
     player.max_mp = vitals.maximum_mp;
+    player.yaw = cur_avatar_status.camera_rotation_target.angles[1];
+    player.pitch = cur_avatar_status.camera_rotation_target.angles[0];
     return player;
 }
 
