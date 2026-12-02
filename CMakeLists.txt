@@ -239,6 +239,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     # The port's bridge into GAME (kf/platform/game_bridge.h) is compiled as a GAME unit.
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/bridge.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/gear_compare.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/enemy_track.cpp")
   endif()
   add_library(kf_program_${program} OBJECT ${program_wrappers})
   target_include_directories(kf_program_${program} PRIVATE

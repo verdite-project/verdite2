@@ -1,5 +1,5 @@
 diff --git a/src/game/actor_runtime.cpp b/src/game/actor_runtime.cpp
-index 996314dae7abd716ac6464c71f3f494ca7fb6683..c9cd2635adceda761353b18dc991af2dc2d32f83 100644
+index 996314dae7abd716ac6464c71f3f494ca7fb6683..ba11d271f044da9c09b2330280e348664d633ce8 100644
 --- a/src/game/actor_runtime.cpp
 +++ b/src/game/actor_runtime.cpp
 @@ -11,6 +11,8 @@
@@ -27,7 +27,7 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..c9cd2635adceda761353b18dc991af2d
      TargetGroup *group = &actor_status.target_groups[actor->group_index];
      TargetCandidate *target = actor_find_target_of_type(group, type);
  
-@@ -1350,6 +1361,16 @@ CollisionHitFlags actor_move_along_heading(s16 angle, s32 speed, s32 step,
+@@ -1350,6 +1361,18 @@ CollisionHitFlags actor_move_along_heading(s16 angle, s32 speed, s32 step,
  void actor_turn_toward_angle(Actor *actor, s32 target_angle, s32 max_speed,
                               s32 acceleration)
  {
@@ -36,15 +36,17 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..c9cd2635adceda761353b18dc991af2d
 +        s32 bearing = vector_xz_to_angle(cur_avatar_status.camera_position.vx - actor->position.vx,
 +                                         cur_avatar_status.camera_position.vz - actor->position.vz);
 +        s32 off = angle_shortest_delta(target_angle, bearing);
-+        if (off >= -16 && off <= 16) {
++        b32 at_player = off >= -16 && off <= 16;
++        if (at_player) {
 +            max_speed = kf_hook_enemy_turn_speed(max_speed);
 +            acceleration = kf_hook_enemy_turn_acceleration(acceleration);
 +        }
++        kf_game_enemy_turned(actor, at_player);
 +    }
      if (angle_shortest_delta(target_angle, actor->rotation.y) != 0) {
          s32 old_angle;
  
-@@ -1504,7 +1525,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
+@@ -1504,7 +1527,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
      default:
          break;
      }
@@ -54,7 +56,7 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..c9cd2635adceda761353b18dc991af2d
  }
  
  void actor_update_motion_animation(AnimationClip first,
-@@ -1665,7 +1687,25 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
+@@ -1665,7 +1689,25 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
                                   s32 position_mode, ...)
  {
  

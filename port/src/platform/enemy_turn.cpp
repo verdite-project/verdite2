@@ -15,6 +15,11 @@ void enemy_turn_set_options(const EnemyTurnOptions &changed) {
     options.multiplier = std::clamp(options.multiplier, 1.0f, 4.0f);
 }
 
+s32 enemy_track_speed() {
+    constexpr s32 track_speed = 16;
+    return options.track && options.multiplier > 1.0f ? track_speed : 0;
+}
+
 TurnRates enemy_turn_rates(TurnRates rates, float multiplier) {
     if (!(multiplier > 1.0f))
         return rates;

@@ -13,7 +13,14 @@
 namespace kf {
 struct EnemyTurnOptions {
     float multiplier = 1.5f; // 1 is the game's own turn; 1 to 4
+    // A creature that has chased the player keeps turning at them while it
+    // stands, between updates (gameplay.enemy_track). Inert at x1.
+    bool track = true;
 };
+// The top speed a standing creature tracks at, before the multiplier's
+// scaling: between the slowest chase Verdite2 measured (11) and the player's
+// walking turn (0x1C). 0 when tracking is off or the multiplier is x1.
+s32 enemy_track_speed();
 void enemy_turn_set_options(const EnemyTurnOptions &options);
 
 // A turn's top speed and acceleration, in angle units (4096 a turn) an update.

@@ -1,6 +1,7 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/death_reload.h>
 #include <kf/platform/crash_report.h>
+#include <kf/platform/enemy_turn.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/map_key.h>
 #include <kf/platform/game_bridge.h>
@@ -375,6 +376,7 @@ std::optional<RawSticks> agent_sticks() {
 
 extern "C" void kf_hook_game_between_updates(void) {
     kf::crash_report_note_player(kf_game_player());
+    kf_game_enemy_track(kf::enemy_track_speed());
     kf::fuzz_between_updates();
     kf::death_reload_between_updates();
     if (kf::kill_request) {

@@ -26,6 +26,12 @@ int main() {
     expect(half.max_speed == 60 && half.acceleration == 18, "x1.5: 60 and 18");
     const TurnRates capped = enemy_turn_rates({0x300, 0x200}, 4.0f);
     expect(capped.max_speed == 0x400 && capped.acceleration == 0x400, "a step stays within a quarter turn");
+    enemy_turn_set_options({1.5f, true});
+    expect(enemy_track_speed() == 16, "tracking at 16 before scaling");
+    enemy_turn_set_options({1.0f, true});
+    expect(enemy_track_speed() == 0, "x1: no tracking");
+    enemy_turn_set_options({2.0f, false});
+    expect(enemy_track_speed() == 0, "tracking off");
     if (failures == 0)
         std::printf("enemy turn: all passed\n");
     return failures == 0 ? 0 : 1;

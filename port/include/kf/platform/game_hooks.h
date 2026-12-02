@@ -98,6 +98,13 @@ void kf_game_gear_compare_category(long category);
 void kf_game_gear_compare_draw(long render_mode, long item);
 long kf_hook_enemy_turn_acceleration(long acceleration);
 
+// Creatures tracking the player while standing, GAME's side
+// (port/game/enemy_track.cpp): every creature turn reported, whether it was at
+// the player; and, between updates, each creature that has chased, and neither
+// turned nor moved in the update, turned at the player at speed (0: none).
+void kf_game_enemy_turned(const void *actor, long at_player);
+void kf_game_enemy_track(long speed);
+
 #ifdef __cplusplus
 }
 #endif

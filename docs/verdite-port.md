@@ -332,7 +332,16 @@ chase's heading within 3 of it, and wander headings are random), and if so asks
 the acceleration times its square, so any turn takes 1/k the time, a step capped at a quarter turn.
 Checked 2026-12-02: standing in region 1, the creatures' chase turns came through scaled (11 to 17 at
 x1.5); `tests/enemy_turn_test.cpp`; 6 fuzz runs of 5 game minutes under the sanitizers.
-Not carried: Verdite2's turning at the player while standing.
+
+**Tracking while standing** (`gameplay.enemy_track`, on; inert at x1), carried 2026-12-02. A creature
+turns only in the actions that call the turn, so one that chased and then stands holds its facing for
+seconds. Every turn is now reported to `port/game/enemy_track.cpp` (`kf_game_enemy_turned`): a turn at
+the player engages the creature, a turn elsewhere (a wander) releases it. Between updates, each active,
+living, engaged creature that neither turned nor moved in the update is turned at the player through
+`actor_turn_toward_angle` at speed 16 (between the slowest chase Verdite2 measured, 11, and the player's
+walking turn) and its group's `turn_acceleration`, so the multiplier's scaling applies.
+Checked 2026-12-02: standing in region 1, about 440 tracking turns in 20 s across the three creatures
+that had chased; 3 sanitizer fuzz runs clean and each replayed identically.
 
 ## Key bindings
 
@@ -498,7 +507,7 @@ has it. The options so far:
 ```json
 {"display": {"resolution_scale": 4, "aspect": "4:3", "hud_at_edges": true,
              "true_color": true},
- "gameplay": {"reload_on_death": true, "enemy_turn": 1.5,
+ "gameplay": {"reload_on_death": true, "enemy_turn": 1.5, "enemy_track": true,
               "cursor_memory": false, "npc_dialogue": false, "gear_compare": true},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
