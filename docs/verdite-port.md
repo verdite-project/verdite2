@@ -392,8 +392,10 @@ The gear pages (`menu_equipment_category_controller`) and the Cast button's spel
 (`menu_choose_primary_magic_shortcut`) open on what is equipped, through
 `kf_hook_menu_cursor_place_on`; an empty slot leaves the game's first row. Checked 2026-12-02: five
 weapons given, Morning Star equipped from the Weapon page; reopened, the page highlighted it (entry 3)
-with its model shown; under the sanitizers only the known reports. Not yet: the second slot's page
-(`menu_item_magic_controller`, items and spells in one list).
+with its model shown; under the sanitizers only the known reports. The second slot's page
+(`menu_item_magic_controller`, the "= BUTTON" row: items and spells in one list, each with its own ids
+beside the rows) opens on the item or spell equipped there. Checked 2026-12-02: three items given, the
+third equipped there; reopened, the page highlighted it (Earth Herb) with its model shown.
 
 ## The model heap keeps its end
 
@@ -518,7 +520,7 @@ port of the RecompOne patch.
 - **Input**: gyro, the mouse in menus, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
-  held-up item turned by hand on pickup, the second slot's cursor memory. Enemy turn speed, the map key,
+  held-up item turned by hand on pickup. Enemy turn speed, the map key,
   cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.
 - **Tools and launcher**: the

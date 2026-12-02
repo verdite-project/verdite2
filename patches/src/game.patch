@@ -796,7 +796,7 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..6e24d3391550d92d0556429f1b5399f6
  enum {
      CARD_EVENT_SPEC_IO_END = 0x0004,
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..2029074d5f64236d969996c07c324e6baeb9da35 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..0dbf96d1b2b3b60aa64c57486cf146487200e734 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
 @@ -23,6 +23,7 @@
@@ -958,7 +958,30 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..2029074d5f64236d969996c07c324e6b
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
-@@ -4446,6 +4502,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+@@ -1130,6 +1186,22 @@ void menu_item_magic_controller(void)
+     menu.byte_values = counts;
+     menu.number_values = numbers;
+     menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
++    {
++        /* Port: cursor memory opens on what is equipped (kf/platform/cursor_memory.h):
++           the slot holds an item or a spell, each with its own ids beside the rows. */
++        KfMenuCursor cursor = {menu.list.visible_rows, menu.list.selected_index, menu.list.scroll_offset,
++                               menu.list.cursor_row};
++        if (cur_avatar_status.secondary_item_shortcut_id != OBJECT_NONE) {
++            kf_hook_menu_cursor_place_on(enum_encode<u8>(cur_avatar_status.secondary_item_shortcut_id), item_ids,
++                                         menu.list.entry_count, &cursor);
++        } else if (cur_avatar_status.secondary_magic_shortcut_id != MAGIC_NONE) {
++            kf_hook_menu_cursor_place_on(enum_encode<u8>(cur_avatar_status.secondary_magic_shortcut_id), magic_ids,
++                                         menu.list.entry_count, &cursor);
++        }
++        menu.list.selected_index = cursor.selected_index;
++        menu.list.scroll_offset = cursor.scroll_offset;
++        menu.list.cursor_row = cursor.cursor_row;
++    }
+ 
+     if (menu.list.entry_count != 0
+        && menu_load_item_model(item_ids[menu.list.selected_index]) != 0) {
+@@ -4446,6 +4518,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
              menu_update_item_preview(item_id);
              menu_render_list(list, render_mode);
              menu_draw_two_option(&labels[0], &labels[1], choice, confirmed);
@@ -966,7 +989,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..2029074d5f64236d969996c07c324e6b
              menu_present_frame();
          }
      }
-@@ -4704,11 +4761,20 @@ void menu_update_item_preview(s32 item_id)
+@@ -4704,11 +4777,20 @@ void menu_update_item_preview(s32 item_id)
      rotation.t[0] = menu_item_preview_translation.vx;
      rotation.t[1] = menu_item_preview_translation.vy;
      rotation.t[2] = menu_item_preview_translation.vz;
