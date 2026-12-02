@@ -303,8 +303,14 @@ the same and the sides are new.
 
 Checked 2026-12-02 at 16:9 by eye, turning through three regions: the 3D fills the margins with no
 gaps; the damage tint and the fades cover them; movies and the loading screen have black margins.
-Under ASan and UBSan, only the known reports. Not yet: the HUD stays in its 4:3 place (Verdite1 moves
-it to the edges); the title's art is wider than 320 and shows more of itself, off centre.
+Under ASan and UBSan, only the known reports. Not yet: the title's art is wider than 320 and shows
+more of itself, off centre.
+
+**The HUD at the edges** (`display.hud_at_edges`, on): GAME draws its HUD models (the compass and the
+gauge pieces, `render_active_model_rows`) without perspective (`RotTrans`), so a row's x translation is
+a screen column; one patched line adds `kf_hook_hud_shift`, the margin away from column 160. At 16:9
+the HP/MP panel and the compass sit against the picture's edges as they do against the 4:3 ones
+(checked by eye, and under the sanitizers).
 
 ## Settings
 
@@ -315,7 +321,7 @@ writes the file yet; that comes with a settings page. cJSON is vendored in `thir
 has it. The options so far:
 
 ```json
-{"display": {"resolution_scale": 4, "aspect": "4:3"},
+{"display": {"resolution_scale": 4, "aspect": "4:3", "hud_at_edges": true},
  "gameplay": {"reload_on_death": true},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,

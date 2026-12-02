@@ -1,6 +1,8 @@
 #include "runtime.h"
 
+#include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
+#include <kf/platform/settings.h>
 #include <kf/psx/sdk.h>
 #include <kf/renderer/renderer.h>
 
@@ -9,6 +11,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 // Geometry library calls evaluated on the host with the coprocessor's
@@ -529,4 +532,13 @@ int catan(int a) {
 
 long SquareRoot0(long a) { return static_cast<long>(square_root_scaled(static_cast<u32>(a), 12)); }
 long SquareRoot12(long a) { return static_cast<long>(square_root_scaled(static_cast<u32>(a), 6)); }
+}
+
+// Game thread: GAME's HUD models (render_active_model_rows).
+extern "C" long kf_hook_hud_shift(long x) {
+    constexpr long centre_column = 160;
+    const long margin = kf::host_renderer()->margin;
+    if (margin == 0 || !kf::settings().display.hud_at_edges)
+        return 0;
+    return x < centre_column ? -margin : margin;
 }

@@ -21,6 +21,8 @@ struct DisplayOptions {
     // picture is (320 + 2 * margin) x 240 at 4:3 pixels). "4:3" 0, "16:10" 32,
     // "16:9" 53, "21:9" 120.
     int margin_columns = 0;
+    // In widescreen, the HUD keeps its place against the picture's edges.
+    bool hud_at_edges = true;
 };
 
 struct Settings {

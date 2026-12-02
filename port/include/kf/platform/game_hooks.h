@@ -35,6 +35,13 @@ int kf_hook_player_death_hold(void);
 // 320 (0 at 4:3). Full-screen overlays reach -margin .. 320 + margin.
 long kf_hook_picture_margin(void);
 
+// Widescreen, with the HUD at the edges: how far a HUD model at screen column
+// x moves out, away from the centre column, to keep its place against the
+// picture's edge. The HUD models (render_active_model_rows) are drawn without
+// perspective, their x translation a screen column. 0 at 4:3 or with
+// display.hud_at_edges off.
+long kf_hook_hud_shift(long x);
+
 #ifdef __cplusplus
 }
 #endif

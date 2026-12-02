@@ -884,6 +884,28 @@ index cb0d8d529f2d3a29c29e6bc6cde56b13d2d4a868..a0da2877b0e052da1446994a2da22686
                        COLOR_OVERLAY_TEXTURE_U, COLOR_OVERLAY_TEXTURE_V, COLOR_OVERLAY_TEXTURE_SIZE, COLOR_OVERLAY_TEXTURE_SIZE, TEXTURED_QUAD_SEMI_TRANSPARENT, ACCUMULATED_OVERLAY_TPAGE, OVERLAY_CLUT,
                        *(s16 *)&scene_display_sys.color_overlay_red_sum /
                            scene_display_sys.color_overlay_sample_count,
+diff --git a/src/game/render_map_cells.cpp b/src/game/render_map_cells.cpp
+index 1d148b05329b7b61064a914347d4594bd84baf57..4f62fbb9a9e647d04ed22500e86f48fad45eada4 100644
+--- a/src/game/render_map_cells.cpp
++++ b/src/game/render_map_cells.cpp
+@@ -8,6 +8,7 @@
+ #include <kf/game/map_cell.h>
+ #include <kf/game/asset.h>
+ #include <kf/game/render_model.h>
++#include <kf/platform/game_hooks.h>
+ #include <kf/game/render_types.h>
+ #include <kf/lib/bool.h>
+ #include <kf/lib/enum.h>
+@@ -171,7 +172,8 @@ void render_active_model_rows(void)
+     do {
+         if (model_row->state == SPRITE_VISIBLE) {
+             lighting = &scene_display_sys.collision_rows[enum_encode<u8>(model_row->lighting_index)];
+-            model.t[0] = model_row->translation.vx;
++            /* Port: in widescreen the HUD keeps its place against the edges. */
++            model.t[0] = model_row->translation.vx + kf_hook_hud_shift(model_row->translation.vx);
+             model.t[1] = model_row->translation.vy;
+             model.t[2] = model_row->translation.vz;
+             RotMatrix(&model_row->rotation, &model);
 diff --git a/src/game/render_models.cpp b/src/game/render_models.cpp
 index aecc3560724057c62bfedd4f4b16d3439e6cfce9..8c8960fa664f15c2f447d22565ae7868f0ae3fff 100644
 --- a/src/game/render_models.cpp
