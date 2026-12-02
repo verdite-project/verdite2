@@ -1,5 +1,5 @@
 diff --git a/src/game/actor_runtime.cpp b/src/game/actor_runtime.cpp
-index 996314dae7abd716ac6464c71f3f494ca7fb6683..62f2e54454fc5478d1d25f32a9e04349b1deed8a 100644
+index 996314dae7abd716ac6464c71f3f494ca7fb6683..c9cd2635adceda761353b18dc991af2dc2d32f83 100644
 --- a/src/game/actor_runtime.cpp
 +++ b/src/game/actor_runtime.cpp
 @@ -11,6 +11,8 @@
@@ -11,7 +11,23 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..62f2e54454fc5478d1d25f32a9e04349
  
  ActorStateGame actor_status;
  
-@@ -1350,6 +1352,16 @@ CollisionHitFlags actor_move_along_heading(s16 angle, s32 speed, s32 step,
+@@ -287,6 +289,15 @@ TargetCandidate *actor_find_target_of_type(const TargetGroup *group, ActorTarget
+ 
+ void actor_select_target_type_in_own_group(Actor *actor, ActorTargetType type)
+ {
++    /* Port: the final boss's damage hook (fdat23) ends the game by blanking
++       the group byte (0xFF) of the actor whose hit is still being resolved,
++       and the death reaction then reads a group past the table and follows
++       whatever it finds as pointers. The console read open bus there; here
++       such an actor gets no target. */
++    if (actor->group_index >= sizeof(actor_status.target_groups) / sizeof(actor_status.target_groups[0])) {
++        actor_set_target(actor, NULL);
++        return;
++    }
+     TargetGroup *group = &actor_status.target_groups[actor->group_index];
+     TargetCandidate *target = actor_find_target_of_type(group, type);
+ 
+@@ -1350,6 +1361,16 @@ CollisionHitFlags actor_move_along_heading(s16 angle, s32 speed, s32 step,
  void actor_turn_toward_angle(Actor *actor, s32 target_angle, s32 max_speed,
                               s32 acceleration)
  {
@@ -28,7 +44,7 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..62f2e54454fc5478d1d25f32a9e04349
      if (angle_shortest_delta(target_angle, actor->rotation.y) != 0) {
          s32 old_angle;
  
-@@ -1504,7 +1516,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
+@@ -1504,7 +1525,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
      default:
          break;
      }
@@ -38,7 +54,7 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..62f2e54454fc5478d1d25f32a9e04349
  }
  
  void actor_update_motion_animation(AnimationClip first,
-@@ -1665,7 +1678,25 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
+@@ -1665,7 +1687,25 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
                                   s32 position_mode, ...)
  {
  

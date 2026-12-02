@@ -400,6 +400,18 @@ handle by retrying later. Checked 2026-12-02: `tests/memory_arena_test.cpp` comp
 marker intact, and a reclaimable block is reused. Against the unpatched source the same test never
 finished, so it has a 30 s timeout. 4 sanitizer fuzz runs of 5 game minutes were clean.
 
+## The final blow does not crash
+
+Verdite2's HitGuard, carried 2026-12-02 as a fix in the source (`actor_select_target_type_in_own_group`,
+in `patches/src/game.patch`). Verdite2 traced a crash after the final boss dies: `actor_apply_magic_to_actor`
+calls the area's damage hook part-way through resolving the hit, fdat23's hook runs the ending, which
+sets `group_index = 255` on the boss and actors 6-10 (`src/fdat23/area.cpp`), and the death reaction
+then indexes `actor_status.target_groups[255]` (40 entries) and follows the bytes it finds there as
+pointers. The console read open bus and carried on; a native read of those bytes faults. Now an actor
+whose group is past the table gets no target (`actor_set_target(actor, NULL)`). Not reproduced in play
+here (that needs the final boss); checked by the build, the tests and 4 sanitizer fuzz runs. Not
+carried: Verdite2's reports of the other three impossible inputs it watched for, which never fired.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
