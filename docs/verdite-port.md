@@ -122,7 +122,14 @@ in an uninstrumented library (the port has no `realloc` call), not investigated 
 region's module (FDAT02) active and no "FDAT region" warning; 58 captures, no crash in 120 s. The
 sanitizer build (decomp's `us-port-native`) reports only the two known UBSan cases above.
 
-Not reached: the other seven regions' modules (linked, not visited by the script), movie decoding (`DecDCTvlc` is not implemented, so the intro movies are black), CD-DA
+Movies, 2026-12-02: `port/src/runtime/mdec.{h,cpp}` decodes STR frames in software (bitstream
+versions 2 and 3, the MDEC's dequantization, inverse DCT and colour conversion), and `StGetNext`
+assembles each frame from its own chunks, skipping the audio sectors interleaved with them. The
+opening's ASCII Entertainment and FromSoftware movies play in full (captures checked by eye).
+`tests/mdec_test.cpp` (target `mdec_test`, run by `ctest`) covers the decoding. Movie audio (the XA
+sectors) is skipped.
+
+Not reached: the other seven regions' modules (linked, not visited by the script), XA movie audio, CD-DA
 audio (serial), END.EXE (linked, not run), and memory card writes.
 
 ## Not yet carried from Verdite2 (`main`)
@@ -150,7 +157,7 @@ port of the RecompOne patch.
 1. Push `us-port-native` to GitHub, so that a fresh clone of this branch can fetch the pin.
 2. Done 2026-12-02: the FDAT area modules are reconstructed in the decomp and linked here. Next is a
    pad script or warp that visits each region, to exercise all eight modules.
-3. Movie decoding and CD-DA audio, then END.EXE.
+3. Movie decoding is done (2026-12-02). Next: XA movie audio and CD-DA audio, then END.EXE.
 4. Carry Verdite2's features from the list above, one at a time, each as its own commit on this branch,
    starting with the rendering features that the port's renderer can take.
 5. Decide whether `libverdite/` comes over for the agent channel and the settings menu, once a feature
