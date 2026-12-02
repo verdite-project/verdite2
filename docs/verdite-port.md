@@ -387,6 +387,19 @@ weapons given, Morning Star equipped from the Weapon page; reopened, the page hi
 with its model shown; under the sanitizers only the known reports. Not yet: the second slot's page
 (`menu_item_magic_controller`, items and spells in one list).
 
+## The model heap keeps its end
+
+Verdite2's HeapGuard, carried 2026-12-02 as a fix in the source (`memory_arena_compact`, in
+`patches/src/game.patch`). When an allocation finds no free block it compacts the heap, then writes
+one free header after the blocks still in use. With nothing reclaimable the blocks already reach the
+end marker, and the header replaced it with a size of -12: the next allocation landed past the heap and
+a walk of the blocks looped on itself. Verdite2 saw both in play, as the HUD builder faulting and as a
+hang. Now a packed heap is left as it is, and the allocation answers NULL, which its callers already
+handle by retrying later. Checked 2026-12-02: `tests/memory_arena_test.cpp` compiles the patched
+`memory_arena.cpp` as GAME compiles it and fills a heap; the extra allocation answers NULL with the end
+marker intact, and a reclaimable block is reused. Against the unpatched source the same test never
+finished, so it has a 30 s timeout. 4 sanitizer fuzz runs of 5 game minutes were clean.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start

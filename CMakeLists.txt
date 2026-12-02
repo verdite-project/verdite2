@@ -291,6 +291,16 @@ add_executable(cursor_memory_test tests/cursor_memory_test.cpp port/src/platform
 target_include_directories(cursor_memory_test PRIVATE port/include)
 target_compile_options(cursor_memory_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME cursor_memory COMMAND cursor_memory_test)
+# GAME's model heap, compiled as GAME compiles it (the patched decomp source).
+add_executable(memory_arena_test tests/memory_arena_test.cpp)
+target_include_directories(memory_arena_test PRIVATE
+  ${CMAKE_SOURCE_DIR}/port/include/psx-sdk ${CMAKE_SOURCE_DIR}/port/include ${KF_SRC}/include ${KF_SRC})
+target_compile_options(memory_arena_test PRIVATE
+  -ffreestanding -nostdinc -isystem "${KF_COMPILER_RESOURCE_DIR}/include"
+  -fno-exceptions -fwrapv -fno-strict-aliasing
+  -Wno-deprecated-anon-enum-enum-conversion -Wno-c++23-extensions -Wno-writable-strings)
+add_test(NAME memory_arena COMMAND memory_arena_test)
+set_tests_properties(memory_arena PROPERTIES TIMEOUT 30) # the unpatched compaction walks forever
 
 # libverdite's agent tests (doctest comes from the nix shell)
 find_package(doctest CONFIG QUIET)

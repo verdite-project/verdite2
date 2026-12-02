@@ -644,10 +644,24 @@ index 315ea7e3cad9429c75b03793b70e5ffb60b4888c..e5bfb60c3e942a8d154b3cc2d6ddb75e
      }
      va_end(arguments);
 diff --git a/src/game/memory_arena.cpp b/src/game/memory_arena.cpp
-index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..e97040cef891a9be315bf3487b13c20574f56e14 100644
+index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..d0feb0690c0b65995572981cf2e8a6dbdf818674 100644
 --- a/src/game/memory_arena.cpp
 +++ b/src/game/memory_arena.cpp
-@@ -244,7 +244,8 @@ u8 *memory_malloc_checked(u32 size)
+@@ -156,6 +156,13 @@ void memory_arena_compact(MemoryBlock *arena)
+         }
+         read_block = next;
+     }
++    /* Port: with nothing reclaimed the blocks already reach the end marker,
++       and a free header written here would replace it (size -12): the heap
++       loses its end, the next allocation lands past it and a walk loops on
++       itself. Left full, the allocation answers NULL and its callers retry. */
++    if (write_block == read_block) {
++        return;
++    }
+     write_block->kind = MEMORY_BLOCK_FREE;
+     write_block->size = (u8 *)read_block - (u8 *)write_block - sizeof(MemoryBlock);
+ }
+@@ -244,7 +251,8 @@ u8 *memory_malloc_checked(u32 size)
  {
      u8 *block = (u8 *)malloc(size);
  
