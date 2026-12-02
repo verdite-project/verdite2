@@ -24,6 +24,11 @@ enum { KF_GAME_REGION_COUNT = 8 };
 // why it could not.
 const char *kf_game_warp(int region);
 
+// Opens the memory card save menu as using a save point does, and returns when
+// the player leaves it. Only from kf_hook_game_between_updates. Returns NULL,
+// or why it could not.
+const char *kf_game_open_save_menu(void);
+
 #ifdef __cplusplus
 }
 #endif

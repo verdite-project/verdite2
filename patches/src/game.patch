@@ -509,6 +509,31 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..33e9a7d2208387365016d89cce1d0728
  }
  
  b32 effect_scatter_lower_bound(const VECTOR *origin, s32 count, s32 spread,
+diff --git a/src/game/event_pose_interpolate.cpp b/src/game/event_pose_interpolate.cpp
+index 6517212832540461698519f74b74559ab46cf727..3d300fa9c5eadf5fc9d2798bcc885fd6f81b5874 100644
+--- a/src/game/event_pose_interpolate.cpp
++++ b/src/game/event_pose_interpolate.cpp
+@@ -1010,7 +1010,8 @@ void event_arena_owner_pointers_add_delta(s32 delta)
+         u32 step;
+         if (kind < MEMORY_BLOCK_KIND_COUNT) {
+             if (kind != MEMORY_BLOCK_FREE) {
+-                block->owner = (u8 **)((u8 *)block->owner + delta);
++                /* Port: the saved offset becomes a pointer again; integer arithmetic. */
++                block->owner = (u8 **)((unsigned long)block->owner + (unsigned long)delta);
+             }
+         }
+         step = block->size + sizeof(*block);
+@@ -1044,7 +1045,9 @@ void event_arena_owner_pointers_subtract_delta(s32 delta)
+         u32 step;
+         if (kind < MEMORY_BLOCK_KIND_COUNT) {
+             if (kind != MEMORY_BLOCK_FREE) {
+-                block->owner = (u8 **)((u8 *)block->owner - delta);
++                /* Port: the owner becomes an offset for the save; integer
++                 * arithmetic, as pointer arithmetic leaving the object is undefined. */
++                block->owner = (u8 **)((unsigned long)block->owner - (unsigned long)delta);
+             }
+         }
+         step = block->size + sizeof(*block);
 diff --git a/src/game/floor_item_find_free.cpp b/src/game/floor_item_find_free.cpp
 index 5cbe9ebc3fc5ff7c0902fbbe0204adaf2653bc39..54af3aa9a4dbf866eaa6b68c7fa5e958b25aaa0f 100644
 --- a/src/game/floor_item_find_free.cpp
@@ -614,6 +639,22 @@ index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..e97040cef891a9be315bf3487b13c205
          return NULL;
      }
      return block;
+diff --git a/src/game/memory_card_events.cpp b/src/game/memory_card_events.cpp
+index 2b67d897cbd5d19ac84df3c41915d52e6138971b..6e24d3391550d92d0556429f1b5399f687004afa 100644
+--- a/src/game/memory_card_events.cpp
++++ b/src/game/memory_card_events.cpp
+@@ -84,7 +84,10 @@ static long memory_card_unreferenced_word_2;
+ static long memory_card_unreferenced_word_3;
+ static u8 *memory_card_buffer;
+ 
+-static u8 memory_card_buffer_storage[0x3f00];
++/* Port: the card code clears and transfers CARD_BLOCK_BYTES (0x4000). Retail's
++ * 0x3f00 bytes end GAME's BSS, so the last 0x100 fell into unused RAM; here they
++ * would land on other globals (the buffer pointer itself). */
++static u8 memory_card_buffer_storage[CARD_BLOCK_BYTES];
+ #define CARD_EVENT_CLASS 0xf4000001
+ enum {
+     CARD_EVENT_SPEC_IO_END = 0x0004,
 diff --git a/src/game/player_damage.cpp b/src/game/player_damage.cpp
 index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb4a4a8167 100644
 --- a/src/game/player_damage.cpp

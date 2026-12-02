@@ -27,6 +27,7 @@ struct Press {
 Press press;
 bool quit_requested;
 std::optional<int> warp_request; // a region, loaded between updates
+bool save_menu_request;          // the save point's menu, opened between updates
 
 struct ButtonName {
     const char *name;
@@ -102,6 +103,13 @@ std::string do_warp(verdite::AgentArgs args) {
     return verdite::json_ok("warp", ",\"region\":" + std::to_string(region));
 }
 
+std::string do_save_menu(verdite::AgentArgs) {
+    if (!kf_game_player().in_area)
+        return verdite::json_error("no area is loaded");
+    save_menu_request = true;
+    return verdite::json_ok("savemenu");
+}
+
 std::string do_quit(verdite::AgentArgs) {
     quit_requested = true;
     return verdite::json_ok("quit");
@@ -124,6 +132,7 @@ void agent_start() {
         {"press", "press <button>[+<button>...] [holdMs=150] - hold pad buttons, replacing the last press: " + buttons, do_press},
         {"release", "release - let go of the pressed buttons", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
+        {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
         {"quit", "quit - exit the game", do_quit},
     });
 }
@@ -146,6 +155,12 @@ u32 agent_buttons() {
 } // namespace kf
 
 extern "C" void kf_hook_game_between_updates(void) {
+    if (kf::save_menu_request) {
+        kf::save_menu_request = false;
+        const char *why = kf_game_open_save_menu();
+        verdite::agent_note(why ? "{\"savemenu\":\"closed\",\"error\":" + verdite::json_quote(why) + "}"
+                                : "{\"savemenu\":\"closed\"}");
+    }
     if (!kf::warp_request)
         return;
     const int region = *kf::warp_request;

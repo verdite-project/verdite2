@@ -10,6 +10,8 @@ namespace kf_game {
 #include <kf/game/effect.h>
 #include <kf/game/map_cell.h>
 #include <kf/game/map_object.h>
+#include <kf/game/menu.h>
+#include <kf/game/event_state.h>
 #include <kf/game/player.h>
 #include <kf/game/resources.h>
 
@@ -156,5 +158,15 @@ extern "C" const char *kf_game_warp(int region) {
     position.vz = landing.z;
     cur_avatar_status.map_layer_index = landing.layer_index;
     player_sync_position_to_map();
+    return nullptr;
+}
+
+extern "C" const char *kf_game_open_save_menu(void) {
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    // The save point's use (event_world_dispatch_interaction, MAP_OBJECT_OP_SAVE_POINT).
+    event_world_state_save_slot(asset_status.active_resource_ids[RESOURCE_SLOT_MAP_REGION]);
+    player_render_frame_and_release_pool();
+    menu_card_save_browser();
     return nullptr;
 }

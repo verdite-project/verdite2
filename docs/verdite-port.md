@@ -180,8 +180,21 @@ Known UBSan reports, all retail behaviour with no memory error: `collision_query
 `map_object_action_update.cpp:925` and `:954` (index 635), `effect_pool_sweep.cpp:35` (the magic
 record pointer formed for effect kinds 64 and up, not read for them).
 
-Not reached: the hand back from END to OPEN, and memory card writes (saving needs a save point; the
-warp does not yet place the player at one).
+Memory card, 2026-12-02: saving and loading round-trip. The agent's `savemenu` opens the save menu
+as using a save point does (`event_world_state_save_slot`, then `menu_card_save_browser`); NEW, then
+Cross through its prompts, writes `BASLUS-001581` (16384 bytes: `SC`, a three-frame icon, two blocks,
+title "KING'S FIELD 2-1 EXP 0 LV 1", the name RecompOne's build writes). Booting with that card, the
+start screen offers NEW and LOAD; LOAD, DATA1, YES resumes in the region the save was made in
+(region 2, captures checked by eye). Two port fixes in `patches/`:
+
+- **The card buffer** is 0x3f00 bytes in retail, the end of GAME's BSS, and the card code clears and
+  transfers 0x4000: retail spilled into unused RAM, the port into the buffer's own pointer (the save
+  crashed). The port's buffer is the full 0x4000.
+- **Saved arena owners** are made relative by subtracting the arena's address; that is now integer
+  arithmetic (UBSan: pointer overflow).
+
+Not reached: the hand back from END to OPEN, and walking to a save point in play (the menu it opens is
+the one tested).
 
 ## Not yet carried from Verdite2 (`main`)
 
