@@ -166,6 +166,7 @@ add_library(kf_port STATIC
   port/src/platform/enemy_turn.cpp
   port/src/platform/key_bindings.cpp
   port/src/platform/map_key.cpp
+  port/src/platform/cursor_memory.cpp
   port/src/platform/settings.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
@@ -286,6 +287,10 @@ add_executable(map_key_test tests/map_key_test.cpp)
 target_include_directories(map_key_test PRIVATE port/include)
 target_compile_options(map_key_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME map_key COMMAND map_key_test)
+add_executable(cursor_memory_test tests/cursor_memory_test.cpp port/src/platform/cursor_memory.cpp)
+target_include_directories(cursor_memory_test PRIVATE port/include)
+target_compile_options(cursor_memory_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME cursor_memory COMMAND cursor_memory_test)
 
 # libverdite's agent tests (doctest comes from the nix shell)
 find_package(doctest CONFIG QUIET)

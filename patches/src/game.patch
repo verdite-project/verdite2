@@ -673,6 +673,71 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..6e24d3391550d92d0556429f1b5399f6
  #define CARD_EVENT_CLASS 0xf4000001
  enum {
      CARD_EVENT_SPEC_IO_END = 0x0004,
+diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..cfd126a709c512c0c3c838fa175afe84d2224d5f 100644
+--- a/src/game/menu_root.cpp
++++ b/src/game/menu_root.cpp
+@@ -23,6 +23,7 @@
+ #include <psyq/kernel.h>
+ #include <kf/game/tmd.h>
+ #include <kf/game/pool.h>
++#include <kf/platform/game_hooks.h>
+ 
+ static POLY_FT4 *current_poly_ft4;
+ 
+@@ -394,6 +395,15 @@ s32 menu_item_selection_controller(void)
+     menu.rows = rows;
+     menu.values = values;
+     menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
++    {
++        /* Port: cursor memory (kf/platform/cursor_memory.h). */
++        KfMenuCursor cursor = {menu.list.visible_rows, menu.list.selected_index, menu.list.scroll_offset,
++                               menu.list.cursor_row};
++        kf_hook_menu_cursor_place(KF_MENU_PAGE_ITEMS, indices, menu.list.entry_count, &cursor);
++        menu.list.selected_index = cursor.selected_index;
++        menu.list.scroll_offset = cursor.scroll_offset;
++        menu.list.cursor_row = cursor.cursor_row;
++    }
+     if (menu.list.entry_count != 0
+        && menu_load_item_model(indices[menu.list.selected_index]) != 0) {
+         return MENU_RESULT_CANCELLED;
+@@ -419,6 +429,9 @@ s32 menu_item_selection_controller(void)
+ 
+         menu_update_list_input(&menu.list, indices, &confirmed, &outcome);
+         selected_item = indices[menu.list.selected_index];
++        if (menu.list.entry_count != 0) {
++            kf_hook_menu_cursor_record(KF_MENU_PAGE_ITEMS, selected_item, menu.list.selected_index);
++        }
+         if (confirmed == TRUE) {
+             menu_play_sound_cue(MENU_SOUND_CONFIRM);
+             if (selected_item == MENU_MAP_ITEM_FIRST
+@@ -710,6 +723,15 @@ s32 menu_choose_magic_action(void)
+     menu.values = values;
+     menu.list.list_y = MENU_MAGIC_LIST_Y;
+     menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
++    {
++        /* Port: cursor memory (kf/platform/cursor_memory.h). */
++        KfMenuCursor cursor = {menu.list.visible_rows, menu.list.selected_index, menu.list.scroll_offset,
++                               menu.list.cursor_row};
++        kf_hook_menu_cursor_place(KF_MENU_PAGE_MAGIC, indices, menu.list.entry_count, &cursor);
++        menu.list.selected_index = cursor.selected_index;
++        menu.list.scroll_offset = cursor.scroll_offset;
++        menu.list.cursor_row = cursor.cursor_row;
++    }
+ 
+     for (;;) {
+         if (confirmed || outcome != MENU_RESULT_PENDING) {
+@@ -730,6 +752,10 @@ s32 menu_choose_magic_action(void)
+         }
+ 
+         menu_update_list_input(&menu.list, NULL, &confirmed, &outcome);
++        if (menu.list.entry_count != 0) {
++            kf_hook_menu_cursor_record(KF_MENU_PAGE_MAGIC, indices[menu.list.selected_index],
++                                       menu.list.selected_index);
++        }
+         if (confirmed == TRUE) {
+             menu_play_sound_cue(MENU_SOUND_CONFIRM);
+         }
 diff --git a/src/game/player_damage.cpp b/src/game/player_damage.cpp
 index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb4a4a8167 100644
 --- a/src/game/player_damage.cpp

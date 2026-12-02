@@ -368,6 +368,19 @@ window dead on "The End". The patch calls `kf_hook_program_idle` (a `VSync(0)`) 
 2026-12-02: `KF_START_PROGRAM=END.EXE` in turbo, the last 40 captures (12,000 presented frames) were
 the same "The End" picture, and the run exited cleanly; under the sanitizers, no reports.
 
+## Cursor memory
+
+Verdite2's CursorMemory, carried 2026-12-02 for the Items and Magic pages (`kf/platform/cursor_memory.h`,
+`gameplay.cursor_memory`, off by default as in Verdite2). Each page sets its list up with
+`menu_list_init`, which puts the cursor on entry 0; the patch then asks `kf_hook_menu_cursor_place`
+to put it on the remembered item or spell, or, if that is gone, on the same row (the next entry), the
+cursor as low in the window as the list's own wrap leaves it. After each step of the list
+`kf_hook_menu_cursor_record` remembers the highlighted id. The Items page loads its preview after the
+placement, so the preview matches. Checked 2026-12-02: five items given, the Items page opened on the
+first, moved down two and left; reopened, it highlighted the third (Earth Herb) with its model shown;
+under the sanitizers only the known reports. `tests/cursor_memory_test.cpp`. Not yet: Verdite2's
+Equipment sub menus opening on what is equipped.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -379,7 +392,8 @@ has it. The options so far:
 ```json
 {"display": {"resolution_scale": 4, "aspect": "4:3", "hud_at_edges": true,
              "true_color": true},
- "gameplay": {"reload_on_death": true, "enemy_turn": 1.5},
+ "gameplay": {"reload_on_death": true, "enemy_turn": 1.5,
+              "cursor_memory": false},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},

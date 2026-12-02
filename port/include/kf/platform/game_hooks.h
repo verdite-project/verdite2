@@ -50,6 +50,20 @@ long kf_hook_enemy_turn_speed(long max_speed);
 // A program's final idle spin (END.EXE after the ending movies): waits for
 // a frame, so the last picture stays presented and the window answers.
 void kf_hook_program_idle(void);
+
+// Cursor memory (kf/platform/cursor_memory.h): a menu page's list cursor.
+enum { KF_MENU_PAGE_ITEMS = 0, KF_MENU_PAGE_MAGIC = 1 };
+typedef struct KfMenuCursor {
+    unsigned char visible_rows;
+    unsigned char selected_index;
+    unsigned char scroll_offset;
+    unsigned char cursor_row;
+} KfMenuCursor;
+// Where the page's list of count ids opens; the cursor is left alone when
+// cursor memory is off.
+void kf_hook_menu_cursor_place(long page, const unsigned char *ids, long count, KfMenuCursor *cursor);
+// The page's highlighted id and its row, after a step of the list.
+void kf_hook_menu_cursor_record(long page, long id, long row);
 long kf_hook_enemy_turn_acceleration(long acceleration);
 
 #ifdef __cplusplus

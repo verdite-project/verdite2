@@ -49,7 +49,8 @@ struct ToggleOption {
     const char *key;
     bool &(*field)(Settings &);
 };
-constexpr std::array<ToggleOption, 8> toggles = {{
+constexpr std::array<ToggleOption, 9> toggles = {{
+    {"gameplay.cursor_memory", [](Settings &s) -> bool & { return s.cursor_memory.enabled; }},
     {"gameplay.reload_on_death", [](Settings &s) -> bool & { return s.death_reload.enabled; }},
     {"display.hud_at_edges", [](Settings &s) -> bool & { return s.display.hud_at_edges; }},
     {"display.true_color", [](Settings &s) -> bool & { return s.display.true_color; }},
