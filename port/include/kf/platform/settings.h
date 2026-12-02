@@ -7,6 +7,7 @@
 // it. Each option's key is its dotted path ("controls.analog.turn_sensitivity").
 
 #include <kf/platform/analog.h>
+#include <kf/platform/bow_rumble.h>
 #include <kf/platform/conversation.h>
 #include <kf/platform/cursor_memory.h>
 #include <kf/platform/death_reload.h>
@@ -42,6 +43,7 @@ struct Settings {
     CursorMemoryOptions cursor_memory;
     ConversationOptions conversation;
     ItemTurnOptions item_turn;
+    BowRumbleOptions bow_rumble;
     GearCompareOptions gear_compare;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
     KeyLists buttons; // controls.buttons: the player's gamepad buttons, likewise

@@ -35,6 +35,9 @@ u32 host_read_pad();
 RawSticks host_read_sticks();
 // The pad's gyroscope turn since the last call (gyro.h); empty without one.
 GyroTurn host_take_gyro();
+// Sets the pad's two motors (0..0xFFFF) for a little longer than a world
+// update; nothing without a pad that rumbles.
+void host_rumble(u16 low, u16 high);
 Renderer *host_renderer();
 // Shows the renderer's current display area and swaps the window.
 void host_present();

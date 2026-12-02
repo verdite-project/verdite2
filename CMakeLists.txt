@@ -172,6 +172,8 @@ add_library(kf_port STATIC
   port/src/platform/item_turn.cpp
   port/src/platform/menu_mouse.cpp
   port/src/platform/gyro.cpp
+  port/src/platform/bow_rumble.cpp
+  port/src/platform/bow_rumble_hook.cpp
   port/src/platform/item_turn_hook.cpp
   port/src/platform/gear_compare.cpp
   port/src/platform/settings.cpp
@@ -323,6 +325,11 @@ add_executable(gyro_test tests/gyro_test.cpp port/src/platform/gyro.cpp)
 target_include_directories(gyro_test PRIVATE port/include)
 target_compile_options(gyro_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME gyro COMMAND gyro_test)
+
+add_executable(bow_rumble_test tests/bow_rumble_test.cpp port/src/platform/bow_rumble.cpp)
+target_include_directories(bow_rumble_test PRIVATE port/include)
+target_compile_options(bow_rumble_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME bow_rumble COMMAND bow_rumble_test)
 add_executable(gear_compare_test tests/gear_compare_test.cpp port/src/platform/gear_compare.cpp)
 target_include_directories(gear_compare_test PRIVATE port/include)
 target_compile_options(gear_compare_test PRIVATE -Wall -Wextra -Werror)

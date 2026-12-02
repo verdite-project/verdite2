@@ -456,6 +456,12 @@ RawSticks host_read_sticks() { return read_sticks(); }
 
 GyroTurn host_take_gyro() { return host.gyro.take(host_clock_ns()); }
 
+void host_rumble(u16 low, u16 high) {
+    constexpr Uint32 rumble_ms = 150; // past the next world update, which renews it
+    if (host.gamepad)
+        SDL_RumbleGamepad(host.gamepad, low, high, low || high ? rumble_ms : 0);
+}
+
 u32 host_read_pad() {
     host_poll();
     const u32 actions = host.input.pending.held;

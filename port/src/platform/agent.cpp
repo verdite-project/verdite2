@@ -1,6 +1,7 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/death_reload.h>
 #include <kf/platform/crash_report.h>
+#include <kf/platform/bow_rumble.h>
 #include <kf/platform/enemy_turn.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/map_key.h>
@@ -197,6 +198,23 @@ std::string do_key(verdite::AgentArgs args) {
     return verdite::json_ok("key", ",\"key\":" + verdite::json_quote(args[0]));
 }
 
+// The rumble the host last asked of the virtual gamepad, and the strongest.
+// SDL calls Rumble on the thread that asked: the game thread.
+struct RumbleSeen {
+    Uint16 low = 0, high = 0, peak_low = 0, peak_high = 0;
+    int requests = 0;
+};
+RumbleSeen rumble_seen;
+
+bool virtual_pad_rumble(void *, Uint16 low, Uint16 high) {
+    rumble_seen.low = low;
+    rumble_seen.high = high;
+    rumble_seen.peak_low = std::max(rumble_seen.peak_low, low);
+    rumble_seen.peak_high = std::max(rumble_seen.peak_high, high);
+    ++rumble_seen.requests;
+    return true;
+}
+
 bool attach_virtual_pad() {
     if (virtual_pad)
         return true;
@@ -210,6 +228,7 @@ bool attach_virtual_pad() {
     desc.name = "kf2 agent gamepad";
     static const SDL_VirtualJoystickSensorDesc sensors[] = {{SDL_SENSOR_GYRO, 200.0f}};
     desc.nsensors = 1;
+    desc.Rumble = virtual_pad_rumble;
     desc.sensors = sensors;
     const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
     if (id == 0)
@@ -272,6 +291,15 @@ std::string do_equip(verdite::AgentArgs args) {
 
 std::string do_bow(verdite::AgentArgs) {
     return verdite::json_ok("bow", ",\"drawn\":" + std::to_string(kf_game_bow_drawn()));
+}
+
+std::string do_rumble(verdite::AgentArgs) {
+    const RumbleSeen seen = rumble_seen;
+    rumble_seen = {};
+    return verdite::json_ok("rumble", ",\"low\":" + std::to_string(seen.low) + ",\"high\":" +
+                                          std::to_string(seen.high) + ",\"peakLow\":" + std::to_string(seen.peak_low) +
+                                          ",\"peakHigh\":" + std::to_string(seen.peak_high) +
+                                          ",\"requests\":" + std::to_string(seen.requests));
 }
 
 std::string do_click(verdite::AgentArgs args) {
@@ -410,6 +438,7 @@ void agent_start() {
         {"padgyro", "padgyro <pitch rad/s> <yaw rad/s> <ms> - turn the virtual gamepad's gyroscope", do_pad_gyro},
         {"equip", "equip <weapon id> - equip a weapon the player holds (testing)", do_equip},
         {"bow", "bow - whether a bow is drawn (testing)", do_bow},
+        {"rumble", "rumble - the virtual gamepad's rumble: the last asked, the strongest since the last rumble", do_rumble},
         {"click", "click <left|right|wheelup|wheeldown> - a mouse click or a wheel notch, as SDL events", do_click},
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
@@ -470,6 +499,7 @@ std::optional<RawSticks> agent_sticks() {
 extern "C" void kf_hook_game_between_updates(void) {
     kf::crash_report_note_player(kf_game_player());
     kf_game_enemy_track(kf::enemy_track_speed());
+    kf::bow_rumble_between_updates();
     kf::fuzz_between_updates();
     kf::death_reload_between_updates();
     if (kf::kill_request) {

@@ -19,6 +19,13 @@ struct KfGamePlayer kf_game_player(void);
 // Whether the player holds a bow or the arbalest drawn (an arrow nocked, not
 // yet loosed): the gyro aims then. Game thread.
 int kf_game_bow_drawn(void);
+// The bow as GAME holds it, for its rumble (bow_rumble.h's BowState).
+struct KfBow {
+    int held;   // the Bow or the Arbalest is equipped
+    int loosed; // weapon_attack_mode 1
+    int clock;  // weapon_attack_phase
+};
+struct KfBow kf_game_bow(void);
 // For testing: equips a weapon the player holds, as the Equipment page does;
 // null on success, else why not.
 const char *kf_game_equip_weapon(int weapon_id);

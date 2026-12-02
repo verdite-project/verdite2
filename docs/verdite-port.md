@@ -513,8 +513,17 @@ mouse's pitch inversion). Otherwise the gyro's turn is spent on nothing. The age
 equips a held weapon through `player_equip_weapon`, and `bow` reports the drawn state. Checked
 2026-12-02: the bow equipped with five arrows; the virtual pad turning 1 rad/s for 1.5 s left the view
 alone with the bow lowered and turned it 1,062 units with Square held (1.5 rad is 978; the stream's own
-timing); under the sanitizers only the known reports. Not tried with a real pad. Verdite2's rumble
-with the bow is not carried.
+timing); under the sanitizers only the known reports. Not tried with a real pad.
+
+**Rumble with the bow** (`controls.rumble`, on; `port/include/kf/platform/bow_rumble.h`), 2026-12-02:
+Verdite2's phases read off the same state once a world update (`kf_game_bow`): a click as the arrow is
+nocked, a creak rising with the tension, a strain trembling twice a second at full draw (the clock
+holding at `0x0FFF`), and a twang on the loose as strong as the draw was, dying in 200 ms. Each update
+renews the motors for 150 ms; still, the pad is left alone. Two motors only (no HD or DualSense
+actuators). The agent's virtual gamepad records what it is asked (`rumble`). Checked 2026-12-02: the
+bow drawn 3 s and loosed: the click (high 32768), the creak (high rising to about 19000), the strain,
+a full twang (low 65535), then nothing asked; `tests/bow_rumble_test.cpp`; under the sanitizers only
+the known reports. Not felt in a hand.
 
 ## Gear comparison
 
@@ -550,7 +559,7 @@ has it. The options so far:
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
  "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
- "keys": {"cross": ["K", "Space"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true,
+ "keys": {"cross": ["K", "Space"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true, "rumble": true,
   "item_turn": true}}
 ```
 
@@ -570,7 +579,7 @@ port of the RecompOne patch.
 - **Frame rate and timing**: 60+ fps, frame pacing and smoothing. The next large piece of work; see
   "Frame rate: what the design must handle" below.
 - **Audio**: enhanced audio quality, positional audio.
-- **Input**: rumble, pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
+- **Input**: pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
   tip of an item held up on pickup. Enemy turn speed, the map key,

@@ -225,6 +225,12 @@ extern "C" int kf_game_find_talkers(KfTalker *talkers, int capacity) {
     return found;
 }
 
+extern "C" KfBow kf_game_bow(void) {
+    const ObjectId weapon = cur_avatar_status.equipped_weapon_id;
+    return {weapon == ITEM_BOW || weapon == ITEM_ARBALEST,
+            cur_avatar_status.weapon_attack_mode == ANIMATION_CLIP_SECOND, cur_avatar_status.weapon_attack_phase};
+}
+
 extern "C" int kf_game_bow_drawn(void) {
     const ObjectId weapon = cur_avatar_status.equipped_weapon_id;
     return (weapon == ITEM_BOW || weapon == ITEM_ARBALEST) && cur_avatar_status.weapon_attack_phase >= 0 &&
