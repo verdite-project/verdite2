@@ -171,6 +171,7 @@ add_library(kf_port STATIC
   port/src/platform/conversation.cpp
   port/src/platform/item_turn.cpp
   port/src/platform/item_turn_hook.cpp
+  port/src/platform/gear_compare.cpp
   port/src/platform/settings.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
@@ -237,6 +238,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
   if(program STREQUAL "game")
     # The port's bridge into GAME (kf/platform/game_bridge.h) is compiled as a GAME unit.
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/bridge.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/gear_compare.cpp")
   endif()
   add_library(kf_program_${program} OBJECT ${program_wrappers})
   target_include_directories(kf_program_${program} PRIVATE
@@ -307,6 +309,10 @@ add_executable(item_turn_test tests/item_turn_test.cpp port/src/platform/item_tu
 target_include_directories(item_turn_test PRIVATE port/include)
 target_compile_options(item_turn_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME item_turn COMMAND item_turn_test)
+add_executable(gear_compare_test tests/gear_compare_test.cpp port/src/platform/gear_compare.cpp)
+target_include_directories(gear_compare_test PRIVATE port/include)
+target_compile_options(gear_compare_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME gear_compare COMMAND gear_compare_test)
 # GAME's model heap, compiled as GAME compiles it (the patched decomp source).
 add_executable(memory_arena_test tests/memory_arena_test.cpp)
 target_include_directories(memory_arena_test PRIVATE

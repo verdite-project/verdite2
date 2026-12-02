@@ -86,6 +86,12 @@ typedef struct KfPreviewTurn {
     long tilt;
 } KfPreviewTurn;
 KfPreviewTurn kf_hook_item_preview_turn(void);
+
+// The gear comparison, GAME's side (port/game/gear_compare.cpp,
+// kf/platform/gear_compare.h): the equipment page's category while it is open
+// (-1 after), and the panel drawn beside the prompt for this list and item.
+void kf_game_gear_compare_category(long category);
+void kf_game_gear_compare_draw(long render_mode, long item);
 long kf_hook_enemy_turn_acceleration(long acceleration);
 
 #ifdef __cplusplus

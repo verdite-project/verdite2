@@ -796,7 +796,7 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..6e24d3391550d92d0556429f1b5399f6
  enum {
      CARD_EVENT_SPEC_IO_END = 0x0004,
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..52f2bf14d3893705d94b84934a1b0783e2e2ba53 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..2029074d5f64236d969996c07c324e6baeb9da35 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
 @@ -23,6 +23,7 @@
@@ -906,7 +906,15 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..52f2bf14d3893705d94b84934a1b0783
          if (other_slot_item_id != EQUIPMENT_NONE) {
              event_item_counters_table[other_slot_item_id]--;
          }
-@@ -946,6 +981,15 @@ void menu_equipment_category_controller(s32 category)
+@@ -933,6 +968,7 @@ void menu_equipment_category_controller(s32 category)
+         break;
+     }
+ 
++    kf_game_gear_compare_category(category); /* Port: the gear comparison */
+     count = menu_collect_masked_item_rows(event_item_counters_table, rows, values, item_ids,
+         first, last);
+     memcpy((void *)rows[count].codes, (const void *)menu_none_option_glyphs.codes,
+@@ -946,9 +982,19 @@ void menu_equipment_category_controller(s32 category)
      menu.rows = rows;
      menu.values = values;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -922,7 +930,19 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..52f2bf14d3893705d94b84934a1b0783
  
      if (menu.list.entry_count != 0
         && menu_load_item_model(item_ids[menu.list.selected_index]) != 0) {
-@@ -1052,6 +1096,15 @@ void menu_choose_primary_magic_shortcut(void)
++        kf_game_gear_compare_category(-1); /* Port: the gear comparison */
+         return;
+     }
+ 
+@@ -986,6 +1032,7 @@ void menu_equipment_category_controller(s32 category)
+     }
+ 
+     menu_release_item_model();
++    kf_game_gear_compare_category(-1); /* Port: the gear comparison */
+     if (outcome != MENU_RESULT_CANCELLED) {
+         switch (category) {
+         case MENU_CATEGORY_WEAPON:
+@@ -1052,6 +1099,15 @@ void menu_choose_primary_magic_shortcut(void)
      menu.values = values;
      menu.list.list_y = MENU_MAGIC_LIST_Y;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -938,7 +958,15 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..52f2bf14d3893705d94b84934a1b0783
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
-@@ -4704,11 +4757,20 @@ void menu_update_item_preview(s32 item_id)
+@@ -4446,6 +4502,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+             menu_update_item_preview(item_id);
+             menu_render_list(list, render_mode);
+             menu_draw_two_option(&labels[0], &labels[1], choice, confirmed);
++            kf_game_gear_compare_draw(enum_value(render_mode), item_id); /* Port: the gear comparison */
+             menu_present_frame();
+         }
+     }
+@@ -4704,11 +4761,20 @@ void menu_update_item_preview(s32 item_id)
      rotation.t[0] = menu_item_preview_translation.vx;
      rotation.t[1] = menu_item_preview_translation.vy;
      rotation.t[2] = menu_item_preview_translation.vz;

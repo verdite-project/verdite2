@@ -11,6 +11,7 @@
 #include <kf/platform/cursor_memory.h>
 #include <kf/platform/death_reload.h>
 #include <kf/platform/enemy_turn.h>
+#include <kf/platform/gear_compare.h>
 #include <kf/platform/item_turn.h>
 #include <kf/platform/key_bindings.h>
 #include <kf/platform/mouse_look.h>
@@ -41,6 +42,7 @@ struct Settings {
     CursorMemoryOptions cursor_memory;
     ConversationOptions conversation;
     ItemTurnOptions item_turn;
+    GearCompareOptions gear_compare;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none
 };

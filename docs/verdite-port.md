@@ -453,6 +453,23 @@ stick held down, then eased upright and spun again; under the sanitizers only th
 `tests/item_turn_test.cpp`. Not yet: the item held up on pickup (`event_map_object_interact`), the
 mouse, the gyro.
 
+## Gear comparison
+
+Verdite2's GearCompare, carried 2026-12-02 (`kf/platform/gear_compare.h`, `port/game/gear_compare.cpp`,
+`gameplay.gear_compare`, on). Beside the equip prompt (`menu_preview_choice`) on the equipment page and
+a shop's buy page, the combat stats the item would change, now and after: STR and MAG POWER, then the
+OFFENSE and DEFENSE stats that change, each group with the total of all its stats, in the game's font,
+number style and window. "After" is the game's own `player_recalculate_combat_stats` run with the
+candidate in its slot; the slot and the 19 stats it rebuilds are put back, and no equip call is made.
+The slot comes from the equipment page's category (`kf_game_gear_compare_category`), or in a shop from
+the item's range, a ring taking an empty ring slot first. The rows are chosen by
+`kf_gear_compare_rows`, plain C so GAME's freestanding side can call it. The window is at least 94 px
+tall: `menu_draw_nine_slice_panel` stretches its middle by (height - 94), and a shorter one folds over
+itself. Its thin tile seams are the game's own; its status windows show them too. Checked 2026-12-02:
+Morning Star against the equipped Dagger showed SLASH 39 to 0, CHOP 6 to 33, STAB 14 to 68 and
+the total 59 to 101; under the sanitizers only the known reports. `tests/gear_compare_test.cpp`. Not
+checked: a shop's buy page, which needs a shop.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -465,7 +482,7 @@ has it. The options so far:
 {"display": {"resolution_scale": 4, "aspect": "4:3", "hud_at_edges": true,
              "true_color": true},
  "gameplay": {"reload_on_death": true, "enemy_turn": 1.5,
-              "cursor_memory": false, "npc_dialogue": false},
+              "cursor_memory": false, "npc_dialogue": false, "gear_compare": true},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
@@ -492,9 +509,9 @@ port of the RecompOne patch.
 - **Audio**: enhanced audio quality, positional audio.
 - **Input**: gamepad rebinding, gyro, the mouse in menus. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
-- **Gameplay**: the gear comparison on the equip and buy prompts, area warp (the agent has a warp), the
+- **Gameplay**: area warp (the agent has a warp), the
   held-up item turned by hand on pickup, the second slot's cursor memory. Enemy turn speed, the map key,
-  cursor memory, NPC conversations, reload on death and the preview turn are in.
+  cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.
 - **Tools and launcher**: the
   Verdite2.Launcher, the MCP server (`mcp/`), packaging and releases (`docs/PACKAGING.md`).
