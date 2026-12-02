@@ -145,8 +145,8 @@ with its story text, the spell gallery, the in-engine scenes and the credits ren
 by eye); the run ended at the 400 s watchdog still in the credits, so the hand back to OPEN is not yet
 seen.
 
-Not reached: the other seven regions' modules (linked, not visited by the script), CD-DA (the disc has none)
-audio (serial), END.EXE (linked, not run), and memory card writes.
+Not reached: the other seven regions' modules (linked, not visited by the script), the hand back from
+END to OPEN, and memory card writes (a save from the game).
 
 ## Not yet carried from Verdite2 (`main`)
 
