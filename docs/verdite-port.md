@@ -27,7 +27,7 @@ patches/       Verdite2's edits to the generated game code, one diff per copied 
 port/          platform layer, renderer, audio, the PlayStation library runtime, the library headers:
                ours, edited in place
 cmake/         program_unit.cpp.in, the wrapper that compiles one original unit
-scripts/       run-linux.sh
+scripts/       run-linux.sh, fuzz.py; check.sh (before a push), lint.py (clang-tidy), smoke.py
 tools/         patches.py: apply and save the patches
 ```
 

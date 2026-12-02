@@ -36,9 +36,11 @@ order of the next steps. Then `decomp/docs/port-notes.md` (the decomp's own note
 ## Code quality
 
 - Write new C++ by `docs/code-style.md`; patches to game code follow the decomp's style.
-- There is no check script yet (Verdite1's `scripts/check.sh` and `lint.py` are not carried).
-  The checks that exist are the `linux` build, the `sanitize` build (ASan and UBSan) and a headless
-  boot. Say so when a change was not checked this way.
+- `scripts/check.sh --disc "<image>.cue"` (or `KF_DISC`) runs the checks: the `linux` build, the
+  tests, `scripts/lint.py` (clang-tidy on our code and the patches' lines), `scripts/smoke.py` (boot,
+  walk, warp, quit), then the `sanitize` build (ASan and UBSan) with its tests and smoke run.
+  `--quick` skips the sanitizer half. Without a disc the smoke runs are skipped: say so when a
+  change was not checked this way.
 - The port layer is compiled with `-Wall -Wextra -Werror`. Keep it warning-free.
 
 ## Build and run

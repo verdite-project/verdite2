@@ -87,16 +87,18 @@ the bug checks run on patch lines.
 
 ## The checks
 
-`scripts/check.sh --base @{upstream}` before a push to the remote, not before each commit (`--quick` skips the sanitizer build):
+`scripts/check.sh --base @{upstream} --disc GAME.cue` (or `KF_DISC`) before a push to the remote, not before each commit (`--quick` skips the sanitizer build):
 
 - build with the project's warnings;
-- `libverdite/` tests (doctest, `libverdite/tests/`); new logic in `libverdite/` comes with tests;
-- `scripts/lint.py`: clang-tidy on all of `libverdite/`, on the changed lines of `port/` (it is
+- the tests (`ctest`: `libverdite/tests/` and `tests/`); new logic comes with tests;
+- `scripts/lint.py`: clang-tidy on all of `libverdite/`, on the changed lines of `port/` and `tests/` (it is
   carried code: old lines are cleaned up on purpose, not as a side effect), and on the lines the
   patches add, with only the bug checks. A file that came out clean is skipped next time unless it,
   anything it includes, its flags, the checks or clang-tidy changed (`build/<preset>/lint-cache.json`,
   keyed on the last build's include lists; `--fresh` ignores it);
-- `scripts/smoke.py`: boot headless at turbo, walk, quit, plain and under ASan and UBSan.
+- `scripts/smoke.py`: boot with no window, press Cross into the first area, walk, warp to region 1,
+  quit, plain and under ASan and UBSan; the retail UBSan reports listed in `docs/verdite-port.md`
+  are left out (`KNOWN` in the script). About 13 s each.
 
 Checks turned off in `.clang-tidy`, and why:
 
@@ -106,5 +108,4 @@ Checks turned off in `.clang-tidy`, and why:
 | `bugprone-narrowing-conversions` | the game's math narrows on purpose (`s32` to `s16` and so on) |
 | `performance-enum-size` | enums match the game's sizes |
 | game code also: `bugprone-implicit-widening-of-multiplication-result`, `bugprone-reserved-identifier` | the decomp's arithmetic and names |
-| `*_android.cpp` in a desktop `scripts/lint.py` | a desktop build has no flags for them (no `jni.h`); `scripts/lint.py --build build/android-arm64` lints them |
-| LeakSanitizer in the Vulkan tests (`detect_leaks=0`; ASan and UBSan stay on) | the host's Vulkan drivers keep one-time allocations, reported from modules already unloaded, so they cannot be suppressed by name; a Vulkan object we leak is still a validation error at `vkDestroyDevice`, which fails the test |
+| LeakSanitizer in `scripts/smoke.py` and `scripts/fuzz.py` (`detect_leaks=0`; ASan and UBSan stay on) | it reports one 128-byte allocation from an uninstrumented library at exit (`docs/verdite-port.md`, "What reached") |
