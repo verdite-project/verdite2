@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(verdite2 VERSION 0.1.0 LANGUAGES CXX)
+project(verdite2 VERSION 0.1.0 LANGUAGES C CXX)
 
 # Verdite2 on the King's Field II decomp (US release). The layout:
 #   decomp/       the decomp's us-port-native branch, a submodule pinned at a commit; never edited
@@ -146,6 +146,10 @@ endif()
 # Platform, renderer, audio and the transitional PlayStation library runtime.
 # libverdite: the game-agnostic library the Verdite ports share (Verdite1's
 # libverdite/, its agent channel so far). Nothing from the game on its include path.
+# Third-party code, vendored unchanged (third_party/).
+add_library(cjson STATIC third_party/cjson/cJSON.c)
+target_include_directories(cjson SYSTEM PUBLIC third_party/cjson)
+
 add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
 target_compile_options(verdite PRIVATE -Wall -Wextra -Werror)
@@ -157,6 +161,7 @@ add_library(kf_port STATIC
   port/src/platform/controls.cpp
   port/src/platform/agent.cpp
   port/src/platform/analog.cpp
+  port/src/platform/settings.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
   port/src/renderer/renderer.cpp
@@ -172,7 +177,7 @@ add_library(kf_port STATIC
   port/src/runtime/press.cpp
   port/src/runtime/sound.cpp)
 target_include_directories(kf_port PUBLIC port/include)
-target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite)
+target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite cjson)
 target_compile_options(kf_port PRIVATE -Wall -Wextra -Werror)
 
 # ---- The four original programs ---------------------------------------------------------------------
@@ -254,6 +259,11 @@ target_include_directories(analog_test PRIVATE port/include)
 target_link_libraries(analog_test PRIVATE verdite)
 target_compile_options(analog_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME analog COMMAND analog_test)
+add_executable(settings_test tests/settings_test.cpp port/src/platform/settings.cpp port/src/platform/analog.cpp)
+target_include_directories(settings_test PRIVATE port/include)
+target_link_libraries(settings_test PRIVATE verdite cjson)
+target_compile_options(settings_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME settings COMMAND settings_test)
 
 # libverdite's agent tests (doctest comes from the nix shell)
 find_package(doctest CONFIG QUIET)

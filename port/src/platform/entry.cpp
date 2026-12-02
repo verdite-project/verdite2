@@ -1,5 +1,6 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/fuzz.h>
+#include <kf/platform/settings.h>
 #include <kf/platform/host.h>
 
 #include "../runtime/runtime.h"
@@ -81,16 +82,20 @@ void set_saves_directory(const char *directory);
 int main(int argc, char **argv) {
     const char *disc = std::getenv("KF_DISC");
     const char *saves = nullptr;
+    const char *settings_path = nullptr;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--disc") == 0 && i + 1 < argc)
             disc = argv[++i];
         else if (std::strcmp(argv[i], "--saves") == 0 && i + 1 < argc)
             saves = argv[++i];
+        else if (std::strcmp(argv[i], "--settings") == 0 && i + 1 < argc)
+            settings_path = argv[++i];
         else {
             const bool help = std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0;
             std::fprintf(help ? stdout : stderr,
                          "Usage: kings-field-2 [--disc IMAGE.cue|IMAGE.bin|IMAGE.iso] [--saves DIRECTORY]\n"
-                         "The disc defaults to KF_DISC.\n");
+                         "                     [--settings FILE]\n"
+                         "The disc defaults to KF_DISC; the settings to settings.json in the user folder.\n");
             return help ? 0 : 1;
         }
     }
@@ -111,6 +116,16 @@ int main(int argc, char **argv) {
             saves = "saves";
         }
     }
+    if (!settings_path) {
+        static std::string user_settings = "settings.json";
+        if (char *preference = SDL_GetPrefPath("KingsField2", "SLUS00158")) {
+            user_settings = std::string(preference) + "settings.json";
+            SDL_free(preference);
+        }
+        settings_path = user_settings.c_str();
+    }
+    for (const std::string &problem : kf::settings_load(settings_path))
+        std::fprintf(stderr, "kf2: %s\n", problem.c_str());
     kf::psx::set_saves_directory(saves);
     std::printf("kf2: memory card directory %s\n", saves);
     kf::fuzz_configure();

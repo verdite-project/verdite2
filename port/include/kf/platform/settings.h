@@ -1,0 +1,32 @@
+#ifndef KF_PLATFORM_SETTINGS_H
+#define KF_PLATFORM_SETTINGS_H
+
+// settings.json in the user folder: the port's options, read at start. A
+// missing file, a missing key or a value of the wrong type or out of range is
+// the option's default; the file is never written until a settings page needs
+// it. Each option's key is its dotted path ("controls.analog.turn_sensitivity").
+
+#include <kf/platform/analog.h>
+
+#include <string>
+#include <vector>
+
+namespace kf {
+struct Settings {
+    AnalogOptions analog;
+};
+
+// Main thread, before host_start: reads path and applies every option. Returns
+// what it could not use, one line each ("settings.json: not JSON"), for the log.
+std::vector<std::string> settings_load(const std::string &path);
+struct SettingsRead {
+    Settings settings;
+    std::vector<std::string> problems; // what could not be used, one line each
+};
+// Parses settings.json's text, starting from the defaults. No files, so it
+// tests on its own.
+SettingsRead settings_parse(const std::string &text);
+const Settings &settings();
+}
+
+#endif // KF_PLATFORM_SETTINGS_H

@@ -238,8 +238,25 @@ the player update is asking (it stops in menus and loading), the left stick is n
 The agent's `stick <lx> <ly> <rx> <ry> [holdMs]` holds the sticks. Checked 2026-12-02: full forward
 moved exactly as far as the D-pad's Up in 1.5 s (9,452), half about 40%, back the opposite way; the
 right stick turned 630 angle units in 0.6 s, as D-pad right does, and looked up and down.
-`tests/analog_test.cpp` covers the signs, easing, carry, tank mode and the off switch. The options
-(sensitivity, deadzones, curves, inverts) have no settings file yet: they are the defaults.
+`tests/analog_test.cpp` covers the signs, easing, carry, tank mode and the off switch.
+
+## Settings
+
+`settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
+(`kf/platform/settings.h`): a missing file, key or a bad value is the default, and each bad value is a
+`kf2:` line on stderr. A new option is a new row in `port/src/platform/settings.cpp`'s tables. Nothing
+writes the file yet; that comes with a settings page. cJSON is vendored in `third_party/` as Verdite1
+has it. The options so far:
+
+```json
+{"controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
+  "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
+  "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false}}}
+```
+
+Checked 2026-12-02: with `turn_sensitivity` 2 the right stick turned 1,260 in 0.6 s against the
+D-pad's 630, and `"sticks": "both"` was reported and left at twin. Fuzz runs get their own
+(absent) settings file.
 
 ## Not yet carried from Verdite2 (`main`)
 

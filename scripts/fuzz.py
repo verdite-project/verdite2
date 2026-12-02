@@ -102,7 +102,7 @@ def run_one(args, seed, run_dir, extra=None):
     started = time.time()
     with open(run_dir / "run.log", "w") as log:
         try:
-            code = subprocess.run([str(exe), "--saves", str(card), "--disc", args.disc], env=env,
+            code = subprocess.run([str(exe), "--saves", str(card), "--settings", str(run_dir / "settings.json"), "--disc", args.disc], env=env,
                                   stdout=log, stderr=subprocess.STDOUT, timeout=args.timeout).returncode
         except subprocess.TimeoutExpired:
             code = 124

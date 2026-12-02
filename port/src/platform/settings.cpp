@@ -1,0 +1,130 @@
+#include <kf/platform/settings.h>
+
+#include <cJSON.h>
+
+#include <array>
+#include <cmath>
+#include <fstream>
+#include <memory>
+#include <sstream>
+
+namespace kf {
+namespace {
+Settings current;
+
+struct JsonDeleter {
+    void operator()(cJSON *json) const { cJSON_Delete(json); }
+};
+using Json = std::unique_ptr<cJSON, JsonDeleter>;
+
+// A new option is a new row.
+struct NumberOption {
+    const char *key;
+    float AnalogOptions::*field;
+    float lowest, highest;
+};
+constexpr std::array<NumberOption, 7> analog_numbers = {{
+    {"controls.analog.turn_sensitivity", &AnalogOptions::turn_sensitivity, 0.1f, 4.0f},
+    {"controls.analog.pitch_sensitivity", &AnalogOptions::pitch_sensitivity, 0.1f, 4.0f},
+    {"controls.analog.move_sensitivity", &AnalogOptions::move_sensitivity, 0.1f, 2.0f},
+    {"controls.analog.look_deadzone", &AnalogOptions::look_deadzone, 0.0f, 0.9f},
+    {"controls.analog.move_deadzone", &AnalogOptions::move_deadzone, 0.0f, 0.9f},
+    {"controls.analog.look_curve", &AnalogOptions::look_curve, 0.5f, 4.0f},
+    {"controls.analog.move_curve", &AnalogOptions::move_curve, 0.5f, 4.0f},
+}};
+
+struct ToggleOption {
+    const char *key;
+    bool AnalogOptions::*field;
+};
+constexpr std::array<ToggleOption, 3> analog_toggles = {{
+    {"controls.analog.enabled", &AnalogOptions::enabled},
+    {"controls.analog.invert_turn", &AnalogOptions::invert_turn},
+    {"controls.analog.invert_pitch", &AnalogOptions::invert_pitch},
+}};
+
+constexpr const char *stick_mode_key = "controls.analog.sticks";
+
+// The item at a dotted path, or null.
+const cJSON *find(const cJSON *root, const std::string &key) {
+    const cJSON *item = root;
+    std::size_t start = 0;
+    while (item && start <= key.size()) {
+        const std::size_t dot = std::min(key.find('.', start), key.size());
+        item = cJSON_GetObjectItemCaseSensitive(item, key.substr(start, dot - start).c_str());
+        start = dot + 1;
+    }
+    return item;
+}
+
+void read_numbers(const cJSON *root, AnalogOptions &options, std::vector<std::string> &problems) {
+    for (const auto &option : analog_numbers) {
+        const cJSON *item = find(root, option.key);
+        if (!item)
+            continue;
+        const double value = cJSON_IsNumber(item) ? item->valuedouble : NAN;
+        if (!(value >= option.lowest && value <= option.highest)) {
+            problems.push_back(std::string(option.key) + ": not a number from " + std::to_string(option.lowest) +
+                               " to " + std::to_string(option.highest));
+            continue;
+        }
+        options.*option.field = static_cast<float>(value);
+    }
+}
+
+void read_toggles(const cJSON *root, AnalogOptions &options, std::vector<std::string> &problems) {
+    for (const auto &option : analog_toggles) {
+        const cJSON *item = find(root, option.key);
+        if (!item)
+            continue;
+        if (!cJSON_IsBool(item)) {
+            problems.push_back(std::string(option.key) + ": not true or false");
+            continue;
+        }
+        options.*option.field = cJSON_IsTrue(item);
+    }
+}
+
+void read_stick_mode(const cJSON *root, AnalogOptions &options, std::vector<std::string> &problems) {
+    const cJSON *item = find(root, stick_mode_key);
+    if (!item)
+        return;
+    const std::string value = cJSON_IsString(item) ? item->valuestring : "";
+    if (value == "twin")
+        options.mode = StickMode::twin;
+    else if (value == "tank")
+        options.mode = StickMode::tank;
+    else
+        problems.push_back(std::string(stick_mode_key) + ": not \"twin\" or \"tank\"");
+}
+} // namespace
+
+SettingsRead settings_parse(const std::string &text) {
+    SettingsRead read;
+    const Json root(cJSON_Parse(text.c_str()));
+    if (!root || !cJSON_IsObject(root.get())) {
+        read.problems.emplace_back("not a JSON object");
+        return read;
+    }
+    read_numbers(root.get(), read.settings.analog, read.problems);
+    read_toggles(root.get(), read.settings.analog, read.problems);
+    read_stick_mode(root.get(), read.settings.analog, read.problems);
+    return read;
+}
+
+std::vector<std::string> settings_load(const std::string &path) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file)
+        return {}; // no file: the defaults
+    std::ostringstream text;
+    text << file.rdbuf();
+    SettingsRead read = settings_parse(text.str());
+    current = read.settings;
+    analog_set_options(current.analog);
+    for (auto &problem : read.problems)
+        problem = path + ": " + problem;
+    return read.problems;
+}
+
+const Settings &settings() { return current; }
+} // namespace kf
