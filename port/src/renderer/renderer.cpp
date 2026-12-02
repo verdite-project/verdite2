@@ -341,6 +341,9 @@ bool renderer_draw_faces(Renderer *renderer, const DrawFace *faces, std::size_t 
     glBindBuffer(GL_ARRAY_BUFFER, renderer->buffer);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, renderer->blend_texture);
+    // A texture decoded below (texture_store_resolve) binds on the active unit;
+    // on unit 1 it would take the backdrop's place.
+    glActiveTexture(GL_TEXTURE0);
     const auto texture_mode = glGetUniformLocation(renderer->program, "texture_mode");
     const auto dither_enabled = glGetUniformLocation(renderer->program, "dither_enabled");
     const auto blend_mode = glGetUniformLocation(renderer->program, "blend_mode");

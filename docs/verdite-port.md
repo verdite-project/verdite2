@@ -287,6 +287,12 @@ Checked 2026-12-02: 1x and 4x captures of the first area (4x 1280x960, visibly s
 the save menu and the HUD at 4x by eye; seed 7's turbo run played identically at both scales, in
 4.96 s and 5.16 s; the save path under ASan and UBSan at 4x. Fuzz runs use 1x.
 
+Fixed 2026-12-02: the sea at the first area showed ghost pillars and blocks at 4x until the player
+moved. `renderer_draw_faces` left texture unit 1 (the blend backdrop) active, so a page decoded for a
+batch's first face bound there, and that batch's semi-transparent faces blended with a texture page.
+At 1x the copies mostly landed inside the 256x256 page and hid it. Checked with seed 7's frame 54 at
+4x (ghosts gone), and under ASan and UBSan (only the known reports).
+
 ## Widescreen
 
 Carried 2026-12-02. `display.aspect` ("4:3" by default, "16:10", "16:9", "21:9") adds console columns
