@@ -1,6 +1,8 @@
 #include "runtime.h"
 
+#include <kf/platform/host.h>
 #include <kf/psx/sdk.h>
+#include <kf/renderer/renderer.h>
 
 #include <algorithm>
 #include <array>
@@ -495,6 +497,8 @@ VECTOR *ApplyMatrix(MATRIX *m, SVECTOR *v0, VECTOR *v1) {
 }
 
 void InitClip(EVECTOR *evbfad, long hw, long vw, long h, long near_z, long far_z) {
+    // Widescreen: the window takes in the picture's margins as well.
+    hw += 2L * kf::host_renderer()->margin;
     clip_setup = {evbfad, static_cast<s32>(hw / 2), static_cast<s32>(vw / 2), static_cast<s32>(h > 0 ? h : 1),
                   static_cast<s32>(near_z), static_cast<s32>(far_z)};
 }

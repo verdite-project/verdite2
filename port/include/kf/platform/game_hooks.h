@@ -31,6 +31,10 @@ int kf_hook_player_axis(enum KfPlayerAxis axis, long limit, long step, long *vel
 // the game go on to its own revival or new game.
 int kf_hook_player_death_hold(void);
 
+// Widescreen: the console columns the picture adds each side of the original
+// 320 (0 at 4:3). Full-screen overlays reach -margin .. 320 + margin.
+long kf_hook_picture_margin(void);
+
 #ifdef __cplusplus
 }
 #endif

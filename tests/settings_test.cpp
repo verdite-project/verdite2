@@ -49,6 +49,12 @@ void whole_numbers() {
     expect(settings_parse(R"({"display": {"resolution_scale": 9}})").problems.size() == 1, "past 8: a problem");
 }
 
+void aspects() {
+    expect(settings_parse(R"({"display": {"aspect": "16:9"}})").settings.display.margin_columns == 53, "16:9: 53 a side");
+    const SettingsRead odd = settings_parse(R"({"display": {"aspect": "5:4"}})");
+    expect(odd.problems.size() == 1 && odd.settings.display.margin_columns == 0, "unknown aspect: 4:3");
+}
+
 void not_json() {
     expect(settings_parse("{not json").problems.size() == 1, "malformed: one problem");
     expect(settings_parse("[1, 2]").problems.size() == 1, "an array: one problem");
@@ -60,6 +66,7 @@ int main() {
     reads_each_kind();
     bad_values_keep_defaults();
     whole_numbers();
+    aspects();
     not_json();
     if (failures == 0)
         std::printf("settings: all passed\n");

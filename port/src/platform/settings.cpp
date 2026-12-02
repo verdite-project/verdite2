@@ -59,6 +59,13 @@ constexpr std::array<ToggleOption, 6> toggles = {{
 
 constexpr const char *stick_mode_key = "controls.analog.sticks";
 
+struct AspectChoice {
+    const char *name;
+    int margin_columns; // (240 * aspect - 320) / 2, rounded
+};
+constexpr const char *aspect_key = "display.aspect";
+constexpr std::array<AspectChoice, 4> aspects = {{{"4:3", 0}, {"16:10", 32}, {"16:9", 53}, {"21:9", 120}}};
+
 // The item at a dotted path, or null.
 const cJSON *find(const cJSON *root, const std::string &key) {
     const cJSON *item = root;
@@ -126,6 +133,18 @@ void read_stick_mode(const cJSON *root, AnalogOptions &options, std::vector<std:
     else
         problems.push_back(std::string(stick_mode_key) + ": not \"twin\" or \"tank\"");
 }
+void read_aspect(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
+    const cJSON *item = find(root, aspect_key);
+    if (!item)
+        return;
+    const std::string value = cJSON_IsString(item) ? item->valuestring : "";
+    for (const auto &aspect : aspects)
+        if (value == aspect.name) {
+            settings.display.margin_columns = aspect.margin_columns;
+            return;
+        }
+    problems.push_back(std::string(aspect_key) + ": not \"4:3\", \"16:10\", \"16:9\" or \"21:9\"");
+}
 } // namespace
 
 SettingsRead settings_parse(const std::string &text) {
@@ -139,6 +158,7 @@ SettingsRead settings_parse(const std::string &text) {
     read_wholes(root.get(), read.settings, read.problems);
     read_toggles(root.get(), read.settings, read.problems);
     read_stick_mode(root.get(), read.settings.analog, read.problems);
+    read_aspect(root.get(), read.settings, read.problems);
     return read;
 }
 

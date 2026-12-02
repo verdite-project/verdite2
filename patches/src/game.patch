@@ -832,6 +832,58 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..85464754051937a3d0260954def00dcd
          if (cur_avatar_status.death_transition_frame > 31) {
              if (cur_avatar_status.death_transition_frame < 65) {
                  s32 shade = fixed_lerp_q12(0, 255,
+diff --git a/src/game/render_color_overlay.cpp b/src/game/render_color_overlay.cpp
+index cb0d8d529f2d3a29c29e6bc6cde56b13d2d4a868..a0da2877b0e052da1446994a2da2268635ba5d4c 100644
+--- a/src/game/render_color_overlay.cpp
++++ b/src/game/render_color_overlay.cpp
+@@ -4,6 +4,7 @@
+ #include <kf/game/render_types.h>
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
++#include <kf/platform/game_hooks.h>
+ 
+ enum {
+ 
+@@ -63,7 +64,8 @@ void render_sliding_panel_primary(void)
+         if (y < 0) {
+             y = 0;
+         }
+-        render_textured_quad(0, y, 320, 240, 128, 192, 15, 15, TEXTURED_QUAD_SEMI_TRANSPARENT, 55,
++        /* Port: widescreen margins (kf_hook_picture_margin). */
++        render_textured_quad(-kf_hook_picture_margin(), y, 320 + kf_hook_picture_margin(), 240, 128, 192, 15, 15, TEXTURED_QUAD_SEMI_TRANSPARENT, 55,
+                              OVERLAY_CLUT, 60, 60, 60, 12);
+     }
+ }
+@@ -77,7 +79,8 @@ void render_sliding_panel_secondary(void)
+         if (y < 0) {
+             y = 0;
+         }
+-        render_textured_quad(0, y, 320, 240, 144, 192, 15, 15, TEXTURED_QUAD_SEMI_TRANSPARENT, 55,
++        /* Port: widescreen margins (kf_hook_picture_margin). */
++        render_textured_quad(-kf_hook_picture_margin(), y, 320 + kf_hook_picture_margin(), 240, 144, 192, 15, 15, TEXTURED_QUAD_SEMI_TRANSPARENT, 55,
+                              OVERLAY_CLUT, 60, 60, 60, 12);
+     }
+ }
+@@ -85,7 +88,8 @@ void render_sliding_panel_secondary(void)
+ void render_color_overlay(void)
+ {
+     if (scene_display_sys.color_overlay_control != COLOR_OVERLAY_OFF) {
+-        render_textured_quad(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT,
++        /* Port: widescreen margins (kf_hook_picture_margin). */
++        render_textured_quad(-kf_hook_picture_margin(), 0, DISPLAY_WIDTH + kf_hook_picture_margin(), DISPLAY_HEIGHT,
+                              COLOR_OVERLAY_TEXTURE_U, COLOR_OVERLAY_TEXTURE_V, COLOR_OVERLAY_TEXTURE_SIZE, COLOR_OVERLAY_TEXTURE_SIZE, TEXTURED_QUAD_SEMI_TRANSPARENT,
+                              GPU_TPAGE_ABR(scene_display_sys.color_overlay_control & COLOR_OVERLAY_BLEND_MASK)
+                              | COLOR_OVERLAY_TPAGE,
+@@ -109,7 +113,8 @@ void render_set_color_overlay(ColorOverlayControl control, u8 red, u8 green, u8
+ void render_accumulated_color_overlay(void)
+ {
+     if (scene_display_sys.color_overlay_sample_count != 0) {
+-        render_textured_quad(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT,
++        /* Port: widescreen margins (kf_hook_picture_margin). */
++        render_textured_quad(-kf_hook_picture_margin(), 0, DISPLAY_WIDTH + kf_hook_picture_margin(), DISPLAY_HEIGHT,
+                       COLOR_OVERLAY_TEXTURE_U, COLOR_OVERLAY_TEXTURE_V, COLOR_OVERLAY_TEXTURE_SIZE, COLOR_OVERLAY_TEXTURE_SIZE, TEXTURED_QUAD_SEMI_TRANSPARENT, ACCUMULATED_OVERLAY_TPAGE, OVERLAY_CLUT,
+                       *(s16 *)&scene_display_sys.color_overlay_red_sum /
+                           scene_display_sys.color_overlay_sample_count,
 diff --git a/src/game/render_models.cpp b/src/game/render_models.cpp
 index aecc3560724057c62bfedd4f4b16d3439e6cfce9..8c8960fa664f15c2f447d22565ae7868f0ae3fff 100644
 --- a/src/game/render_models.cpp

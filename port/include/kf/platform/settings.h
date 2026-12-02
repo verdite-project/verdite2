@@ -17,6 +17,10 @@ namespace kf {
 struct DisplayOptions {
     // The renderer's resolution as a multiple of the console's (renderer.h).
     int resolution_scale = 4;
+    // Widescreen: console columns added each side of the original 320 (the
+    // picture is (320 + 2 * margin) x 240 at 4:3 pixels). "4:3" 0, "16:10" 32,
+    // "16:9" 53, "21:9" 120.
+    int margin_columns = 0;
 };
 
 struct Settings {

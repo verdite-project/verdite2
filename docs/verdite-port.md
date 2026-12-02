@@ -287,6 +287,25 @@ Checked 2026-12-02: 1x and 4x captures of the first area (4x 1280x960, visibly s
 the save menu and the HUD at 4x by eye; seed 7's turbo run played identically at both scales, in
 4.96 s and 5.16 s; the save path under ASan and UBSan at 4x. Fuzz runs use 1x.
 
+## Widescreen
+
+Carried 2026-12-02. `display.aspect` ("4:3" by default, "16:10", "16:9", "21:9") adds console columns
+either side of the original 320 (32, 53, 120). The renderer's target gets those margins around the
+whole frame buffer (`renderer.h`): a draw or clear whose area is the display buffer reaches into them,
+and a buffer drawn so is presented with them; a buffer that is an uploaded picture (a movie, a loading
+screen) is presented with black margins. The display buffers' right margin shares target columns with
+the frame-buffer columns after them (texture pages): uploads there skip the target and reads take the
+texel mirror, so the textures and copies are unchanged. The runtime's `InitClip` window takes in the
+margins, so GAME's polygon clipping keeps the faces there. GAME's four full-screen overlays (the fade,
+the damage and magic tints, the two sliding panels in `render_color_overlay.cpp`) reach the margins
+through `kf_hook_picture_margin`, one patched line each. Projection is unchanged, so the 4:3 view is
+the same and the sides are new.
+
+Checked 2026-12-02 at 16:9 by eye, turning through three regions: the 3D fills the margins with no
+gaps; the damage tint and the fades cover them; movies and the loading screen have black margins.
+Under ASan and UBSan, only the known reports. Not yet: the HUD stays in its 4:3 place (Verdite1 moves
+it to the edges); the title's art is wider than 320 and shows more of itself, off centre.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -296,7 +315,7 @@ writes the file yet; that comes with a settings page. cJSON is vendored in `thir
 has it. The options so far:
 
 ```json
-{"display": {"resolution_scale": 4},
+{"display": {"resolution_scale": 4, "aspect": "4:3"},
  "gameplay": {"reload_on_death": true},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,

@@ -54,17 +54,28 @@ struct DisplayArea {
 // pixel. Texture decoding reads the CPU texel mirror in TextureStore, which
 // image transfers keep current.
 inline constexpr int renderer_max_scale = 8;
+// Widescreen: margin console columns are added left and right of the frame
+// buffer in the target. A draw or clear whose area is the display buffer's
+// reaches into them, and the display is presented with them, so the 320
+// original columns sit in the middle of a wider picture.
+inline constexpr int renderer_max_margin = 160;
 struct Renderer {
     int scale;
+    int margin;
     u32 program, vao, buffer, framebuffer, color_texture, blend_framebuffer, blend_texture;
     // Frame-buffer-sized (scale 1): image transfers in and out pass through it.
     u32 staging_framebuffer, staging_texture;
+    // Display buffers drawn or cleared with their margins and not since covered
+    // by an image upload: only these are presented with margins, others with
+    // black ones (a 2D screen uploaded as a picture).
+    std::vector<DisplayArea> widened_buffers;
     TextureId white_texture;
     TextureStore textures;
     DisplayArea display;
 };
-// scale is 1 (the console's resolution) to renderer_max_scale.
-bool renderer_init(Renderer *renderer, int scale, char *error, std::size_t error_size);
+// scale is 1 (the console's resolution) to renderer_max_scale; margin 0 (4:3)
+// to renderer_max_margin.
+bool renderer_init(Renderer *renderer, int scale, int margin, char *error, std::size_t error_size);
 void renderer_release(Renderer *renderer);
 TextureId renderer_upload(const Image *image);
 void renderer_delete_texture(TextureId texture);
@@ -77,7 +88,8 @@ void renderer_read_vram(Renderer *renderer, int x, int y, int width, int height,
 // MoveImage: copies a frame-buffer rectangle to (x, y) at the target's resolution.
 void renderer_move_vram(Renderer *renderer, int x, int y, int width, int height, int to_x, int to_y);
 void renderer_set_display(Renderer *renderer, DisplayArea display);
-// The display area as drawn, at the target's resolution, top row first (RGBA).
+// The display area as drawn, with its margins, at the target's resolution, top
+// row first (RGBA).
 Image renderer_read_display(const Renderer *renderer);
 void renderer_present(const Renderer *renderer, int width, int height);
 } // namespace kf

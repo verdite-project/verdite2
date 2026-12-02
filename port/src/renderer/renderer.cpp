@@ -37,12 +37,11 @@ GLuint shader(GLenum type, const char *source, char *error, std::size_t size) {
     return object;
 }
 
-GLuint make_target_texture(int scale) {
+GLuint make_target_texture(int width, int height) {
     GLuint texture = 0;
     glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, vram_width * scale, vram_height * scale, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-                 nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     return texture;
@@ -65,30 +64,84 @@ GLuint make_framebuffer(GLuint texture) {
     return 0;
 }
 
-// A frame-buffer rectangle, 1x, from the staging target into the scaled target.
-void blit_staging_to_target(const Renderer *renderer, int x, int y, int width, int height) {
-    const int scale = renderer->scale;
+// Frame-buffer pixels to target pixels.
+int target_x(const Renderer *renderer, int x) { return (x + renderer->margin) * renderer->scale; }
+int target_y(const Renderer *renderer, int y) { return y * renderer->scale; }
+int target_width(const Renderer *renderer) { return (vram_width + 2 * renderer->margin) * renderer->scale; }
+int target_height(const Renderer *renderer) { return vram_height * renderer->scale; }
+
+// A draw or clear of the whole display buffer reaches into the margins.
+struct Columns {
+    int left, right;
+};
+bool same_area(const DisplayArea &a, int x, int y, int width, int height) {
+    return a.x == x && a.y == y && a.width == width && a.height == height;
+}
+
+bool has_margins(const Renderer *renderer, const DisplayArea &buffer) {
+    return std::any_of(renderer->widened_buffers.begin(), renderer->widened_buffers.end(),
+                       [&](const DisplayArea &a) { return same_area(a, buffer.x, buffer.y, buffer.width, buffer.height); });
+}
+
+// A draw or clear of a whole display-sized buffer: it takes the margins too,
+// and the buffer is presented with them from now on.
+Columns widened(Renderer *renderer, int x, int y, int width, int height) {
+    const auto &display = renderer->display;
+    if (renderer->margin == 0 || x != display.x || width != display.width || height != display.height)
+        return {x, x + width};
+    if (!has_margins(renderer, {x, y, width, height}))
+        renderer->widened_buffers.push_back({x, y, width, height});
+    return {x - renderer->margin, x + width + renderer->margin};
+}
+
+// An image upload covering a buffer makes it a picture again.
+void forget_margins(Renderer *renderer, int x, int y, int width, int height) {
+    std::erase_if(renderer->widened_buffers, [&](const DisplayArea &a) {
+        return x <= a.x && y <= a.y && x + width >= a.x + a.width && y + height >= a.y + a.height;
+    });
+}
+
+void blit_staging_piece(const Renderer *renderer, int x, int y, int width, int height) {
+    if (width <= 0 || height <= 0)
+        return;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, renderer->staging_framebuffer);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, renderer->framebuffer);
-    glBlitFramebuffer(x, y, x + width, y + height, x * scale, y * scale, (x + width) * scale, (y + height) * scale,
-                      GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBlitFramebuffer(x, y, x + width, y + height, target_x(renderer, x), target_y(renderer, y),
+                      target_x(renderer, x + width), target_y(renderer, y + height), GL_COLOR_BUFFER_BIT, GL_NEAREST);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+// A frame-buffer rectangle, 1x, from the staging target into the scaled target.
+// The display buffers' right margin shares target columns with the frame-buffer
+// columns after them; those keep the picture, and reads take the texel mirror
+// there (renderer_read_vram).
+void blit_staging_to_target(const Renderer *renderer, int x, int y, int width, int height) {
+    const int margin_left = renderer->display.x + renderer->display.width;
+    const int margin_right = margin_left + renderer->margin;
+    if (renderer->margin == 0 || x + width <= margin_left || x >= margin_right) {
+        blit_staging_piece(renderer, x, y, width, height);
+        return;
+    }
+    blit_staging_piece(renderer, x, y, margin_left - x, height);
+    blit_staging_piece(renderer, margin_right, y, x + width - margin_right, height);
 }
 }
 
-bool renderer_init(Renderer *renderer, int scale, char *error, std::size_t size) {
+bool renderer_init(Renderer *renderer, int scale, int margin, char *error, std::size_t size) {
     renderer->scale = std::clamp(scale, 1, renderer_max_scale);
+    renderer->margin = std::clamp(margin, 0, renderer_max_margin);
     const auto vertex = shader(GL_VERTEX_SHADER, R"(#version 300 es
 layout(location=0) in vec2 position;
 layout(location=1) in vec2 texcoord;
 layout(location=2) in vec4 color;
 uniform int texture_mode;
+uniform vec2 target_columns; // the target's width in frame-buffer pixels, and its left margin
 out vec2 uv; out vec4 tint;
 const int texture_solid=0;
 const float rgb8_max=255.0;
 const float modulation_unity=128.0;
 void main() {
-    gl_Position=vec4(position.x/512.0-1.0,position.y/256.0-1.0,0.0,1.0);
+    gl_Position=vec4((position.x+target_columns.y)/(target_columns.x*0.5)-1.0,position.y/256.0-1.0,0.0,1.0);
     uv=texcoord;
     tint=vec4(floor(color.rgb*(texture_mode==texture_solid ? rgb8_max : modulation_unity)+0.5),color.a);
 }
@@ -104,6 +157,7 @@ uniform int texture_mode;
 uniform int dither_enabled;
 uniform int blend_mode;
 uniform int scale;
+uniform int margin;
 in vec2 uv; in vec4 tint;
 out vec4 pixel;
 const int texture_solid=0, texture_modulated=1, texture_raw=2;
@@ -125,7 +179,7 @@ void main() {
     if(texture_mode==texture_modulated) foreground=(texel*shade)>>modulation_shift;
     if(texture_mode==texture_raw) foreground=texel<<rgb_expansion_shift;
     ivec2 destination=ivec2(gl_FragCoord.xy);
-    ivec2 console_pixel=destination/scale; // the dither pattern stays on the console's pixels
+    ivec2 console_pixel=destination/scale-ivec2(margin,0); // the dither pattern stays on the console's pixels
     int offset=0;
     if(dither_enabled!=0)
         offset=dither_offsets[(console_pixel.y&dither_mask)*dither_period+(console_pixel.x&dither_mask)];
@@ -169,11 +223,11 @@ void main() {
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void *>(offsetof(Vertex, u)));
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void *>(offsetof(Vertex, r)));
-    renderer->color_texture = make_target_texture(renderer->scale);
+    renderer->color_texture = make_target_texture(target_width(renderer), target_height(renderer));
     renderer->framebuffer = make_framebuffer(renderer->color_texture);
-    renderer->blend_texture = make_target_texture(renderer->scale);
+    renderer->blend_texture = make_target_texture(target_width(renderer), target_height(renderer));
     renderer->blend_framebuffer = make_framebuffer(renderer->blend_texture);
-    renderer->staging_texture = make_target_texture(1);
+    renderer->staging_texture = make_target_texture(vram_width, vram_height);
     renderer->staging_framebuffer = make_framebuffer(renderer->staging_texture);
     if (!renderer->framebuffer || !renderer->blend_framebuffer || !renderer->staging_framebuffer) {
         std::snprintf(error, size, "Cannot create the frame-buffer render targets at scale %d.", renderer->scale);
@@ -195,6 +249,9 @@ void main() {
     glUniform1i(glGetUniformLocation(renderer->program, "image"), 0);
     glUniform1i(glGetUniformLocation(renderer->program, "backdrop"), 1);
     glUniform1i(glGetUniformLocation(renderer->program, "scale"), renderer->scale);
+    glUniform1i(glGetUniformLocation(renderer->program, "margin"), renderer->margin);
+    glUniform2f(glGetUniformLocation(renderer->program, "target_columns"),
+                static_cast<float>(vram_width + 2 * renderer->margin), static_cast<float>(renderer->margin));
     renderer->display = {0, 0, 320, 240};
     return glGetError() == GL_NO_ERROR;
 }
@@ -236,17 +293,18 @@ void renderer_delete_texture(TextureId texture) {
 }
 
 bool renderer_draw_faces(Renderer *renderer, const DrawFace *faces, std::size_t count, const DrawArea &area) {
-    const int left = std::clamp(area.x, 0, vram_width);
+    const Columns columns = widened(renderer, area.x, area.y, area.width, area.height);
+    const int left = std::clamp(columns.left, -renderer->margin, vram_width + renderer->margin);
     const int top = std::clamp(area.y, 0, vram_height);
-    const int right = std::clamp(area.x + area.width, left, vram_width);
+    const int right = std::clamp(columns.right, left, vram_width + renderer->margin);
     const int bottom = std::clamp(area.y + area.height, top, vram_height);
     if (right <= left || bottom <= top || count == 0)
         return true;
     const int scale = renderer->scale;
     glBindFramebuffer(GL_FRAMEBUFFER, renderer->framebuffer);
-    glViewport(0, 0, vram_width * scale, vram_height * scale);
+    glViewport(0, 0, target_width(renderer), target_height(renderer));
     glEnable(GL_SCISSOR_TEST);
-    glScissor(left * scale, top * scale, (right - left) * scale, (bottom - top) * scale);
+    glScissor(target_x(renderer, left), target_y(renderer, top), (right - left) * scale, (bottom - top) * scale);
     glDisable(GL_DITHER);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -292,7 +350,8 @@ bool renderer_draw_faces(Renderer *renderer, const DrawFace *faces, std::size_t 
                     continue;
                 // Reading the attached target in a shader is undefined; snapshot the bounds.
                 glActiveTexture(GL_TEXTURE1);
-                glCopyTexSubImage2D(GL_TEXTURE_2D, 0, x0 * scale, y0 * scale, x0 * scale, y0 * scale, (x1 - x0) * scale,
+                glCopyTexSubImage2D(GL_TEXTURE_2D, 0, target_x(renderer, x0), target_y(renderer, y0),
+                                    target_x(renderer, x0), target_y(renderer, y0), (x1 - x0) * scale,
                                     (y1 - y0) * scale);
             }
             glActiveTexture(GL_TEXTURE0);
@@ -318,10 +377,11 @@ void renderer_fill(Renderer *renderer, int x, int y, int width, int height, u8 r
     height = std::clamp(height, 0, vram_height - y);
     if (!width || !height)
         return;
-    const int scale = renderer->scale;
+    const Columns columns = widened(renderer, x, y, width, height);
     glBindFramebuffer(GL_FRAMEBUFFER, renderer->framebuffer);
     glEnable(GL_SCISSOR_TEST);
-    glScissor(x * scale, y * scale, width * scale, height * scale);
+    glScissor(target_x(renderer, columns.left), target_y(renderer, y), target_x(renderer, columns.right) -
+              target_x(renderer, columns.left), height * renderer->scale);
     glClearColor(expand5(red >> 3) / 255.0f, expand5(green >> 3) / 255.0f, expand5(blue >> 3) / 255.0f, 0);
     glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
@@ -335,6 +395,7 @@ void renderer_write_vram(Renderer *renderer, int x, int y, int width, int height
     if (width <= 0 || height <= 0)
         return;
     texture_store_write(&renderer->textures, x, y, width, height, words);
+    forget_margins(renderer, x, y, width, height);
     std::vector<u8> rgba(std::size_t(width) * height * 4);
     for (std::size_t i = 0; i < std::size_t(width) * height; ++i) {
         const auto word = words[i];
@@ -373,11 +434,10 @@ void renderer_read_vram(Renderer *renderer, int x, int y, int width, int height,
         return;
     std::vector<u8> rgba(std::size_t(width) * height * 4);
     // Down to the console's resolution through the staging target, one sample a pixel.
-    const int scale = renderer->scale;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, renderer->framebuffer);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, renderer->staging_framebuffer);
-    glBlitFramebuffer(0, 0, vram_width * scale, vram_height * scale, 0, 0, vram_width, vram_height,
-                      GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBlitFramebuffer(target_x(renderer, 0), 0, target_x(renderer, vram_width), target_height(renderer), 0, 0,
+                      vram_width, vram_height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, renderer->staging_framebuffer);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
@@ -395,6 +455,18 @@ void renderer_read_vram(Renderer *renderer, int x, int y, int width, int height,
     for (std::size_t i = 0; i < std::size_t(width) * height; ++i)
         words[i] = static_cast<u16>((rgba[i * 4] >> 3) | ((rgba[i * 4 + 1] >> 3) << 5) | ((rgba[i * 4 + 2] >> 3) << 10) |
                                     (rgba[i * 4 + 3] >= 128 ? 0x8000 : 0));
+    // The display buffers' right margin shares the target with the frame-buffer
+    // columns after them (texture pages): those columns are the texel mirror's.
+    const auto &mirror = renderer->textures.words;
+    const int margin_left = renderer->display.x + renderer->display.width;
+    if (renderer->margin == 0 || mirror.size() < std::size_t(vram_width) * vram_height)
+        return;
+    for (int row = 0; row < height; ++row)
+        for (int column = 0; column < width; ++column) {
+            const int tx = (x + column) & (vram_width - 1), ty = (y + row) & (vram_height - 1);
+            if (tx >= margin_left && tx < margin_left + renderer->margin)
+                words[std::size_t(row) * width + column] = mirror[std::size_t(ty) * vram_width + tx];
+        }
 }
 
 void renderer_move_vram(Renderer *renderer, int x, int y, int width, int height, int to_x, int to_y) {
@@ -412,15 +484,16 @@ void renderer_move_vram(Renderer *renderer, int x, int y, int width, int height,
     // The texel mirror takes the words; the target copies at its own resolution,
     // through the blend copy so overlapping rectangles read the old pixels.
     texture_store_write(&renderer->textures, to_x, to_y, width, height, words.data());
-    const int scale = renderer->scale;
+    const int x0 = target_x(renderer, x), y0 = target_y(renderer, y);
+    const int x1 = target_x(renderer, x + width), y1 = target_y(renderer, y + height);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, renderer->framebuffer);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, renderer->blend_framebuffer);
-    glBlitFramebuffer(x * scale, y * scale, (x + width) * scale, (y + height) * scale, x * scale, y * scale,
-                      (x + width) * scale, (y + height) * scale, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, renderer->blend_framebuffer);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, renderer->framebuffer);
-    glBlitFramebuffer(x * scale, y * scale, (x + width) * scale, (y + height) * scale, to_x * scale, to_y * scale,
-                      (to_x + width) * scale, (to_y + height) * scale, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBlitFramebuffer(x0, y0, x1, y1, target_x(renderer, to_x), target_y(renderer, to_y),
+                      target_x(renderer, to_x + width), target_y(renderer, to_y + height), GL_COLOR_BUFFER_BIT,
+                      GL_NEAREST);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
@@ -432,7 +505,7 @@ Image renderer_read_display(const Renderer *renderer) {
     const auto &display = renderer->display;
     const int scale = renderer->scale;
     const int left = std::clamp(display.x, 0, vram_width), top = std::clamp(display.y, 0, vram_height);
-    const int width = std::clamp(display.width, 0, vram_width - left);
+    const int width = std::clamp(display.width, 0, vram_width - left) + 2 * renderer->margin;
     const int height = std::clamp(display.height, 0, vram_height - top);
     Image image{static_cast<u32>(width * scale), static_cast<u32>(height * scale), {}};
     image.rgba.resize(std::size_t(image.width) * image.height * 4);
@@ -440,9 +513,18 @@ Image renderer_read_display(const Renderer *renderer) {
         return image;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, renderer->framebuffer);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-    glReadPixels(left * scale, top * scale, static_cast<GLsizei>(image.width), static_cast<GLsizei>(image.height),
+    glReadPixels(target_x(renderer, left - renderer->margin), target_y(renderer, top),
+                 static_cast<GLsizei>(image.width), static_cast<GLsizei>(image.height),
                  GL_RGBA, GL_UNSIGNED_BYTE, image.rgba.data());
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    if (renderer->margin != 0 && !has_margins(renderer, display)) {
+        const std::size_t margin_bytes = std::size_t(renderer->margin) * scale * 4;
+        for (u32 row = 0; row < image.height; ++row) {
+            u8 *line = image.rgba.data() + std::size_t(row) * image.width * 4;
+            std::fill(line, line + margin_bytes, u8{0});
+            std::fill(line + image.width * 4 - margin_bytes, line + image.width * 4, u8{0});
+        }
+    }
     return image;
 }
 
@@ -455,10 +537,14 @@ void renderer_present(const Renderer *renderer, int width, int height) {
     glViewport(0, 0, width, height);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
-    int target_width = width, target_height = width * display_aspect_height / display_aspect_width;
+    // The console's 4:3 over its display width, widened with the margins.
+    const int picture_columns = std::max(display.width, 1) + 2 * renderer->margin;
+    const long aspect_width = long(display_aspect_width) * picture_columns;
+    const long aspect_height = long(display_aspect_height) * std::max(display.width, 1);
+    int target_width = width, target_height = static_cast<int>(width * aspect_height / aspect_width);
     if (target_height > height) {
         target_height = height;
-        target_width = height * display_aspect_width / display_aspect_height;
+        target_width = static_cast<int>(height * aspect_width / aspect_height);
     }
     const int x = (width - target_width) / 2, y = (height - target_height) / 2;
     const int source_x = std::clamp(display.x, 0, vram_width);
@@ -467,9 +553,17 @@ void renderer_present(const Renderer *renderer, int width, int height) {
     const int source_bottom = std::clamp(display.y + display.height, source_y, vram_height);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, renderer->framebuffer);
     // Frame-buffer row zero is the top of the display; window rows grow upward.
-    const int scale = renderer->scale;
-    glBlitFramebuffer(source_x * scale, source_y * scale, source_right * scale, source_bottom * scale, x,
-                      y + target_height, x + target_width, y, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (has_margins(renderer, display) || renderer->margin == 0) {
+        glBlitFramebuffer(target_x(renderer, source_x - renderer->margin), target_y(renderer, source_y),
+                          target_x(renderer, source_right + renderer->margin), target_y(renderer, source_bottom), x,
+                          y + target_height, x + target_width, y, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    } else {
+        // A picture: the original columns in the middle, the margins left black.
+        const int inset = static_cast<int>(long(target_width) * renderer->margin / picture_columns);
+        glBlitFramebuffer(target_x(renderer, source_x), target_y(renderer, source_y), target_x(renderer, source_right),
+                          target_y(renderer, source_bottom), x + inset, y + target_height, x + target_width - inset, y,
+                          GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 } // namespace kf
