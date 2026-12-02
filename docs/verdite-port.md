@@ -359,6 +359,15 @@ Checked 2026-12-02: no map, a message; after `give 67` (a new agent command), M 
 with the player's marker for 3.5 s and a second M closed it, the world moving again after; under the
 sanitizers only the known reports. `tests/map_key_test.cpp`.
 
+## The End stays up
+
+Verdite2's EndingHold, carried 2026-12-02 (`patches/src/end.patch`). END.EXE's `main` plays the two
+ending movies and finishes in an empty `for (;;)`; the console keeps scanning out the last picture,
+but here a picture reaches the window only when the program waits for a frame, so the spin left the
+window dead on "The End". The patch calls `kf_hook_program_idle` (a `VSync(0)`) in the spin. Checked
+2026-12-02: `KF_START_PROGRAM=END.EXE` in turbo, the last 40 captures (12,000 presented frames) were
+the same "The End" picture, and the run exited cleanly; under the sanitizers, no reports.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start

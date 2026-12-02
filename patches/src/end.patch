@@ -1,0 +1,23 @@
+diff --git a/src/end/main.cpp b/src/end/main.cpp
+index cbb2bd468d78caa18702e05a19a442f60e2749b0..f65a995c6c201ae2408ad61e141736379c538fbf 100644
+--- a/src/end/main.cpp
++++ b/src/end/main.cpp
+@@ -2,6 +2,7 @@
+ #include <kf/lib/audio.h>
+ #include <kf/lib/display.h>
+ #include <kf/lib/overlay.h>
++#include <kf/platform/game_hooks.h>
+ #include <psyq/cd.h>
+ #include <psyq/kernel.h>
+ #include <psyq/libc.h>
+@@ -32,6 +33,10 @@ extern "C" void main(void)
+     PutDispEnv(&display_current->disp);
+     ending_play_movie(0);
+     ending_play_movie(1);
++    /* Port: the console keeps scanning out the last picture ("The End");
++       here a picture reaches the window only when the program waits for a
++       frame, so the spin waits for one. */
+     for (;;) {
++        kf_hook_program_idle();
+     }
+ }

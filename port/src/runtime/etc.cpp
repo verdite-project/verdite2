@@ -1,6 +1,7 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/map_key.h>
+#include <kf/platform/game_hooks.h>
 #include "runtime.h"
 
 #include <kf/platform/host.h>
@@ -91,3 +92,6 @@ u_long PadRead(long) {
 
 void PadStop(void) {}
 }
+
+// Game thread: END.EXE's last spin (work/src/end/main.cpp).
+extern "C" void kf_hook_program_idle(void) { VSync(0); }

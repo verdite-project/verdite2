@@ -46,6 +46,10 @@ long kf_hook_hud_shift(long x);
 // a few units of the player's bearing): the top speed and acceleration it turns
 // with instead (kf/platform/enemy_turn.h).
 long kf_hook_enemy_turn_speed(long max_speed);
+
+// A program's final idle spin (END.EXE after the ending movies): waits for
+// a frame, so the last picture stays presented and the window answers.
+void kf_hook_program_idle(void);
 long kf_hook_enemy_turn_acceleration(long acceleration);
 
 #ifdef __cplusplus
