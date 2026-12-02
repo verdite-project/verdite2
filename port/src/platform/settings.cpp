@@ -165,6 +165,17 @@ void read_keys(const cJSON *root, Settings &settings, std::vector<std::string> &
     }
 }
 
+void read_map_key(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
+    const cJSON *item = find(root, "controls.map_key");
+    if (!item)
+        return;
+    if (!cJSON_IsString(item)) {
+        problems.emplace_back("controls.map_key: not a key name");
+        return;
+    }
+    settings.map_key = item->valuestring;
+}
+
 void read_aspect(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
     const cJSON *item = find(root, aspect_key);
     if (!item)
@@ -192,6 +203,7 @@ SettingsRead settings_parse(const std::string &text) {
     read_stick_mode(root.get(), read.settings.analog, read.problems);
     read_aspect(root.get(), read.settings, read.problems);
     read_keys(root.get(), read.settings, read.problems);
+    read_map_key(root.get(), read.settings, read.problems);
     return read;
 }
 

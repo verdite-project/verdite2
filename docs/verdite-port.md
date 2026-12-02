@@ -346,6 +346,19 @@ alone, twelve presses of K at the title did nothing and F started the game; with
 started it. `tests/key_bindings_test.cpp`, and the settings test's `keys`. Not yet: rebinding the
 gamepad, and a page to rebind in the game.
 
+## Map key
+
+Verdite2's MapKey, carried 2026-12-02 (`kf/platform/map_key.h`). M (`controls.map_key`, an SDL key
+name, `""` for none), or the touchpad of a DualShock 4 or DualSense, opens the first map item held
+(items 67-69) as the ITEM page does: `kf_game_open_map` wraps `menu_show_map_preview` in the root
+menu's `menu_enter_display_state(1)` and `menu_exit_display_state(FALSE)`, with the page's
+`menu_release_item_model` before and its cancel sound after. It runs between updates, where the
+in-game menu opens from too. The viewer returns on any pad button, so a press while the map is up holds
+Circle for 100 ms (`map_key_buttons`, ORed into `PadRead`). With no map held it says so on stderr.
+Checked 2026-12-02: no map, a message; after `give 67` (a new agent command), M showed the area's map
+with the player's marker for 3.5 s and a second M closed it, the world moving again after; under the
+sanitizers only the known reports. `tests/map_key_test.cpp`.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -362,7 +375,7 @@ has it. The options so far:
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
  "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
- "keys": {"cross": ["K", "Space"]}}}
+ "keys": {"cross": ["K", "Space"]}, "map_key": "M"}}
 ```
 
 Checked 2026-12-02: with `turn_sensitivity` 2 the right stick turned 1,260 in 0.6 s against the

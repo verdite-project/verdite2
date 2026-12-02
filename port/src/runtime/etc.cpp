@@ -1,5 +1,6 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/fuzz.h>
+#include <kf/platform/map_key.h>
 #include "runtime.h"
 
 #include <kf/platform/host.h>
@@ -79,7 +80,7 @@ u_long PadRead(long) {
     // Some original waits spin on the pad without a vertical-blank wait.
     if (++pad_reads_since_vblank > busy_pad_read_threshold)
         kf::host_idle_ns(1'000'000);
-    const u_long buttons = kf::host_read_pad() | kf::agent_buttons() | kf::fuzz_buttons() | scripted_pad();
+    const u_long buttons = kf::host_read_pad() | kf::map_key_buttons() | kf::agent_buttons() | kf::fuzz_buttons() | scripted_pad();
     static const bool trace = std::getenv("KF_TRACE") != nullptr;
     static u_long previous;
     if (trace && buttons != previous)

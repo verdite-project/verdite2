@@ -176,6 +176,37 @@ extern "C" const char *kf_game_open_save_menu(void) {
     return nullptr;
 }
 
+extern "C" const char *kf_game_open_map(void) {
+    // The ITEM page's three maps (menu_item_selection_controller: 67, 68, 69).
+    constexpr s32 first_map_item = 67;
+    constexpr s32 map_item_count = 3;
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    if (cur_avatar_status.death_state == PLAYER_REACTION_DEATH)
+        return "the player is dead";
+    for (s32 item = first_map_item; item < first_map_item + map_item_count; ++item) {
+        if (event_item_counters_table[item] == 0)
+            continue;
+        // The root menu's enter and leave around the ITEM page's own calls.
+        menu_enter_display_state(1);
+        menu_release_item_model();
+        menu_show_map_preview(item);
+        menu_play_sound_cue(MENU_SOUND_CANCEL);
+        menu_exit_display_state(FALSE);
+        return nullptr;
+    }
+    return "no map is held";
+}
+
+extern "C" const char *kf_game_set_item_count(int item, int count) {
+    if (item < 0 || item >= ITEM_ID_COUNT)
+        return "no such item";
+    if (count < 0 || count > 255)
+        return "count must be 0..255";
+    event_item_counters_table[item] = static_cast<u8>(count);
+    return nullptr;
+}
+
 extern "C" int kf_game_death_reload_slot(void) {
     // The game's own revival (player_update_frame's death arm) comes first.
     const bool revives = event_item_counters_table[enum_encode<u8>(ITEM_FULL_RESTORE)] != 0 &&

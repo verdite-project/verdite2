@@ -165,6 +165,7 @@ add_library(kf_port STATIC
   port/src/platform/death_reload.cpp
   port/src/platform/enemy_turn.cpp
   port/src/platform/key_bindings.cpp
+  port/src/platform/map_key.cpp
   port/src/platform/settings.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
@@ -281,6 +282,10 @@ add_executable(key_bindings_test tests/key_bindings_test.cpp port/src/platform/k
 target_include_directories(key_bindings_test PRIVATE port/include)
 target_compile_options(key_bindings_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME key_bindings COMMAND key_bindings_test)
+add_executable(map_key_test tests/map_key_test.cpp)
+target_include_directories(map_key_test PRIVATE port/include)
+target_compile_options(map_key_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME map_key COMMAND map_key_test)
 
 # libverdite's agent tests (doctest comes from the nix shell)
 find_package(doctest CONFIG QUIET)

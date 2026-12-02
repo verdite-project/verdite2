@@ -36,6 +36,7 @@ struct Settings {
     DeathReloadOptions death_reload;
     EnemyTurnOptions enemy_turn;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
+    std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none
 };
 
 // Main thread, before host_start: reads path and applies every option. Returns

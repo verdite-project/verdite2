@@ -1,6 +1,7 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/death_reload.h>
 #include <kf/platform/fuzz.h>
+#include <kf/platform/map_key.h>
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
@@ -183,6 +184,24 @@ std::string do_warp(verdite::AgentArgs args) {
     return verdite::json_ok("warp", ",\"region\":" + std::to_string(region));
 }
 
+std::string do_give(verdite::AgentArgs args) {
+    if (args.empty() || args.size() > 2)
+        return verdite::json_error("give <item id> [count=1]");
+    char *end = nullptr;
+    const long item = std::strtol(args[0].c_str(), &end, 0);
+    if (*end)
+        return verdite::json_error("item must be a number");
+    long count = 1;
+    if (args.size() == 2) {
+        count = std::strtol(args[1].c_str(), &end, 10);
+        if (*end)
+            return verdite::json_error("count must be a number");
+    }
+    if (const char *why = kf_game_set_item_count(static_cast<int>(item), static_cast<int>(count)))
+        return verdite::json_error(why);
+    return verdite::json_ok("give");
+}
+
 std::string do_save_menu(verdite::AgentArgs) {
     if (!kf_game_player().in_area)
         return verdite::json_error("no area is loaded");
@@ -222,6 +241,7 @@ void agent_start() {
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
+        {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
         {"kill", "kill - the player dies before the next update, as a hit taking the last HP kills", do_kill},
         {"quit", "quit - exit the game", do_quit},
@@ -264,6 +284,7 @@ extern "C" void kf_hook_game_between_updates(void) {
         verdite::agent_note(why ? "{\"kill\":\"refused\",\"error\":" + verdite::json_quote(why) + "}"
                                 : "{\"kill\":\"done\"}");
     }
+    kf::map_key_between_updates();
     if (kf::save_menu_request) {
         kf::save_menu_request = false;
         const char *why = kf_game_open_save_menu();

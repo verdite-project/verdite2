@@ -7,6 +7,7 @@
 #include <kf/audio/sound.h>
 #include <kf/platform/controls.h>
 #include <kf/platform/host.h>
+#include <kf/platform/map_key.h>
 #include <kf/renderer/renderer.h>
 
 #include <SDL3/SDL.h>
@@ -29,6 +30,7 @@ struct HostState {
     Renderer renderer;
     InputState input;
     std::array<SDL_Keycode, SDL_SCANCODE_COUNT> pressed_keys;
+    SDL_Keycode map_key = SDLK_UNKNOWN; // controls.map_key, resolved
     Uint64 epoch, paused_ns, pause_start;
     bool focused;
     bool turbo;
@@ -73,6 +75,9 @@ void bind_inputs() {
         }
         input_bind(input, {InputDevice::keyboard, static_cast<u32>(code)}, binding.action);
     }
+    host.map_key = settings().map_key.empty() ? SDLK_UNKNOWN : SDL_GetKeyFromName(settings().map_key.c_str());
+    if (!settings().map_key.empty() && host.map_key == SDLK_UNKNOWN)
+        std::fprintf(stderr, "kf2: controls.map_key: no key named \"%s\"\n", settings().map_key.c_str());
     if (mouse_look) {
         // The mouse's buttons attack (Cross), cast (Triangle) and open the menu (Circle).
         input_bind(input, {InputDevice::mouse, SDL_BUTTON_LEFT}, Action::pad_cross);
@@ -122,6 +127,8 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
             pressed_key = SDLK_A + static_cast<SDL_Keycode>(event.scancode - SDL_SCANCODE_A);
         else
             pressed_key = SDL_GetKeyFromScancode(event.scancode, SDL_KMOD_NONE, false);
+        if (pressed_key != SDLK_UNKNOWN && pressed_key == host.map_key)
+            map_key_pressed();
         if (pressed_key != SDLK_UNKNOWN)
             input_button(&host.input, {InputDevice::keyboard, pressed_key}, true);
     } else {
@@ -167,6 +174,9 @@ void process_event(const SDL_Event &event) {
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        if (host.focused && host.gamepad && event.gbutton.which == SDL_GetGamepadID(host.gamepad) &&
+            event.gbutton.down && event.gbutton.button == SDL_GAMEPAD_BUTTON_TOUCHPAD)
+            map_key_pressed();
         if (host.focused && host.gamepad && event.gbutton.which == SDL_GetGamepadID(host.gamepad))
             input_button(&host.input, {InputDevice::gamepad, event.gbutton.button}, event.gbutton.down);
         break;
