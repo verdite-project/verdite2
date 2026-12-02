@@ -42,6 +42,9 @@ struct KfTalker {
     int x, y, z;
 };
 int kf_game_find_talkers(struct KfTalker *talkers, int capacity);
+// For testing: the map objects that are items to pick up, the same way
+// (actor is the object's index in map_objects_slots.objects).
+int kf_game_find_pickups(struct KfTalker *pickups, int capacity);
 // For testing: the player moved to (x, z), facing yaw, and placed on the map
 // as an area load places them; null, or why not.
 const char *kf_game_teleport(int x, int z, int yaw);

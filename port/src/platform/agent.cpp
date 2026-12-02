@@ -234,16 +234,22 @@ std::string do_warp(verdite::AgentArgs args) {
     return verdite::json_ok("warp", ",\"region\":" + std::to_string(region));
 }
 
-std::string do_npcs(verdite::AgentArgs) {
+// The talkers or the pickups, as JSON.
+std::string places_json(int (*find)(KfTalker *, int)) {
     std::array<KfTalker, 32> talkers{};
-    const int count = kf_game_find_talkers(talkers.data(), static_cast<int>(talkers.size()));
+    const int count = find(talkers.data(), static_cast<int>(talkers.size()));
     std::string list;
     for (int i = 0; i < count; ++i) {
         const KfTalker &t = talkers[static_cast<std::size_t>(i)];
         list += (i ? "," : "") + std::string("{\"actor\":") + std::to_string(t.actor) + ",\"pos\":[" +
                 std::to_string(t.x) + "," + std::to_string(t.y) + "," + std::to_string(t.z) + "]}";
     }
-    return verdite::json_ok("npcs", ",\"npcs\":[" + list + "]");
+    return "[" + list + "]";
+}
+
+std::string do_npcs(verdite::AgentArgs) {
+    return verdite::json_ok("npcs", ",\"npcs\":" + places_json(kf_game_find_talkers) +
+                                        ",\"pickups\":" + places_json(kf_game_find_pickups));
 }
 
 std::string do_teleport(verdite::AgentArgs args) {
@@ -326,7 +332,7 @@ void agent_start() {
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
-        {"npcs", "npcs - the actors with a talk script and their positions (testing)", do_npcs},
+        {"npcs", "npcs - the actors with a talk script and the items lying to pick up, with their positions (testing)", do_npcs},
         {"teleport", "teleport <x> <z> <yaw> - move the player there, facing yaw (testing)", do_teleport},
         {"crash", "crash - die of SIGSEGV now, to test the crash report", do_crash},
         {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},

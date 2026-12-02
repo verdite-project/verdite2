@@ -460,8 +460,15 @@ eye by up to a quarter turn: the tip is added to the drawn x angle only, which P
 applies outermost, about the camera's right, since the preview's camera is the identity. Let go, the
 spin resumes and the tip eases back. Checked 2026-12-02: the Earth Herb tipped to show its top with the
 stick held down, then eased upright and spun again; under the sanitizers only the known reports.
-`tests/item_turn_test.cpp`. Not yet: the item held up on pickup (`event_map_object_interact`), the
-mouse, the gyro.
+`tests/item_turn_test.cpp`.
+
+The item held up on pickup (`event_map_object_interact`) turns the same way, 2026-12-02: while the stick
+is pushed, its step replaces the hold's spin (`kf_hook_item_pickup_turn`). No tip there: the game
+builds that model's rotation with x inside the yaw, so a tip would roll the item once it had turned;
+Verdite2's camera-relative tip needs its own rotation. Checked 2026-12-02: a herb on the first area's
+shore picked up with the stick held right; the hook turned it by hand (-96 a frame against the game's
++64) for the stick's 2.5 s, then the game's spin resumed; no new sanitizer reports. The agent's `npcs`
+now lists the items lying to pick up too. Not yet: the tip on pickup, the mouse, the gyro.
 
 ## Gear comparison
 
@@ -520,7 +527,7 @@ port of the RecompOne patch.
 - **Input**: gyro, the mouse in menus, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
-  held-up item turned by hand on pickup. Enemy turn speed, the map key,
+  tip of an item held up on pickup. Enemy turn speed, the map key,
   cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.
 - **Tools and launcher**: the

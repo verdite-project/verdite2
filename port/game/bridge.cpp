@@ -225,6 +225,20 @@ extern "C" int kf_game_find_talkers(KfTalker *talkers, int capacity) {
     return found;
 }
 
+extern "C" int kf_game_find_pickups(KfTalker *pickups, int capacity) {
+    int found = 0;
+    int index = 0;
+    for (const MapObject &object : map_objects_slots.objects) {
+        // The interaction asks the object's template (event_world_dispatch_interaction).
+        if (found < capacity && object.object_id != OBJECT_NONE &&
+            map_objects_slots.templates[enum_encode<u16>(object.object_id)].collision_kind == MAP_OBJECT_OP_ITEM_PICKUP)
+            pickups[found++] = {index, static_cast<int>(object.position.vx), static_cast<int>(object.position.vy),
+                                static_cast<int>(object.position.vz)};
+        ++index;
+    }
+    return found;
+}
+
 extern "C" const char *kf_game_teleport(int x, int z, int yaw) {
     if (cur_avatar_status.vitals.maximum_hp == 0)
         return "no area is loaded";

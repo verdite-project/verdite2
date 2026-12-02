@@ -86,6 +86,10 @@ typedef struct KfPreviewTurn {
     long tilt;
 } KfPreviewTurn;
 KfPreviewTurn kf_hook_item_preview_turn(void);
+// The item held up on pickup (event_map_object_interact), each frame it is
+// held: while holding, yaw_step replaces the spin's step. Its tilt is not
+// used: the game turns that model about its own x inside the yaw.
+KfPreviewTurn kf_hook_item_pickup_turn(void);
 
 // The gear comparison, GAME's side (port/game/gear_compare.cpp,
 // kf/platform/gear_compare.h): the equipment page's category while it is open

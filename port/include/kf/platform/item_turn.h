@@ -1,12 +1,12 @@
 #ifndef KF_PLATFORM_ITEM_TURN_H
 #define KF_PLATFORM_ITEM_TURN_H
 
-// Turning the menu's item preview by hand: while the right stick is pushed,
-// it turns the item about the vertical in place of the game's spin, and tips it
-// toward or away from the eye, up to a quarter turn; let go, the spin resumes
-// and the tip eases back. Verdite2's ItemTurn, for the preview only. GAME's
-// menu_update_item_preview asks kf_hook_item_preview_turn (game_hooks.h) each
-// time it draws the preview. Game thread.
+// Turning an item by hand: while the right stick is pushed, the menu's item
+// preview turns about the vertical in place of the game's spin and tips toward
+// or away from the eye, up to a quarter turn; let go, the spin resumes and the
+// tip eases back. The item held up on pickup turns the same way, without the
+// tip. Verdite2's ItemTurn. GAME asks kf_hook_item_preview_turn and
+// kf_hook_item_pickup_turn (game_hooks.h) each time it draws. Game thread.
 
 #include <kf/platform/analog.h>
 #include <kf/platform/types.h>
