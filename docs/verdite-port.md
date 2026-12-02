@@ -483,20 +483,36 @@ D-pad's 630, and `"sticks": "both"` was reported and left at twin. Fuzz runs get
 Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
 port of the RecompOne patch.
 
-- **Rendering**: widescreen (16:9, 16:10, 21:9) with changed culling, perspective-correct textures and
-  the corrected vertex wobble, anisotropic filtering, ambient occlusion, the Z-buffer, 24-bit colour,
-  per-pixel lighting, fancy water, reflections, smooth fog, UI scaling. These are RecompOne patches on
-  `main` (`GPU_RENDERER.md`, `RENDERING.md`); here each needs a design against the port's renderer.
-- **Frame rate and timing**: 60+ fps, consistent game speed, frame pacing and smoothing.
+- **Rendering**: perspective-correct textures and the corrected vertex wobble, anisotropic filtering,
+  ambient occlusion, the Z-buffer, per-pixel lighting, fancy water, reflections, smooth fog, UI scaling.
+  These are RecompOne patches on `main` (`GPU_RENDERER.md`, `RENDERING.md`); here each needs a design
+  against the port's renderer. Widescreen, the resolution scale and true colour are in.
+- **Frame rate and timing**: 60+ fps, frame pacing and smoothing. The next large piece of work; see
+  "Frame rate: what the design must handle" below.
 - **Audio**: enhanced audio quality, positional audio.
-- **Input**: gamepad rebinding, gyro. The twin-stick controls, mouse look and the settings file are in.
-- **Gameplay**: the gear comparison on the equip and buy prompts,
-  NPC dialogue, area warp and map keys (`main`'s `NpcDialogue`, `AreaWarp`, `MapKey` patches).
+- **Input**: gamepad rebinding, gyro, the mouse in menus. The twin-stick controls, mouse look, key
+  bindings and the settings file are in.
+- **Gameplay**: the gear comparison on the equip and buy prompts, area warp (the agent has a warp), the
+  held-up item turned by hand on pickup, the second slot's cursor memory. Enemy turn speed, the map key,
+  cursor memory, NPC conversations, reload on death and the preview turn are in.
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.
-- **Tools and launcher**: the crash dumps, the
+- **Tools and launcher**: the
   Verdite2.Launcher, the MCP server (`mcp/`), packaging and releases (`docs/PACKAGING.md`).
 - **Text**: Japanese text and the retranslation (`docs/JAPANESE.md`, `patches/japanese`, `patches/text`).
 - **Remaster**: the authoring tools (`docs/REMASTER.md`).
+
+## Frame rate: what the design must handle
+
+Found 2026-12-02, before starting it. GAME draws once per world update (15-20 Hz), and its draw is not
+pure: `render_game_frame` advances the compass's yaw smoothing (`render_model_yaw_smoothing_accumulator`),
+the notification timers (`notification_update`), the floor items' animated textures
+(`floor_item_update_textures`) and the primitive pool. So frames between updates cannot just call it
+again: those steps have to be split from the drawing, or run only on the update's own frame, before a
+redraw with an interpolated camera is possible. Verdite2 answered the same question with a fixed
+timestep for the world and the camera carried between ticks (`FramePacing`, `FrameSmoothing`), plus
+pacing for the loops that draw their own frames (`LoopPacing`: menus, pickups, the line viewer); about
+3,500 lines on `main`, worth reading first. The fuzzer's determinism check is the guard that the world
+still advances exactly as before.
 
 ## Order
 
