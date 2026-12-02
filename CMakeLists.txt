@@ -36,9 +36,11 @@ find_package(Git REQUIRED)
 
 # ---- The decomp's generated game code, patched ----------------------------------------------------
 # KF_COPIED must match COPIED in tools/patches.py. These are the four original programs' sources and
-# headers; port/ holds everything else the decomp has.
-set(KF_COPIED include/kf/end include/kf/game include/kf/lib include/kf/open
-    src/end src/game src/lib src/open src/psx)
+# headers, and GAME's region code modules (src/fdatNN, include/kf/area); port/ holds everything else
+# the decomp has.
+set(KF_COPIED include/kf/area include/kf/end include/kf/game include/kf/lib include/kf/open
+    src/end src/game src/lib src/open src/psx
+    src/fdat02 src/fdat05 src/fdat08 src/fdat11 src/fdat14 src/fdat17 src/fdat20 src/fdat23)
 set(KF_DECOMP ${CMAKE_SOURCE_DIR}/decomp)
 set(KF_BASE_FILE ${CMAKE_SOURCE_DIR}/patches/BASE)
 set(KF_STAGE ${CMAKE_BINARY_DIR}/decomp_stage)
@@ -149,6 +151,7 @@ add_library(kf_port STATIC
   port/src/platform/host.cpp
   port/src/renderer/renderer.cpp
   port/src/renderer/textures.cpp
+  port/src/runtime/area_modules.cpp
   port/src/runtime/cd.cpp
   port/src/runtime/disc.cpp
   port/src/runtime/etc.cpp
@@ -192,7 +195,14 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     set(wrapper "${CMAKE_BINARY_DIR}/programs/${program}/${wrapper_name}")
     set(KF_WRAPPER_PROGRAM "${program}")
     set(KF_WRAPPER_SOURCE "${KF_SRC}/${unit_source}")
-    configure_file("${CMAKE_SOURCE_DIR}/cmake/program_unit.cpp.in" "${wrapper}" @ONLY)
+    if(program MATCHES "^fdat")
+      # A region module runs inside GAME: see cmake/area_unit.cpp.in.
+      file(STRINGS "${KF_WRAPPER_SOURCE}" unit_includes REGEX "^#include <")
+      list(JOIN unit_includes "\n" KF_WRAPPER_INCLUDES)
+      configure_file("${CMAKE_SOURCE_DIR}/cmake/area_unit.cpp.in" "${wrapper}" @ONLY)
+    else()
+      configure_file("${CMAKE_SOURCE_DIR}/cmake/program_unit.cpp.in" "${wrapper}" @ONLY)
+    endif()
     set_source_files_properties("${wrapper}" PROPERTIES COMPILE_DEFINITIONS "${unit_defines}")
     list(APPEND program_wrappers "${wrapper}")
   endforeach()

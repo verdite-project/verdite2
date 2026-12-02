@@ -11,6 +11,11 @@
 // and sequence handles keep the library's numbering; voices keep hardware
 // numbers so key-off and key-status calls address the same voice.
 
+// GAME's view of LIBSND's VAB program-table pointers (see mark_bank_open).
+namespace kf_game {
+unsigned char _svm_vab_pg[0x40];
+}
+
 namespace kf::psx {
 namespace {
 constexpr std::size_t bank_capacity = 16;
@@ -39,8 +44,15 @@ bool reverb_on;
 
 u16 le16(const u8 *bytes) { return static_cast<u16>(bytes[0] | (bytes[1] << 8)); }
 
+// LIBSND's _svm_vab_pg holds one program-table pointer per VAB id; area module
+// FDAT11 tests the high byte of id 9's to see whether that bank is open.
+void mark_bank_open(std::size_t id, bool open) {
+    ::kf_game::_svm_vab_pg[id * 4 + 3] = open ? 0x80 : 0;
+}
+
 // Scores hold a reference to their bank, so the mixer keeps it until both go.
 void close_bank(Bank &bank) {
+    mark_bank_open(static_cast<std::size_t>(&bank - banks.data()), false);
     if (bank.loaded)
         sound_bank_release(bank.loaded);
     bank = {};
@@ -148,6 +160,7 @@ short SsVabOpenHead(unsigned char *addr, short vab_id) {
         body_size += std::size_t(le16(table + sample * 2)) * 8;
     auto &bank = banks[id];
     bank.open = true;
+    mark_bank_open(static_cast<std::size_t>(id), true);
     bank.header.assign(addr, addr + header_size);
     bank.body_size = body_size;
     return id;

@@ -1,8 +1,8 @@
 diff --git a/src/game/actor_runtime.cpp b/src/game/actor_runtime.cpp
-index 08ece31c729ab80fc00c42f00a17b7834aea6f2c..3985c883af610acdd464977613361714bbcd8cf1 100644
+index 996314dae7abd716ac6464c71f3f494ca7fb6683..f84a9d34d9f09287832c8342b24793eada1edae4 100644
 --- a/src/game/actor_runtime.cpp
 +++ b/src/game/actor_runtime.cpp
-@@ -1510,7 +1510,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
+@@ -1504,7 +1504,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
      default:
          break;
      }
@@ -86,7 +86,7 @@ index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..e97040cef891a9be315bf3487b13c205
      }
      return block;
 diff --git a/src/game/resource_startup.cpp b/src/game/resource_startup.cpp
-index e99e520b7b15155e62075a5c6ed36b989bcd9660..6449389304612ad7fa6246943fa4c9af848794aa 100644
+index e99e520b7b15155e62075a5c6ed36b989bcd9660..a53b0dd30437df1c41590f23b4d86e38856690e9 100644
 --- a/src/game/resource_startup.cpp
 +++ b/src/game/resource_startup.cpp
 @@ -90,7 +90,10 @@ void resource_initialize_game_assets(void)
@@ -101,15 +101,19 @@ index e99e520b7b15155e62075a5c6ed36b989bcd9660..6449389304612ad7fa6246943fa4c9af
      source += *(u32 *)source + 4;
      resource_copy_words((u32 *)item_gear_recs, (u32 *)(source + 4), *(u32 *)source >> 2);
      source += *(u32 *)source + 4;
-@@ -436,7 +439,10 @@ void resource_advance_transition(void)
+@@ -436,7 +439,14 @@ void resource_advance_transition(void)
          cd_archive_queue_read(RESOURCE_ARCHIVE_FDAT, asset_status.requested_resource_ids[RESOURCE_SLOT_MAP_REGION] * 3 + 1,
                                (u_long *)cdrom_ctl.stream_work_buffer,
              resource_transition_set_load_map_actors);
 -        asset_status.active_table = (Callback *)rsc_hook_list;
-+        /* Port: FDAT entry 3r+1 holds retail code pointers, not a callback table the
-+         * port can run; regions use the no-op table (see port-notes.md). */
-+        asset_status.active_table = callback_default_table;
-+        kf_psx_note_unported("FDAT region callback module");
++        /* Port: the region's code module (FDAT entry 3r+2, read over rsc_hook_list
++         * above) is linked into the port; use its table (see port-notes.md). */
++        asset_status.active_table = kf_psx_load_area_module(
++            asset_status.requested_resource_ids[RESOURCE_SLOT_MAP_REGION]);
++        if (asset_status.active_table == NULL) {
++            asset_status.active_table = callback_default_table;
++            kf_psx_note_unported("FDAT region without a linked code module");
++        }
          return;
  
      case RESOURCE_TRANSITION_LOAD_MAP_ACTORS:

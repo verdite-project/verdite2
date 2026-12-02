@@ -48,8 +48,10 @@ import tarfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-COPIED = ["include/kf/game", "include/kf/lib", "include/kf/open", "include/kf/end",
-          "src/game", "src/lib", "src/open", "src/end", "src/psx"]
+COPIED = ["include/kf/area", "include/kf/game", "include/kf/lib", "include/kf/open", "include/kf/end",
+          "src/game", "src/lib", "src/open", "src/end", "src/psx",
+          "src/fdat02", "src/fdat05", "src/fdat08", "src/fdat11",
+          "src/fdat14", "src/fdat17", "src/fdat20", "src/fdat23"]
 BASE_FILE = "patches/BASE"  # the decomp commit the copy is made from: the generated export, before the port
 
 PRISTINE = "pristine"

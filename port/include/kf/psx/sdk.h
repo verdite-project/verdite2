@@ -395,6 +395,12 @@ void kf_psx_note_unported(const char *what);
 
 void StopCallback(void);
 
+// GAME's region code modules (FDAT.T entry 3 * region + 2), linked into the port.
+// Returns the region's dispatch table after restoring the module's initialized data
+// and clearing its BSS, as reading the module over rsc_hook_list did; NULL when the
+// region has no module. Main thread.
+void (**kf_psx_load_area_module(long region))();
+
 // PSX.EXE's overlay request byte (retail 0x800102f0), shared by every program.
 extern u_char kf_psx_overlay_request;
 // PSX.EXE's flag byte (retail 0x800102f8): OPEN skips its movies when it is 1.

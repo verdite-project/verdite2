@@ -21,7 +21,7 @@ Until this branch carries Verdite2's features, `main` stays the shipping build.
 ## Layout
 
 ```
-decomp/        submodule: Voicedrew11/kings-field-2-decomp, branch us-port-native, pinned at a6f65f2; read-only
+decomp/        submodule: Voicedrew11/kings-field-2-decomp, branch us-port-native, pinned at 3331f97; read-only
 patches/       Verdite2's edits to the generated game code, one diff per copied directory
                (patches/src/game.patch, ...); patches/BASE names the export they are relative to
 port/          platform layer, renderer, audio, the PlayStation library runtime, the library headers:
@@ -33,7 +33,7 @@ tools/         patches.py: apply and save the patches
 
 - **The generated game code is not in this repo.** The four original programs (`src/{psx,open,game,end,lib}`
   and `include/kf/{game,open,end,lib}` in the decomp) come from `decomp/`. Configure exports them from the
-  commit in `patches/BASE` (`3c29a37`, the decomp's generated export, before the port's edits), applies
+  commit in `patches/BASE` (`9fd216d`, the decomp's generated export, before the port's edits), applies
   `patches/`, and compiles the copy in `build/<preset>/decomp_src/`. The decomp's own checkout at the pin
   already carries the port's edits, so the copy is not taken from the checkout. The copy and the pin agree
   exactly for those directories (`diff -r` shows nothing), which is the check that the patches reproduce
@@ -44,9 +44,14 @@ tools/         patches.py: apply and save the patches
   units and per-unit defines) is read from `decomp/` at configure time.
 - **Game-code edits**: `python3 tools/patches.py apply`, edit `work/`, `python3 tools/patches.py save`,
   commit `patches/`. `apply` then `save` with no edits changes nothing (checked 2026-12-01).
-- **The patches** (13 files, 37 insertions, 17 deletions, all the decomp's `Port:` edits to generated
-  files, per its `docs/port-notes.md`): `src/game/{actor_runtime,effect_magic_impact,floor_item_find_free,main,map_object_pool,memory_arena,resource_startup}.cpp`,
-  `src/open/{main,movie}.cpp`, `include/kf/game/{card,cd,menu}.h`, `include/kf/lib/overlay.h`.
+- **The patches** (`patches/src/game.patch`, `patches/src/fdat14.patch`,
+  `patches/include/kf/{game,lib}.patch`): the decomp's `Port:` edits to generated files, per its
+  `docs/port-notes.md`, re-derived on 2026-12-02 as the difference between `patches/BASE` and the pin.
+  The `fdat14` patch is a prototype fix made in the decomp after the export.
+- **Region code modules.** `src/fdatNN` and `include/kf/area` are copied like the programs. Each module
+  is compiled inside GAME (`cmake/area_unit.cpp.in`, namespace `kf_game::fdatNN`), and the runtime's
+  `kf_psx_load_area_module` (`port/src/runtime/area_modules.cpp`) resets the module and hands GAME its
+  dispatch table when a region loads.
 - **Configure refuses a dirty `decomp/`** (checked 2026-12-01 by editing `decomp/README.md`).
 - **Not carried from the decomp**: its wasm build and launcher package, and the decomp's `port-notes.md`
   is read in place rather than copied. `tools/patches.py upgrade` is also not carried: moving the pin
@@ -64,10 +69,11 @@ tools/         patches.py: apply and save the patches
 | this repo | `origin` | Voicedrew11/verdite2 | `main` (RecompOne, shipping) and `decomp` (this branch, orphan, not pushed) |
 | `decomp/` | `origin` | Voicedrew11/kings-field-2-decomp | the decomp's fork; branch `us-port-native` |
 
-**The pin needs `us-port-native` pushed first.** The submodule is pinned at `a6f65f2`, which is
-local-only until `us-port-native` goes to GitHub. A fresh clone of this branch fails on
-`git submodule update --init decomp` until then. `.gitmodules` already names the GitHub URL and branch.
-The base `3c29a37` is an ancestor of the pin, so the same push covers it.
+**The pin needs `us-port-native` and `us-source` pushed first.** The submodule is pinned at `3331f97`
+and the base is `9fd216d`, both local-only. `us-source` is regenerated as a new root on each export,
+so `us-port-native` was rebuilt on it (the previous branch is kept locally as
+`us-port-native-pre-fdat`); pushing it replaces the remote branch. Until then, a checkout fetches the
+submodule from the local decomp (`git -C decomp remote add local <path>`).
 
 ## Build and run (Linux)
 
@@ -112,8 +118,11 @@ pixel counts. UBSan reports the two known retail edge cases, `collision_query.cp
 index 635). No AddressSanitizer errors. LeakSanitizer reports one 128-byte allocation whose frames are
 in an uninstrumented library (the port has no `realloc` call), not investigated further.
 
-Not reached: the FDAT region code modules (the decomp's no-op callback table is used, so no enemies or
-scripted events), movie decoding (`DecDCTvlc` is not implemented, so the intro movies are black), CD-DA
+2026-12-02, after the region modules were linked: the same script reaches GAME with the first
+region's module (FDAT02) active and no "FDAT region" warning; 58 captures, no crash in 120 s. The
+sanitizer build (decomp's `us-port-native`) reports only the two known UBSan cases above.
+
+Not reached: the other seven regions' modules (linked, not visited by the script), movie decoding (`DecDCTvlc` is not implemented, so the intro movies are black), CD-DA
 audio (serial), END.EXE (linked, not run), and memory card writes.
 
 ## Not yet carried from Verdite2 (`main`)
@@ -139,8 +148,8 @@ port of the RecompOne patch.
 ## Order
 
 1. Push `us-port-native` to GitHub, so that a fresh clone of this branch can fetch the pin.
-2. Reconstruct the FDAT area modules in the decomp (its `port-notes.md`, "Region code modules"): without
-   them, areas have no enemies or events. This is decomp work, done in `decomp/`'s branch and pinned here.
+2. Done 2026-12-02: the FDAT area modules are reconstructed in the decomp and linked here. Next is a
+   pad script or warp that visits each region, to exercise all eight modules.
 3. Movie decoding and CD-DA audio, then END.EXE.
 4. Carry Verdite2's features from the list above, one at a time, each as its own commit on this branch,
    starting with the rendering features that the port's renderer can take.
