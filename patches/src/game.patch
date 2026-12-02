@@ -1,0 +1,115 @@
+diff --git a/src/game/actor_runtime.cpp b/src/game/actor_runtime.cpp
+index 08ece31c729ab80fc00c42f00a17b7834aea6f2c..3985c883af610acdd464977613361714bbcd8cf1 100644
+--- a/src/game/actor_runtime.cpp
++++ b/src/game/actor_runtime.cpp
+@@ -1510,7 +1510,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
+     default:
+         break;
+     }
+-
++    // Port: retail returns an undefined register for unknown position modes.
++    return &actor->position;
+ }
+ 
+ void actor_update_motion_animation(AnimationClip first,
+diff --git a/src/game/effect_magic_impact.cpp b/src/game/effect_magic_impact.cpp
+index 1c6cd596b43cf89dabca79f7f3815b6de8d57c17..1b15e7dd949ac7bf12e36979bd346e75221b7fa0 100644
+--- a/src/game/effect_magic_impact.cpp
++++ b/src/game/effect_magic_impact.cpp
+@@ -49,6 +49,8 @@ CollisionHitFlags effect_probe_collision_by_type(const VECTOR *position, s32 rad
+         default:
+             break;
+         }
++        // Port: retail returns an undefined register for unknown targets.
++        return COLLISION_HIT_NONE;
+     } else {
+         record->cooldown--;
+         return COLLISION_HIT_NONE;
+diff --git a/src/game/floor_item_find_free.cpp b/src/game/floor_item_find_free.cpp
+index 5cbe9ebc3fc5ff7c0902fbbe0204adaf2653bc39..54af3aa9a4dbf866eaa6b68c7fa5e958b25aaa0f 100644
+--- a/src/game/floor_item_find_free.cpp
++++ b/src/game/floor_item_find_free.cpp
+@@ -41,7 +41,7 @@ void floor_item_capture_image(s32 x, s32 y, u8 update_interval, u8 row_step,
+         if (kind == FLOOR_ITEM_SCROLLING_IMAGE) {
+             va_start(args, kind);
+             width_bytes = va_arg(args, s32);
+-            height = va_arg(args, u16);
++            height = (u16)va_arg(args, int);
+             item->rect.w = width_bytes >> 2;
+             item->rect.h = height;
+             item->pixels = (u_long *)memory_allocate(
+diff --git a/src/game/main.cpp b/src/game/main.cpp
+index d133eab01e801028b7c097d046b59f50116a6c4c..6000938a676c2f57d142528b6827939ddc7d0420 100644
+--- a/src/game/main.cpp
++++ b/src/game/main.cpp
+@@ -51,7 +51,7 @@ enum {
+ 
+ extern "C" void main(void)
+ {
+-    InitHeap((void *)BSS_END, OVERLAY_STACK_BOTTOM - (u32)BSS_END);
++    InitHeap(NULL, KF_GAME_HEAP_BYTES);
+     CdInit();
+     PadInit(0);
+     InitCARD(1);
+diff --git a/src/game/map_object_pool.cpp b/src/game/map_object_pool.cpp
+index 315ea7e3cad9429c75b03793b70e5ffb60b4888c..e5bfb60c3e942a8d154b3cc2d6ddb75e52f280c3 100644
+--- a/src/game/map_object_pool.cpp
++++ b/src/game/map_object_pool.cpp
+@@ -74,13 +74,13 @@ void map_object_set_property(s32 index, MapObjectProperty property, ...)
+         }
+         break;
+     case MAP_OBJECT_PROPERTY_SET_LAYER_MASK:
+-        object->layer_mask = enum_decode<MapLayerMask>(va_arg(arguments, u8));
++        object->layer_mask = enum_decode<MapLayerMask>((u8)va_arg(arguments, int));
+         break;
+     case MAP_OBJECT_PROPERTY_ARM_EVENT:
+         object->tail.params.fields.event_mask = MAP_OBJECT_EVENT_ARMED;
+         break;
+     case MAP_OBJECT_PROPERTY_SET_RENDER_DEPTH:
+-        object->render_depth_offset = va_arg(arguments, u16);
++        object->render_depth_offset = (u16)va_arg(arguments, int);
+         break;
+     }
+     va_end(arguments);
+diff --git a/src/game/memory_arena.cpp b/src/game/memory_arena.cpp
+index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..e97040cef891a9be315bf3487b13c20574f56e14 100644
+--- a/src/game/memory_arena.cpp
++++ b/src/game/memory_arena.cpp
+@@ -244,7 +244,8 @@ u8 *memory_malloc_checked(u32 size)
+ {
+     u8 *block = (u8 *)malloc(size);
+ 
+-    if ((u32)block + MEMORY_RAM_BASE >= MAIN_RAM_BYTES) {
++    /* Port: host heap addresses do not fit the retail RAM range test. */
++    if (block == NULL) {
+         return NULL;
+     }
+     return block;
+diff --git a/src/game/resource_startup.cpp b/src/game/resource_startup.cpp
+index e99e520b7b15155e62075a5c6ed36b989bcd9660..6449389304612ad7fa6246943fa4c9af848794aa 100644
+--- a/src/game/resource_startup.cpp
++++ b/src/game/resource_startup.cpp
+@@ -90,7 +90,10 @@ void resource_initialize_game_assets(void)
+ 
+     resource_copy_words((u32 *)&map_objects_slots, (u32 *)(source + 4), *(u32 *)source >> 2);
+     source += *(u32 *)source + 4;
+-    resource_copy_words((u32 *)g_weapon_table, (u32 *)(source + 4), *(u32 *)source >> 2);
++    // Port: the archive payload is 0x4d0 bytes for an 0x4c8-byte table; retail
++    // writes the eight zero padding bytes into the following map-cell array.
++    resource_copy_words((u32 *)g_weapon_table, (u32 *)(source + 4),
++        (*(u32 *)source < sizeof g_weapon_table ? *(u32 *)source : sizeof g_weapon_table) >> 2);
+     source += *(u32 *)source + 4;
+     resource_copy_words((u32 *)item_gear_recs, (u32 *)(source + 4), *(u32 *)source >> 2);
+     source += *(u32 *)source + 4;
+@@ -436,7 +439,10 @@ void resource_advance_transition(void)
+         cd_archive_queue_read(RESOURCE_ARCHIVE_FDAT, asset_status.requested_resource_ids[RESOURCE_SLOT_MAP_REGION] * 3 + 1,
+                               (u_long *)cdrom_ctl.stream_work_buffer,
+             resource_transition_set_load_map_actors);
+-        asset_status.active_table = (Callback *)rsc_hook_list;
++        /* Port: FDAT entry 3r+1 holds retail code pointers, not a callback table the
++         * port can run; regions use the no-op table (see port-notes.md). */
++        asset_status.active_table = callback_default_table;
++        kf_psx_note_unported("FDAT region callback module");
+         return;
+ 
+     case RESOURCE_TRANSITION_LOAD_MAP_ACTORS:

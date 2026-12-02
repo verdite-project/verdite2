@@ -1,0 +1,213 @@
+cmake_minimum_required(VERSION 3.25)
+project(verdite2 VERSION 0.1.0 LANGUAGES CXX)
+
+# Verdite2 on the King's Field II decomp (US release). The layout:
+#   decomp/       the decomp's us-port-native branch, a submodule pinned at a commit; never edited
+#   patches/      Verdite2's edits to the generated game code, one diff per copied directory
+#                 (tools/patches.py), relative to the export in patches/BASE
+#   port/         the platform layer, renderer, audio, runtime and the PlayStation library headers:
+#                 ours, edited in place
+# At configure time the generated game code (KF_COPIED) is exported from patches/BASE, the patches
+# are applied to the export, and the result (build/<preset>/decomp_src/) is compiled with port/.
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+add_compile_options(-fno-rtti)
+
+# The original sources and their static layout checks assume 32-bit pointers and longs, and the
+# runtime's structures match that. Until resource and runtime structures have host representations,
+# the port targets i686 Linux (the nix shell builds it; run it with the 32-bit GL driver).
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+  message(FATAL_ERROR "verdite2 currently requires an ILP32 target (i686): use the linux preset in nix develop.")
+endif()
+
+option(KF_SANITIZE "Enable address and undefined behavior sanitizers" OFF)
+if(KF_SANITIZE)
+  # Callbacks are stored through generic function-pointer types, as in the original.
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize=function -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+execute_process(COMMAND ${CMAKE_CXX_COMPILER} -print-resource-dir
+  OUTPUT_VARIABLE KF_COMPILER_RESOURCE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+find_package(Git REQUIRED)
+
+# ---- The decomp's generated game code, patched ----------------------------------------------------
+# KF_COPIED must match COPIED in tools/patches.py. These are the four original programs' sources and
+# headers; port/ holds everything else the decomp has.
+set(KF_COPIED include/kf/end include/kf/game include/kf/lib include/kf/open
+    src/end src/game src/lib src/open src/psx)
+set(KF_DECOMP ${CMAKE_SOURCE_DIR}/decomp)
+set(KF_BASE_FILE ${CMAKE_SOURCE_DIR}/patches/BASE)
+set(KF_STAGE ${CMAKE_BINARY_DIR}/decomp_stage)
+set(KF_SRC ${CMAKE_BINARY_DIR}/decomp_src)
+if(NOT EXISTS ${KF_DECOMP}/build.json)
+  message(FATAL_ERROR "decomp/ is missing: run git submodule update --init decomp")
+endif()
+
+file(STRINGS ${KF_BASE_FILE} KF_BASE LIMIT_COUNT 1)
+file(GLOB KF_PATCHES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/patches/*/*.patch
+  ${CMAKE_SOURCE_DIR}/patches/*/*/*.patch)
+list(SORT KF_PATCHES)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${KF_BASE_FILE} ${KF_PATCHES})
+# moving the decomp pin re-runs configure: git's HEAD file of the submodule changes with it
+execute_process(COMMAND ${GIT_EXECUTABLE} -C ${KF_DECOMP} rev-parse --git-path HEAD
+  OUTPUT_VARIABLE KF_DECOMP_HEAD OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE rc)
+if(rc EQUAL 0)
+  get_filename_component(KF_DECOMP_HEAD ${KF_DECOMP_HEAD} ABSOLUTE BASE_DIR ${KF_DECOMP})
+  if(EXISTS ${KF_DECOMP_HEAD})
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${KF_DECOMP_HEAD})
+  endif()
+endif()
+
+# decomp/ must stay unedited: an edit there would be compiled without being in a patch
+execute_process(COMMAND ${GIT_EXECUTABLE} -C ${KF_DECOMP} status --porcelain
+  OUTPUT_VARIABLE KF_DECOMP_EDITS OUTPUT_STRIP_TRAILING_WHITESPACE
+  ERROR_VARIABLE out RESULT_VARIABLE rc)
+if(NOT rc EQUAL 0)
+  message(FATAL_ERROR "git status failed in ${KF_DECOMP}:\n${out}")
+endif()
+if(NOT "${KF_DECOMP_EDITS}" STREQUAL "")
+  message(FATAL_ERROR "decomp/ has local changes:\n${KF_DECOMP_EDITS}\n"
+    "decomp/ must stay unedited. Game-code edits go in patches/ (tools/patches.py).")
+endif()
+
+# The staging copy: the generated code at patches/BASE with the patches applied, rebuilt from
+# scratch every configure. It is exported from the decomp's git history, not its checkout, because
+# the checkout (the pin) already carries the port's edits.
+file(REMOVE_RECURSE ${KF_STAGE})
+file(MAKE_DIRECTORY ${KF_STAGE})
+execute_process(COMMAND ${GIT_EXECUTABLE} -C ${KF_DECOMP} archive --format=tar ${KF_BASE} -- ${KF_COPIED}
+  OUTPUT_FILE ${KF_STAGE}.tar RESULT_VARIABLE rc ERROR_VARIABLE out)
+if(NOT rc EQUAL 0)
+  message(FATAL_ERROR "git archive ${KF_BASE} failed in ${KF_DECOMP} (is the base commit fetched?):\n${out}")
+endif()
+execute_process(COMMAND ${CMAKE_COMMAND} -E tar xf ${KF_STAGE}.tar WORKING_DIRECTORY ${KF_STAGE}
+  RESULT_VARIABLE rc ERROR_VARIABLE out)
+if(NOT rc EQUAL 0)
+  message(FATAL_ERROR "unpacking the base export failed:\n${out}")
+endif()
+file(REMOVE ${KF_STAGE}.tar)
+# its own repo, so that git apply works on paths relative to the copy's root (not this repo's)
+execute_process(COMMAND ${GIT_EXECUTABLE} init -q WORKING_DIRECTORY ${KF_STAGE} RESULT_VARIABLE rc
+  OUTPUT_VARIABLE out ERROR_VARIABLE out)
+if(NOT rc EQUAL 0)
+  message(FATAL_ERROR "git init failed in ${KF_STAGE}:\n${out}")
+endif()
+foreach(patch ${KF_PATCHES})
+  execute_process(COMMAND ${GIT_EXECUTABLE} apply --whitespace=nowarn ${patch}
+    WORKING_DIRECTORY ${KF_STAGE} RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE out)
+  if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "patch ${patch} does not apply to the base export:\n${out}")
+  endif()
+endforeach()
+file(REMOVE_RECURSE ${KF_STAGE}/.git)
+
+# Sync the staging copy into decomp_src/. COPY_FILE leaves a file alone when it is already the same,
+# so its timestamp, and the object built from it, survive. decomp_src/ stays read-only between
+# configures (below), so make it writable for the sync.
+if(EXISTS ${KF_SRC})
+  file(CHMOD_RECURSE ${KF_SRC}
+    FILE_PERMISSIONS OWNER_READ OWNER_WRITE GROUP_READ WORLD_READ
+    DIRECTORY_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+endif()
+file(GLOB_RECURSE KF_STAGED LIST_DIRECTORIES false RELATIVE ${KF_STAGE} ${KF_STAGE}/*)
+foreach(rel ${KF_STAGED})
+  get_filename_component(dir ${KF_SRC}/${rel} DIRECTORY)
+  file(MAKE_DIRECTORY ${dir})
+  file(COPY_FILE ${KF_STAGE}/${rel} ${KF_SRC}/${rel} ONLY_IF_DIFFERENT)
+endforeach()
+# What decomp_src/ has and the staging copy does not (a patch's removed file) goes.
+if(EXISTS ${KF_SRC})
+  file(GLOB_RECURSE KF_OLD LIST_DIRECTORIES true RELATIVE ${KF_SRC} ${KF_SRC}/*)
+  foreach(rel ${KF_OLD})
+    if(NOT EXISTS ${KF_STAGE}/${rel})
+      file(REMOVE_RECURSE ${KF_SRC}/${rel})
+    endif()
+  endforeach()
+endif()
+file(REMOVE_RECURSE ${KF_STAGE})
+# decomp_src/ is generated: compiler errors point into it, but an edit there is lost at the next
+# configure. Its files are read-only so that the edit fails instead; edit work/ (tools/patches.py).
+file(CHMOD_RECURSE ${KF_SRC}
+  FILE_PERMISSIONS OWNER_READ GROUP_READ WORLD_READ
+  DIRECTORY_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+
+# ---- Port layer and libraries -----------------------------------------------------------------------
+if(NOT EMSCRIPTEN)
+  find_package(SDL3 CONFIG REQUIRED)
+  find_library(KF_GLES_LIBRARY GLESv2 REQUIRED)
+endif()
+
+# Platform, renderer, audio and the transitional PlayStation library runtime.
+add_library(kf_port STATIC
+  port/src/audio/codec.cpp
+  port/src/audio/sound.cpp
+  port/src/platform/controls.cpp
+  port/src/platform/host.cpp
+  port/src/renderer/renderer.cpp
+  port/src/renderer/textures.cpp
+  port/src/runtime/cd.cpp
+  port/src/runtime/disc.cpp
+  port/src/runtime/etc.cpp
+  port/src/runtime/gpu.cpp
+  port/src/runtime/gte.cpp
+  port/src/runtime/kernel.cpp
+  port/src/runtime/press.cpp
+  port/src/runtime/sound.cpp)
+target_include_directories(kf_port PUBLIC port/include)
+target_link_libraries(kf_port PUBLIC SDL3::SDL3)
+target_compile_options(kf_port PRIVATE -Wall -Wextra -Werror)
+
+# ---- The four original programs ---------------------------------------------------------------------
+# Each original program (PSX, OPEN, GAME, END) is compiled from build.json, the decomp's own program
+# membership. A generated wrapper places each unit in the program's namespace and in program-owned
+# data/BSS sections, so the runtime can reload a program's globals the way loading its executable did.
+file(READ "${KF_DECOMP}/build.json" KF_BUILD_MANIFEST)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${KF_DECOMP}/build.json")
+string(JSON KF_IMAGE_COUNT LENGTH "${KF_BUILD_MANIFEST}" images)
+math(EXPR KF_IMAGE_LAST "${KF_IMAGE_COUNT} - 1")
+set(KF_PROGRAM_OBJECTS)
+foreach(image_index RANGE ${KF_IMAGE_LAST})
+  string(JSON image_name GET "${KF_BUILD_MANIFEST}" images ${image_index} name)
+  string(REGEX REPLACE "\\.EXE$" "" program "${image_name}")
+  string(TOLOWER "${program}" program)
+  string(JSON unit_count LENGTH "${KF_BUILD_MANIFEST}" images ${image_index} units)
+  math(EXPR unit_last "${unit_count} - 1")
+  set(program_wrappers)
+  foreach(unit_index RANGE ${unit_last})
+    string(JSON unit_source GET "${KF_BUILD_MANIFEST}" images ${image_index} units ${unit_index} source)
+    string(JSON define_count LENGTH "${KF_BUILD_MANIFEST}" images ${image_index} units ${unit_index} options defines)
+    set(unit_defines)
+    if(define_count GREATER 0)
+      math(EXPR define_last "${define_count} - 1")
+      foreach(define_index RANGE ${define_last})
+        string(JSON define GET "${KF_BUILD_MANIFEST}" images ${image_index} units ${unit_index} options defines ${define_index})
+        list(APPEND unit_defines "${define}")
+      endforeach()
+    endif()
+    string(REPLACE "/" "_" wrapper_name "${unit_source}")
+    set(wrapper "${CMAKE_BINARY_DIR}/programs/${program}/${wrapper_name}")
+    set(KF_WRAPPER_PROGRAM "${program}")
+    set(KF_WRAPPER_SOURCE "${KF_SRC}/${unit_source}")
+    configure_file("${CMAKE_SOURCE_DIR}/cmake/program_unit.cpp.in" "${wrapper}" @ONLY)
+    set_source_files_properties("${wrapper}" PROPERTIES COMPILE_DEFINITIONS "${unit_defines}")
+    list(APPEND program_wrappers "${wrapper}")
+  endforeach()
+  add_library(kf_program_${program} OBJECT ${program_wrappers})
+  target_include_directories(kf_program_${program} PRIVATE
+    ${CMAKE_SOURCE_DIR}/port/include/psx-sdk ${CMAKE_SOURCE_DIR}/port/include ${KF_SRC}/include)
+  target_compile_options(kf_program_${program} PRIVATE
+    -ffreestanding -nostdinc -isystem "${KF_COMPILER_RESOURCE_DIR}/include"
+    -fno-exceptions -fwrapv -fno-strict-aliasing
+    -Wno-deprecated-anon-enum-enum-conversion -Wno-c++23-extensions -Wno-writable-strings)
+  list(APPEND KF_PROGRAM_OBJECTS $<TARGET_OBJECTS:kf_program_${program}>)
+endforeach()
+
+# ---- The executable ---------------------------------------------------------------------------------
+add_executable(verdite2 port/src/platform/entry.cpp ${KF_PROGRAM_OBJECTS})
+target_link_libraries(verdite2 PRIVATE kf_port ${KF_GLES_LIBRARY})
+target_compile_options(verdite2 PRIVATE -Wall -Wextra)
+install(TARGETS verdite2 RUNTIME DESTINATION bin)

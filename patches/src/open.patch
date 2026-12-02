@@ -1,0 +1,29 @@
+diff --git a/src/open/main.cpp b/src/open/main.cpp
+index 29c035d5d2d0019b3872ce39d8d4cb69a48e97c7..6336188ce68b601fe7c8e629504e95ed2ec041b1 100644
+--- a/src/open/main.cpp
++++ b/src/open/main.cpp
+@@ -106,7 +106,8 @@ extern "C" void main(void)
+         if (idle_frames >= OPENING_IDLE_FRAMES) {
+             opening_fade_out(prompt_mode);
+             state = OPENING_STATE_TITLE_FADE_IN;
+-            opening_title_sweep(TITLE_RESET);
++            /* Port: the C++ view declares the sweep with s32; TitleMode is enum class. */
++            opening_title_sweep(static_cast<s32>(TITLE_RESET));
+             opening_draw_title(TITLE_RESET);
+             opening_draw_banner(TITLE_RESET);
+             idle_frames = 0;
+diff --git a/src/open/movie.cpp b/src/open/movie.cpp
+index 8c40351fad90e1f6efea5e5d7d97dff91d5da91c..ea217c57263a1a77df6fd9dbdd5abf20d6a7e63c 100644
+--- a/src/open/movie.cpp
++++ b/src/open/movie.cpp
+@@ -47,8 +47,8 @@ s32 opening_play_movie(s32 movie)
+     if (found == NULL) {
+         printf("\n__ file not found");
+         StopCallback();
+-
+-        return;
++        /* Port: the C++ view needs a value; the movie did not play, so the caller moves on. */
++        return exit_reason;
+     }
+     if (movie == 0) {
+         movie_last_frame = OPENING_OP0_LAST_FRAME;

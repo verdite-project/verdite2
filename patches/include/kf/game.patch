@@ -1,0 +1,46 @@
+diff --git a/include/kf/game/card.h b/include/kf/game/card.h
+index d323fbd4f53ecb61f55d1ca8c38d52204a3478e9..fcb7c2cc283b17c96c041d30f2e16a160623661e 100644
+--- a/include/kf/game/card.h
++++ b/include/kf/game/card.h
+@@ -80,7 +80,7 @@ extern s32 menu_cursor_animation_frame;
+ extern char memory_card_file_prefix[16];
+ extern u8 memory_card_loaded_slot;
+ 
+-struct DIRENTRY;
++#include <psyq/kernel.h>
+ b32 memory_card_scan_save_entries(struct DIRENTRY *entries, s32 *matching_count);
+ b32 memory_card_read_slot_summary(const char *filename, s32 *experience, s32 *level,
+                                   s32 *slot_id);
+diff --git a/include/kf/game/cd.h b/include/kf/game/cd.h
+index 0cc8435cc7b4b55bd4c65f558148678629de83c1..3c4f91de37e2e3d3eec3e253eac960626f7d32f6 100644
+--- a/include/kf/game/cd.h
++++ b/include/kf/game/cd.h
+@@ -131,10 +131,13 @@ typedef char cd_state_size[sizeof(CdState) == 0x2a4 ? 1 : -1];
+ typedef struct CdMemory {
+     CdState state;
+     CdArchive archives[CD_ARCHIVE_SLOTS];
+-    u8 stream_work_buffer[0x11000];
++    /* Port: the map load's fixed 0x1800-byte shape-bank copy reads past a
++     * variable first payload and past this buffer on retail; the tail keeps
++     * that read inside the object. */
++    u8 stream_work_buffer[0x11000 + 0x1808];
+ } CdMemory;
+ 
+-typedef char cd_memory_size[sizeof(CdMemory) == 0x11304 ? 1 : -1];
++typedef char cd_memory_size[sizeof(CdMemory) == 0x11304 + 0x1808 ? 1 : -1];
+ typedef char cd_memory_archives_offset[
+         offsetof(CdMemory, archives) == 0x2a4 ? 1 : -1];
+ typedef char cd_memory_stream_offset[
+diff --git a/include/kf/game/menu.h b/include/kf/game/menu.h
+index ed2ca21f184c0fafd6cede7f0203df6328cbac03..a8b9becc018c3bc94fc8cb2e685179339a72f764 100644
+--- a/include/kf/game/menu.h
++++ b/include/kf/game/menu.h
+@@ -9,7 +9,7 @@
+ #include <kf/game/player.h>
+ #include <psyq/sdk.h>
+ 
+-struct DIRENTRY;
++#include <psyq/kernel.h>
+ 
+ enum {
+     MENU_GLYPHS_PER_ROW = 24,

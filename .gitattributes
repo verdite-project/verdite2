@@ -1,0 +1,2 @@
+# Patch files keep the blank context lines of the diffs they carry; git diff --check would flag them.
+patches/** -whitespace

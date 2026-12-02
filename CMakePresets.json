@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {"name": "linux", "generator": "Ninja", "binaryDir": "${sourceDir}/build/linux", "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_CXX_COMPILER": "clang++"}},
+    {"name": "sanitize", "inherits": "linux", "binaryDir": "${sourceDir}/build/sanitize", "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug", "KF_SANITIZE": "ON"}}
+  ],
+  "buildPresets": [{"name": "linux", "configurePreset": "linux"}, {"name": "sanitize", "configurePreset": "sanitize"}]
+}
