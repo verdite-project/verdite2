@@ -62,6 +62,9 @@ inline constexpr int renderer_max_margin = 160;
 struct Renderer {
     int scale;
     int margin;
+    // True colour: shading and blending at 8 bits a channel, no dither, where
+    // the console rounds every pixel to 5 bits.
+    bool true_color;
     u32 program, vao, buffer, framebuffer, color_texture, blend_framebuffer, blend_texture;
     // Frame-buffer-sized (scale 1): image transfers in and out pass through it.
     u32 staging_framebuffer, staging_texture;
@@ -76,6 +79,7 @@ struct Renderer {
 // scale is 1 (the console's resolution) to renderer_max_scale; margin 0 (4:3)
 // to renderer_max_margin.
 bool renderer_init(Renderer *renderer, int scale, int margin, char *error, std::size_t error_size);
+void renderer_set_true_color(Renderer *renderer, bool true_color);
 void renderer_release(Renderer *renderer);
 TextureId renderer_upload(const Image *image);
 void renderer_delete_texture(TextureId texture);

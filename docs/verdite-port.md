@@ -312,6 +312,15 @@ a screen column; one patched line adds `kf_hook_hud_shift`, the margin away from
 the HP/MP panel and the compass sit against the picture's edges as they do against the 4:3 ones
 (checked by eye, and under the sanitizers).
 
+## True colour
+
+Carried 2026-12-02 (`display.true_color`, on). The console rounds every pixel to 5 bits a channel
+and dithers; the renderer's shader did the same. With true colour the texel is its 8-bit expansion,
+modulation is by 128ths and blending works at 8 bits, with no dither (`renderer_set_true_color`); off,
+the console's arithmetic is kept exactly. Reads back to the game are still 15-bit words. Checked
+2026-12-02: the first area's capture went from 363 distinct colours (every pixel on the 15-bit grid)
+to 9,790; the title, its fade and the HUD unchanged by eye.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -321,7 +330,8 @@ writes the file yet; that comes with a settings page. cJSON is vendored in `thir
 has it. The options so far:
 
 ```json
-{"display": {"resolution_scale": 4, "aspect": "4:3", "hud_at_edges": true},
+{"display": {"resolution_scale": 4, "aspect": "4:3", "hud_at_edges": true,
+             "true_color": true},
  "gameplay": {"reload_on_death": true},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,

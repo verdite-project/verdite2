@@ -264,6 +264,7 @@ bool host_start(const char *title) {
         host_shutdown();
         return false;
     }
+    renderer_set_true_color(&host.renderer, settings().display.true_color);
     host.mouse_look.set_options(settings().mouse);
     bind_inputs();
     open_available_gamepad();

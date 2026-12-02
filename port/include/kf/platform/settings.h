@@ -23,6 +23,8 @@ struct DisplayOptions {
     int margin_columns = 0;
     // In widescreen, the HUD keeps its place against the picture's edges.
     bool hud_at_edges = true;
+    // Shading and blending at 8 bits a channel, without the console's dither.
+    bool true_color = true;
 };
 
 struct Settings {

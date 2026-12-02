@@ -158,6 +158,7 @@ uniform int dither_enabled;
 uniform int blend_mode;
 uniform int scale;
 uniform int margin;
+uniform int true_color;
 in vec2 uv; in vec4 tint;
 out vec4 pixel;
 const int texture_solid=0, texture_modulated=1, texture_raw=2;
@@ -179,6 +180,25 @@ void main() {
     if(texture_mode==texture_modulated) foreground=(texel*shade)>>modulation_shift;
     if(texture_mode==texture_raw) foreground=texel<<rgb_expansion_shift;
     ivec2 destination=ivec2(gl_FragCoord.xy);
+    if(true_color!=0) {
+        // 8 bits a channel throughout: the texel as its 8-bit expansion,
+        // modulation by 128ths, blending without rounding to 5 bits.
+        vec3 texel8=floor(sample_color.rgb*rgb8_max+0.5);
+        vec3 front=vec3(shade);
+        if(texture_mode==texture_modulated) front=floor(texel8*vec3(shade)/128.0);
+        if(texture_mode==texture_raw) front=texel8;
+        front=clamp(front,0.0,rgb8_max);
+        if(blend_mode!=blend_opaque && (texture_mode==texture_solid || stp)) {
+            vec3 back=floor(texelFetch(backdrop,destination,0).rgb*rgb8_max+0.5);
+            if(blend_mode==blend_average) front=floor((back+front)*0.5);
+            if(blend_mode==blend_add) front=back+front;
+            if(blend_mode==blend_subtract) front=back-front;
+            if(blend_mode==blend_add_quarter) front=back+floor(front*0.25);
+            front=clamp(front,0.0,rgb8_max);
+        }
+        pixel=vec4(front/rgb8_max,stp ? 1.0 : 0.0);
+        return;
+    }
     ivec2 console_pixel=destination/scale-ivec2(margin,0); // the dither pattern stays on the console's pixels
     int offset=0;
     if(dither_enabled!=0)
@@ -250,10 +270,17 @@ void main() {
     glUniform1i(glGetUniformLocation(renderer->program, "backdrop"), 1);
     glUniform1i(glGetUniformLocation(renderer->program, "scale"), renderer->scale);
     glUniform1i(glGetUniformLocation(renderer->program, "margin"), renderer->margin);
+    glUniform1i(glGetUniformLocation(renderer->program, "true_color"), 0);
     glUniform2f(glGetUniformLocation(renderer->program, "target_columns"),
                 static_cast<float>(vram_width + 2 * renderer->margin), static_cast<float>(renderer->margin));
     renderer->display = {0, 0, 320, 240};
     return glGetError() == GL_NO_ERROR;
+}
+
+void renderer_set_true_color(Renderer *renderer, bool true_color) {
+    renderer->true_color = true_color;
+    glUseProgram(renderer->program);
+    glUniform1i(glGetUniformLocation(renderer->program, "true_color"), true_color ? 1 : 0);
 }
 
 void renderer_release(Renderer *renderer) {
@@ -382,7 +409,10 @@ void renderer_fill(Renderer *renderer, int x, int y, int width, int height, u8 r
     glEnable(GL_SCISSOR_TEST);
     glScissor(target_x(renderer, columns.left), target_y(renderer, y), target_x(renderer, columns.right) -
               target_x(renderer, columns.left), height * renderer->scale);
-    glClearColor(expand5(red >> 3) / 255.0f, expand5(green >> 3) / 255.0f, expand5(blue >> 3) / 255.0f, 0);
+    if (renderer->true_color)
+        glClearColor(red / 255.0f, green / 255.0f, blue / 255.0f, 0);
+    else
+        glClearColor(expand5(red >> 3) / 255.0f, expand5(green >> 3) / 255.0f, expand5(blue >> 3) / 255.0f, 0);
     glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
