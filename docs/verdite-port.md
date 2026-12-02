@@ -240,6 +240,21 @@ moved exactly as far as the D-pad's Up in 1.5 s (9,452), half about 40%, back th
 right stick turned 630 angle units in 0.6 s, as D-pad right does, and looked up and down.
 `tests/analog_test.cpp` covers the signs, easing, carry, tank mode and the off switch.
 
+## Mouse look
+
+Carried 2026-12-02 (`kf/platform/mouse_look.h`). While the player update is steering, the window
+captures the mouse (relative mode); menus, loading and a lost focus release it. The motion between two
+updates becomes that update's turn and pitch through `kf_hook_player_axis`, ahead of the sticks, with
+no easing; the update after the mouse stops answers 0 once, so the game's D-pad decay carries nothing.
+With mouse look on, A and D strafe (L1, R1) and the arrows still turn; the mouse's left button is
+Cross (attack), right Triangle (magic), middle Circle (menu). Settings `controls.mouse.look` (on),
+`turn_per_pixel` and `pitch_per_pixel` (1.5 angle units, 4096 a turn), `invert_pitch`.
+
+The agent's `mouse <dx> <dy>` feeds the same motion. Checked 2026-12-02: 100 pixels right turned 150
+and stopped there, back again returned to the same yaw, 50 up and down pitched 75 and back.
+`tests/mouse_look_test.cpp` covers the signs, the stop, the carry and the off switch. Not checked:
+the capture itself with a real mouse (the runs are headless).
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -251,7 +266,8 @@ has it. The options so far:
 ```json
 {"controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
-  "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false}}}
+  "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
+ "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false}}}
 ```
 
 Checked 2026-12-02: with `turn_sensitivity` 2 the right stick turned 1,260 in 0.6 s against the
@@ -269,7 +285,7 @@ port of the RecompOne patch.
   `main` (`GPU_RENDERER.md`, `RENDERING.md`); here each needs a design against the port's renderer.
 - **Frame rate and timing**: 60+ fps, consistent game speed, frame pacing and smoothing.
 - **Audio**: enhanced audio quality, positional audio.
-- **Input**: keyboard and mouse, analog tuning (a settings file), gyro. The twin-stick controls are in.
+- **Input**: rebinding, gyro. The twin-stick controls, mouse look and the settings file are in.
 - **Gameplay**: automatic save reload after death, the gear comparison on the equip and buy prompts,
   NPC dialogue, area warp and map keys (`main`'s `NpcDialogue`, `AreaWarp`, `MapKey` patches).
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.

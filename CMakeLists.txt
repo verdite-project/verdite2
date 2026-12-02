@@ -161,6 +161,7 @@ add_library(kf_port STATIC
   port/src/platform/controls.cpp
   port/src/platform/agent.cpp
   port/src/platform/analog.cpp
+  port/src/platform/mouse_look.cpp
   port/src/platform/settings.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
@@ -259,11 +260,16 @@ target_include_directories(analog_test PRIVATE port/include)
 target_link_libraries(analog_test PRIVATE verdite)
 target_compile_options(analog_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME analog COMMAND analog_test)
-add_executable(settings_test tests/settings_test.cpp port/src/platform/settings.cpp port/src/platform/analog.cpp)
+add_executable(settings_test tests/settings_test.cpp port/src/platform/settings.cpp port/src/platform/analog.cpp
+  port/src/platform/mouse_look.cpp)
 target_include_directories(settings_test PRIVATE port/include)
 target_link_libraries(settings_test PRIVATE verdite cjson)
 target_compile_options(settings_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME settings COMMAND settings_test)
+add_executable(mouse_look_test tests/mouse_look_test.cpp port/src/platform/mouse_look.cpp)
+target_include_directories(mouse_look_test PRIVATE port/include)
+target_compile_options(mouse_look_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME mouse_look COMMAND mouse_look_test)
 
 # libverdite's agent tests (doctest comes from the nix shell)
 find_package(doctest CONFIG QUIET)

@@ -20,27 +20,31 @@ using Json = std::unique_ptr<cJSON, JsonDeleter>;
 // A new option is a new row.
 struct NumberOption {
     const char *key;
-    float AnalogOptions::*field;
+    float &(*field)(Settings &);
     float lowest, highest;
 };
-constexpr std::array<NumberOption, 7> analog_numbers = {{
-    {"controls.analog.turn_sensitivity", &AnalogOptions::turn_sensitivity, 0.1f, 4.0f},
-    {"controls.analog.pitch_sensitivity", &AnalogOptions::pitch_sensitivity, 0.1f, 4.0f},
-    {"controls.analog.move_sensitivity", &AnalogOptions::move_sensitivity, 0.1f, 2.0f},
-    {"controls.analog.look_deadzone", &AnalogOptions::look_deadzone, 0.0f, 0.9f},
-    {"controls.analog.move_deadzone", &AnalogOptions::move_deadzone, 0.0f, 0.9f},
-    {"controls.analog.look_curve", &AnalogOptions::look_curve, 0.5f, 4.0f},
-    {"controls.analog.move_curve", &AnalogOptions::move_curve, 0.5f, 4.0f},
+constexpr std::array<NumberOption, 9> numbers = {{
+    {"controls.analog.turn_sensitivity", [](Settings &s) -> float & { return s.analog.turn_sensitivity; }, 0.1f, 4.0f},
+    {"controls.analog.pitch_sensitivity", [](Settings &s) -> float & { return s.analog.pitch_sensitivity; }, 0.1f, 4.0f},
+    {"controls.analog.move_sensitivity", [](Settings &s) -> float & { return s.analog.move_sensitivity; }, 0.1f, 2.0f},
+    {"controls.analog.look_deadzone", [](Settings &s) -> float & { return s.analog.look_deadzone; }, 0.0f, 0.9f},
+    {"controls.analog.move_deadzone", [](Settings &s) -> float & { return s.analog.move_deadzone; }, 0.0f, 0.9f},
+    {"controls.analog.look_curve", [](Settings &s) -> float & { return s.analog.look_curve; }, 0.5f, 4.0f},
+    {"controls.analog.move_curve", [](Settings &s) -> float & { return s.analog.move_curve; }, 0.5f, 4.0f},
+    {"controls.mouse.turn_per_pixel", [](Settings &s) -> float & { return s.mouse.turn_per_pixel; }, 0.05f, 20.0f},
+    {"controls.mouse.pitch_per_pixel", [](Settings &s) -> float & { return s.mouse.pitch_per_pixel; }, 0.05f, 20.0f},
 }};
 
 struct ToggleOption {
     const char *key;
-    bool AnalogOptions::*field;
+    bool &(*field)(Settings &);
 };
-constexpr std::array<ToggleOption, 3> analog_toggles = {{
-    {"controls.analog.enabled", &AnalogOptions::enabled},
-    {"controls.analog.invert_turn", &AnalogOptions::invert_turn},
-    {"controls.analog.invert_pitch", &AnalogOptions::invert_pitch},
+constexpr std::array<ToggleOption, 5> toggles = {{
+    {"controls.analog.enabled", [](Settings &s) -> bool & { return s.analog.enabled; }},
+    {"controls.analog.invert_turn", [](Settings &s) -> bool & { return s.analog.invert_turn; }},
+    {"controls.analog.invert_pitch", [](Settings &s) -> bool & { return s.analog.invert_pitch; }},
+    {"controls.mouse.look", [](Settings &s) -> bool & { return s.mouse.enabled; }},
+    {"controls.mouse.invert_pitch", [](Settings &s) -> bool & { return s.mouse.invert_pitch; }},
 }};
 
 constexpr const char *stick_mode_key = "controls.analog.sticks";
@@ -57,8 +61,8 @@ const cJSON *find(const cJSON *root, const std::string &key) {
     return item;
 }
 
-void read_numbers(const cJSON *root, AnalogOptions &options, std::vector<std::string> &problems) {
-    for (const auto &option : analog_numbers) {
+void read_numbers(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
+    for (const auto &option : numbers) {
         const cJSON *item = find(root, option.key);
         if (!item)
             continue;
@@ -68,12 +72,12 @@ void read_numbers(const cJSON *root, AnalogOptions &options, std::vector<std::st
                                " to " + std::to_string(option.highest));
             continue;
         }
-        options.*option.field = static_cast<float>(value);
+        option.field(settings) = static_cast<float>(value);
     }
 }
 
-void read_toggles(const cJSON *root, AnalogOptions &options, std::vector<std::string> &problems) {
-    for (const auto &option : analog_toggles) {
+void read_toggles(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
+    for (const auto &option : toggles) {
         const cJSON *item = find(root, option.key);
         if (!item)
             continue;
@@ -81,7 +85,7 @@ void read_toggles(const cJSON *root, AnalogOptions &options, std::vector<std::st
             problems.push_back(std::string(option.key) + ": not true or false");
             continue;
         }
-        options.*option.field = cJSON_IsTrue(item);
+        option.field(settings) = cJSON_IsTrue(item);
     }
 }
 
@@ -106,8 +110,8 @@ SettingsRead settings_parse(const std::string &text) {
         read.problems.emplace_back("not a JSON object");
         return read;
     }
-    read_numbers(root.get(), read.settings.analog, read.problems);
-    read_toggles(root.get(), read.settings.analog, read.problems);
+    read_numbers(root.get(), read.settings, read.problems);
+    read_toggles(root.get(), read.settings, read.problems);
     read_stick_mode(root.get(), read.settings.analog, read.problems);
     return read;
 }

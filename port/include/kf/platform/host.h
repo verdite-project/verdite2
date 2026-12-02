@@ -24,6 +24,9 @@ void host_idle_ns(std::uint64_t idle_ns);
 // before host_start.
 void host_set_turbo(bool turbo);
 bool host_turbo();
+// Mouse look motion in pixels, right and down positive, as if the captured
+// mouse had moved: for the agent. Ignored while mouse look is off.
+void host_mouse_motion(float dx, float dy);
 // Held PlayStation digital pad buttons, active-high, in the documented bit layout.
 u32 host_read_pad();
 Renderer *host_renderer();

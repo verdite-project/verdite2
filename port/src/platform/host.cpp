@@ -1,6 +1,8 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/analog.h>
 #include <kf/platform/game_hooks.h>
+#include <kf/platform/mouse_look.h>
+#include <kf/platform/settings.h>
 #include <kf/platform/fuzz.h>
 #include <kf/audio/sound.h>
 #include <kf/platform/controls.h>
@@ -31,6 +33,8 @@ struct HostState {
     bool focused;
     bool turbo;
     std::uint64_t player_steered_ns; // when the player update last asked for an axis
+    MouseLook mouse_look;
+    bool mouse_captured;
     std::uint64_t turbo_clock_ns; // the clock under turbo
 };
 HostState host;
@@ -61,11 +65,10 @@ void bind_inputs() {
     // A direct PlayStation pad layout for bring-up. The game decides what each
     // button means; gameplay-specific bindings belong to the input milestone.
     struct KeyBinding { SDL_Keycode code; Action action; };
-    constexpr std::array<KeyBinding, 20> keys = {
+    constexpr std::array<KeyBinding, 18> keys = {
         KeyBinding{SDLK_UP, Action::pad_up}, KeyBinding{SDLK_DOWN, Action::pad_down},
         KeyBinding{SDLK_LEFT, Action::pad_left}, KeyBinding{SDLK_RIGHT, Action::pad_right},
         KeyBinding{SDLK_W, Action::pad_up}, KeyBinding{SDLK_S, Action::pad_down},
-        KeyBinding{SDLK_A, Action::pad_left}, KeyBinding{SDLK_D, Action::pad_right},
         KeyBinding{SDLK_I, Action::pad_triangle}, KeyBinding{SDLK_L, Action::pad_circle},
         KeyBinding{SDLK_K, Action::pad_cross}, KeyBinding{SDLK_J, Action::pad_square},
         KeyBinding{SDLK_Q, Action::pad_l1}, KeyBinding{SDLK_E, Action::pad_r1},
@@ -75,6 +78,17 @@ void bind_inputs() {
     };
     for (const auto &key : keys)
         input_bind(input, {InputDevice::keyboard, static_cast<u32>(key.code)}, key.action);
+    // With mouse look the mouse turns, so A and D strafe (L1, R1) as in a
+    // first-person game; the arrows still turn. Without it they turn.
+    const bool mouse_look = host.mouse_look.options().enabled;
+    input_bind(input, {InputDevice::keyboard, static_cast<u32>(SDLK_A)}, mouse_look ? Action::pad_l1 : Action::pad_left);
+    input_bind(input, {InputDevice::keyboard, static_cast<u32>(SDLK_D)}, mouse_look ? Action::pad_r1 : Action::pad_right);
+    if (mouse_look) {
+        // The mouse's buttons attack (Cross), cast (Triangle) and open the menu (Circle).
+        input_bind(input, {InputDevice::mouse, SDL_BUTTON_LEFT}, Action::pad_cross);
+        input_bind(input, {InputDevice::mouse, SDL_BUTTON_RIGHT}, Action::pad_triangle);
+        input_bind(input, {InputDevice::mouse, SDL_BUTTON_MIDDLE}, Action::pad_circle);
+    }
     struct ButtonBinding { SDL_GamepadButton code; Action action; };
     constexpr std::array<ButtonBinding, 14> buttons = {
         ButtonBinding{SDL_GAMEPAD_BUTTON_DPAD_UP, Action::pad_up},
@@ -166,6 +180,15 @@ void process_event(const SDL_Event &event) {
         if (host.focused && host.gamepad && event.gbutton.which == SDL_GetGamepadID(host.gamepad))
             input_button(&host.input, {InputDevice::gamepad, event.gbutton.button}, event.gbutton.down);
         break;
+    case SDL_EVENT_MOUSE_MOTION:
+        if (host.mouse_captured)
+            host.mouse_look.add_motion(event.motion.xrel, event.motion.yrel);
+        break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        if (host.mouse_captured)
+            input_button(&host.input, {InputDevice::mouse, event.button.button}, event.button.down);
+        break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         if (host.focused && host.gamepad && event.gaxis.which == SDL_GetGamepadID(host.gamepad)) {
             input_button(&host.input, {InputDevice::gamepad, gamepad_axis_control_first + event.gaxis.axis * 2u},
@@ -240,6 +263,7 @@ bool host_start(const char *title) {
         host_shutdown();
         return false;
     }
+    host.mouse_look.set_options(settings().mouse);
     bind_inputs();
     open_available_gamepad();
     host.epoch = SDL_GetTicksNS();
@@ -274,6 +298,27 @@ void host_shutdown() {
     std::exit(1);
 }
 
+namespace {
+bool player_steering();
+
+// The mouse is the view while the player is being steered; menus, loading and
+// a lost focus let it go.
+void update_mouse_capture() {
+    const bool wanted = host.mouse_look.options().enabled && host.focused && !host.turbo && player_steering();
+    if (wanted == host.mouse_captured)
+        return;
+    if (!SDL_SetWindowRelativeMouseMode(host.window, wanted))
+        return; // no pointer to capture (a headless run): mouse look stays off
+    host.mouse_captured = wanted;
+    host.mouse_look.clear();
+    if (!wanted) {
+        input_button(&host.input, {InputDevice::mouse, SDL_BUTTON_LEFT}, false);
+        input_button(&host.input, {InputDevice::mouse, SDL_BUTTON_RIGHT}, false);
+        input_button(&host.input, {InputDevice::mouse, SDL_BUTTON_MIDDLE}, false);
+    }
+}
+} // namespace
+
 void host_poll() {
     for (;;) {
         SDL_Event event;
@@ -282,6 +327,7 @@ void host_poll() {
         sound_poll();
         agent_poll();
         fuzz_poll();
+        update_mouse_capture();
         // Under turbo nothing waits for focus: the run is not a person's.
         if (host.focused || host.turbo)
             return;
@@ -315,6 +361,8 @@ void host_idle_ns(std::uint64_t idle_ns) { wait_until_ns(host_clock_ns() + idle_
 void host_set_turbo(bool turbo) { host.turbo = turbo; }
 
 bool host_turbo() { return host.turbo; }
+
+void host_mouse_motion(float dx, float dy) { host.mouse_look.add_motion(dx, dy); }
 
 void host_wait_frame() {
     host_wait_until_tick(host_clock_tick() + 1);
@@ -392,6 +440,10 @@ extern "C" int kf_hook_player_axis(enum KfPlayerAxis axis, long limit, long step
     constexpr AnalogAxis axes[] = {AnalogAxis::forward, AnalogAxis::strafe, AnalogAxis::turn, AnalogAxis::pitch};
     if (axis < KF_PLAYER_AXIS_FORWARD || axis > KF_PLAYER_AXIS_PITCH)
         return 0;
+    if (const auto looked = host.mouse_look.velocity(axes[axis])) {
+        *velocity = *looked;
+        return 1;
+    }
     const auto steered = analog_velocity(axes[axis], static_cast<s32>(*velocity),
                                          {static_cast<s32>(limit), static_cast<s32>(step)}, read_sticks());
     if (!steered)

@@ -7,6 +7,7 @@
 // it. Each option's key is its dotted path ("controls.analog.turn_sensitivity").
 
 #include <kf/platform/analog.h>
+#include <kf/platform/mouse_look.h>
 
 #include <string>
 #include <vector>
@@ -14,6 +15,7 @@
 namespace kf {
 struct Settings {
     AnalogOptions analog;
+    MouseLookOptions mouse;
 };
 
 // Main thread, before host_start: reads path and applies every option. Returns

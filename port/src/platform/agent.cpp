@@ -115,6 +115,20 @@ std::string do_stick(verdite::AgentArgs args) {
     return verdite::json_ok("stick", ",\"holdMs\":" + std::to_string(hold));
 }
 
+std::string do_mouse(verdite::AgentArgs args) {
+    if (args.size() != 2)
+        return verdite::json_error("mouse <dx> <dy> - pixels, right and down positive");
+    float motion[2];
+    for (int i = 0; i < 2; ++i) {
+        char *end = nullptr;
+        motion[i] = std::strtof(args[static_cast<std::size_t>(i)].c_str(), &end);
+        if (*end || !(motion[i] >= -10000.0f && motion[i] <= 10000.0f))
+            return verdite::json_error("each motion must be -10000..10000 pixels");
+    }
+    host_mouse_motion(motion[0], motion[1]);
+    return verdite::json_ok("mouse");
+}
+
 std::string do_release(verdite::AgentArgs) {
     press = {};
     stick_hold = {};
@@ -160,6 +174,7 @@ void agent_start() {
         {"state", "state - the player and region as JSON", do_state},
         {"press", "press <button>[+<button>...] [holdMs=150] - hold pad buttons, replacing the last press: " + buttons, do_press},
         {"stick", "stick <leftX> <leftY> <rightX> <rightY> [holdMs=150] - hold the analog sticks, -1..1, right and down positive", do_stick},
+        {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
