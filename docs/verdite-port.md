@@ -345,7 +345,7 @@ has it. The options so far:
 ```json
 {"display": {"resolution_scale": 4, "aspect": "4:3", "hud_at_edges": true,
              "true_color": true},
- "gameplay": {"reload_on_death": true},
+ "gameplay": {"reload_on_death": true, "enemy_turn": 1.5},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
