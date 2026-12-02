@@ -441,6 +441,18 @@ held, so it does not open the menu. Checked 2026-12-02 with the fisherman in the
 three Interacts each going straight to the next line, Cancel ending it with no menu after.
 `tests/conversation_test.cpp`. The agent gains `npcs` and `teleport x z yaw` for tests like this one.
 
+## Turning the item preview
+
+Verdite2's ItemTurn, carried 2026-12-02 for the menu's item preview (`kf/platform/item_turn.h`,
+`controls.item_turn`, on). While the right stick is pushed, `menu_update_item_preview` takes the
+player's step on the yaw in place of the game's spin, and draws the item tipped toward or away from the
+eye by up to a quarter turn: the tip is added to the drawn x angle only, which PSY-Q's `RotMatrix`
+applies outermost, about the camera's right, since the preview's camera is the identity. Let go, the
+spin resumes and the tip eases back. Checked 2026-12-02: the Earth Herb tipped to show its top with the
+stick held down, then eased upright and spun again; under the sanitizers only the known reports.
+`tests/item_turn_test.cpp`. Not yet: the item held up on pickup (`event_map_object_interact`), the
+mouse, the gyro.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -458,7 +470,8 @@ has it. The options so far:
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
  "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
- "keys": {"cross": ["K", "Space"]}, "map_key": "M"}}
+ "keys": {"cross": ["K", "Space"]}, "map_key": "M",
+  "item_turn": true}}
 ```
 
 Checked 2026-12-02: with `turn_sensitivity` 2 the right stick turned 1,260 in 0.6 s against the

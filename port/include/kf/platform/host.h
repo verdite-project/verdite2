@@ -1,6 +1,7 @@
 #ifndef KF_PLATFORM_HOST_H
 #define KF_PLATFORM_HOST_H
 
+#include <kf/platform/analog.h>
 #include <kf/platform/types.h>
 
 namespace kf {
@@ -29,6 +30,8 @@ bool host_turbo();
 void host_mouse_motion(float dx, float dy);
 // Held PlayStation digital pad buttons, active-high, in the documented bit layout.
 u32 host_read_pad();
+// The gamepad's sticks (or the agent's), -1 to 1, right and down positive.
+RawSticks host_read_sticks();
 Renderer *host_renderer();
 // Shows the renderer's current display area and swaps the window.
 void host_present();

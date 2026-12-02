@@ -76,6 +76,16 @@ void kf_hook_talk_begin(void);
 void kf_hook_talk_line_closed(unsigned long buttons, unsigned long interact_mask, unsigned long cancel_mask);
 long kf_hook_talk_next_line(void);
 long kf_hook_talk_ended_by_cancel(void);
+
+// The menu's item preview turned by hand (kf/platform/item_turn.h): asked
+// each time it is drawn. While holding, yaw_step replaces the spin's step; tilt
+// is added to the drawn x angle.
+typedef struct KfPreviewTurn {
+    long holding;
+    long yaw_step;
+    long tilt;
+} KfPreviewTurn;
+KfPreviewTurn kf_hook_item_preview_turn(void);
 long kf_hook_enemy_turn_acceleration(long acceleration);
 
 #ifdef __cplusplus

@@ -796,7 +796,7 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..6e24d3391550d92d0556429f1b5399f6
  enum {
      CARD_EVENT_SPEC_IO_END = 0x0004,
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..6b7a9aef2e76230f7d33c2c6ee4bbf58db455d7b 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..52f2bf14d3893705d94b84934a1b0783e2e2ba53 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
 @@ -23,6 +23,7 @@
@@ -938,6 +938,32 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..6b7a9aef2e76230f7d33c2c6ee4bbf58
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
+@@ -4704,11 +4757,20 @@ void menu_update_item_preview(s32 item_id)
+     rotation.t[0] = menu_item_preview_translation.vx;
+     rotation.t[1] = menu_item_preview_translation.vy;
+     rotation.t[2] = menu_item_preview_translation.vz;
+-    menu_item_preview_rotation.vy += menu_item_preview_rotation_step;
+-    menu_item_preview_rotation.vx &= PREVIEW_ANGLE_MASK;
+-    menu_item_preview_rotation.vy &= PREVIEW_ANGLE_MASK;
+-    menu_item_preview_rotation.vz &= PREVIEW_ANGLE_MASK;
+-    RotMatrix(&menu_item_preview_rotation, &rotation);
++    /* Port: the player may turn the preview (kf/platform/item_turn.h). The
++       game's angles keep its own spin; the tip is only drawn. */
++    {
++        KfPreviewTurn turn = kf_hook_item_preview_turn();
++        SVECTOR drawn;
++
++        menu_item_preview_rotation.vy += turn.holding ? turn.yaw_step : menu_item_preview_rotation_step;
++        menu_item_preview_rotation.vx &= PREVIEW_ANGLE_MASK;
++        menu_item_preview_rotation.vy &= PREVIEW_ANGLE_MASK;
++        menu_item_preview_rotation.vz &= PREVIEW_ANGLE_MASK;
++        drawn = menu_item_preview_rotation;
++        drawn.vx = (drawn.vx + turn.tilt) & PREVIEW_ANGLE_MASK;
++        RotMatrix(&drawn, &rotation);
++    }
+ 
+     light.m[0][0] = FIXED12_ONE / 2;
+     light.m[0][1] = FIXED12_ONE / 2;
 diff --git a/src/game/player_damage.cpp b/src/game/player_damage.cpp
 index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb4a4a8167 100644
 --- a/src/game/player_damage.cpp

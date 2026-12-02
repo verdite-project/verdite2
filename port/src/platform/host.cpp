@@ -403,6 +403,8 @@ u32 left_stick_as_dpad() {
 }
 } // namespace
 
+RawSticks host_read_sticks() { return read_sticks(); }
+
 u32 host_read_pad() {
     host_poll();
     const u32 actions = host.input.pending.held;

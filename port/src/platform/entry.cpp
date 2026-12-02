@@ -4,6 +4,7 @@
 #include <kf/platform/conversation.h>
 #include <kf/platform/cursor_memory.h>
 #include <kf/platform/enemy_turn.h>
+#include <kf/platform/item_turn.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/settings.h>
 #include <kf/platform/host.h>
@@ -108,6 +109,7 @@ int main(int argc, char **argv) {
     kf::enemy_turn_set_options(kf::settings().enemy_turn);
     kf::cursor_memory_set_options(kf::settings().cursor_memory);
     kf::conversation_set_options(kf::settings().conversation);
+    kf::item_turn_set_options(kf::settings().item_turn);
     kf::psx::set_saves_directory(saves);
     std::printf("kf2: memory card directory %s\n", saves);
     kf::fuzz_configure();
