@@ -124,6 +124,12 @@ struct SoundState {
     Reverb reverb;
     float master_left, master_right;
     bool failed, paused;
+    // The CD input: its own logical playback device, which SDL resamples and
+    // mixes with the voices' device.
+    SDL_AudioStream *cd_stream;
+    SDL_AudioSpec cd_spec;
+    float cd_left, cd_right;
+    bool cd_mixed, cd_failed;
 };
 static SoundState sound;
 
@@ -495,6 +501,65 @@ static void configure_reverb(ReverbPreset preset, s16 left, s16 right) {
     sound.reverb.right = volume(right);
 }
 
+static void cd_apply_gain() {
+    if (!sound.cd_stream)
+        return;
+    // One gain per stream: the average of the sides is close enough for the movies.
+    const float gain = sound.cd_mixed ? (sound.master_left * sound.cd_left + sound.master_right * sound.cd_right) / 2 : 0;
+    if (!SDL_SetAudioStreamGain(sound.cd_stream, gain))
+        std::fprintf(stderr, "Audio: %s\n", SDL_GetError());
+}
+
+static bool cd_open(const SDL_AudioSpec &spec) {
+    if (sound.cd_stream && sound.cd_spec.channels == spec.channels && sound.cd_spec.freq == spec.freq)
+        return true;
+    if (sound.cd_failed)
+        return false;
+    if (!sound.cd_stream) {
+        sound.cd_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        if (!sound.cd_stream || (!sound.paused && !SDL_ResumeAudioStreamDevice(sound.cd_stream))) {
+            std::fprintf(stderr, "Audio: CD input: %s\n", SDL_GetError());
+            if (sound.cd_stream)
+                SDL_DestroyAudioStream(sound.cd_stream);
+            sound.cd_stream = nullptr;
+            sound.cd_failed = true;
+            return false;
+        }
+    } else if (!SDL_SetAudioStreamFormat(sound.cd_stream, &spec, nullptr)) {
+        std::fprintf(stderr, "Audio: CD input: %s\n", SDL_GetError());
+        return false;
+    }
+    sound.cd_spec = spec;
+    cd_apply_gain();
+    return true;
+}
+
+void sound_cd_queue(std::span<const s16> samples, unsigned channels, unsigned rate_hz) {
+    if (!sound.stream || samples.empty() || channels == 0 || channels > 2)
+        return;
+    const SDL_AudioSpec spec{SDL_AUDIO_S16, static_cast<int>(channels), static_cast<int>(rate_hz)};
+    if (!cd_open(spec))
+        return;
+    if (!SDL_PutAudioStreamData(sound.cd_stream, samples.data(), static_cast<int>(samples.size_bytes())))
+        std::fprintf(stderr, "Audio: CD input: %s\n", SDL_GetError());
+}
+
+void sound_cd_volume(s16 left, s16 right) {
+    sound.cd_left = volume(left);
+    sound.cd_right = volume(right);
+    cd_apply_gain();
+}
+
+void sound_cd_mix(bool mixed) {
+    sound.cd_mixed = mixed;
+    cd_apply_gain();
+}
+
+void sound_cd_clear() {
+    if (sound.cd_stream)
+        SDL_ClearAudioStream(sound.cd_stream);
+}
+
 bool sound_start() {
     const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, sample_rate};
     configure_reverb(ReverbPreset::Studio, 0, 0);
@@ -539,6 +604,9 @@ void sound_shutdown() {
     if (!sound.stream)
         return;
     clear();
+    if (sound.cd_stream)
+        SDL_DestroyAudioStream(sound.cd_stream);
+    sound.cd_stream = nullptr;
     SDL_DestroyAudioStream(sound.stream);
     sound.stream = nullptr;
 }
@@ -558,6 +626,8 @@ void sound_set_paused(bool paused) {
     sound.paused = paused;
     if (!(paused ? SDL_PauseAudioStreamDevice(sound.stream) : SDL_ResumeAudioStreamDevice(sound.stream)))
         host_fail("Cannot pause or resume audio playback");
+    if (sound.cd_stream && !(paused ? SDL_PauseAudioStreamDevice(sound.cd_stream) : SDL_ResumeAudioStreamDevice(sound.cd_stream)))
+        host_fail("Cannot pause or resume CD audio playback");
 }
 
 void sound_reset(ReverbPreset preset, s16 depth_left, s16 depth_right) {
@@ -597,6 +667,7 @@ void sound_master_volume(s16 left, s16 right) {
     sound_poll();
     sound.master_left = volume(left);
     sound.master_right = volume(right);
+    cd_apply_gain();
 }
 
 SoundBank *sound_bank_load(const u8 *header, std::size_t header_size, const u8 *body, std::size_t body_size) try {

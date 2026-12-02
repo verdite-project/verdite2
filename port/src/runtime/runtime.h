@@ -18,6 +18,10 @@ void programs_run_boot();
 
 bool disc_open(const char *path);
 bool disc_read_sector(u32 lba, u8 *destination);
+inline constexpr std::size_t disc_raw_sector_bytes = 2352;
+// Reads a whole raw sector (sync, header, subheader, data); false when the
+// image holds only 2048-byte data sectors or the read fails.
+bool disc_read_raw_sector(u32 lba, std::span<u8, disc_raw_sector_bytes> destination);
 // Looks up an ISO9660 path such as "\\OP\\OP.D;1" (separators may be / or \).
 bool disc_find(const char *path, u32 *lba, u32 *size);
 

@@ -116,6 +116,14 @@ bool disc_read_sector(u32 lba, u8 *destination) {
     return std::fread(destination, 1, sector_bytes, disc.file) == sector_bytes;
 }
 
+bool disc_read_raw_sector(u32 lba, std::span<u8, disc_raw_sector_bytes> destination) {
+    if (!disc.file || disc.stride != raw_sector_bytes)
+        return false;
+    if (std::fseek(disc.file, static_cast<long>(std::uint64_t(lba) * disc.stride), SEEK_SET) != 0)
+        return false;
+    return std::fread(destination.data(), 1, destination.size(), disc.file) == destination.size();
+}
+
 bool disc_find(const char *path, u32 *lba, u32 *size) {
     std::string name = path;
     if (name.rfind("cdrom:", 0) == 0 || name.rfind("CDROM:", 0) == 0)

@@ -1,8 +1,13 @@
 #include "runtime.h"
 
+#include <kf/audio/sound.h>
+#include <kf/audio/xa.h>
 #include <kf/psx/sdk.h>
 
 #include <array>
+#include <chrono>
+#include <cstdint>
+#include <thread>
 #include <cstring>
 #include <optional>
 #include <vector>
@@ -30,6 +35,10 @@ struct CdState {
     std::vector<u8> frame;
     std::array<u8, stream_header_bytes> frame_header;
     bool frame_locked;
+    kf::XaDecoder xa;
+    // When the stream's first sector arrived, and how many have arrived since.
+    std::chrono::steady_clock::time_point stream_start;
+    u32 stream_sectors;
 };
 CdState cd;
 
@@ -51,6 +60,41 @@ void lba_to_location(u32 lba, CdlLOC *location) {
 
 u16 le16(const u8 *bytes) { return static_cast<u16>(bytes[0] | (bytes[1] << 8)); }
 u32 le32(const u8 *bytes) { return u32(le16(bytes)) | u32(le16(bytes + 2)) << 16; }
+
+// A stream delivers sectors at the drive's speed; waits until the next one
+// would have arrived, so the movies play at the disc's pace.
+void wait_for_stream_sector() {
+    using namespace std::chrono;
+    constexpr u32 single_speed_sectors_per_second = 75;
+    // A stall longer than this is not made up afterwards.
+    constexpr auto catch_up_limit = milliseconds(250);
+    const u32 rate = single_speed_sectors_per_second * ((cd.mode & CdlModeSpeed) ? 2 : 1);
+    const auto now = steady_clock::now();
+    auto due = cd.stream_start + nanoseconds(std::uint64_t(cd.stream_sectors) * 1'000'000'000 / rate);
+    if (due < now - catch_up_limit) {
+        cd.stream_start = now;
+        cd.stream_sectors = 0;
+        due = now;
+    }
+    std::this_thread::sleep_until(due);
+    ++cd.stream_sectors;
+}
+
+// Reads the next sector of a stream into data. In real-time mode the drive
+// sends XA audio sectors to the sound input instead of to memory.
+bool read_stream_sector(u32 lba, std::array<u8, sector_bytes> &data) {
+    wait_for_stream_sector();
+    std::array<u8, disc_raw_sector_bytes> raw{};
+    if (!disc_read_raw_sector(lba, raw))
+        return disc_read_sector(lba, data.data());
+    constexpr std::size_t form1_data_offset = 24;
+    std::memcpy(data.data(), raw.data() + form1_data_offset, sector_bytes);
+    if (cd.mode & CdlModeRT) {
+        if (auto sound = cd.xa.decode(raw))
+            sound_cd_queue(sound->samples, sound->channels, sound->rate_hz);
+    }
+    return true;
+}
 }
 
 std::span<const u8> cd_stream_frame(const void *start) {
@@ -122,6 +166,8 @@ int CdControl(u_char com, u_char *param, u_char *result) {
     case CdlPause:
     case CdlStop:
     case CdlStandby:
+        if (cd.streaming)
+            kf::sound_cd_clear();
         cd.reading = cd.streaming = false;
         interrupt_raise(event_class_cdrom, event_spec_cd_complete);
         break;
@@ -183,6 +229,9 @@ int CdReadSync(int, u_char *result) {
 
 int CdRead2(long mode) {
     cd.mode = static_cast<kf::u32>(mode);
+    cd.xa = {};
+    cd.stream_start = std::chrono::steady_clock::now();
+    cd.stream_sectors = 0;
     cd.reading = true;
     cd.streaming = true;
     return 1;
@@ -221,7 +270,7 @@ u_long StGetNext(u_long **addr, u_long **header) {
     kf::u16 chunks_seen = 0;
     kf::u16 chunk_count = 0;
     for (int guard = 0; guard < sector_search_limit; ++guard) {
-        if (!disc_read_sector(cd.location, sector.data())) {
+        if (!read_stream_sector(cd.location, sector)) {
             cd.streaming = false;
             return 1;
         }

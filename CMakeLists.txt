@@ -146,6 +146,7 @@ endif()
 # Platform, renderer, audio and the transitional PlayStation library runtime.
 add_library(kf_port STATIC
   port/src/audio/codec.cpp
+  port/src/audio/xa.cpp
   port/src/audio/sound.cpp
   port/src/platform/controls.cpp
   port/src/platform/host.cpp
@@ -229,3 +230,7 @@ add_executable(mdec_test tests/mdec_test.cpp port/src/runtime/mdec.cpp)
 target_include_directories(mdec_test PRIVATE port/src/runtime port/include)
 target_compile_options(mdec_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME mdec COMMAND mdec_test)
+add_executable(xa_test tests/xa_test.cpp port/src/audio/xa.cpp)
+target_include_directories(xa_test PRIVATE port/include)
+target_compile_options(xa_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME xa COMMAND xa_test)

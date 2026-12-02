@@ -309,6 +309,12 @@ void renderer_write_vram(Renderer *renderer, int x, int y, int width, int height
     }
     glBindTexture(GL_TEXTURE_2D, renderer->color_texture);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    // Most transfers lie inside the frame buffer: one upload. Each upload can
+    // stall a GL driver, and the movies write 20 slices a frame.
+    if (x >= 0 && y >= 0 && x + width <= vram_width && y + height <= vram_height) {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        return;
+    }
     // Transfers wrap at the frame-buffer edges; split into in-bounds pieces.
     for (int row = 0; row < height; ++row) {
         const int ty = (y + row) & (vram_height - 1);

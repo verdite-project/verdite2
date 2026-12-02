@@ -4,6 +4,7 @@
 #include <kf/platform/types.h>
 
 #include <cstddef>
+#include <span>
 
 namespace kf {
 struct SoundBank;
@@ -39,6 +40,16 @@ void sound_sequence_stop(MusicSequence *sequence);
 void sound_sequence_pause(MusicSequence *sequence, bool paused);
 void sound_sequence_volume(MusicSequence *sequence, s16 left, s16 right);
 void sound_sequence_release(MusicSequence *sequence);
+
+// The CD audio input, which carries the movies' XA sound. Samples are 16-bit,
+// interleaved when stereo, and play after what is already queued, scaled by the
+// master volume and the CD input volume.
+void sound_cd_queue(std::span<const s16> samples, unsigned channels, unsigned rate_hz);
+// The CD input volume and whether the CD input is mixed in (LIBSND's serial A).
+void sound_cd_volume(s16 left, s16 right);
+void sound_cd_mix(bool mixed);
+// Drops the queued CD audio, as stopping the drive does.
+void sound_cd_clear();
 }
 
 #endif // KF_AUDIO_SOUND_H
