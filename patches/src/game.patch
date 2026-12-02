@@ -674,7 +674,7 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..6e24d3391550d92d0556429f1b5399f6
  enum {
      CARD_EVENT_SPEC_IO_END = 0x0004,
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..cfd126a709c512c0c3c838fa175afe84d2224d5f 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..6b7a9aef2e76230f7d33c2c6ee4bbf58db455d7b 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
 @@ -23,6 +23,7 @@
@@ -738,6 +738,84 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..cfd126a709c512c0c3c838fa175afe84
          if (confirmed == TRUE) {
              menu_play_sound_cue(MENU_SOUND_CONFIRM);
          }
+@@ -894,29 +920,36 @@ void menu_equipment_category_controller(s32 category)
+     s32 frame;
+     u8 selected_item;
+     u8 other_slot_item_id;
++    u8 equipped = enum_encode<u8>(OBJECT_NONE); /* Port: cursor memory */
+ 
+     switch (category) {
+     case MENU_CATEGORY_WEAPON:
++        equipped = enum_encode<u8>(cur_avatar_status.equipped_weapon_id);
+         first = ITEM_WEAPON_FIRST;
+         last = ITEM_WEAPON_LAST;
+         break;
+     case MENU_CATEGORY_ARM:
++        equipped = enum_encode<u8>(cur_avatar_status.equipped_arm_id);
+         first = ITEM_ARM_FIRST;
+         last = ITEM_ARM_LAST;
+         break;
+     case MENU_CATEGORY_HEAD:
++        equipped = enum_encode<u8>(cur_avatar_status.equipped_head_id);
+         first = ITEM_HEAD_FIRST;
+         last = ITEM_HEAD_LAST;
+         break;
+     case MENU_CATEGORY_BODY:
++        equipped = enum_encode<u8>(cur_avatar_status.equipped_body_id);
+         first = ITEM_BODY_FIRST;
+         last = ITEM_BODY_LAST;
+         break;
+     case MENU_CATEGORY_LEG:
++        equipped = enum_encode<u8>(cur_avatar_status.equipped_leg_id);
+         first = ITEM_LEG_FIRST;
+         last = ITEM_LEG_LAST;
+         break;
+     case MENU_CATEGORY_SHIELD:
++        equipped = enum_encode<u8>(cur_avatar_status.equipped_shield_id);
+         first = ITEM_SHIELD_FIRST;
+         last = ITEM_SHIELD_LAST;
+         break;
+@@ -926,6 +959,8 @@ void menu_equipment_category_controller(s32 category)
+                                         ? cur_avatar_status.equipped_extra_id
+                                         : cur_avatar_status.equipped_accessory_id);
+         first = ITEM_ACCESSORY_FIRST;
++        equipped = enum_encode<u8>(category == MENU_CATEGORY_ACCESSORY ? cur_avatar_status.equipped_accessory_id
++                                                                       : cur_avatar_status.equipped_extra_id);
+         if (other_slot_item_id != EQUIPMENT_NONE) {
+             event_item_counters_table[other_slot_item_id]--;
+         }
+@@ -946,6 +981,15 @@ void menu_equipment_category_controller(s32 category)
+     menu.rows = rows;
+     menu.values = values;
+     menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
++    if (equipped != enum_encode<u8>(OBJECT_NONE)) {
++        /* Port: cursor memory opens on what is equipped (kf/platform/cursor_memory.h). */
++        KfMenuCursor cursor = {menu.list.visible_rows, menu.list.selected_index, menu.list.scroll_offset,
++                               menu.list.cursor_row};
++        kf_hook_menu_cursor_place_on(equipped, item_ids, menu.list.entry_count, &cursor);
++        menu.list.selected_index = cursor.selected_index;
++        menu.list.scroll_offset = cursor.scroll_offset;
++        menu.list.cursor_row = cursor.cursor_row;
++    }
+ 
+     if (menu.list.entry_count != 0
+        && menu_load_item_model(item_ids[menu.list.selected_index]) != 0) {
+@@ -1052,6 +1096,15 @@ void menu_choose_primary_magic_shortcut(void)
+     menu.values = values;
+     menu.list.list_y = MENU_MAGIC_LIST_Y;
+     menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
++    if (cur_avatar_status.primary_magic_shortcut_id != MAGIC_NONE) {
++        /* Port: cursor memory opens on what is equipped (kf/platform/cursor_memory.h). */
++        KfMenuCursor cursor = {menu.list.visible_rows, menu.list.selected_index, menu.list.scroll_offset,
++                               menu.list.cursor_row};
++        kf_hook_menu_cursor_place_on(enum_encode<u8>(cur_avatar_status.primary_magic_shortcut_id), indices, menu.list.entry_count, &cursor);
++        menu.list.selected_index = cursor.selected_index;
++        menu.list.scroll_offset = cursor.scroll_offset;
++        menu.list.cursor_row = cursor.cursor_row;
++    }
+ 
+     for (;;) {
+         if (confirmed || outcome != MENU_RESULT_PENDING) {
 diff --git a/src/game/player_damage.cpp b/src/game/player_damage.cpp
 index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb4a4a8167 100644
 --- a/src/game/player_damage.cpp

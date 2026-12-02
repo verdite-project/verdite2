@@ -2,8 +2,9 @@
 #define KF_PLATFORM_CURSOR_MEMORY_H
 
 // Cursor memory (King's Field III style): the in-game menu's Items and Magic
-// pages open on what was last highlighted, where the game opens them on the
-// first entry. Remembered by id (the item or spell), so it stays on the same
+// pages open on what was last highlighted, and the Equipment sub menus (gear
+// and the Cast button's spell) on what is equipped, where the game opens them
+// on the first entry. Remembered by id (the item or spell), so it stays on the same
 // thing when the list changes; when that id is gone, on the same row number,
 // which is the next entry. Verdite2's CursorMemory, on the decomp; the game
 // calls the hooks (game_hooks.h) where a page builds its list and after each

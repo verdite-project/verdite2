@@ -370,7 +370,7 @@ the same "The End" picture, and the run exited cleanly; under the sanitizers, no
 
 ## Cursor memory
 
-Verdite2's CursorMemory, carried 2026-12-02 for the Items and Magic pages (`kf/platform/cursor_memory.h`,
+Verdite2's CursorMemory, carried 2026-12-02 for the Items, Magic and Equipment pages (`kf/platform/cursor_memory.h`,
 `gameplay.cursor_memory`, off by default as in Verdite2). Each page sets its list up with
 `menu_list_init`, which puts the cursor on entry 0; the patch then asks `kf_hook_menu_cursor_place`
 to put it on the remembered item or spell, or, if that is gone, on the same row (the next entry), the
@@ -378,8 +378,14 @@ cursor as low in the window as the list's own wrap leaves it. After each step of
 `kf_hook_menu_cursor_record` remembers the highlighted id. The Items page loads its preview after the
 placement, so the preview matches. Checked 2026-12-02: five items given, the Items page opened on the
 first, moved down two and left; reopened, it highlighted the third (Earth Herb) with its model shown;
-under the sanitizers only the known reports. `tests/cursor_memory_test.cpp`. Not yet: Verdite2's
-Equipment sub menus opening on what is equipped.
+under the sanitizers only the known reports. `tests/cursor_memory_test.cpp`.
+
+The gear pages (`menu_equipment_category_controller`) and the Cast button's spell page
+(`menu_choose_primary_magic_shortcut`) open on what is equipped, through
+`kf_hook_menu_cursor_place_on`; an empty slot leaves the game's first row. Checked 2026-12-02: five
+weapons given, Morning Star equipped from the Weapon page; reopened, the page highlighted it (entry 3)
+with its model shown; under the sanitizers only the known reports. Not yet: the second slot's page
+(`menu_item_magic_controller`, items and spells in one list).
 
 ## Settings
 

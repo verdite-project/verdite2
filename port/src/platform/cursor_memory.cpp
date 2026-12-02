@@ -45,6 +45,19 @@ extern "C" void kf_hook_menu_cursor_place(long page, const unsigned char *ids, l
     cursor->cursor_row = placed.cursor_row;
 }
 
+extern "C" void kf_hook_menu_cursor_place_on(long id, const unsigned char *ids, long count, KfMenuCursor *cursor) {
+    if (!kf::options.enabled || !ids || !cursor || count <= 0 || count > 255 || id < 0 || id > 255)
+        return;
+    const std::span<const kf::u8> list{ids, static_cast<std::size_t>(count)};
+    if (std::find(list.begin(), list.end(), static_cast<kf::u8>(id)) == list.end())
+        return;
+    const kf::ListCursor placed =
+        kf::cursor_place(list, cursor->visible_rows, kf::Remembered{static_cast<kf::u8>(id), 0});
+    cursor->selected_index = placed.selected;
+    cursor->scroll_offset = placed.scroll;
+    cursor->cursor_row = placed.cursor_row;
+}
+
 extern "C" void kf_hook_menu_cursor_record(long page, long id, long row) {
     const auto which = kf::page_from(page);
     if (!kf::options.enabled || !which || id < 0 || id > 255 || row < 0 || row > 255)

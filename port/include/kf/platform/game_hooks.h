@@ -64,6 +64,9 @@ typedef struct KfMenuCursor {
 void kf_hook_menu_cursor_place(long page, const unsigned char *ids, long count, KfMenuCursor *cursor);
 // The page's highlighted id and its row, after a step of the list.
 void kf_hook_menu_cursor_record(long page, long id, long row);
+// Where an Equipment sub menu's list opens: on id (what is equipped), or left
+// alone when it is not in the list or cursor memory is off.
+void kf_hook_menu_cursor_place_on(long id, const unsigned char *ids, long count, KfMenuCursor *cursor);
 long kf_hook_enemy_turn_acceleration(long acceleration);
 
 #ifdef __cplusplus
