@@ -1,5 +1,6 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/death_reload.h>
+#include <kf/platform/crash_report.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/map_key.h>
 #include <kf/platform/game_bridge.h>
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <csignal>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -184,6 +186,12 @@ std::string do_warp(verdite::AgentArgs args) {
     return verdite::json_ok("warp", ",\"region\":" + std::to_string(region));
 }
 
+std::string do_crash(verdite::AgentArgs) {
+    // For testing the crash report: a fatal signal, as a bad read would raise.
+    std::raise(SIGSEGV);
+    return verdite::json_ok("crash");
+}
+
 std::string do_give(verdite::AgentArgs args) {
     if (args.empty() || args.size() > 2)
         return verdite::json_error("give <item id> [count=1]");
@@ -241,6 +249,7 @@ void agent_start() {
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
+        {"crash", "crash - die of SIGSEGV now, to test the crash report", do_crash},
         {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
         {"kill", "kill - the player dies before the next update, as a hit taking the last HP kills", do_kill},
@@ -276,6 +285,7 @@ std::optional<RawSticks> agent_sticks() {
 } // namespace kf
 
 extern "C" void kf_hook_game_between_updates(void) {
+    kf::crash_report_note_player(kf_game_player());
     kf::fuzz_between_updates();
     kf::death_reload_between_updates();
     if (kf::kill_request) {

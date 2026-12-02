@@ -1,6 +1,7 @@
 #include "runtime.h"
 
 #include <kf/platform/host.h>
+#include <kf/platform/crash_report.h>
 #include <kf/psx/sdk.h>
 
 #include <algorithm>
@@ -250,6 +251,7 @@ long Exec(struct EXEC *header, long, char **) {
     if (program.bss_start && program.bss_stop)
         clear_section(program.bss_start, static_cast<std::size_t>(program.bss_stop - program.bss_start));
     std::printf("kf2: running %s\n", program.disc_name);
+    kf::crash_report_note_program(program.disc_name);
     std::fflush(stdout);
     program.main();
     return 1;

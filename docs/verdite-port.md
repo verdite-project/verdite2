@@ -412,6 +412,20 @@ whose group is past the table gets no target (`actor_set_target(actor, NULL)`). 
 here (that needs the final boss); checked by the build, the tests and 4 sanitizer fuzz runs. Not
 carried: Verdite2's reports of the other three impossible inputs it watched for, which never fired.
 
+## Crash reports
+
+Verdite2's CrashDump, carried 2026-12-02 (`kf/platform/crash_report.h`). On a fatal signal (SIGSEGV,
+SIGBUS, SIGILL, SIGFPE, SIGABRT) the port writes `crash-<seconds>.txt` to the user folder (beside
+`settings.json`) and the same text to stderr: the signal, the fault address and, on x86, the
+instruction and the stack's top two words; the program running; the player's region, position, HP, MP
+and view; and a backtrace. Then it dies of the same signal. The state text is formatted between GAME's
+updates into one of two buffers, so the handler only writes bytes; it runs on its own stack, so a stack
+overflow is reported too. It replaces `entry.cpp`'s old fault printer (whose address lines it keeps);
+`KF_WATCHDOG` stays. Off under the sanitizers, which report crashes themselves. The agent's `crash`
+raises SIGSEGV to test it. Checked 2026-12-02: in the first area, `crash` left a report whose state
+matched the agent's last `state`, and the exit status was a segfault's (139).
+`tests/crash_report_test.cpp`.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
