@@ -1,0 +1,20 @@
+# Build output and the editable copy patches.py makes: generated, never committed.
+/build/
+/work/
+
+# Copyrighted game data: the player's own disc and anything extracted from it. Never commit these.
+disc/
+*.bin
+*.cue
+*.iso
+*.chd
+*.sav
+*.sav.bak
+
+# Runtime files written beside the saves: settings, crash reports and captures.
+/captures/
+/crashes/
+*.log
+
+__pycache__/
+*.pyc
