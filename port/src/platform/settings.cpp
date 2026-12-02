@@ -35,6 +35,15 @@ constexpr std::array<NumberOption, 9> numbers = {{
     {"controls.mouse.pitch_per_pixel", [](Settings &s) -> float & { return s.mouse.pitch_per_pixel; }, 0.05f, 20.0f},
 }};
 
+struct WholeOption {
+    const char *key;
+    int &(*field)(Settings &);
+    int lowest, highest;
+};
+constexpr std::array<WholeOption, 1> wholes = {{
+    {"display.resolution_scale", [](Settings &s) -> int & { return s.display.resolution_scale; }, 1, 8},
+}};
+
 struct ToggleOption {
     const char *key;
     bool &(*field)(Settings &);
@@ -77,6 +86,21 @@ void read_numbers(const cJSON *root, Settings &settings, std::vector<std::string
     }
 }
 
+void read_wholes(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
+    for (const auto &option : wholes) {
+        const cJSON *item = find(root, option.key);
+        if (!item)
+            continue;
+        const double value = cJSON_IsNumber(item) ? item->valuedouble : NAN;
+        if (!(value >= option.lowest && value <= option.highest) || value != std::floor(value)) {
+            problems.push_back(std::string(option.key) + ": not a whole number from " + std::to_string(option.lowest) +
+                               " to " + std::to_string(option.highest));
+            continue;
+        }
+        option.field(settings) = static_cast<int>(value);
+    }
+}
+
 void read_toggles(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
     for (const auto &option : toggles) {
         const cJSON *item = find(root, option.key);
@@ -112,6 +136,7 @@ SettingsRead settings_parse(const std::string &text) {
         return read;
     }
     read_numbers(root.get(), read.settings, read.problems);
+    read_wholes(root.get(), read.settings, read.problems);
     read_toggles(root.get(), read.settings, read.problems);
     read_stick_mode(root.get(), read.settings.analog, read.problems);
     return read;

@@ -272,6 +272,21 @@ also under ASan and UBSan: saved in region 2, died in region 4, back at the save
 region 2 after 2 s (the note `{"deathReload":"reloaded slot 1 after a death"}`); without a save the
 game's own new game in region 0.
 
+## Resolution scale
+
+Carried 2026-12-02: the renderer's frame-buffer target is `display.resolution_scale` (1-8, 4 by
+default) times the console's 1024x512 in each direction (`renderer.h`). Every coordinate the game
+passes stays a frame-buffer pixel: drawing, fills and the semi-transparency copies scale; image
+uploads land at 1x in a staging target and are scaled in; reads come back down through it (one
+sample a pixel); `MoveImage` copies at the target's resolution (`renderer_move_vram`), so a frame-buffer
+copy keeps its detail; the dither pattern stays on the console's pixels. Vertices are still the
+GTE's whole pixels, so edges are sharper but do not move; sub-pixel precision is a separate step.
+`KF_CAPTURE` now writes the display as drawn, at the target's resolution.
+
+Checked 2026-12-02: 1x and 4x captures of the first area (4x 1280x960, visibly sharper), the title,
+the save menu and the HUD at 4x by eye; seed 7's turbo run played identically at both scales, in
+4.96 s and 5.16 s; the save path under ASan and UBSan at 4x. Fuzz runs use 1x.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -281,7 +296,8 @@ writes the file yet; that comes with a settings page. cJSON is vendored in `thir
 has it. The options so far:
 
 ```json
-{"gameplay": {"reload_on_death": true},
+{"display": {"resolution_scale": 4},
+ "gameplay": {"reload_on_death": true},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},

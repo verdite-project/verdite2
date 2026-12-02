@@ -258,7 +258,7 @@ bool host_start(const char *title) {
     // Pacing uses the absolute clock, not a second swap-interval wait.
     SDL_GL_SetSwapInterval(0);
     std::array<char, renderer_error_capacity> error{};
-    if (!renderer_init(&host.renderer, error.data(), error.size())) {
+    if (!renderer_init(&host.renderer, settings().display.resolution_scale, error.data(), error.size())) {
         std::fprintf(stderr, "%s\n", error.data());
         host_shutdown();
         return false;

@@ -14,7 +14,13 @@
 #include <vector>
 
 namespace kf {
+struct DisplayOptions {
+    // The renderer's resolution as a multiple of the console's (renderer.h).
+    int resolution_scale = 4;
+};
+
 struct Settings {
+    DisplayOptions display;
     AnalogOptions analog;
     MouseLookOptions mouse;
     DeathReloadOptions death_reload;

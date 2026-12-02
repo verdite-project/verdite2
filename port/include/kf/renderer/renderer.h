@@ -48,15 +48,23 @@ struct DrawArea {
 struct DisplayArea {
     int x, y, width, height;
 };
-// The renderer owns one frame-buffer-sized color target. Texture decoding reads
-// the CPU texel mirror in TextureStore, which image transfers keep current.
+// The renderer owns one frame-buffer-sized color target, scale times the
+// frame buffer's 1024x512 in each direction: drawing is at the higher
+// resolution while every coordinate the game passes stays a frame-buffer
+// pixel. Texture decoding reads the CPU texel mirror in TextureStore, which
+// image transfers keep current.
+inline constexpr int renderer_max_scale = 8;
 struct Renderer {
-    u32 program, vao, buffer, framebuffer, color_texture, blend_texture;
+    int scale;
+    u32 program, vao, buffer, framebuffer, color_texture, blend_framebuffer, blend_texture;
+    // Frame-buffer-sized (scale 1): image transfers in and out pass through it.
+    u32 staging_framebuffer, staging_texture;
     TextureId white_texture;
     TextureStore textures;
     DisplayArea display;
 };
-bool renderer_init(Renderer *renderer, char *error, std::size_t error_size);
+// scale is 1 (the console's resolution) to renderer_max_scale.
+bool renderer_init(Renderer *renderer, int scale, char *error, std::size_t error_size);
 void renderer_release(Renderer *renderer);
 TextureId renderer_upload(const Image *image);
 void renderer_delete_texture(TextureId texture);
@@ -66,7 +74,11 @@ void renderer_fill(Renderer *renderer, int x, int y, int width, int height, u8 r
 // 15-bit frame-buffer words, row-major, with the semi-transparency bit in bit 15.
 void renderer_write_vram(Renderer *renderer, int x, int y, int width, int height, const u16 *words);
 void renderer_read_vram(Renderer *renderer, int x, int y, int width, int height, u16 *words);
+// MoveImage: copies a frame-buffer rectangle to (x, y) at the target's resolution.
+void renderer_move_vram(Renderer *renderer, int x, int y, int width, int height, int to_x, int to_y);
 void renderer_set_display(Renderer *renderer, DisplayArea display);
+// The display area as drawn, at the target's resolution, top row first (RGBA).
+Image renderer_read_display(const Renderer *renderer);
 void renderer_present(const Renderer *renderer, int width, int height);
 } // namespace kf
 

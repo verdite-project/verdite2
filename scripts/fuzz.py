@@ -99,6 +99,8 @@ def run_one(args, seed, run_dir, extra=None):
     card.mkdir()
     exe = binary(args.preset)
     env = environment(seed, run_dir, args.ticks, extra or {})
+    # The run's own settings: the console's resolution, since nobody watches.
+    (run_dir / "settings.json").write_text('{"display": {"resolution_scale": 1}}')
     started = time.time()
     with open(run_dir / "run.log", "w") as log:
         try:

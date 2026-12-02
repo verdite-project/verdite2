@@ -41,6 +41,14 @@ void bad_values_keep_defaults() {
     expect(read.settings.analog.turn_sensitivity == 1.0f, "out of range: default");
 }
 
+void whole_numbers() {
+    expect(settings_parse(R"({"display": {"resolution_scale": 3}})").settings.display.resolution_scale == 3,
+           "a whole number is read");
+    const SettingsRead half = settings_parse(R"({"display": {"resolution_scale": 2.5}})");
+    expect(half.problems.size() == 1 && half.settings.display.resolution_scale == 4, "a fraction keeps the default");
+    expect(settings_parse(R"({"display": {"resolution_scale": 9}})").problems.size() == 1, "past 8: a problem");
+}
+
 void not_json() {
     expect(settings_parse("{not json").problems.size() == 1, "malformed: one problem");
     expect(settings_parse("[1, 2]").problems.size() == 1, "an array: one problem");
@@ -51,6 +59,7 @@ int main() {
     empty_object_is_the_defaults();
     reads_each_kind();
     bad_values_keep_defaults();
+    whole_numbers();
     not_json();
     if (failures == 0)
         std::printf("settings: all passed\n");
