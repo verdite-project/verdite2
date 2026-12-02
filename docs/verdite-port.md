@@ -343,8 +343,16 @@ not a list of names is reported and ignored; a key name SDL does not know is rep
 mouse look on, A and D strafe unless the player rebinds L1 or R1. The agent's `key <name> [holdMs]`
 pushes SDL key events, so it goes the way a keyboard does. Checked 2026-12-02: with Cross bound to F
 alone, twelve presses of K at the title did nothing and F started the game; with the defaults K
-started it. `tests/key_bindings_test.cpp`, and the settings test's `keys`. Not yet: rebinding the
-gamepad, and a page to rebind in the game.
+started it. `tests/key_bindings_test.cpp`, and the settings test's `keys`.
+
+The gamepad the same way, 2026-12-02: `controls.buttons` names a pad button and SDL's names for the
+gamepad's buttons (`a` is the bottom face button, `b`, `x`, `y`, `dpup`, `leftshoulder`, `back`...;
+`lefttrigger` and `righttrigger` are the trigger axes), e.g. `{"cross": ["b"], "circle": ["a"]}`.
+An unknown name is reported at start. The agent's `padbutton <name> [holdMs]` presses a button of an
+SDL virtual gamepad, attached on first use, so it goes through the host's gamepad path. Checked
+2026-12-02: with Cross on `b` and Circle on `y`, eleven presses of `a` at the title did nothing and `b`
+started the game; with the defaults `a` started it; under the sanitizers, no new reports. Not yet: a
+page to rebind in the game.
 
 ## Map key
 
@@ -487,7 +495,7 @@ has it. The options so far:
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
  "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
- "keys": {"cross": ["K", "Space"]}, "map_key": "M",
+ "keys": {"cross": ["K", "Space"]}, "buttons": {"cross": ["a"]}, "map_key": "M",
   "item_turn": true}}
 ```
 
@@ -507,7 +515,7 @@ port of the RecompOne patch.
 - **Frame rate and timing**: 60+ fps, frame pacing and smoothing. The next large piece of work; see
   "Frame rate: what the design must handle" below.
 - **Audio**: enhanced audio quality, positional audio.
-- **Input**: gamepad rebinding, gyro, the mouse in menus. The twin-stick controls, mouse look, key
+- **Input**: gyro, the mouse in menus, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
   held-up item turned by hand on pickup, the second slot's cursor memory. Enemy turn speed, the map key,

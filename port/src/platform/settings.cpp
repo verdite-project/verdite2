@@ -140,32 +140,33 @@ void read_stick_mode(const cJSON *root, AnalogOptions &options, std::vector<std:
     else
         problems.push_back(std::string(stick_mode_key) + ": not \"twin\" or \"tank\"");
 }
-void read_keys(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
-    const cJSON *keys = find(root, "controls.keys");
-    if (!keys)
+// A pad button's input lists at path (controls.keys, controls.buttons).
+void read_input_lists(const cJSON *root, const std::string &path, KeyLists &lists, std::vector<std::string> &problems) {
+    const cJSON *table = find(root, path);
+    if (!table)
         return;
-    if (!cJSON_IsObject(keys)) {
-        problems.emplace_back("controls.keys: not an object of pad buttons");
+    if (!cJSON_IsObject(table)) {
+        problems.push_back(path + ": not an object of pad buttons");
         return;
     }
-    for (const cJSON *button = keys->child; button; button = button->next) {
+    for (const cJSON *button = table->child; button; button = button->next) {
         const std::string name = button->string ? button->string : "";
         if (!pad_action_named(name)) {
-            problems.push_back("controls.keys." + name + ": not a pad button");
+            problems.push_back(path + "." + name + ": not a pad button");
             continue;
         }
         std::vector<std::string> names;
         bool good = cJSON_IsArray(button);
-        for (const cJSON *key = good ? button->child : nullptr; key; key = key->next)
-            if (cJSON_IsString(key))
-                names.emplace_back(key->valuestring);
+        for (const cJSON *input = good ? button->child : nullptr; input; input = input->next)
+            if (cJSON_IsString(input))
+                names.emplace_back(input->valuestring);
             else
                 good = false;
         if (!good) {
-            problems.push_back("controls.keys." + name + ": not a list of key names");
+            problems.push_back(path + "." + name + ": not a list of names");
             continue;
         }
-        settings.keys[name] = names;
+        lists[name] = names;
     }
 }
 
@@ -206,7 +207,8 @@ SettingsRead settings_parse(const std::string &text) {
     read_toggles(root.get(), read.settings, read.problems);
     read_stick_mode(root.get(), read.settings.analog, read.problems);
     read_aspect(root.get(), read.settings, read.problems);
-    read_keys(root.get(), read.settings, read.problems);
+    read_input_lists(root.get(), "controls.keys", read.settings.keys, read.problems);
+    read_input_lists(root.get(), "controls.buttons", read.settings.buttons, read.problems);
     read_map_key(root.get(), read.settings, read.problems);
     return read;
 }

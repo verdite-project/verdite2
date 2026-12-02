@@ -40,6 +40,14 @@ struct KeyHold {
     std::uint64_t until_ns = 0;
 };
 KeyHold key_hold; // released by agent_poll when its time is up
+// A virtual gamepad, attached on first use, so a press goes through the
+// host's gamepad path as a real one does.
+SDL_Joystick *virtual_pad = nullptr;
+struct PadButtonHold {
+    int button = -1;
+    std::uint64_t until_ns = 0;
+};
+PadButtonHold pad_button_hold;
 bool quit_requested;
 std::optional<int> warp_request; // a region, loaded between updates
 bool save_menu_request;          // the save point's menu, opened between updates
@@ -169,6 +177,46 @@ std::string do_key(verdite::AgentArgs args) {
     return verdite::json_ok("key", ",\"key\":" + verdite::json_quote(args[0]));
 }
 
+bool attach_virtual_pad() {
+    if (virtual_pad)
+        return true;
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.button_mask = (1u << SDL_GAMEPAD_BUTTON_COUNT) - 1;
+    desc.axis_mask = (1u << SDL_GAMEPAD_AXIS_COUNT) - 1;
+    desc.name = "kf2 agent gamepad";
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    if (id == 0)
+        return false;
+    virtual_pad = SDL_OpenJoystick(id);
+    return virtual_pad != nullptr;
+}
+
+std::string do_pad_button(verdite::AgentArgs args) {
+    if (args.empty() || args.size() > 2)
+        return verdite::json_error("padbutton <SDL gamepad button name> [holdMs=150]");
+    const SDL_GamepadButton button = SDL_GetGamepadButtonFromString(args[0].c_str());
+    if (button == SDL_GAMEPAD_BUTTON_INVALID)
+        return verdite::json_error("no gamepad button named '" + args[0] + "'");
+    long hold = default_hold_ms;
+    if (args.size() == 2) {
+        char *end = nullptr;
+        hold = std::strtol(args[1].c_str(), &end, 10);
+        if (*end || hold < 1 || hold > max_hold_ms)
+            return verdite::json_error("holdMs must be 1..600000");
+    }
+    if (!attach_virtual_pad())
+        return verdite::json_error(std::string("no virtual gamepad: ") + SDL_GetError());
+    if (pad_button_hold.button >= 0)
+        SDL_SetJoystickVirtualButton(virtual_pad, pad_button_hold.button, false);
+    SDL_SetJoystickVirtualButton(virtual_pad, button, true);
+    pad_button_hold = {button, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
+    return verdite::json_ok("padbutton", ",\"button\":" + verdite::json_quote(args[0]));
+}
+
 std::string do_release(verdite::AgentArgs) {
     press = {};
     stick_hold = {};
@@ -274,6 +322,7 @@ void agent_start() {
         {"press", "press <button>[+<button>...] [holdMs=150] - hold pad buttons, replacing the last press: " + buttons, do_press},
         {"stick", "stick <leftX> <leftY> <rightX> <rightY> [holdMs=150] - hold the analog sticks, -1..1, right and down positive", do_stick},
         {"key", "key <SDL key name> [holdMs=150] - press a keyboard key through the window's events, as a person would", do_key},
+        {"padbutton", "padbutton <SDL gamepad button name> [holdMs=150] - press a button of a virtual gamepad, as a person would", do_pad_button},
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
@@ -291,6 +340,10 @@ void agent_poll() {
     if (!verdite::agent_active())
         return;
     verdite::agent_poll();
+    if (pad_button_hold.button >= 0 && host_clock_ns() >= pad_button_hold.until_ns) {
+        SDL_SetJoystickVirtualButton(virtual_pad, pad_button_hold.button, false);
+        pad_button_hold = {};
+    }
     if (key_hold.key != SDLK_UNKNOWN && host_clock_ns() >= key_hold.until_ns) {
         push_key(key_hold.key, false);
         key_hold = {};

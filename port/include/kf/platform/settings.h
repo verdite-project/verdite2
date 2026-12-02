@@ -44,6 +44,7 @@ struct Settings {
     ItemTurnOptions item_turn;
     GearCompareOptions gear_compare;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
+    KeyLists buttons; // controls.buttons: the player's gamepad buttons, likewise
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none
 };
 

@@ -20,7 +20,7 @@ std::vector<std::string> keys_for(const std::vector<KeyBinding> &bindings, Actio
     std::vector<std::string> keys;
     for (const auto &binding : bindings)
         if (binding.action == action)
-            keys.push_back(binding.key);
+            keys.push_back(binding.name);
     std::sort(keys.begin(), keys.end());
     return keys;
 }
@@ -36,6 +36,13 @@ int main() {
     expect(keys_for(mine, Action::pad_cross) == std::vector<std::string>{"F"}, "a named button takes only its keys");
     expect(keys_for(mine, Action::pad_l1) == std::vector<std::string>{"Z"}, "and A no longer strafes left");
     expect(keys_for(mine, Action::pad_square) == std::vector<std::string>{"J"}, "others keep the defaults");
+    const auto pads = button_bindings({});
+    expect(keys_for(pads, Action::pad_cross) == std::vector<std::string>{"a"}, "gamepad: a is Cross");
+    expect(keys_for(pads, Action::pad_l2) == std::vector<std::string>{"leftstick", "lefttrigger"}, "L2: stick and trigger");
+    const auto swapped = button_bindings({{"cross", {"b"}}, {"circle", {"a"}}});
+    expect(keys_for(swapped, Action::pad_cross) == std::vector<std::string>{"b"} &&
+               keys_for(swapped, Action::pad_circle) == std::vector<std::string>{"a"},
+           "gamepad: Cross and Circle swapped");
     expect(pad_action_named("select") == Action::pad_select && !pad_action_named("jump"), "names");
     if (failures == 0)
         std::printf("key bindings: all passed\n");

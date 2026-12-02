@@ -67,10 +67,10 @@ void bind_inputs() {
     // The keyboard: the defaults and the player's own (kf/platform/key_bindings.h).
     const bool mouse_look = host.mouse_look.options().enabled;
     for (const auto &binding : key_bindings(settings().keys, mouse_look)) {
-        const SDL_Keycode code = SDL_GetKeyFromName(binding.key.c_str());
+        const SDL_Keycode code = SDL_GetKeyFromName(binding.name.c_str());
         if (code == SDLK_UNKNOWN) {
             std::fprintf(stderr, "kf2: controls.keys.%s: no key named \"%s\"\n", pad_action_name(binding.action),
-                         binding.key.c_str());
+                         binding.name.c_str());
             continue;
         }
         input_bind(input, {InputDevice::keyboard, static_cast<u32>(code)}, binding.action);
@@ -84,27 +84,22 @@ void bind_inputs() {
         input_bind(input, {InputDevice::mouse, SDL_BUTTON_RIGHT}, Action::pad_triangle);
         input_bind(input, {InputDevice::mouse, SDL_BUTTON_MIDDLE}, Action::pad_circle);
     }
-    struct ButtonBinding { SDL_GamepadButton code; Action action; };
-    constexpr std::array<ButtonBinding, 14> buttons = {
-        ButtonBinding{SDL_GAMEPAD_BUTTON_DPAD_UP, Action::pad_up},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_DPAD_DOWN, Action::pad_down},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_DPAD_LEFT, Action::pad_left},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_DPAD_RIGHT, Action::pad_right},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_NORTH, Action::pad_triangle},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_EAST, Action::pad_circle},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_SOUTH, Action::pad_cross},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_WEST, Action::pad_square},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, Action::pad_l1},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, Action::pad_r1},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_START, Action::pad_start},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_BACK, Action::pad_select},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_LEFT_STICK, Action::pad_l2},
-        ButtonBinding{SDL_GAMEPAD_BUTTON_RIGHT_STICK, Action::pad_r2},
-    };
-    for (const auto &button : buttons)
-        input_bind(input, {InputDevice::gamepad, static_cast<u32>(button.code)}, button.action);
-    input_bind(input, {InputDevice::gamepad, gamepad_axis_positive_first + SDL_GAMEPAD_AXIS_LEFT_TRIGGER * 2}, Action::pad_l2);
-    input_bind(input, {InputDevice::gamepad, gamepad_axis_positive_first + SDL_GAMEPAD_AXIS_RIGHT_TRIGGER * 2}, Action::pad_r2);
+    // The gamepad: the defaults and the player's own; the triggers are axes.
+    for (const auto &binding : button_bindings(settings().buttons)) {
+        const SDL_GamepadAxis axis = SDL_GetGamepadAxisFromString(binding.name.c_str());
+        if (axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
+            input_bind(input, {InputDevice::gamepad, gamepad_axis_positive_first + static_cast<u32>(axis) * 2},
+                       binding.action);
+            continue;
+        }
+        const SDL_GamepadButton button = SDL_GetGamepadButtonFromString(binding.name.c_str());
+        if (button == SDL_GAMEPAD_BUTTON_INVALID) {
+            std::fprintf(stderr, "kf2: controls.buttons.%s: no gamepad button named \"%s\"\n",
+                         pad_action_name(binding.action), binding.name.c_str());
+            continue;
+        }
+        input_bind(input, {InputDevice::gamepad, static_cast<u32>(button)}, binding.action);
+    }
 }
 
 void open_available_gamepad() {

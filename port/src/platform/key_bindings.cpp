@@ -23,6 +23,22 @@ constexpr std::array<DefaultKey, 18> default_keys = {{
     {"Return", Action::pad_start}, {"Space", Action::pad_cross}, {"Backspace", Action::pad_select},
     {"Escape", Action::pad_triangle},
 }};
+// A PlayStation pad's layout on a modern gamepad.
+constexpr std::array<DefaultKey, 16> default_buttons = {{
+    {"dpup", Action::pad_up}, {"dpdown", Action::pad_down}, {"dpleft", Action::pad_left},
+    {"dpright", Action::pad_right}, {"y", Action::pad_triangle}, {"b", Action::pad_circle},
+    {"a", Action::pad_cross}, {"x", Action::pad_square}, {"leftshoulder", Action::pad_l1},
+    {"rightshoulder", Action::pad_r1}, {"start", Action::pad_start}, {"back", Action::pad_select},
+    {"leftstick", Action::pad_l2}, {"rightstick", Action::pad_r2}, {"lefttrigger", Action::pad_l2},
+    {"righttrigger", Action::pad_r2},
+}};
+
+void add_player_lists(std::vector<KeyBinding> &bindings, const KeyLists &player) {
+    for (const auto &[name, inputs] : player)
+        if (const auto action = pad_action_named(name))
+            for (const auto &input : inputs)
+                bindings.push_back({input, *action});
+}
 } // namespace
 
 std::optional<Action> pad_action_named(std::string_view name) {
@@ -49,10 +65,16 @@ std::vector<KeyBinding> key_bindings(const KeyLists &player, bool mouse_look) {
         bindings.push_back({"A", a_action});
     if (!chosen(d_action))
         bindings.push_back({"D", d_action});
-    for (const auto &[name, keys] : player)
-        if (const auto action = pad_action_named(name))
-            for (const auto &key : keys)
-                bindings.push_back({key, *action});
+    add_player_lists(bindings, player);
+    return bindings;
+}
+
+std::vector<KeyBinding> button_bindings(const KeyLists &player) {
+    std::vector<KeyBinding> bindings;
+    for (const auto &button : default_buttons)
+        if (player.count(pad_action_name(button.action)) == 0)
+            bindings.push_back({button.key, button.action});
+    add_player_lists(bindings, player);
     return bindings;
 }
 } // namespace kf
