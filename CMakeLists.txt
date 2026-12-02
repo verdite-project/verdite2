@@ -170,6 +170,7 @@ add_library(kf_port STATIC
   port/src/platform/crash_report.cpp
   port/src/platform/conversation.cpp
   port/src/platform/item_turn.cpp
+  port/src/platform/menu_mouse.cpp
   port/src/platform/item_turn_hook.cpp
   port/src/platform/gear_compare.cpp
   port/src/platform/settings.cpp
@@ -310,6 +311,12 @@ add_executable(item_turn_test tests/item_turn_test.cpp port/src/platform/item_tu
 target_include_directories(item_turn_test PRIVATE port/include)
 target_compile_options(item_turn_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME item_turn COMMAND item_turn_test)
+
+add_executable(menu_mouse_test tests/menu_mouse_test.cpp port/src/platform/menu_mouse.cpp)
+target_include_directories(menu_mouse_test PRIVATE port/include)
+target_link_libraries(menu_mouse_test PRIVATE SDL3::SDL3)
+target_compile_options(menu_mouse_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME menu_mouse COMMAND menu_mouse_test)
 add_executable(gear_compare_test tests/gear_compare_test.cpp port/src/platform/gear_compare.cpp)
 target_include_directories(gear_compare_test PRIVATE port/include)
 target_compile_options(gear_compare_test PRIVATE -Wall -Wextra -Werror)

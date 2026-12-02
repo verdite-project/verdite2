@@ -8,6 +8,7 @@
 #include <kf/platform/controls.h>
 #include <kf/platform/host.h>
 #include <kf/platform/map_key.h>
+#include <kf/platform/menu_mouse.h>
 #include <kf/renderer/renderer.h>
 
 #include <SDL3/SDL.h>
@@ -37,6 +38,7 @@ struct HostState {
     std::uint64_t player_steered_ns; // when the player update last asked for an axis
     MouseLook mouse_look;
     bool mouse_captured;
+    WheelSteps menu_wheel; // the wheel in the menus (menu_mouse.h)
     std::uint64_t turbo_clock_ns; // the clock under turbo
 };
 HostState host;
@@ -48,6 +50,10 @@ constexpr Uint64 maximum_wait_slice_ns = 8 * ns_per_millisecond;
 constexpr u32 gamepad_axis_control_first = 100;
 constexpr u32 gamepad_axis_positive_first = gamepad_axis_control_first + 1;
 constexpr int gamepad_axis_deadzone = 16000;
+// The mouse in the menus has controls of its own, apart from mouse look's.
+constexpr u32 menu_mouse_button_first = 32; // + SDL_BUTTON_*
+constexpr u32 menu_wheel_up = 64;
+constexpr u32 menu_wheel_down = 65;
 constexpr std::size_t renderer_error_capacity = 2048;
 // The player update asks for its axes every game update; this long without
 // a request, the game is in a menu or loading, and the left stick is a D-pad.
@@ -84,6 +90,11 @@ void bind_inputs() {
         input_bind(input, {InputDevice::mouse, SDL_BUTTON_RIGHT}, Action::pad_triangle);
         input_bind(input, {InputDevice::mouse, SDL_BUTTON_MIDDLE}, Action::pad_circle);
     }
+    for (const u32 button : {SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT})
+        if (const auto action = menu_mouse_button(button))
+            input_bind(input, {InputDevice::mouse, menu_mouse_button_first + button}, *action);
+    input_bind(input, {InputDevice::mouse, menu_wheel_up}, Action::pad_up);
+    input_bind(input, {InputDevice::mouse, menu_wheel_down}, Action::pad_down);
     // The gamepad: the defaults and the player's own; the triggers are axes.
     for (const auto &binding : button_bindings(settings().buttons)) {
         const SDL_GamepadAxis axis = SDL_GetGamepadAxisFromString(binding.name.c_str());
@@ -138,6 +149,11 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
     }
 }
 
+bool player_steering();
+
+// The menus (and loading) have the mouse while it is not the view.
+bool in_menus() { return host.focused && !player_steering(); }
+
 void process_event(const SDL_Event &event) {
     static const bool trace = std::getenv("KF_TRACE") != nullptr;
     if (trace && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
@@ -183,6 +199,13 @@ void process_event(const SDL_Event &event) {
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (host.mouse_captured)
             input_button(&host.input, {InputDevice::mouse, event.button.button}, event.button.down);
+        else if (!event.button.down || in_menus())
+            input_button(&host.input, {InputDevice::mouse, menu_mouse_button_first + event.button.button},
+                         event.button.down);
+        break;
+    case SDL_EVENT_MOUSE_WHEEL:
+        if (!host.mouse_captured && in_menus())
+            host.menu_wheel.add(event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y);
         break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         if (host.focused && host.gamepad && event.gaxis.which == SDL_GetGamepadID(host.gamepad)) {
@@ -296,8 +319,6 @@ void host_shutdown() {
 }
 
 namespace {
-bool player_steering();
-
 // The mouse is the view while the player is being steered; menus, loading and
 // a lost focus let it go.
 void update_mouse_capture() {
@@ -314,6 +335,14 @@ void update_mouse_capture() {
         input_button(&host.input, {InputDevice::mouse, SDL_BUTTON_MIDDLE}, false);
     }
 }
+// Holds the wheel's Up or Down press for this moment.
+void update_menu_wheel() {
+    if (host.mouse_captured || !in_menus())
+        host.menu_wheel.clear();
+    const auto held = host.menu_wheel.held(host_clock_ns());
+    input_button(&host.input, {InputDevice::mouse, menu_wheel_up}, held == Action::pad_up);
+    input_button(&host.input, {InputDevice::mouse, menu_wheel_down}, held == Action::pad_down);
+}
 } // namespace
 
 void host_poll() {
@@ -325,6 +354,7 @@ void host_poll() {
         agent_poll();
         fuzz_poll();
         update_mouse_capture();
+        update_menu_wheel();
         // Under turbo nothing waits for focus: the run is not a person's.
         if (host.focused || host.turbo)
             return;

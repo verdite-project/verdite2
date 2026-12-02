@@ -343,6 +343,21 @@ walking turn) and its group's `turn_acceleration`, so the multiplier's scaling a
 Checked 2026-12-02: standing in region 1, about 440 tracking turns in 20 s across the three creatures
 that had chased; 3 sanitizer fuzz runs clean and each replayed identically.
 
+## The mouse in the menus
+
+`port/include/kf/platform/menu_mouse.h`, 2026-12-02. While the player is not being steered (the menus,
+loading) the mouse is not the view, and its own controls apply: the left button confirms as Cross, the
+right backs out as Circle, and each wheel notch is a 100 ms Up or Down press followed by a 60 ms gap,
+since the game's list steppers do not edge-detect (Verdite2's finding). A trackpad's fractions of a
+notch add up, at most four notches queue, and a turn the other way drops the queue. In play the
+buttons stay mouse look's. Not carried: Verdite2's pointer (pointing at a row), which needs each of the
+three menu widgets' layouts (Verdite2's INPUT.md, "There are three menus, not one").
+
+`tests/menu_mouse_test.cpp`. The agent's `click <left|right|wheelup|wheeldown>` pushes the SDL events.
+Checked 2026-12-02: left clicks passed the title; in the menu two notches down went Use Item, Use Magic,
+Equipment, a left click opened it, a right click backed out, a notch up went to Use Magic; under the
+sanitizers only the known reports.
+
 ## Key bindings
 
 Carried 2026-12-02 (`kf/platform/key_bindings.h`). The keyboard's layout is a table of SDL key names
@@ -533,7 +548,7 @@ port of the RecompOne patch.
 - **Frame rate and timing**: 60+ fps, frame pacing and smoothing. The next large piece of work; see
   "Frame rate: what the design must handle" below.
 - **Audio**: enhanced audio quality, positional audio.
-- **Input**: gyro, the mouse in menus, rebinding from a page in the game. The twin-stick controls, mouse look, key
+- **Input**: gyro, pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
   tip of an item held up on pickup. Enemy turn speed, the map key,

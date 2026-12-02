@@ -49,6 +49,20 @@ struct PadButtonHold {
     std::uint64_t until_ns = 0;
 };
 PadButtonHold pad_button_hold;
+struct MouseButtonHold {
+    Uint8 button = 0;
+    std::uint64_t until_ns = 0;
+};
+MouseButtonHold mouse_button_hold;
+
+void push_mouse_button(Uint8 button, bool down) {
+    SDL_Event event{};
+    event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+    event.button.button = button;
+    event.button.down = down;
+    event.button.clicks = 1;
+    SDL_PushEvent(&event);
+}
 bool quit_requested;
 std::optional<int> warp_request; // a region, loaded between updates
 bool save_menu_request;          // the save point's menu, opened between updates
@@ -218,6 +232,27 @@ std::string do_pad_button(verdite::AgentArgs args) {
     return verdite::json_ok("padbutton", ",\"button\":" + verdite::json_quote(args[0]));
 }
 
+std::string do_click(verdite::AgentArgs args) {
+    if (args.size() != 1)
+        return verdite::json_error("click <left|right|wheelup|wheeldown>");
+    if (args[0] == "wheelup" || args[0] == "wheeldown") {
+        SDL_Event event{};
+        event.type = SDL_EVENT_MOUSE_WHEEL;
+        event.wheel.y = args[0] == "wheelup" ? 1.0f : -1.0f;
+        event.wheel.direction = SDL_MOUSEWHEEL_NORMAL;
+        SDL_PushEvent(&event);
+        return verdite::json_ok("click");
+    }
+    const Uint8 button = args[0] == "left" ? SDL_BUTTON_LEFT : args[0] == "right" ? SDL_BUTTON_RIGHT : 0;
+    if (button == 0)
+        return verdite::json_error("click <left|right|wheelup|wheeldown>");
+    if (mouse_button_hold.button != 0)
+        push_mouse_button(mouse_button_hold.button, false);
+    push_mouse_button(button, true);
+    mouse_button_hold = {button, host_clock_ns() + static_cast<std::uint64_t>(default_hold_ms) * ns_per_ms};
+    return verdite::json_ok("click");
+}
+
 std::string do_release(verdite::AgentArgs) {
     press = {};
     stick_hold = {};
@@ -330,6 +365,7 @@ void agent_start() {
         {"stick", "stick <leftX> <leftY> <rightX> <rightY> [holdMs=150] - hold the analog sticks, -1..1, right and down positive", do_stick},
         {"key", "key <SDL key name> [holdMs=150] - press a keyboard key through the window's events, as a person would", do_key},
         {"padbutton", "padbutton <SDL gamepad button name> [holdMs=150] - press a button of a virtual gamepad, as a person would", do_pad_button},
+        {"click", "click <left|right|wheelup|wheeldown> - a mouse click or a wheel notch, as SDL events", do_click},
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
@@ -347,6 +383,10 @@ void agent_poll() {
     if (!verdite::agent_active())
         return;
     verdite::agent_poll();
+    if (mouse_button_hold.button != 0 && host_clock_ns() >= mouse_button_hold.until_ns) {
+        push_mouse_button(mouse_button_hold.button, false);
+        mouse_button_hold = {};
+    }
     if (pad_button_hold.button >= 0 && host_clock_ns() >= pad_button_hold.until_ns) {
         SDL_SetJoystickVirtualButton(virtual_pad, pad_button_hold.button, false);
         pad_button_hold = {};
