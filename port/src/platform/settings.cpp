@@ -136,6 +136,35 @@ void read_stick_mode(const cJSON *root, AnalogOptions &options, std::vector<std:
     else
         problems.push_back(std::string(stick_mode_key) + ": not \"twin\" or \"tank\"");
 }
+void read_keys(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
+    const cJSON *keys = find(root, "controls.keys");
+    if (!keys)
+        return;
+    if (!cJSON_IsObject(keys)) {
+        problems.emplace_back("controls.keys: not an object of pad buttons");
+        return;
+    }
+    for (const cJSON *button = keys->child; button; button = button->next) {
+        const std::string name = button->string ? button->string : "";
+        if (!pad_action_named(name)) {
+            problems.push_back("controls.keys." + name + ": not a pad button");
+            continue;
+        }
+        std::vector<std::string> names;
+        bool good = cJSON_IsArray(button);
+        for (const cJSON *key = good ? button->child : nullptr; key; key = key->next)
+            if (cJSON_IsString(key))
+                names.emplace_back(key->valuestring);
+            else
+                good = false;
+        if (!good) {
+            problems.push_back("controls.keys." + name + ": not a list of key names");
+            continue;
+        }
+        settings.keys[name] = names;
+    }
+}
+
 void read_aspect(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
     const cJSON *item = find(root, aspect_key);
     if (!item)
@@ -162,6 +191,7 @@ SettingsRead settings_parse(const std::string &text) {
     read_toggles(root.get(), read.settings, read.problems);
     read_stick_mode(root.get(), read.settings.analog, read.problems);
     read_aspect(root.get(), read.settings, read.problems);
+    read_keys(root.get(), read.settings, read.problems);
     return read;
 }
 

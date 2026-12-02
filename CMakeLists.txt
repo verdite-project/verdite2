@@ -164,6 +164,7 @@ add_library(kf_port STATIC
   port/src/platform/mouse_look.cpp
   port/src/platform/death_reload.cpp
   port/src/platform/enemy_turn.cpp
+  port/src/platform/key_bindings.cpp
   port/src/platform/settings.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
@@ -263,7 +264,7 @@ target_link_libraries(analog_test PRIVATE verdite)
 target_compile_options(analog_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME analog COMMAND analog_test)
 add_executable(settings_test tests/settings_test.cpp port/src/platform/settings.cpp port/src/platform/analog.cpp
-  port/src/platform/mouse_look.cpp)
+  port/src/platform/mouse_look.cpp port/src/platform/key_bindings.cpp)
 target_include_directories(settings_test PRIVATE port/include)
 target_link_libraries(settings_test PRIVATE verdite cjson)
 target_compile_options(settings_test PRIVATE -Wall -Wextra -Werror)
@@ -276,6 +277,10 @@ add_executable(enemy_turn_test tests/enemy_turn_test.cpp port/src/platform/enemy
 target_include_directories(enemy_turn_test PRIVATE port/include)
 target_compile_options(enemy_turn_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME enemy_turn COMMAND enemy_turn_test)
+add_executable(key_bindings_test tests/key_bindings_test.cpp port/src/platform/key_bindings.cpp)
+target_include_directories(key_bindings_test PRIVATE port/include)
+target_compile_options(key_bindings_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME key_bindings COMMAND key_bindings_test)
 
 # libverdite's agent tests (doctest comes from the nix shell)
 find_package(doctest CONFIG QUIET)

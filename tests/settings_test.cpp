@@ -55,6 +55,13 @@ void aspects() {
     expect(odd.problems.size() == 1 && odd.settings.display.margin_columns == 0, "unknown aspect: 4:3");
 }
 
+void keys() {
+    const SettingsRead read = settings_parse(R"({"controls": {"keys": {"cross": ["F", "Space"], "jump": ["J"],
+        "circle": "Escape"}}})");
+    expect(read.problems.size() == 2, "an unknown button and a bare string are problems");
+    expect(read.settings.keys.size() == 1 && read.settings.keys.at("cross").size() == 2, "cross's two keys");
+}
+
 void not_json() {
     expect(settings_parse("{not json").problems.size() == 1, "malformed: one problem");
     expect(settings_parse("[1, 2]").problems.size() == 1, "an array: one problem");
@@ -67,6 +74,7 @@ int main() {
     bad_values_keep_defaults();
     whole_numbers();
     aspects();
+    keys();
     not_json();
     if (failures == 0)
         std::printf("settings: all passed\n");

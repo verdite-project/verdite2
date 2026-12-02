@@ -9,6 +9,7 @@
 #include <kf/platform/analog.h>
 #include <kf/platform/death_reload.h>
 #include <kf/platform/enemy_turn.h>
+#include <kf/platform/key_bindings.h>
 #include <kf/platform/mouse_look.h>
 
 #include <string>
@@ -34,6 +35,7 @@ struct Settings {
     MouseLookOptions mouse;
     DeathReloadOptions death_reload;
     EnemyTurnOptions enemy_turn;
+    KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
 };
 
 // Main thread, before host_start: reads path and applies every option. Returns

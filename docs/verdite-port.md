@@ -334,6 +334,18 @@ Checked 2026-12-02: standing in region 1, the creatures' chase turns came throug
 x1.5); `tests/enemy_turn_test.cpp`; 6 fuzz runs of 5 game minutes under the sanitizers.
 Not carried: Verdite2's turning at the player while standing.
 
+## Key bindings
+
+Carried 2026-12-02 (`kf/platform/key_bindings.h`). The keyboard's layout is a table of SDL key names
+per pad button; `controls.keys` in `settings.json` names a button and its keys, which replace that
+button's defaults, e.g. `{"cross": ["F"], "circle": ["Escape"]}`. An unknown button or a value that is
+not a list of names is reported and ignored; a key name SDL does not know is reported at start. With
+mouse look on, A and D strafe unless the player rebinds L1 or R1. The agent's `key <name> [holdMs]`
+pushes SDL key events, so it goes the way a keyboard does. Checked 2026-12-02: with Cross bound to F
+alone, twelve presses of K at the title did nothing and F started the game; with the defaults K
+started it. `tests/key_bindings_test.cpp`, and the settings test's `keys`. Not yet: rebinding the
+gamepad, and a page to rebind in the game.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -349,7 +361,8 @@ has it. The options so far:
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
- "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false}}}
+ "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
+ "keys": {"cross": ["K", "Space"]}}}
 ```
 
 Checked 2026-12-02: with `turn_sensitivity` 2 the right stick turned 1,260 in 0.6 s against the
@@ -367,7 +380,7 @@ port of the RecompOne patch.
   `main` (`GPU_RENDERER.md`, `RENDERING.md`); here each needs a design against the port's renderer.
 - **Frame rate and timing**: 60+ fps, consistent game speed, frame pacing and smoothing.
 - **Audio**: enhanced audio quality, positional audio.
-- **Input**: rebinding, gyro. The twin-stick controls, mouse look and the settings file are in.
+- **Input**: gamepad rebinding, gyro. The twin-stick controls, mouse look and the settings file are in.
 - **Gameplay**: the gear comparison on the equip and buy prompts,
   NPC dialogue, area warp and map keys (`main`'s `NpcDialogue`, `AreaWarp`, `MapKey` patches).
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.

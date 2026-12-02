@@ -32,6 +32,11 @@ struct StickHold {
     std::uint64_t until_ns = 0;
 };
 StickHold stick_hold;
+struct KeyHold {
+    SDL_Keycode key = SDLK_UNKNOWN;
+    std::uint64_t until_ns = 0;
+};
+KeyHold key_hold; // released by agent_poll when its time is up
 bool quit_requested;
 std::optional<int> warp_request; // a region, loaded between updates
 bool save_menu_request;          // the save point's menu, opened between updates
@@ -131,6 +136,36 @@ std::string do_mouse(verdite::AgentArgs args) {
     return verdite::json_ok("mouse");
 }
 
+void push_key(SDL_Keycode key, bool down) {
+    SDL_Event event{};
+    event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    event.key.key = key;
+    event.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
+    event.key.down = down;
+    event.key.windowID = 0;
+    SDL_PushEvent(&event);
+}
+
+std::string do_key(verdite::AgentArgs args) {
+    if (args.empty() || args.size() > 2)
+        return verdite::json_error("key <SDL key name> [holdMs=150]");
+    const SDL_Keycode key = SDL_GetKeyFromName(args[0].c_str());
+    if (key == SDLK_UNKNOWN)
+        return verdite::json_error("no key named '" + args[0] + "'");
+    long hold = default_hold_ms;
+    if (args.size() == 2) {
+        char *end = nullptr;
+        hold = std::strtol(args[1].c_str(), &end, 10);
+        if (*end || hold < 1 || hold > max_hold_ms)
+            return verdite::json_error("holdMs must be 1..600000");
+    }
+    if (key_hold.key != SDLK_UNKNOWN)
+        push_key(key_hold.key, false);
+    push_key(key, true);
+    key_hold = {key, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
+    return verdite::json_ok("key", ",\"key\":" + verdite::json_quote(args[0]));
+}
+
 std::string do_release(verdite::AgentArgs) {
     press = {};
     stick_hold = {};
@@ -183,6 +218,7 @@ void agent_start() {
         {"state", "state - the player and region as JSON", do_state},
         {"press", "press <button>[+<button>...] [holdMs=150] - hold pad buttons, replacing the last press: " + buttons, do_press},
         {"stick", "stick <leftX> <leftY> <rightX> <rightY> [holdMs=150] - hold the analog sticks, -1..1, right and down positive", do_stick},
+        {"key", "key <SDL key name> [holdMs=150] - press a keyboard key through the window's events, as a person would", do_key},
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
@@ -196,6 +232,10 @@ void agent_poll() {
     if (!verdite::agent_active())
         return;
     verdite::agent_poll();
+    if (key_hold.key != SDLK_UNKNOWN && host_clock_ns() >= key_hold.until_ns) {
+        push_key(key_hold.key, false);
+        key_hold = {};
+    }
     if (quit_requested) {
         // Let the client thread send the reply first.
         SDL_Delay(100);

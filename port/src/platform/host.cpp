@@ -62,27 +62,17 @@ void platform_yield(Uint64 nanoseconds) {
 
 void bind_inputs() {
     auto *input = &host.input;
-    // A direct PlayStation pad layout for bring-up. The game decides what each
-    // button means; gameplay-specific bindings belong to the input milestone.
-    struct KeyBinding { SDL_Keycode code; Action action; };
-    constexpr std::array<KeyBinding, 18> keys = {
-        KeyBinding{SDLK_UP, Action::pad_up}, KeyBinding{SDLK_DOWN, Action::pad_down},
-        KeyBinding{SDLK_LEFT, Action::pad_left}, KeyBinding{SDLK_RIGHT, Action::pad_right},
-        KeyBinding{SDLK_W, Action::pad_up}, KeyBinding{SDLK_S, Action::pad_down},
-        KeyBinding{SDLK_I, Action::pad_triangle}, KeyBinding{SDLK_L, Action::pad_circle},
-        KeyBinding{SDLK_K, Action::pad_cross}, KeyBinding{SDLK_J, Action::pad_square},
-        KeyBinding{SDLK_Q, Action::pad_l1}, KeyBinding{SDLK_E, Action::pad_r1},
-        KeyBinding{SDLK_1, Action::pad_l2}, KeyBinding{SDLK_3, Action::pad_r2},
-        KeyBinding{SDLK_RETURN, Action::pad_start}, KeyBinding{SDLK_SPACE, Action::pad_cross},
-        KeyBinding{SDLK_BACKSPACE, Action::pad_select}, KeyBinding{SDLK_ESCAPE, Action::pad_triangle},
-    };
-    for (const auto &key : keys)
-        input_bind(input, {InputDevice::keyboard, static_cast<u32>(key.code)}, key.action);
-    // With mouse look the mouse turns, so A and D strafe (L1, R1) as in a
-    // first-person game; the arrows still turn. Without it they turn.
+    // The keyboard: the defaults and the player's own (kf/platform/key_bindings.h).
     const bool mouse_look = host.mouse_look.options().enabled;
-    input_bind(input, {InputDevice::keyboard, static_cast<u32>(SDLK_A)}, mouse_look ? Action::pad_l1 : Action::pad_left);
-    input_bind(input, {InputDevice::keyboard, static_cast<u32>(SDLK_D)}, mouse_look ? Action::pad_r1 : Action::pad_right);
+    for (const auto &binding : key_bindings(settings().keys, mouse_look)) {
+        const SDL_Keycode code = SDL_GetKeyFromName(binding.key.c_str());
+        if (code == SDLK_UNKNOWN) {
+            std::fprintf(stderr, "kf2: controls.keys.%s: no key named \"%s\"\n", pad_action_name(binding.action),
+                         binding.key.c_str());
+            continue;
+        }
+        input_bind(input, {InputDevice::keyboard, static_cast<u32>(code)}, binding.action);
+    }
     if (mouse_look) {
         // The mouse's buttons attack (Cross), cast (Triangle) and open the menu (Circle).
         input_bind(input, {InputDevice::mouse, SDL_BUTTON_LEFT}, Action::pad_cross);
