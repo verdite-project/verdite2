@@ -18,3 +18,4 @@ disc/
 
 __pycache__/
 *.pyc
+/fuzz/

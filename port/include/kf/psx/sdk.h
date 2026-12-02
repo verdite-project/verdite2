@@ -393,6 +393,10 @@ void SetMem(long megabytes);
 // Reports, once, that the port skipped retail behavior it cannot run yet.
 void kf_psx_note_unported(const char *what);
 
+// The C library's rand state, for the port's state trace; srand seeds it.
+unsigned int kf_psx_random_state(void);
+void kf_psx_srand(unsigned int seed);
+
 void StopCallback(void);
 
 // GAME's region code modules (FDAT.T entry 3 * region + 2), linked into the port.

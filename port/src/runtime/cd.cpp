@@ -2,12 +2,11 @@
 
 #include <kf/audio/sound.h>
 #include <kf/audio/xa.h>
+#include <kf/platform/host.h>
 #include <kf/psx/sdk.h>
 
 #include <array>
-#include <chrono>
 #include <cstdint>
-#include <thread>
 #include <cstring>
 #include <optional>
 #include <vector>
@@ -37,7 +36,7 @@ struct CdState {
     bool frame_locked;
     kf::XaDecoder xa;
     // When the stream's first sector arrived, and how many have arrived since.
-    std::chrono::steady_clock::time_point stream_start;
+    std::uint64_t stream_start_ns; // host clock
     u32 stream_sectors;
 };
 CdState cd;
@@ -64,19 +63,19 @@ u32 le32(const u8 *bytes) { return u32(le16(bytes)) | u32(le16(bytes + 2)) << 16
 // A stream delivers sectors at the drive's speed; waits until the next one
 // would have arrived, so the movies play at the disc's pace.
 void wait_for_stream_sector() {
-    using namespace std::chrono;
-    constexpr u32 single_speed_sectors_per_second = 75;
+    constexpr std::uint64_t single_speed_sectors_per_second = 75;
+    constexpr std::uint64_t ns_per_second = 1'000'000'000;
     // A stall longer than this is not made up afterwards.
-    constexpr auto catch_up_limit = milliseconds(250);
-    const u32 rate = single_speed_sectors_per_second * ((cd.mode & CdlModeSpeed) ? 2 : 1);
-    const auto now = steady_clock::now();
-    auto due = cd.stream_start + nanoseconds(std::uint64_t(cd.stream_sectors) * 1'000'000'000 / rate);
-    if (due < now - catch_up_limit) {
-        cd.stream_start = now;
+    constexpr std::uint64_t catch_up_limit_ns = 250'000'000;
+    const std::uint64_t rate = single_speed_sectors_per_second * ((cd.mode & CdlModeSpeed) ? 2 : 1);
+    const std::uint64_t now = kf::host_clock_ns();
+    std::uint64_t due = cd.stream_start_ns + std::uint64_t(cd.stream_sectors) * ns_per_second / rate;
+    if (due + catch_up_limit_ns < now) {
+        cd.stream_start_ns = now;
         cd.stream_sectors = 0;
         due = now;
     }
-    std::this_thread::sleep_until(due);
+    kf::host_wait_until_ns(due);
     ++cd.stream_sectors;
 }
 
@@ -230,7 +229,7 @@ int CdReadSync(int, u_char *result) {
 int CdRead2(long mode) {
     cd.mode = static_cast<kf::u32>(mode);
     cd.xa = {};
-    cd.stream_start = std::chrono::steady_clock::now();
+    cd.stream_start_ns = kf::host_clock_ns();
     cd.stream_sectors = 0;
     cd.reading = true;
     cd.streaming = true;

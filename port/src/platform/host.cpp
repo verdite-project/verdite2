@@ -1,4 +1,5 @@
 #include <kf/platform/agent.h>
+#include <kf/platform/fuzz.h>
 #include <kf/audio/sound.h>
 #include <kf/platform/controls.h>
 #include <kf/platform/host.h>
@@ -26,6 +27,8 @@ struct HostState {
     std::array<SDL_Keycode, SDL_SCANCODE_COUNT> pressed_keys;
     Uint64 epoch, paused_ns, pause_start;
     bool focused;
+    bool turbo;
+    std::uint64_t turbo_clock_ns; // the clock under turbo
 };
 HostState host;
 constexpr Uint64 ns_per_second = 1000000000;
@@ -195,6 +198,11 @@ void process_event(const SDL_Event &event) {
 }
 
 void wait_until_ns(std::uint64_t target) {
+    if (host.turbo) {
+        host_poll();
+        host.turbo_clock_ns = std::max<std::uint64_t>(host.turbo_clock_ns, target);
+        return;
+    }
     for (;;) {
         host_poll();
         const auto now = host_clock_ns();
@@ -270,13 +278,17 @@ void host_poll() {
             process_event(event);
         sound_poll();
         agent_poll();
-        if (host.focused)
+        fuzz_poll();
+        // Under turbo nothing waits for focus: the run is not a person's.
+        if (host.focused || host.turbo)
             return;
         platform_yield(unfocused_poll_interval_ns);
     }
 }
 
 std::uint64_t host_clock_ns() {
+    if (host.turbo)
+        return host.turbo_clock_ns;
     const auto now = host.focused ? SDL_GetTicksNS() : host.pause_start;
     return now - host.epoch - host.paused_ns;
 }
@@ -292,6 +304,14 @@ void host_wait_until_tick(std::uint64_t deadline) {
         (deadline % clock_ticks_per_second * ns_per_second + clock_ticks_per_second - 1) / clock_ticks_per_second;
     wait_until_ns(target);
 }
+
+void host_wait_until_ns(std::uint64_t target_ns) { wait_until_ns(target_ns); }
+
+void host_idle_ns(std::uint64_t idle_ns) { wait_until_ns(host_clock_ns() + idle_ns); }
+
+void host_set_turbo(bool turbo) { host.turbo = turbo; }
+
+bool host_turbo() { return host.turbo; }
 
 void host_wait_frame() {
     host_wait_until_tick(host_clock_tick() + 1);

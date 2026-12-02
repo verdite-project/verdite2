@@ -196,6 +196,35 @@ start screen offers NEW and LOAD; LOAD, DATA1, YES resumes in the region the sav
 Not reached: the hand back from END to OPEN, and walking to a save point in play (the menu it opens is
 the one tested).
 
+## Fuzzing
+
+`scripts/fuzz.py` plays the game many times at once, headless, seeded and under turbo, and sorts what
+went wrong by where it went wrong: Verdite1's fuzzer (its `docs/verdite-port.md`, "Fuzzing"), carried
+2026-12-02.
+
+```bash
+python3 scripts/fuzz.py --disc GAME.cue --runs 16                      # 20 game minutes each
+python3 scripts/fuzz.py --disc GAME.cue --preset sanitize --runs 12 \
+    --known collision_query.cpp:44 --known effect_pool_sweep.cpp:35 --known map_object_action_update.cpp:9
+python3 scripts/fuzz.py --disc GAME.cue --replay fuzz/runs/000007      # the recording, pressed back
+python3 scripts/fuzz.py --disc GAME.cue --check-determinism --runs 4
+```
+
+- **The pieces.** libverdite's `verdite/fuzz.h` (the policy, macros, invariants, recording) and
+  `verdite/state_trace.h` (a hash of named state per update), copied unchanged from Verdite1 with their
+  tests. KF2's half is `port/src/platform/fuzz.cpp`: GAME's default pad masks as presses, a `warp`
+  macro (the agent's), and the invariants `vitals`, `region` and `position` (inside the 80-tile map).
+  Until an area is up the policy uses the menu presses, which get it through the title and NEW/LOAD.
+  The switches are in `port/include/kf/platform/fuzz.h`.
+- **Turbo** (`host_set_turbo`): the host clock moves only when the game waits and nothing sleeps. The
+  drive's pacing and the pad loop's idle wait use the host clock for this (they used the wall clock).
+- **Exact replay.** Checked 2026-12-02: seed 7 run twice, and its recording replayed, gave equal traces
+  for all 2,684 updates. The trace is pointer-free (the player's state and the C library's rand) so far.
+- **Speed**: 20 game minutes in about 125 s, eight at a time; a run plays, dies, starts again.
+
+What it found, 2026-12-02: nothing new. 16 runs of 20 game minutes (all eight regions reached) and 12
+runs of 10 under ASan and UBSan; the only sanitizer reports were the three known ones above.
+
 ## Not yet carried from Verdite2 (`main`)
 
 Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
@@ -211,7 +240,7 @@ port of the RecompOne patch.
 - **Gameplay**: automatic save reload after death, the gear comparison on the equip and buy prompts,
   NPC dialogue, area warp and map keys (`main`'s `NpcDialogue`, `AreaWarp`, `MapKey` patches).
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.
-- **Tools and launcher**: the agent beacon and command server, the fuzzer, the crash dumps, the
+- **Tools and launcher**: the crash dumps, the
   Verdite2.Launcher, the MCP server (`mcp/`), packaging and releases (`docs/PACKAGING.md`).
 - **Text**: Japanese text and the retranslation (`docs/JAPANESE.md`, `patches/japanese`, `patches/text`).
 - **Remaster**: the authoring tools (`docs/REMASTER.md`).
@@ -224,5 +253,4 @@ port of the RecompOne patch.
 3. Done 2026-12-02: movie decoding, movie sound (there is no CD-DA), END.EXE runs.
 4. Carry Verdite2's features from the list above, one at a time, each as its own commit on this branch,
    starting with the rendering features that the port's renderer can take.
-5. Decide whether `libverdite/` comes over for the agent channel and the settings menu, once a feature
-   needs it.
+5. Done 2026-12-02: `libverdite/` came over with the agent channel, then the fuzzer and state trace.

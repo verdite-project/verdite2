@@ -379,6 +379,7 @@ int kf_psx_rand(void) {
     return static_cast<int>((random_state >> 16) & 0x7fff);
 }
 void kf_psx_srand(unsigned int seed) { random_state = seed; }
+unsigned int kf_psx_random_state(void) { return random_state; }
 int kf_psx_printf(const char *format, ...) {
     va_list arguments;
     va_start(arguments, format);

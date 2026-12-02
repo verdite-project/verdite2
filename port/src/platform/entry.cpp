@@ -1,4 +1,5 @@
 #include <kf/platform/agent.h>
+#include <kf/platform/fuzz.h>
 #include <kf/platform/host.h>
 
 #include "../runtime/runtime.h"
@@ -112,10 +113,12 @@ int main(int argc, char **argv) {
     }
     kf::psx::set_saves_directory(saves);
     std::printf("kf2: memory card directory %s\n", saves);
+    kf::fuzz_configure();
     if (!kf::host_start("King's Field II"))
         return 1;
     start_watchdog();
     kf::agent_start();
+    kf::fuzz_start();
     kf::psx::programs_capture_initial_state();
     kf::psx::programs_run_boot();
     kf::host_shutdown();

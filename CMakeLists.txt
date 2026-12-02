@@ -146,7 +146,7 @@ endif()
 # Platform, renderer, audio and the transitional PlayStation library runtime.
 # libverdite: the game-agnostic library the Verdite ports share (Verdite1's
 # libverdite/, its agent channel so far). Nothing from the game on its include path.
-add_library(verdite STATIC libverdite/src/agent.cpp)
+add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/state_trace.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
 target_compile_options(verdite PRIVATE -Wall -Wextra -Werror)
 
@@ -156,6 +156,7 @@ add_library(kf_port STATIC
   port/src/audio/sound.cpp
   port/src/platform/controls.cpp
   port/src/platform/agent.cpp
+  port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
   port/src/renderer/renderer.cpp
   port/src/renderer/textures.cpp
@@ -251,7 +252,8 @@ add_test(NAME xa COMMAND xa_test)
 # libverdite's agent tests (doctest comes from the nix shell)
 find_package(doctest CONFIG QUIET)
 if(doctest_FOUND)
-  add_executable(verdite_tests libverdite/tests/main.cpp libverdite/tests/agent.cpp)
+  add_executable(verdite_tests libverdite/tests/main.cpp libverdite/tests/agent.cpp
+    libverdite/tests/fuzz.cpp libverdite/tests/state_trace.cpp)
   target_link_libraries(verdite_tests PRIVATE verdite doctest::doctest)
   add_test(NAME libverdite COMMAND verdite_tests)
 endif()

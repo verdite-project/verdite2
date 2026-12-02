@@ -15,6 +15,15 @@ std::uint64_t host_clock_ns();
 std::uint64_t host_clock_tick();
 void host_wait_until_tick(std::uint64_t deadline);
 void host_wait_frame();
+// Waits until the host clock reaches target_ns.
+void host_wait_until_ns(std::uint64_t target_ns);
+// Lets the host clock move on by idle_ns: for an original loop that spins on the pad.
+void host_idle_ns(std::uint64_t idle_ns);
+// Turbo: the clock moves only when the game waits, never with the wall clock, and nothing
+// sleeps, so a seeded run plays as fast as the machine allows and replays exactly. Set
+// before host_start.
+void host_set_turbo(bool turbo);
+bool host_turbo();
 // Held PlayStation digital pad buttons, active-high, in the documented bit layout.
 u32 host_read_pad();
 Renderer *host_renderer();

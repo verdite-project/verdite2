@@ -1,4 +1,5 @@
 #include <kf/platform/agent.h>
+#include <kf/platform/fuzz.h>
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
@@ -155,6 +156,7 @@ u32 agent_buttons() {
 } // namespace kf
 
 extern "C" void kf_hook_game_between_updates(void) {
+    kf::fuzz_between_updates();
     if (kf::save_menu_request) {
         kf::save_menu_request = false;
         const char *why = kf_game_open_save_menu();
