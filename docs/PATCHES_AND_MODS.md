@@ -4153,7 +4153,9 @@ Elden Ring put "use item"; 4 is a stretch off movement, and E is the editor's. M
 - **Files.** `shortcuts_slotN.txt`, the mod's own format, for hotkeys 2-5;
   `hands_slotN.txt`, one line `rightOut,rightAway,leftOut,leftAway,hotkey` (-1 none),
   for the rest, beside it. Written on a card save while on or anything is kept, read on
-  every card load, cleared by a new game or a death without Seath's Tear.
+  every card load, cleared by a new game or a death without Seath's Tear. Every save slot
+  has its pair, 1 to 15 as a card's blocks allow: the game keeps more than three saves, and
+  slots 4 and up were once left without files, so their hotkeys came back empty on a load.
 - **Hidden with the game's panel.** The gate was `u8 0x801994DD`, the options
   screen's HUD toggle the records are copied from, and it stays 1 in a menu: before the
   menu loop (and a shop or a talk) `func_80029C50` runs stage 13 once with the toggle
