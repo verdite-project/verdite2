@@ -202,6 +202,7 @@ Turning the port into something a person can download.
 - Versioning
 - Telling the player about a new release
 - Building a release
+- A portable install
 - The one patch this needed
 - Not done
 
