@@ -1009,7 +1009,7 @@ packs settings page and the camera-free parts of the editor's gizmos:
   `0x80192E18` less the camera (whose 16-bit X and Z are unwrapped against the
   player's), and `GteDepth.ProjH`/`ProjCx`/`ProjCy`. A floor ray is walked cell by
   cell through the grid; walls are not read, so a ray can pass through one.
-- `patches/remaster/Editor.cs` — Shift+E; pauses the world; picks by a click on the
+- `patches/remaster/Editor.cs` — Ctrl+Shift+E (Shift+E until #82); pauses the world; picks by a click on the
   picture, by right-click in the docked map, or as the player's tile; outlines the
   selection; a material library with reflectivity and F0 sliders (one undo entry per
   drag); Save, Reload, Undo, Redo.

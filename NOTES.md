@@ -338,6 +338,7 @@ How the port's own code attaches, where its settings go, plus frame pacing, auto
 - The game's text in new fonts
 - The Retranslation
 - Pausing when the window loses focus
+- Tool windows take Ctrl+Shift
 - Auto reload
 - Comparing gear on the equip prompt
 - Cursor memory

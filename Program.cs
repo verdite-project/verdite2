@@ -311,7 +311,7 @@ Verdite.Core.ProfilerPanel.Configure(() => Kf2.FramePacing.Enabled ? 1000.0 / Kf
 // The frame viewer: capture one run of stage 13 and scrub it a GP0 command at a
 // time, replayed on a detached software GPU -- who emitted each primitive, what it
 // cost to send, the fragments it rasterized and the GL batch submits it forced.
-// Shift+F opens the panel. See "Watching a frame being built" in docs/DEVELOPMENT.md.
+// Ctrl+Shift+F opens the panel. See "Watching a frame being built" in docs/DEVELOPMENT.md.
 //
 //     KF2_FRAMEVIEW=panel          open the panel at boot
 //     KF2_FRAMEVIEW_CAPTURE=20,40  capture at these seconds after boot, summary on the console
@@ -891,7 +891,7 @@ Kf2.GpuWorldCensus.Install();
 // The remaster (docs/REMASTER.md): authored data from a pack, applied over the
 // game: materials on tile faces, read by the reflection pass, and point and spot
 // lights in the prim shader (0071). Off by default and nothing is authored until
-// the editor (Shift+E) saves something.
+// the editor (Ctrl+Shift+E) saves something.
 Kf2.Remaster.Host.Configure(Environment.GetEnvironmentVariable("KF2_REMASTER"),
                             Environment.GetEnvironmentVariable("KF2_REMASTER_PACK"),
                             Environment.GetEnvironmentVariable("KF2_REMASTER_PROBE"),

@@ -666,7 +666,7 @@ useful than the question was.
    second slice" in [REMASTER.md](REMASTER.md)): `textures dump on` in `fdat02`
    writes the water's source image, and a replacement of it should scroll as the
    water does, with no seam where it wraps.
-22. **Look at a material set on a texture.** Open the editor (Shift+E), pick a
+22. **Look at a material set on a texture.** Open the editor (Ctrl+Shift+E), pick a
    wall or floor, and under *Texture* give it a material *Everywhere*; it should
    reach every face drawing that art, in every area, and the water in `fdat02`
    while it scrolls. The mechanism is measured (see "Phase 4, the second slice" in
@@ -674,7 +674,7 @@ useful than the question was.
    have been driven only through the shell, and no picture has been judged. A
    glowing texture gives a light per tile half: set *Light* to 0 on a material
    meant only to glow.
-23. **Look at a prop.** Open the editor (Shift+E), click an object in the picture
+23. **Look at a prop.** Open the editor (Ctrl+Shift+E), click an object in the picture
    (an urn, a chest), and under *Props* press *Add here* or tick *Place on the
    picture* and click the floor. The mechanism is measured (see "Phase 8, the first
    slice" in [REMASTER.md](REMASTER.md)): it draws, picks as itself, takes the

@@ -898,7 +898,7 @@ section above; that is the number this change exists to move.
 `Hle/GpuTrace.cs` (`tools/RecompOne/patches/0046`) capture **one run of stage 13** whole
 and replay it a GP0 command at a time. The profiler says which section a frame's
 time went to; this says which *primitive*, which routine built it, and what it cost
-downstream. **Shift+F** opens the panel and *Capture next frame* arms it;
+downstream. **Ctrl+Shift+F** opens the panel and *Capture next frame* arms it;
 `KF2_FRAMEVIEW_CAPTURE=20,40` captures at those seconds after boot and prints the
 summary, and `KF2_FRAMEVIEW_OUT=dir` writes each capture as three CSVs — commands,
 calls and runtime sections — once the GPU has answered. The commands CSV ends in
