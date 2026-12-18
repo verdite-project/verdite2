@@ -4447,6 +4447,55 @@ hit, so they tested the scan and not a flash.
 **Not judged:** whether white at full strength for 250 ms looks right. KF III's own
 flash hasn't been compared frame by frame.
 
+## Exporting models and the map (2026-12-18)
+
+**Added (#78), measured.** A player asked for textures and models with their UV
+layout, to use in modelling. The texture dump the runtime already had works (Debug ▸
+GPU ▸ *Dump textures*), but it writes sampled tiles keyed by hash into
+`dump/<game>/textures` inside the data folder. That's easy to miss, and it has no
+models. `ModelExport` writes the area as it is loaded:
+
+- **Every model** the slot table at `0x8018E1A0` holds resident (`ModelWalk.Resident`),
+  one `model_NNN.obj` each, its TMD objects as `o objN`. A slot's block points at its
+  TMD through `entry + u32[entry + 8]`, as `func_80034834` reads it. The packets are
+  the standard lit TMD layouts, the ones the game's fix-up `func_8002E314` walks: it
+  turns each vertex and normal index into a byte offset (x 8), which the export
+  undoes when every index of an object is a multiple of 8. Unlit and non-polygon
+  primitives are skipped and counted. An animated model is written in its TMD's own
+  pose, not the MO blend's.
+- **The map**, `map.obj`, from `RetainedMap`'s world-space triangles (the same mesh the
+  GPU world draws), so it's written only while the GPU world is on.
+- **Textures:** each texture page and palette a face uses, decoded from VRAM as it is at
+  the export (4- and 8-bit through the palette, 15-bit as is; a texel of colour 0
+  transparent, as the GPU draws it), one 256x256 `tpXXX_cYYYY.png` each, named by
+  `materials.mtl`. The faces' UVs are the TMD's and the packets', at texel centres.
+- **Axes:** Y up, X kept, Y and Z negated (a half turn about X, so handedness and
+  winding survive), 1 unit = 1024 game units, so a map tile is 2 units. The
+  PlayStation's front face is clockwise on screen, so each triangle is written reversed
+  for OBJ's counter-clockwise, and a quad is the GPU's (0, 1, 2), (1, 3, 2).
+- **Where:** `dump/<game>/export/areaNN/` in the data folder. Debug ▸ GPU ▸ *Export
+  models and map* only asks, from the host thread. The next VSync writes it on the game
+  thread, where guest memory and the VRAM read belong, and a toast names the folder.
+  The shell's `export` does the same and replies with the counts.
+
+**Measured** in area 1 (`fdat05`), the New Game's entry:
+
+| check | result |
+|---|---|
+| written | 85 models (7101 faces, 0 skipped), the map (67501 triangles), 90 textures, 177 files, 14 MB |
+| OBJ validity | every vertex and UV index in range, every material defined (a parser over all 86 OBJ files) |
+| winding | the written triangle faces the way the model's own normal does on 7446 of 8014 (93%); the other order would be the 7% |
+| texture and UV | the UV centre of 74999 of 75462 textured faces (99.4%) lands on a painted texel of its page; a wrong page, depth or V flip would land mostly on empty ones |
+| the one empty page | `tp005` (x 320, y 0, beside the display buffer), used by 2 of the map's faces |
+| repeat | two exports with the world paused: all 177 files byte-identical |
+| the menu's path | the request flag set from outside the game thread: one export at the next VSync, the game in its area after |
+| side effects | acceptance 144.0 fps drawn at 15.0 ticks/s, presents OK; 24 fuzz runs, 0 findings (the export isn't run by them) |
+
+**Not checked:** opening the files in a modelling program. Nothing here can say whether
+a model *looks* right in Blender. The palette per face is the one its packet names,
+and whether that's the colour the game shows wasn't compared pixel for pixel.
+Placing the models where the area puts them isn't done: each is in its own space.
+
 ## A dynamic map
 
 **Now the map mod, `mods/map` (id `kf2.map`).** It was a patch until the port's
