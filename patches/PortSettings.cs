@@ -329,6 +329,12 @@ public static class PortSettings
         tip: "The Items and Magic pages open on what you last highlighted, and the equipment menus on what is equipped.",
         usable: () => !CursorMemory.StoodDown);
 
+    /// <summary>A creature hit flashes white, as King's Field III's do. In the Settings
+    /// window only: the game's GAMEPLAY page is full (seven rows).</summary>
+    public static readonly PortSetting HitFlashOn = Switch(HitFlash.OnKey, "KF2_HITFLASH", "Enemies flash when hit",
+        null, null, () => HitFlash.Enabled, v => HitFlash.Enabled = v, false,
+        tip: "An enemy flashes white for a moment when it takes damage.");
+
     /// <summary>Souls-style hands and hotkeys. Their keys and labels stay in the Settings window.</summary>
     public static readonly PortSetting ShortcutsOn = Switch(Shortcuts.Shortcuts.OnKey, "KF2_SHORTCUTS", "Shortcuts",
         ControlsPage, "SHORTCUTS", () => Shortcuts.Shortcuts.Enabled, v => Shortcuts.Shortcuts.Enabled = v, false,
@@ -560,7 +566,7 @@ public static class PortSettings
         Display, Resolution, Downsample, Crt, Aspect, HudAnchor, FrameRate, Smoothing,
         Mipmaps, Anisotropy, PerPixel, Ao, AoQuality, NoDitherOn, TrueColorOn,
         RenderDist, FogMode, MurkyWater, WaterWaves, Planar,
-        Language, Font, AutoReloadOn, GearCompareOn, CursorMemoryOn, ShortcutsOn, NpcDialogueOn, EnemyTurnSpeed, FocusPauseOn,
+        Language, Font, AutoReloadOn, GearCompareOn, CursorMemoryOn, ShortcutsOn, NpcDialogueOn, EnemyTurnSpeed, HitFlashOn, FocusPauseOn,
         Controls, StickAccel, InvertedCamera, StickTurn, StickLook, MouseTurn, MouseLookSens, ItemTurnOn, ItemTurnGyro, GyroAimOn, RumbleOn, RumbleHd,
         Positional,
     ];

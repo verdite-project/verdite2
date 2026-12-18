@@ -4404,6 +4404,49 @@ pace. A creature whose descriptor has `desc+0x34 & 0x10000` already faces the
 player outright every tick. The in-game PORT SETTINGS ▸ GAMEPLAY page has no row
 for this: it is full at its seven.
 
+## Enemies flash when hit (2026-12-18)
+
+**Added (#74), off; measured on both render paths, not judged by eye.** In King's
+Field III a creature flashes when it takes a hit, and a player asked for the same
+here. `HitFlash` has no hooks of its own. `ModelWalk` calls `Scan` as its walk
+begins and `Apply` once a creature's model is lit.
+
+- **The hit is read off the HP**, the `u16` at `rec+0x1A` that `func_8003A9CC`
+  lowers ("The creature turn is one routine" in GAME_INTERNALS.md). A fall in it on
+  a record that was drawn (`u8[+0x9] == 1`) the walk before counts, so a blow, a
+  spell and a trap all flash, and a heal or a record coming alive doesn't. The table
+  is forgotten at an overlay load, since an area's creatures reuse its records. The
+  final boss's first killing blow, which the area module tops back up (GAME_INTERNALS,
+  "An area module gets a hook on every hit"), leaves the HP where it was and doesn't
+  flash.
+- **The flash is the GTE's back colour**, raised toward white (`0xFF0` a channel,
+  SetBackColor's units) by `1 - t/250 ms` for that one submit, after the game's own
+  `SetBackColor`. The lit assembler reads it per vertex, and the GPU world reads it
+  into each instance (`RetainedModels`, `Bk0`-`Bk2`), so both paths flash without
+  knowing about it. Timed on the wall clock, so it lasts as long at any frame rate.
+  Effects, billboards and the arm are left alone.
+- Needs the C# object walk (`KF2_MODELWALK`), which is on by default. The Settings
+  window's checkbox is dimmed without it. No row on the game's page: GAMEPLAY is
+  full at seven, and the start-up check refused an eighth.
+
+**Measured** in area 1, world paused, camera pinned 3000 units from creature 79,
+with a test-only trigger (not committed) lowering its HP by one. Every presented
+frame was read back for 600 ms after the hit and compared with the frame 1.6 s on:
+
+| path | ~100 ms | ~250 ms | ~350 ms on | before vs after |
+|---|---|---|---|---|
+| GPU world (default) | 31656 px changed, all brighter, mean level 79 → 121 | 19048 px, all brighter | 0 | 0 px |
+| packets (`gpuworld off`) | 29339 px, all brighter, 83 → 121 | 1 px | 0 | 0 px |
+
+The changed pixels sit in one box, 151×299 px, the creature's. The snaps' times
+are when each read-back returned, so each frame is a little earlier than its time.
+Acceptance with the flash at its default (off): 144.0 fps drawn at 14.9-15.0
+ticks/s, presents OK. 24 fuzz runs with it on: 0 findings, though no run landed a
+hit, so they tested the scan and not a flash.
+
+**Not judged:** whether white at full strength for 250 ms looks right. KF III's own
+flash hasn't been compared frame by frame.
+
 ## A dynamic map
 
 **Now the map mod, `mods/map` (id `kf2.map`).** It was a patch until the port's
