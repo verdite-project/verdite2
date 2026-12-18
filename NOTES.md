@@ -279,6 +279,7 @@ Recovering the depth and the sub-pixel fraction the GP0 packet threw away: persp
 - Fog by distance from the eye
 - Magic projectiles give off light
 - A light goes out instead of off
+- Grey flicker at 120 fps, reported on NVIDIA
 
 ### [WIDESCREEN.md](docs/WIDESCREEN.md)
 
