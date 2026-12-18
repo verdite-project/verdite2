@@ -2389,6 +2389,19 @@ Four files in the directory have no entry below:
   35%) to 11 (at most 1.6%, texel edges on a wall seen at close range); with
   per-pixel on, 160 of 160 views in area 1 and, with the waves held, 160 of 160 in
   area 0 are byte-identical at 1 and 2. **No recompile.**
+- `0132-fullscreen-own-monitor.patch` — fullscreen filled the primary monitor
+  whatever the window was on: Silk.NET 2.22's `GlfwWindow` sets
+  `WindowState.Fullscreen` with `glfwGetPrimaryMonitor()`, so F11 on a second screen
+  (a television on its own output, say) filled the first (verdite2 #84).
+  `HostWindow.SetFullscreen` reads the window's monitor while it is still a window
+  (Silk's `Monitor`, the one holding the window's centre), goes fullscreen, and moves
+  the fullscreen window there through Silk's monitor setter, so leaving fullscreen
+  still restores the window where it was. Not on Wayland, where a window has no
+  position to read; Borderless (Windows) already sized itself to the window's monitor.
+  Measured in a nested KWin with two virtual 1600x900 outputs, through Xwayland: a
+  window at (1900, 200) went fullscreen at (0, 0) on `Virtual-0` before and at
+  (1280, 0) on `Virtual-1` after, and came back to (1900, 200); a window on
+  `Virtual-0` is unchanged. **No recompile.**
 
 ## Package bumps
 
