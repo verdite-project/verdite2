@@ -295,6 +295,7 @@ Aspect ratio, the HUD and screen-space effects authored 320 wide, and the three 
 - Is the 24-tile window worth lifting? Measured: binding, and barely
 - There is a third cull and it is none of the obvious ones
 - Render distance: the game's flood carried past its window
+- Holes beside the camera are the game's own flood
 
 ### [GAME_INTERNALS.md](docs/GAME_INTERNALS.md)
 
