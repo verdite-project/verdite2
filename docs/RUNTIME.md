@@ -1313,7 +1313,7 @@ the patch yourself.
 **Fixed (#84), measured.** With two screens, F11 always filled the primary one. The
 report is a television on a second output that should be the game's. Silk.NET's
 fullscreen takes `glfwGetPrimaryMonitor()` unconditionally (`GlfwWindow`'s state
-setter, 2.22). Only the Borderless mode, Windows only, looked at the window's own
+setter, 2.23, as measured below). Only the Borderless mode, Windows only, looked at the window's own
 monitor (`MonitorRect`).
 
 RecompOne `0132`: `SetFullscreen` reads the monitor the window's centre is on before
