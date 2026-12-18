@@ -1336,3 +1336,34 @@ a test-only hook calling what F11 calls:
 there changes the mode on the monitor it takes, and the primary may switch once on
 the way), and a real television.
 
+## An exception in a window callback ended the game (2026-12-18)
+
+**Contained (#103), measured; not proved to be #103's crash.** The report is a
+Windows player whose game closed with 0xC0000409 after 998 s, no crash report, the
+log's last lines clicks while a popup was open. 0xC0000409 isn't how .NET reports
+an ordinary unhandled exception on Windows (0xE0434352). It is what the C runtime's
+`abort()` and a fail-fast give.
+
+One way to get there was open: an exception thrown inside a handler that GLFW calls
+from native code. These are Silk's key, mouse, scroll, focus, move, close and
+framebuffer-resize events. .NET can't unwind a managed exception through native
+frames, so the process aborts. Measured on Linux with a test-only throw in the key
+callback: `Unhandled exception`, then `Aborted (core dumped)`, exit status 134.
+None of those handlers were guarded. The `Event.Dispatch` they call catches its
+listeners, but `HostWindow.FocusChanged` is a plain event, and its subscribers
+(`FocusPause`, `Mouse`) and the handlers' own code were not covered.
+
+RecompOne `0133` contains each one and drops only that event.
+`CrashReport.Contained` writes a fault report for a handler's first exception and
+counts the rest, printing at each power of ten. The same test throw, pressed 12
+times: the game stayed in its area at 144.0 fps drawn and 14.9-15.0 ticks/s, with
+one fault report (`thrown in the window's key down callback; that event was dropped
+and the game goes on`) and one line at the tenth. Held keys still move the player
+(A: the camera from (162151, 85022) to (160844, 86669)).
+
+**Not known:** whether this was the reporter's crash. The log has no stack, and a
+native fault (the driver, the ImGui library with its asserts compiled out) would
+end the same way and still isn't caught. If it happens again, a contained exception
+now leaves a `crashes/*-fault.log` naming the handler. A native fault still leaves
+nothing.
+
