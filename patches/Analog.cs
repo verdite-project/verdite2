@@ -80,7 +80,7 @@ public static class Analog
     const uint TurnVel    = 0x80199544;   // s16, added to yaw each frame
     const uint PitchVel   = 0x80199546;   // s16, added to pitch each frame
     const uint MoveSpeed  = 0x80199558;   // u32, this frame's walk speed  (0xC8 = 200)
-    const uint TurnRate   = 0x8019955C;   // u32, this frame's turn rate   (0x1C walking, 0x23 standing)
+    internal const uint TurnRate = 0x8019955C;   // u32, this frame's turn rate   (0x1C walking, 0x23 standing; 0 paralysed)
 
     // The view angles, for the probe. base pitch/yaw/roll; the composed triple
     // the renderer reads is at 0x80199504/06/08.
