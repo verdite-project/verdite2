@@ -2390,7 +2390,7 @@ Four files in the directory have no entry below:
   per-pixel on, 160 of 160 views in area 1 and, with the waves held, 160 of 160 in
   area 0 are byte-identical at 1 and 2. **No recompile.**
 - `0132-fullscreen-own-monitor.patch` — fullscreen filled the primary monitor
-  whatever the window was on: Silk.NET 2.22's `GlfwWindow` sets
+  whatever the window was on: Silk.NET's `GlfwWindow` (2.23, the version the runtime uses) sets
   `WindowState.Fullscreen` with `glfwGetPrimaryMonitor()`, so F11 on a second screen
   (a television on its own output, say) filled the first (verdite2 #84).
   `HostWindow.SetFullscreen` reads the window's monitor while it is still a window
