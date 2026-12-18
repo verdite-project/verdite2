@@ -1385,6 +1385,19 @@ public static class MenuMouse
         // A popup is drawn over the game and wants the pointer for itself.
         if (PopupManager.AnyOpen) return;
 
+        // A window without focus still gets the pointer's moves while it is
+        // under it -- a browser opened over half the game, a pointer crossing
+        // the uncovered half -- and those moves scrolled the item list, with its
+        // sounds (#54). The pointer is not the player's then: forget where it
+        // was, so the first sample after focus returns is a position rather than
+        // a move, and let no press through.
+        if (!HostWindow.Focused)
+        {
+            _lastPos = new Vector2(float.NaN, float.NaN);
+            _leftWas = _rightWas = true;
+            return;
+        }
+
         var pos = ImGui.GetIO().MousePos;
         if (pos != _lastPos && !float.IsNaN(pos.X))
         {
@@ -1554,6 +1567,10 @@ public static class MenuMouse
         _steppedAt = now;
 
         _wheel += HostWindow.TakeMouseWheel();
+
+        // A wheel turned over a window without focus is a gesture at whatever
+        // has it (#54).
+        if (!HostWindow.Focused) { _wheel = 0f; return 0; }
 
         // Nothing drains the host's accumulator while the game is being played,
         // where the wheel is bound to nothing, so the first step of a widget

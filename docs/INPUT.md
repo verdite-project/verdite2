@@ -1909,6 +1909,33 @@ far has opened a yes/no prompt with the pointer over it.
 `func_8001EA14`, so they are a fourth shape, with a fourth place the cursor could
 be living. Neither has been identified by what it is on screen.
 
+### A window without focus has no pointer
+
+A window that has lost focus still gets the pointer's moves while the pointer is
+over it: a browser opened over half the game, the pointer crossing the half left
+uncovered. With the menu open, those moves were hover, and hover moves the cursor,
+so the item list scrolled with its sounds while the player was in another program
+(#54). The stage gate `FocusPause` holds does not reach the menu, which is a modal
+loop inside stage 3.
+
+`MenuMouse.Sample` now returns early while `HostWindow.Focused` is false: the last
+position is forgotten, so the first sample after focus comes back is a position
+rather than a move, and both buttons read as already held, so the click that gives
+the window focus back is not also a click on a row. `TakeWheel` throws away a
+notch turned while the window has no focus. The command channel's `point` pointer
+is untouched, since nothing focuses a window a program drives.
+
+**Measured**, under a headless gamescope with a second X window taking focus
+(`KF2_FOCUS_PAUSE=1 KF2_MENUMOUSE_PROBE=1`, the in-game menu open): with focus,
+pointer moves over the rows hover them as before (25 hovers in a second); with focus
+away, the probe reads the pointer as nowhere (`NaN`) where the old code still read
+it, at the corner it last saw. **Not reproduced**: a pointer crossing an unfocused
+window. gamescope gives pointer events only to the focused window, and in a nested
+virtual KWin the injected moves never reached a window, so the scrolling the issue
+describes has not been seen with either build. The "Alt+Tab does not switch away"
+part of the issue (a Windows report) has not been reproduced on Linux: losing focus
+already releases a captured pointer (Verdite Core's `Mouse`, `FocusChanged`).
+
 ## A click captures, and the menu suspends it
 
 On 2026-10-09 Verdite Core changed how the pointer is taken. `MouseIndicator` is
