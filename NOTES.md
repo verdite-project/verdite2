@@ -246,6 +246,7 @@ What a static recompilation loses (interrupts, VSync-driven work) and the patche
 - Minimising froze the game on Wayland
 - Two general shapes worth keeping
 - Upstream contribution policy
+- Fullscreen goes to the window's own monitor
 
 ### [RENDERING.md](docs/RENDERING.md)
 
