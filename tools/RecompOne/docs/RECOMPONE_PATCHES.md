@@ -2402,6 +2402,18 @@ Four files in the directory have no entry below:
   window at (1900, 200) went fullscreen at (0, 0) on `Virtual-0` before and at
   (1280, 0) on `Virtual-1` after, and came back to (1900, 200); a window on
   `Virtual-0` is unchanged. **No recompile.**
+- `0133-contain-window-callbacks.patch` — an exception in a handler GLFW calls
+  ended the process: .NET does not unwind through native frames, so a throw in the
+  key, mouse, scroll, focus, move, close or framebuffer-resize callback aborted the
+  game (measured on Linux: `abort()`, exit 134, the exception printed; on Windows
+  the C runtime's `abort()` is exit 0xC0000409, the code in verdite2 #103). Each
+  handler is now contained: `InputManager`'s six in a `try` of their own (no closure
+  per mouse move), `HostWindow`'s four through `Contain`, both into
+  `CrashReport.Contained`, which writes a fault report for the first exception from
+  each handler and counts the rest, printing at each power of ten. Measured with a
+  test-only throw on F8: twelve presses, the game still in an area at 144.0 fps
+  drawn, one fault report, one line at the tenth. Render and load are not wrapped:
+  Silk calls them from its own managed loop. **No recompile.**
 
 ## Package bumps
 

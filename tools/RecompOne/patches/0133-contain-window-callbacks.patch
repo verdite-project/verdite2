@@ -1,0 +1,292 @@
+diff --git a/RecompOne.Runtime/Diagnostics/CrashReport.cs b/RecompOne.Runtime/Diagnostics/CrashReport.cs
+index e15f9d7..be0ac5e 100644
+--- a/RecompOne.Runtime/Diagnostics/CrashReport.cs
++++ b/RecompOne.Runtime/Diagnostics/CrashReport.cs
+@@ -74,6 +74,46 @@ public static class CrashReport
+         Watchdog.Start();
+     }
+ 
++    private static readonly Dictionary<string, long> _contained = [];
++
++    /// <summary>0133. An exception thrown in a handler that native code calls (a GLFW
++    /// window or input callback), caught there and dropped with its one event. It
++    /// cannot be allowed out: .NET does not unwind through native frames, so the
++    /// process aborts, which Windows reports as 0xC0000409 with no report written. The
++    /// first from each handler writes a fault report; the rest are counted, printed at
++    /// each power of ten, so a handler that throws on every mouse move cannot flood
++    /// the console or spend the session's reports. Never throws.</summary>
++    public static void Contained(string handler, Exception e)
++    {
++        long n;
++        lock (_contained)
++        {
++            _contained.TryGetValue(handler, out n);
++            _contained[handler] = ++n;
++        }
++
++        if (n == 1)
++        {
++            Write("fault", e, $"thrown in the window's {handler} callback; that event was dropped and the game goes on");
++            return;
++        }
++
++        if (!IsPowerOfTen(n)) return;
++        try
++        {
++            Console.Error.WriteLine($"[Runtime] {handler} callback has thrown {n} times: {e.GetType().Name}: {e.Message}");
++        }
++        catch
++        {
++        }
++    }
++
++    private static bool IsPowerOfTen(long n)
++    {
++        while (n >= 10 && n % 10 == 0) n /= 10;
++        return n == 1;
++    }
++
+     /// <summary>Write a report; its path, or null if none was written.
+     /// <paramref name="kind"/> is "crash", "fault" or "hang". Never throws.</summary>
+     public static string? Write(string kind, Exception? e, string? note = null, string? stack = null)
+diff --git a/RecompOne.Runtime/Host/InputManager.cs b/RecompOne.Runtime/Host/InputManager.cs
+index 579bf25..3a6cdd1 100644
+--- a/RecompOne.Runtime/Host/InputManager.cs
++++ b/RecompOne.Runtime/Host/InputManager.cs
+@@ -3,6 +3,7 @@ using Silk.NET.Input;
+ using Silk.NET.SDL;
+ using RecompOne.Runtime.Config;
+ using RecompOne.Runtime.Hardware;
++using RecompOne.Runtime.Diagnostics;
+ using EventBus = RecompOne.Runtime.Events.Event;
+ using KeyboardEvent = RecompOne.Runtime.Events.KeyboardEvent;
+ using MouseEvent = RecompOne.Runtime.Events.MouseEvent;
+@@ -818,84 +819,126 @@ internal static unsafe class InputManager
+ 
+     private static void OnKeyDown(IKeyboard kb, Key key, int _)
+     {
+-        if (key == Key.F1) _topBarToggle = true;
+-        if (key == Key.F11) _fullscreenToggle = true;
++        try
++        {
++            if (key == Key.F1) _topBarToggle = true;
++            if (key == Key.F11) _fullscreenToggle = true;
+ 
+-        if (EventBus.HasAnyListeners<KeyboardEvent>())
+-            EventBus.Dispatch(new KeyboardEvent
+-            {
+-                Key = (int)key,
+-                Pressed = true
+-            });
++            if (EventBus.HasAnyListeners<KeyboardEvent>())
++                EventBus.Dispatch(new KeyboardEvent
++                {
++                    Key = (int)key,
++                    Pressed = true
++                });
++        }
++        catch (Exception e)
++        {
++            CrashReport.Contained("key down", e);
++        }
+     }
+ 
+     private static void OnKeyUp(IKeyboard kb, Key key, int _)
+     {
+-        if (EventBus.HasAnyListeners<KeyboardEvent>())
+-            EventBus.Dispatch(new KeyboardEvent
+-            {
+-                Key = (int)key,
+-                Pressed = false
+-            });
++        try
++        {
++            if (EventBus.HasAnyListeners<KeyboardEvent>())
++                EventBus.Dispatch(new KeyboardEvent
++                {
++                    Key = (int)key,
++                    Pressed = false
++                });
++        }
++        catch (Exception e)
++        {
++            CrashReport.Contained("key up", e);
++        }
+     }
+ 
+     private static void OnMouseMove(IMouse mouse, Vector2 position)
+     {
+-        if (_mouseSeen)
++        try
+         {
+-            _mouseDx += position.X - _mousePos.X;
+-            _mouseDy += position.Y - _mousePos.Y;
+-        }
+-        _mousePos = position;
+-        _mouseSeen = true;
+-
+-        if (EventBus.HasAnyListeners<MouseEvent>())
+-            EventBus.Dispatch(new MouseEvent
++            if (_mouseSeen)
+             {
+-                Action = MouseAction.Move,
+-                X = (int)position.X,
+-                Y = (int)position.Y
+-            });
++                _mouseDx += position.X - _mousePos.X;
++                _mouseDy += position.Y - _mousePos.Y;
++            }
++            _mousePos = position;
++            _mouseSeen = true;
++
++            if (EventBus.HasAnyListeners<MouseEvent>())
++                EventBus.Dispatch(new MouseEvent
++                {
++                    Action = MouseAction.Move,
++                    X = (int)position.X,
++                    Y = (int)position.Y
++                });
++        }
++        catch (Exception e)
++        {
++            CrashReport.Contained("mouse move", e);
++        }
+     }
+ 
+     private static void OnMouseDown(IMouse mouse, MouseButton mouseButton)
+     {
+-        if (EventBus.HasAnyListeners<MouseEvent>())
+-            EventBus.Dispatch(new MouseEvent
+-            {
+-                Action = MouseAction.Button,
+-                Button = MapMouseButton(mouseButton),
+-                Pressed = true,
+-                X = (int)mouse.Position.X,
+-                Y = (int)mouse.Position.Y
+-            });
++        try
++        {
++            if (EventBus.HasAnyListeners<MouseEvent>())
++                EventBus.Dispatch(new MouseEvent
++                {
++                    Action = MouseAction.Button,
++                    Button = MapMouseButton(mouseButton),
++                    Pressed = true,
++                    X = (int)mouse.Position.X,
++                    Y = (int)mouse.Position.Y
++                });
++        }
++        catch (Exception e)
++        {
++            CrashReport.Contained("mouse down", e);
++        }
+     }
+ 
+     private static void OnMouseUp(IMouse mouse, MouseButton mouseButton)
+     {
+-        if (EventBus.HasAnyListeners<MouseEvent>())
+-            EventBus.Dispatch(new MouseEvent
+-            {
+-                Action = MouseAction.Button,
+-                Button = MapMouseButton(mouseButton),
+-                Pressed = false,
+-                X = (int)mouse.Position.X,
+-                Y = (int)mouse.Position.Y
+-            });
++        try
++        {
++            if (EventBus.HasAnyListeners<MouseEvent>())
++                EventBus.Dispatch(new MouseEvent
++                {
++                    Action = MouseAction.Button,
++                    Button = MapMouseButton(mouseButton),
++                    Pressed = false,
++                    X = (int)mouse.Position.X,
++                    Y = (int)mouse.Position.Y
++                });
++        }
++        catch (Exception e)
++        {
++            CrashReport.Contained("mouse up", e);
++        }
+     }
+ 
+     private static void OnScroll(IMouse mouse, ScrollWheel wheel)
+     {
+-        _mouseWheel += wheel.Y;
++        try
++        {
++            _mouseWheel += wheel.Y;
+ 
+-        if (EventBus.HasAnyListeners<MouseEvent>())
+-            EventBus.Dispatch(new MouseEvent
+-            {
+-                Action = MouseAction.Wheel,
+-                Wheel = wheel.Y,
+-                X = (int)mouse.Position.X,
+-                Y = (int)mouse.Position.Y
+-            });
++            if (EventBus.HasAnyListeners<MouseEvent>())
++                EventBus.Dispatch(new MouseEvent
++                {
++                    Action = MouseAction.Wheel,
++                    Wheel = wheel.Y,
++                    X = (int)mouse.Position.X,
++                    Y = (int)mouse.Position.Y
++                });
++        }
++        catch (Exception e)
++        {
++            CrashReport.Contained("scroll", e);
++        }
+     }
+ 
+     private static EvMouseButton MapMouseButton(MouseButton button)
+diff --git a/RecompOne.Runtime/Host/Window/HostWindow.cs b/RecompOne.Runtime/Host/Window/HostWindow.cs
+index 396658a..5b1c470 100644
+--- a/RecompOne.Runtime/Host/Window/HostWindow.cs
++++ b/RecompOne.Runtime/Host/Window/HostWindow.cs
+@@ -173,9 +173,10 @@ public static class HostWindow
+                 Console.WriteLine($"[Host] monitor refresh: {Interp.Interp.RefreshRate} hz");
+                 _window.Load += OnLoad;
+                 _window.Render += OnRender;
+-                _window.Closing += OnClosing;
+-                _window.Move += OnMove;
+-                _window.FocusChanged += OnFocusChanged;
++                // 0133: these run inside GLFW's own calls, so each is contained.
++                _window.Closing += () => Contain("close", OnClosing);
++                _window.Move += at => Contain("move", () => OnMove(at));
++                _window.FocusChanged += focused => Contain("focus", () => OnFocusChanged(focused));
+                 HintAppId(AppId);
+                 _window.Initialize();
+                 if (ConfigManager.View.Fullscreen && ConfigManager.View.Borderless) SetFullscreen(true);
+@@ -796,6 +797,20 @@ public static class HostWindow
+     /// changes, from inside the host's event pump.</summary>
+     public static event Action<bool>? FocusChanged;
+ 
++    /// <summary>0133. Run a window callback GLFW invokes, keeping an exception
++    /// from reaching native code, where it would abort the process.</summary>
++    private static void Contain(string handler, Action callback)
++    {
++        try
++        {
++            callback();
++        }
++        catch (Exception e)
++        {
++            CrashReport.Contained(handler, e);
++        }
++    }
++
+     private static void OnFocusChanged(bool focused)
+     {
+         Focused = focused;
+@@ -895,7 +910,7 @@ public static class HostWindow
+ 
+         var fb = _window!.FramebufferSize;
+         _gl.Viewport(0, 0, (uint)fb.X, (uint)fb.Y);
+-        _window.FramebufferResize += size => _gl?.Viewport(0, 0, (uint)size.X, (uint)size.Y);
++        _window.FramebufferResize += size => Contain("resize", () => _gl?.Viewport(0, 0, (uint)size.X, (uint)size.Y));
+         _displayTex = CreateTexture(_gl);
+         _vramTex = CreateTexture(_gl);
+         _ramTex = CreateTexture(_gl);
