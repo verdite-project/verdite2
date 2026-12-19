@@ -3,6 +3,7 @@ using Silk.NET.Input;
 using Silk.NET.SDL;
 using RecompOne.Runtime.Config;
 using RecompOne.Runtime.Hardware;
+using RecompOne.Runtime.Diagnostics;
 using EventBus = RecompOne.Runtime.Events.Event;
 using KeyboardEvent = RecompOne.Runtime.Events.KeyboardEvent;
 using MouseEvent = RecompOne.Runtime.Events.MouseEvent;
@@ -818,84 +819,126 @@ internal static unsafe class InputManager
 
     private static void OnKeyDown(IKeyboard kb, Key key, int _)
     {
-        if (key == Key.F1) _topBarToggle = true;
-        if (key == Key.F11) _fullscreenToggle = true;
+        try
+        {
+            if (key == Key.F1) _topBarToggle = true;
+            if (key == Key.F11) _fullscreenToggle = true;
 
-        if (EventBus.HasAnyListeners<KeyboardEvent>())
-            EventBus.Dispatch(new KeyboardEvent
-            {
-                Key = (int)key,
-                Pressed = true
-            });
+            if (EventBus.HasAnyListeners<KeyboardEvent>())
+                EventBus.Dispatch(new KeyboardEvent
+                {
+                    Key = (int)key,
+                    Pressed = true
+                });
+        }
+        catch (Exception e)
+        {
+            CrashReport.Contained("key down", e);
+        }
     }
 
     private static void OnKeyUp(IKeyboard kb, Key key, int _)
     {
-        if (EventBus.HasAnyListeners<KeyboardEvent>())
-            EventBus.Dispatch(new KeyboardEvent
-            {
-                Key = (int)key,
-                Pressed = false
-            });
+        try
+        {
+            if (EventBus.HasAnyListeners<KeyboardEvent>())
+                EventBus.Dispatch(new KeyboardEvent
+                {
+                    Key = (int)key,
+                    Pressed = false
+                });
+        }
+        catch (Exception e)
+        {
+            CrashReport.Contained("key up", e);
+        }
     }
 
     private static void OnMouseMove(IMouse mouse, Vector2 position)
     {
-        if (_mouseSeen)
+        try
         {
-            _mouseDx += position.X - _mousePos.X;
-            _mouseDy += position.Y - _mousePos.Y;
-        }
-        _mousePos = position;
-        _mouseSeen = true;
-
-        if (EventBus.HasAnyListeners<MouseEvent>())
-            EventBus.Dispatch(new MouseEvent
+            if (_mouseSeen)
             {
-                Action = MouseAction.Move,
-                X = (int)position.X,
-                Y = (int)position.Y
-            });
+                _mouseDx += position.X - _mousePos.X;
+                _mouseDy += position.Y - _mousePos.Y;
+            }
+            _mousePos = position;
+            _mouseSeen = true;
+
+            if (EventBus.HasAnyListeners<MouseEvent>())
+                EventBus.Dispatch(new MouseEvent
+                {
+                    Action = MouseAction.Move,
+                    X = (int)position.X,
+                    Y = (int)position.Y
+                });
+        }
+        catch (Exception e)
+        {
+            CrashReport.Contained("mouse move", e);
+        }
     }
 
     private static void OnMouseDown(IMouse mouse, MouseButton mouseButton)
     {
-        if (EventBus.HasAnyListeners<MouseEvent>())
-            EventBus.Dispatch(new MouseEvent
-            {
-                Action = MouseAction.Button,
-                Button = MapMouseButton(mouseButton),
-                Pressed = true,
-                X = (int)mouse.Position.X,
-                Y = (int)mouse.Position.Y
-            });
+        try
+        {
+            if (EventBus.HasAnyListeners<MouseEvent>())
+                EventBus.Dispatch(new MouseEvent
+                {
+                    Action = MouseAction.Button,
+                    Button = MapMouseButton(mouseButton),
+                    Pressed = true,
+                    X = (int)mouse.Position.X,
+                    Y = (int)mouse.Position.Y
+                });
+        }
+        catch (Exception e)
+        {
+            CrashReport.Contained("mouse down", e);
+        }
     }
 
     private static void OnMouseUp(IMouse mouse, MouseButton mouseButton)
     {
-        if (EventBus.HasAnyListeners<MouseEvent>())
-            EventBus.Dispatch(new MouseEvent
-            {
-                Action = MouseAction.Button,
-                Button = MapMouseButton(mouseButton),
-                Pressed = false,
-                X = (int)mouse.Position.X,
-                Y = (int)mouse.Position.Y
-            });
+        try
+        {
+            if (EventBus.HasAnyListeners<MouseEvent>())
+                EventBus.Dispatch(new MouseEvent
+                {
+                    Action = MouseAction.Button,
+                    Button = MapMouseButton(mouseButton),
+                    Pressed = false,
+                    X = (int)mouse.Position.X,
+                    Y = (int)mouse.Position.Y
+                });
+        }
+        catch (Exception e)
+        {
+            CrashReport.Contained("mouse up", e);
+        }
     }
 
     private static void OnScroll(IMouse mouse, ScrollWheel wheel)
     {
-        _mouseWheel += wheel.Y;
+        try
+        {
+            _mouseWheel += wheel.Y;
 
-        if (EventBus.HasAnyListeners<MouseEvent>())
-            EventBus.Dispatch(new MouseEvent
-            {
-                Action = MouseAction.Wheel,
-                Wheel = wheel.Y,
-                X = (int)mouse.Position.X,
-                Y = (int)mouse.Position.Y
-            });
+            if (EventBus.HasAnyListeners<MouseEvent>())
+                EventBus.Dispatch(new MouseEvent
+                {
+                    Action = MouseAction.Wheel,
+                    Wheel = wheel.Y,
+                    X = (int)mouse.Position.X,
+                    Y = (int)mouse.Position.Y
+                });
+        }
+        catch (Exception e)
+        {
+            CrashReport.Contained("scroll", e);
+        }
     }
 
     private static EvMouseButton MapMouseButton(MouseButton button)

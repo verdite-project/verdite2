@@ -173,9 +173,10 @@ public static class HostWindow
                 Console.WriteLine($"[Host] monitor refresh: {Interp.Interp.RefreshRate} hz");
                 _window.Load += OnLoad;
                 _window.Render += OnRender;
-                _window.Closing += OnClosing;
-                _window.Move += OnMove;
-                _window.FocusChanged += OnFocusChanged;
+                // 0133: these run inside GLFW's own calls, so each is contained.
+                _window.Closing += () => Contain("close", OnClosing);
+                _window.Move += at => Contain("move", () => OnMove(at));
+                _window.FocusChanged += focused => Contain("focus", () => OnFocusChanged(focused));
                 HintAppId(AppId);
                 _window.Initialize();
                 if (ConfigManager.View.Fullscreen && ConfigManager.View.Borderless) SetFullscreen(true);
@@ -796,6 +797,20 @@ public static class HostWindow
     /// changes, from inside the host's event pump.</summary>
     public static event Action<bool>? FocusChanged;
 
+    /// <summary>0133. Run a window callback GLFW invokes, keeping an exception
+    /// from reaching native code, where it would abort the process.</summary>
+    private static void Contain(string handler, Action callback)
+    {
+        try
+        {
+            callback();
+        }
+        catch (Exception e)
+        {
+            CrashReport.Contained(handler, e);
+        }
+    }
+
     private static void OnFocusChanged(bool focused)
     {
         Focused = focused;
@@ -895,7 +910,7 @@ public static class HostWindow
 
         var fb = _window!.FramebufferSize;
         _gl.Viewport(0, 0, (uint)fb.X, (uint)fb.Y);
-        _window.FramebufferResize += size => _gl?.Viewport(0, 0, (uint)size.X, (uint)size.Y);
+        _window.FramebufferResize += size => Contain("resize", () => _gl?.Viewport(0, 0, (uint)size.X, (uint)size.Y));
         _displayTex = CreateTexture(_gl);
         _vramTex = CreateTexture(_gl);
         _ramTex = CreateTexture(_gl);
