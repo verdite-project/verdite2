@@ -37,6 +37,11 @@ public static class DesktopEntry
 
     public static void Publish(IReadOnlyList<(byte[] Rgba, int W, int H)> images)
     {
+        // A portable install writes nothing outside its own folder, the icon theme
+        // included (the launcher's Paths.PortableEnv). Under Wayland the window then
+        // has no icon of its own.
+        if (Environment.GetEnvironmentVariable("VERDITE_PORTABLE") == "1") return;
+
         if (!OperatingSystem.IsLinux()) return;
         if (Game.Env("ICON_INSTALL") is "0" or "off") return;
 
