@@ -1417,6 +1417,14 @@ public static class RetainedScene
     /// those, the ones behind the model's true depth, which the mask holds back.</summary>
     public static long MaskFrames, MaskBatches, MaskSamples, MaskBehind;
 
+    /// <summary>0131. The table slot, counted from the far end, at whose start the walk
+    /// draws the main view (or a capture's mirror). The slots before it hold the sky,
+    /// which painter's order puts behind the world and which carries no depth: a sky
+    /// packet walked after the main view painted over it wherever the dome reached. A
+    /// game whose sky takes two slots (King's Field: keys 0x1FFF and 0x1FFE, when its
+    /// sky is not drawn from a mesh) sets 2. 1, the default, is the walk as it was.</summary>
+    public static int MainSlot = 1;
+
     /// <summary>0096. How many table slots the walk passes after the slot the main view
     /// is drawn at (1) that the game linked to be drawn before its world: a second table
     /// spliced in there, such as Verdite3's eight-entry front table. A packet in them

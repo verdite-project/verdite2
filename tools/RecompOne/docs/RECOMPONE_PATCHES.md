@@ -2374,6 +2374,21 @@ Four files in the directory have no entry below:
   headless: the swell's water positions in fdat14 and fdat20 go from 652 and 508 to 0,
   fdat02's 5174 and fdat05's 133 unchanged; `PrimFs` compiles under
   `glslangValidator`. **The lava's picture is not judged here.** **No recompile.**
+- `0131-sky-slots-before-main.patch` — the table walk drew the retained main view
+  (and a capture's mirror) at the start of slot 1, and a game whose sky takes the
+  table's last two keys had its second sky slot walked *after* the map. Those
+  packets carry no depth, so they painted over the finished map wherever the dome
+  reached: in KF2, with per-pixel lighting off or `KF2_GPUWORLD_SKY=0` (the sky then
+  on the packets, at keys 0x1FFF and 0x1FFE), the top of a wall seen from inside a
+  building was the night sky, cut along the dome's rim (verdite2 #99).
+  `RetainedScene.MainSlot`, which the port sets: the slot at whose start the main
+  view and the mirror are drawn, and past which `0096`'s under-world slots count.
+  **1, the default, is the walk as it was.** Measured in KF2, headless, by tours of
+  the view override against the CPU path (GPU world off): area 1 with per-pixel off,
+  views differing by more than 96 on over 0.3% of the screen go from 31 of 160 (up to
+  35%) to 11 (at most 1.6%, texel edges on a wall seen at close range); with
+  per-pixel on, 160 of 160 views in area 1 and, with the waves held, 160 of 160 in
+  area 0 are byte-identical at 1 and 2. **No recompile.**
 
 ## Package bumps
 

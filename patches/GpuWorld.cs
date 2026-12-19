@@ -91,6 +91,11 @@ public static class GpuWorld
         RetainedModels.ArmOn = Environment.GetEnvironmentVariable("KF2_GPUWORLD_ARM")?.Trim() != "0";
         RetainedModels.BlendOn = Environment.GetEnvironmentVariable("KF2_GPUWORLD_BLEND")?.Trim() != "0";
         RetainedModels.SkyOn = Environment.GetEnvironmentVariable("KF2_GPUWORLD_SKY")?.Trim() != "0";
+        // 0131. The sky object (kind 0xF0) is linked at keys 0x1FFF and 0x1FFE, the walk's
+        // slots 0 and 1. Drawn from its mesh it leaves both empty; on the packets (per-pixel
+        // lighting off, or KF2_GPUWORLD_SKY=0) slot 1's half was walked after the map and
+        // painted over it (#99). The map goes past both; KF2_GPUWORLD_MAINSLOT=1 compares.
+        RetainedScene.MainSlot = Environment.GetEnvironmentVariable("KF2_GPUWORLD_MAINSLOT")?.Trim() == "1" ? 1 : 2;
         RetainedModels.BlendSurfacesOn = Environment.GetEnvironmentVariable("KF2_GPUWORLD_BLENDSURFACES")?.Trim() != "0";
         RetainedModels.TileOn = Environment.GetEnvironmentVariable("KF2_GPUWORLD_TILE")?.Trim() != "0";
         RetainedModels.MirrorBlendOn = Environment.GetEnvironmentVariable("KF2_GPUWORLD_MIRRORBLEND")?.Trim() != "0";

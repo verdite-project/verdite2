@@ -81,14 +81,14 @@ public static class LibGpu
             {
                 slot++;
                 // 0085. The map, past the sky and ahead of everything tested against it;
-                // in a planar capture, the mirror's.
-                if (slot == 1 && !custom && PlanarReflections.Capturing && RetainedScene.MirrorSerial > 0)
+                // in a planar capture, the mirror's. 0131: past MainSlot - 1 slots of sky.
+                if (slot == RetainedScene.MainSlot && !custom && PlanarReflections.Capturing && RetainedScene.MirrorSerial > 0)
                 {
                     if (!gpu.DrawRetainedMain()) RetainedScene.MirrorMissed++;
                     else underTo = slot + RetainedScene.UnderSlots;
                     RetainedScene.MirrorSerial = 0;
                 }
-                else if (slot == 1 && RetainedScene.MainSerial > 0 && !custom && !PlanarReflections.Capturing)
+                else if (slot == RetainedScene.MainSlot && RetainedScene.MainSerial > 0 && !custom && !PlanarReflections.Capturing)
                 {
                     if (!gpu.DrawRetainedMain()) RetainedScene.MainMissed++;
                     else
@@ -98,7 +98,7 @@ public static class LibGpu
                     }
                     RetainedScene.MainSerial = 0;
                 }
-                RetainedScene.UnderWorld = slot > 1 && slot <= underTo;
+                RetainedScene.UnderWorld = slot > RetainedScene.MainSlot && slot <= underTo;
                 armDue |= arm && slot >= RetainedScene.ArmSlot && slot >= 1;
             }
             GteDepth.OtSlot = slot;
