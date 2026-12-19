@@ -329,11 +329,11 @@ public static class PortSettings
         tip: "The Items and Magic pages open on what you last highlighted, and the equipment menus on what is equipped.",
         usable: () => !CursorMemory.StoodDown);
 
-    /// <summary>A creature hit flashes white, as King's Field III's do. In the Settings
+    /// <summary>A creature hit flushes red, as King's Field III's do. In the Settings
     /// window only: the game's GAMEPLAY page is full (seven rows).</summary>
     public static readonly PortSetting HitFlashOn = Switch(HitFlash.OnKey, "KF2_HITFLASH", "Enemies flash when hit",
         null, null, () => HitFlash.Enabled, v => HitFlash.Enabled = v, false,
-        tip: "An enemy flashes white for a moment when it takes damage.");
+        tip: "An enemy flushes red for a moment when it takes damage.");
 
     /// <summary>Souls-style hands and hotkeys. Their keys and labels stay in the Settings window.</summary>
     public static readonly PortSetting ShortcutsOn = Switch(Shortcuts.Shortcuts.OnKey, "KF2_SHORTCUTS", "Shortcuts",
