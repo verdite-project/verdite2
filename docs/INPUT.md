@@ -1112,6 +1112,36 @@ settles back by **1 unit** (0.09°) at the next tick on about one stop in ten,
 because the game truncates its step and carries the fraction while the picture
 rounds. Pacing held at 144.0 fps drawn and 20.0 ticks/s.
 
+#### Paralysed, there is nothing to lead
+
+Reported from play (#96): paralysed, the mouse moved the view a little and it
+snapped back, as often as the hand moved. The game turns by nothing while the
+PARALYZE timer (`0x80199474`) runs: the condition's tick, inside
+`func_8002A550`, zeroes the walk speed and the turn rate (`0x80199558`,
+`0x8019955C`) after setting them, and `Analog.BeforeLook` already refuses to
+drive a zero rate. The lead did not ask the rate, so it drew the pending motion
+on every frame and the tick put the view back.
+
+`FrameSmoothing.MouseLead` now leads nothing while the turn rate is zero. That is
+the game's own word for "the player cannot turn", rather than the timer, so any
+state that zeroes it is covered. The motion is still drained, and
+`Mouse.TakeLook` empties it on every tick, so none of it turns the player when
+the paralysis wears off.
+
+**Measured** with real relative mouse motion (XTest into a headless gamescope,
+pointer captured, 6 px every 10 ms for 3 s, 144 fps, `KF2_SMOOTH_PROBE=1`), and the
+timer held by a local test switch that was not committed:
+
+| | the game's yaw | frames led a second | lead |
+|---|---|---|---|
+| paralysed, before | 3021 → 3021 | 246 | 34.3 u ahead (3°), taken back each tick |
+| paralysed, after | 3021 → 3021 | 0 | none |
+| not paralysed, after | 3021 → 4056 | 231–289 | 23–29 u ahead, applied within 0.5 u of asked (as before) |
+
+Held paralysed, the arrow keys and W moved nothing either, which is what says the
+held timer is the game's paralysis and not only its number. **Not judged by eye**:
+how being paralysed feels with the mouse now.
+
 #### The carry is part of the lead
 
 Reported from play afterwards: instant mouse look *snaps a tiny amount*, well

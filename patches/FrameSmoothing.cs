@@ -753,6 +753,18 @@ public static class FrameSmoothing
         }
         Mouse.Poll();
 
+        // Paralysed, the game turns by nothing: the condition's tick
+        // (func_8002A550) zeroes the turn rate while its timer runs, and the look
+        // routine is then left alone (Analog.BeforeLook refuses a zero rate). A
+        // lead shown then was taken back at every tick, the view running ahead by
+        // a few degrees and snapping back as fast as the mouse moved (#96). The
+        // motion is still drained, so none of it is spent when the rate returns.
+        if ((int)m.ReadU32(Analog.TurnRate) <= 0)
+        {
+            _tickYaw = _tickPitch = 0;
+            return (0, 0);
+        }
+
         // On the tick the look routine spent the mouse, what the game actually
         // turned by for it; the lerp from prev reaches it only at phase 1.
         if (FramePacing.FirstWalkOfTick(ref _leadFrame))
