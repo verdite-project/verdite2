@@ -1,5 +1,4 @@
 using System.Text;
-using RecompOne.Runtime.Config;
 using RecompOne.Runtime.Memory;
 using Silk.NET.Input;
 
@@ -40,14 +39,12 @@ static class Labels
     }
 
     /// <summary>Hotkey <paramref name="row"/>'s label: its key with keyboard labels (its
-    /// number when it has none), its number with controller ones (the pad cycles them, so a row has no button). Row 0
-    /// is the game's Select. Normal case: <see cref="Word"/> puts it in capitals when the
+    /// number when it has none), its number with controller ones (the pad cycles them, so a row has no button). Normal case: <see cref="Word"/> puts it in capitals when the
     /// font has no lowercase.</summary>
     internal static string Label(int row)
     {
-        if (!Shortcuts.KeyboardLabels) return $"Hotkey {row + 1}";
-        if (Shortcuts.Keys[row] != Key.Unknown) return KeyLabel(Shortcuts.Keys[row]);
-        return row == 0 ? SelectKeyLabel() : $"Hotkey {row + 1}";
+        bool named = Shortcuts.KeyboardLabels && Shortcuts.KeyOf(row) != Key.Unknown;
+        return named ? KeyLabel(Shortcuts.KeyOf(row)) : $"Hotkey {row + 1}";
     }
 
     /// <summary>What hotkey <paramref name="row"/> holds, as spell and item ids.</summary>
@@ -56,13 +53,6 @@ static class Labels
         if (row == 0) return (m.ReadU8(Shortcuts.SlotSpell), m.ReadU8(Shortcuts.SlotItem));
         var s = Shortcuts.Get(row);
         return (s.Spell, s.Item);
-    }
-
-    static string SelectKeyLabel()
-    {
-        foreach (var name in new[] { ConfigManager.Game.Keys.Select, ConfigManager.Game.Keys2.Select })
-            if (!string.IsNullOrEmpty(name) && Enum.TryParse<Key>(name, out var k)) return KeyLabel(k);
-        return "Select";
     }
 
     static readonly Dictionary<string, string> ShortKeyNames = new()

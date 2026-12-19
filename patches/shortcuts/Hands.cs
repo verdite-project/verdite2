@@ -94,16 +94,17 @@ static class Hands
     static bool Idle(IMemory m) => (short)m.ReadU16(SwingClock) == -1;
 
     /// <summary>The right hand's other weapon out, through the game's own equip. A swing
-    /// or a drawn bow holds it back until it ends. False when there is nothing to swap to,
-    /// or the equip did not take.</summary>
+    /// or a drawn bow holds it back until it ends. An empty slot is swapped to like any
+    /// other: the bare hand, as the weapon page's REMOVE leaves it. False when both slots
+    /// are empty, or the equip did not take.</summary>
     internal static bool SwapWeapon(CpuContext c, IMemory m, bool probe)
     {
-        byte away;
+        byte away, was = m.ReadU8(Weapon);
         lock (Shortcuts.Sync) away = _right.Away;
         _weaponPending = false;
-        if (away == Shortcuts.None)
+        if (away == was)
         {
-            if (probe) Console.WriteLine("[KF2] shortcuts: weapon swap, nothing in the other slot");
+            if (probe) Console.WriteLine("[KF2] shortcuts: weapon swap, both slots are empty");
             return false;
         }
         if (!Idle(m))
@@ -112,7 +113,6 @@ static class Hands
             return true;
         }
 
-        byte was = m.ReadU8(Weapon);
         Equip(c, m, away);
         if (m.ReadU8(Weapon) != away)
         {
@@ -129,14 +129,15 @@ static class Hands
     }
 
     /// <summary>The left hand's other spell out: the attack spell byte, as the game's
-    /// attack magic page sets it (0x80025F70). False when there is nothing to swap to.</summary>
+    /// attack magic page sets it (0x80025F70). An empty slot leaves no spell in the hand.
+    /// False when both slots are empty.</summary>
     internal static bool SwapSpell(IMemory m, bool probe)
     {
         byte away, was = m.ReadU8(AttackSpell);
         lock (Shortcuts.Sync)
         {
             away = _left.Away;
-            if (away == Shortcuts.None) { if (probe) Console.WriteLine("[KF2] shortcuts: spell swap, nothing in the other slot"); return false; }
+            if (away == was) { if (probe) Console.WriteLine("[KF2] shortcuts: spell swap, both slots are empty"); return false; }
             _left.Away = was;
             _left.Out = 1 - _left.Out;
         }

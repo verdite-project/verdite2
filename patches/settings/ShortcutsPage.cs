@@ -9,8 +9,7 @@ namespace Kf2.Settings;
 
 /// <summary>
 /// <see cref="Sc"/>'s settings, under Gameplay: the switch the mod had in the Mods panel,
-/// the in-game labels, and a key for each hotkey and each hand. The pad's layout is
-/// fixed (R1, L1, Square, the d-pad), so it has no rows.
+/// the pad's buttons, the in-game labels, and a key for each hotkey and each hand.
 /// Host thread. See "Shortcuts" in docs/PATCHES_AND_MODS.md.
 /// </summary>
 public sealed class ShortcutsPage : IPatchPage
@@ -38,7 +37,7 @@ public sealed class ShortcutsPage : IPatchPage
         }
         Tip(stoodDown
             ? "The Shortcuts mod is enabled in the Mods panel and does this itself."
-            : "Souls-style hands and hotkeys: two weapons in the right hand, two attack spells in the left, five hotkey items, and the pad laid out for them.");
+            : "Souls-style hands and hotkeys: two weapons in the right hand, two attack spells in the left, five hotkeys, swapped with the d-pad.");
 
         if (on)
         {
@@ -52,10 +51,18 @@ public sealed class ShortcutsPage : IPatchPage
 
     static void DrawParts()
     {
-        PatchSettings.Note("On the pad, in the world: R1 swings the weapon, L1 casts the attack spell, Square uses the " +
-                           "current hotkey, d-pad Right and Left swap the weapon and the spell, Down and Up step through " +
-                           "the hotkeys. The sticks walk, strafe, turn and look (3D controls are set aside while this is on). " +
-                           "Menus keep the pad as it was.");
+        int pad = (int)PadLayout.Scheme;
+        if (ImGui.Combo("Controller buttons", ref pad, "Original\0Modern\0Modern (triggers)\0"))
+        {
+            PadLayout.Scheme = (PadScheme)pad;
+            PatchSettings.Set(Sc.PadKey, Sc.SchemeName(PadLayout.Scheme));
+        }
+        Tip("Original: the game's own buttons. Square attacks, Triangle casts, Select uses the current hotkey.\n" +
+            "Modern: R1 attacks, L1 casts, Square uses the current hotkey.\n" +
+            "Modern (triggers): R2 attacks, L2 casts, R1 is the action button (Cross too), L1 uses the current hotkey.\n" +
+            "In the modern layouts the sticks move and look (3D controls are set aside).");
+        PatchSettings.Note("In all three, d-pad Right and Left swap the weapon and the spell, and Down and Up step through the " +
+                           "hotkeys. An empty slot is the bare hand, or no spell. Menus keep the pad as it was.");
         PatchSettings.Note("To assign: in Equipment, a weapon or an attack spell asks which of its hand's two slots it goes in " +
                            "after Yes; the Select button row (Hotkeys with keyboard labels) asks which hotkey. Hotkey 1 is the " +
                            "game's own Select shortcut.");
@@ -79,8 +86,7 @@ public sealed class ShortcutsPage : IPatchPage
 
         TakeCapturedKey();
         for (int i = 0; i < Sc.KeyRows; i++) DrawKeyRow(i);
-        PatchSettings.Note("The pad's own Select button always uses hotkey 1. With no key for hotkey 1, " +
-                           "the in-game list shows the game's own Select key.");
+        PatchSettings.Note("The game's Select, on the pad or the keyboard, uses the current hotkey too.");
 
         string from = CardFiles.LastFile;
         PatchSettings.Note($"Hotkeys and hands are kept with each memory-card save. Loaded from: {(from.Length > 0 ? from : "nothing yet")}.");
@@ -117,10 +123,12 @@ public sealed class ShortcutsPage : IPatchPage
     static string RowName(int row) => row switch
     {
         Sc.WeaponRow => "Swap weapon:",
+        Sc.WeaponRow2 => "Swap weapon (2nd):",
         Sc.SpellRow => "Swap spell:",
+        Sc.SpellRow2 => "Swap spell (2nd):",
         Sc.NextHotkeyRow => "Next hotkey:",
+        Sc.PreviousHotkeyRow => "Previous hotkey:",
         Sc.UseHotkeyRow => "Use hotkey:",
-        0 => "Hotkey 1 (Select):",
         _ => $"Hotkey {row + 1}:",
     };
 

@@ -94,6 +94,7 @@ static class JapanesePortText
         ["GYRO"] = "ジャイロ",
         ["RUMBLE"] = "しんどう",
         ["SHORTCUTS"] = "ショートカット",
+        ["TRIGGERS"] = "トリガー",
 
         // SOUND
         ["3D AUDIO"] = "3Dサウンド",

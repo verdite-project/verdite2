@@ -160,10 +160,10 @@ public static class Analog
     /// <see cref="ControlsKey"/>, as every switch of this port is.</summary>
     public static bool Tank;
 
-    /// <summary>3D controls in effect: <see cref="Tank"/>, unless the Souls layout of
-    /// Shortcuts has the pad (<see cref="Kf2.Shortcuts.PadLayout"/>), which takes the
-    /// shoulders and the d-pad off movement and so needs both sticks.</summary>
-    public static bool OneStick => Tank && !Kf2.Shortcuts.PadLayout.On;
+    /// <summary>3D controls in effect: <see cref="Tank"/>, unless Shortcuts' Modern
+    /// buttons have the pad (<see cref="Kf2.Shortcuts.PadLayout"/>), which take the
+    /// shoulders off strafing and looking and so need both sticks.</summary>
+    public static bool OneStick => Tank && !Kf2.Shortcuts.PadLayout.NeedsBothSticks;
 
     // Look acceleration: hold the stick out and the camera keeps speeding up for
     // the first half second, instead of sitting at one rate the moment you touch

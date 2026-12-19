@@ -4023,24 +4023,43 @@ line for each assignment, swap, hotkey used, icon read and card load; the shell'
 PerdueEgg's verdite2-mods (https://github.com/PerdueEgg/verdite2-mods, `mods/shortcuts`,
 at `12df02b`); stands down while that mod is enabled.
 
-| pad, in the world | does |
-|---|---|
-| R1 (held) | the game's Square, held: swings the weapon out (a bow draws while it is held) |
-| L1 | the game's Triangle: casts the attack spell out |
-| Square | uses the current hotkey (the game's Select, the hotkey lent into its slot) |
-| d-pad Right / Left | swaps the right hand's weapon / the left hand's spell |
-| d-pad Down / Up | the next / previous hotkey that holds something |
-| L2, R2 | nothing |
-| the sticks | walk and strafe, turn and look (twin stick; 3D controls are set aside) |
+**The pad's buttons are a choice of three since 2026-12-19** (`PadScheme`; *Controller
+buttons*, `kf2.shortcuts.pad` = `original`, `modern` or `modern_triggers`, `KF2_SHORTCUTS_PAD`). Original,
+the default, is Holyland's: turning Shortcuts on moves none of the game's buttons and
+only gives the d-pad to the hands. Modern is the layout this shipped with, when it was
+the only one; Modern (triggers) is Holyland's third. A player who had Shortcuts on before the choice existed gets Original.
 
-Keyboard: unchanged (Space swings, Q casts, A/D strafe), plus 1 to swap the weapon, 2 the
-spell, 3 to step to the next hotkey and R to use the current one (the pad's d-pad Right,
-Left, Down and Square), all rebindable. A hotkey can also be given a key that uses it
-directly; none has one by default (it was 1-5, with X and Z the hands, until the four
-were put on 1-3 and R). R is the left hand's reach from WASD between Q (cast) and F
-(use), free in the layout since L2 left the keyboard, and where Dark Souls III and
-Elden Ring put "use item"; 4 is a stretch off movement, and E is the editor's. Menus keep the pad as it was.
+| pad, in the world | Original | Modern | Modern (triggers) |
+|---|---|---|---|
+| Cross | the game's action | the same | the same |
+| Square | the game's attack | uses the current hotkey | nothing |
+| Triangle | the game's cast | the same | nothing |
+| R1 (held) | the game's strafe | the game's Square, held: swings (a bow draws while it is held) | the game's Cross, held |
+| L1 | the game's strafe | the game's Triangle: casts | uses the current hotkey |
+| R2 (held) / L2 | the game's look | nothing | swings / casts |
+| Select | uses the current hotkey | the same | the same |
+| d-pad Right / Left | swaps the right hand's weapon / the left hand's spell | the same | the same |
+| d-pad Down / Up | the next / previous hotkey that holds something | the same | the same |
+| the sticks | whatever *Controls* says, 2D or 3D | walk and strafe, turn and look (3D set aside) | as Modern |
 
+Keyboard, in all three: unchanged (Space swings, Q casts, A/D strafe), plus Holyland's
+keys: 1 or R swaps the weapon, 2 or T the spell, 3 and 4 step to the next and previous
+hotkey, and Backspace uses the current one, as the game's Select key (Right Shift) does.
+All are rebindable, each swap with two rows of its own (`keyweapon2`, `keyspell2`).
+Holyland's second key for the next hotkey, G, is left out: it is the map mod's. A hotkey
+can also be given a key that uses it directly; none has one by default. A default is
+given only where no key the player chose already has it. A use key that is also the
+game's Select key is not latched, or one press would use the hotkey twice. (The use was
+on R until 2026-12-19, and the hotkeys on 1-5 before that.) Menus keep the pad as it was.
+
+- **Select uses the current hotkey** from any device, as in Holyland; it used to be
+  hotkey 1 whichever was current. Player control's pre-hook makes the game's own test
+  (the mask at `0x8006E578` in `0x80199554` and not in `0x80199556`) and lends the Select
+  slot the current hotkey's contents, an empty one's too: the game skips a slot of two
+  `0xFF`s, and left alone it would have used hotkey 1.
+- **An empty slot is swapped to like any other**, as in Holyland: the bare hand through
+  the game's equip, which takes `0xFF` (the weapon page's REMOVE row passes it), or no
+  attack spell. Only two empty slots refuse.
 - **What a hand has out is the game's own equipment.** The weapon out is the weapon
   byte `0x801994AF`, swapped through the game's own equip `func_80026210(id)` (the
   byte, the record at `0x80199494`, the arm's model read from disc, the stats); the spell
@@ -4058,18 +4077,20 @@ Elden Ring put "use item"; 4 is a stretch off movement, and E is the editor's. M
   hotkey 1 is the game's Select slot.
 - **The pad** (`PadLayout`). The physical pad's buttons are watched where the runtime
   polls them (0123's `HostWindow.PadButtons`, chained after the Japanese ○/× swap, and
-  returned unchanged), and each new press of Square or a d-pad direction is counted.
+  returned unchanged), and each new press of a d-pad direction (and of Modern's Square or the triggers' L1) is counted.
   A press is a real button's only: the runtime's default bindings put the left
   stick's four directions on the d-pad's bits too (`Up = [11, 104]`, …), so pushing
   the stick swapped weapons and cycled hotkeys (reported from play). A button held
   only through a stick binding (RecompOne 0125's `HostWindow.PadStickButtons`) is not
-  counted; it still leaves the game's word with the rest of the taken bits.
+  counted, and since 2026-12-19 it stays in the game's word as well, so the stick reads
+  as it does without Shortcuts (with analog movement off it is the only way to walk).
   The game's pad word `0x80199554` is rewritten in player control's pre-hook
-  (`func_8002957C`), which runs only in the world: the taken buttons' mask bits out,
-  R1 as Square, L1 as Triangle. Stage 3 copies that word into `0x80199556` before its
+  (`func_8002957C`), which runs only in the world: the scheme's taken buttons' mask bits
+  out, and in Modern R1 as Square, L1 as Triangle, with triggers R2, L2 and R1 as Cross
+  (the action is read in `func_80029CBC`, which stage 3 calls after player control). Stage 3 copies that word into `0x80199556` before its
   next read, so the edges stay the game's. Presses counted across a gap of more than
   250 ms between control ticks (a menu, a message, a scene) are dropped.
-  `Analog.OneStick` is `Tank` unless the layout has the pad.
+  `Analog.OneStick` is `Tank` unless a modern layout has the pad.
 - **The HUD** (`HandsHud`), after the HUD builder `func_80031D5C` while the HP panel's
   record (`0x80067774 + 0x24`, its `+0` byte) is drawn: a Souls cross of three cards,
   the left the magic hand, the right the weapon hand, the middle one 14 pixels lower
@@ -4186,7 +4207,7 @@ Elden Ring put "use item"; 4 is a stretch off movement, and E is the editor's. M
   `press Start`: the toggle read 1 on every frame; the record read hidden on all 61
   menu frames a second and drawn on all 121 in play.
 - **Gone**: a pad button per shortcut and the d-pad takeover (`kf2.shortcuts.padN`,
-  `kf2.shortcuts.dpad` are no longer read; the pad's layout is fixed).
+  `kf2.shortcuts.dpad` are no longer read; the pad's layout is one of the three above).
 
 Measured 2026-11-11, slot 2 in fdat05, headless through `KF2_SHELL` with
 `KF2_SHORTCUTS=1 KF2_SHORTCUTS_PROBE=1`: `12/12 hooked`; the weapon out's model read
@@ -4204,6 +4225,13 @@ Snapped 2026-11-11 (`snap`, windowed, HUD anchored): the textures are in VRAM in
 WIND I, EARTH IV, LIGHT II, DARK I and FIRE I crystals, the BLOOD STONE, the dagger
 and the short sword (after the spread fix) each fill their box with the numerals and
 slot numbers clear of them; the name line in the full-size menu font.
+
+Measured 2026-12-19, slot 2 in fdat05, headless: `PadLayout` driven by reflection over a
+fake pad word, every button case right in all three schemes (what the game sees, what
+is counted, a stick on the d-pad's bits, the keyboard's own bits). Through `KF2_SHELL`:
+`hands weapon` went 1 to 255 (slot 2, the bare hand) and back to 1; with item 71 on
+hotkey 2 and hotkey 1 empty, `hands next` then `press Select` used one (2 to 1). **Not
+tried**: a physical pad in any scheme, and the PORT SETTINGS row in the menu.
 
 ### The cross fades when idle, and answers a press
 

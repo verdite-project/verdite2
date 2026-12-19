@@ -1294,9 +1294,9 @@
       "es-419": "Los controles originales: un arma, un hechizo de ataque y el atajo de Select."
     },
     "kf2.setup.shortcuts.2": {
-      "en": "Two weapons and two attack spells in hand, and five hotkeys: R1 swings, L1 casts, Square uses a hotkey, the D-pad swaps hands and cycles hotkeys. Assigned from the Equipment menu.",
-      "pt-BR": "Duas armas e duas magias de ataque nas mãos, e cinco atalhos: R1 ataca, L1 lança magia, Quadrado usa um atalho, o direcional troca as mãos e percorre os atalhos. Atribuídos no menu de equipamento.",
-      "es-419": "Dos armas y dos hechizos de ataque en mano, y cinco atajos: R1 ataca, L1 lanza el hechizo, Cuadrado usa un atajo, la cruceta cambia de mano y recorre los atajos. Se asignan desde el menú de equipo."
+      "en": "Two weapons and two attack spells in hand, and five hotkeys: the D-pad swaps hands and cycles hotkeys, Select uses one. Assigned from the Equipment menu.",
+      "pt-BR": "Duas armas e duas magias de ataque nas mãos, e cinco atalhos: o direcional troca as mãos e percorre os atalhos, Select usa um. Atribuídos no menu de equipamento.",
+      "es-419": "Dos armas y dos hechizos de ataque en mano, y cinco atajos: la cruceta cambia de mano y recorre los atajos, Select usa uno. Se asignan desde el menú de equipo."
     },
     "kf2.setup.lettering": {
       "en": "Lettering",
