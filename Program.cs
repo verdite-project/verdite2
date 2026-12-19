@@ -1318,13 +1318,15 @@ Kf2.CursorMemory.Install();
 // SHORTCUTS.
 //
 //     KF2_SHORTCUTS=0|1       off or on for the run
+//     KF2_SHORTCUTS_PAD=original|modern|modern_triggers  the pad's buttons (original)
 //     KF2_SHORTCUTS_PROBE=1   a line for each assignment, shortcut fired and card load
 //     KF2_SHORTCUTS_FADE=0|1  the hands cross fades when idle (on), or stays solid
 //     KF2_SHORTCUTS_REFUSE=<hex>[,<hex>]  the refusal's sound id and volume (12,30)
 Kf2.Shortcuts.Shortcuts.Configure(Environment.GetEnvironmentVariable("KF2_SHORTCUTS"),
                                   Environment.GetEnvironmentVariable("KF2_SHORTCUTS_PROBE"),
                                   Environment.GetEnvironmentVariable("KF2_SHORTCUTS_FADE"),
-                                  Environment.GetEnvironmentVariable("KF2_SHORTCUTS_REFUSE"));
+                                  Environment.GetEnvironmentVariable("KF2_SHORTCUTS_REFUSE"),
+                                  Environment.GetEnvironmentVariable("KF2_SHORTCUTS_PAD"));
 Kf2.Shortcuts.Shortcuts.Install();
 
 // NPC conversations as King's Field III's: while an NPC's line is up, Interact
