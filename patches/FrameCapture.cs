@@ -21,7 +21,7 @@ namespace Kf2;
 /// One run of stage 13, captured whole: every GP0 command it sent, every call to
 /// the routines it is made of, and every batch the GL backend submitted -- then
 /// replayed on a detached software GPU so the frame can be scrubbed command by
-/// command. <see cref="FrameViewerPanel"/> is the window (Shift+F).
+/// command. <see cref="FrameViewerPanel"/> is the window (Ctrl+Shift+F).
 ///
 ///     KF2_FRAMEVIEW=panel         open the panel at boot
 ///     KF2_FRAMEVIEW_CAPTURE=20,40 capture at these seconds after boot, summary on the console
@@ -148,13 +148,12 @@ public static class FrameCapture
             if (_openPanel) FrameViewerPanel.Instance.IsOpen = true;
         });
 
-        // Shift+F, in the shape of the profiler's Shift+P.
+        // Ctrl+Shift+F (ToolChord): Shift+F alone was Select then Use in the shipped layout.
         Event.AddListener<KeyboardEvent>(e =>
         {
             if (!e.Pressed || e.Repeat || e.Key != (int)Silk.NET.Input.Key.F) return;
             if (RecompOne.Runtime.Host.Window.PopupManager.AnyOpen || HotkeyGate.Typing) return;
-            if (!RecompOne.Runtime.Host.HostWindow.IsKeyDown(Silk.NET.Input.Key.ShiftLeft) &&
-                !RecompOne.Runtime.Host.HostWindow.IsKeyDown(Silk.NET.Input.Key.ShiftRight)) return;
+            if (!ToolChord.Held()) return;
             FrameViewerPanel.Instance.IsOpen = !FrameViewerPanel.Instance.IsOpen;
         });
 

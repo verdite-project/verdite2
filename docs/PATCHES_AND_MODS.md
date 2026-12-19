@@ -3711,6 +3711,27 @@ Measured: a focused boot into slot 2 with `KF2_FOCUS_PAUSE=1` holds 15.0 ticks/s
 so the pause is not taken while the window has focus. **Not yet seen**: the pause
 and the silence on an actual focus loss, which needs someone to click away.
 
+## Tool windows take Ctrl+Shift
+
+The frame viewer opens on **Ctrl+Shift+F** and the remaster editor on
+**Ctrl+Shift+E** (`patches/ToolChord.cs`). Both were Shift and the letter, and
+Shift is held in play: the shipped layout (`KeyLayout`) puts Select on Right Shift
+and Use on F, so pressing Select and then Use opened the frame viewer, and a
+player who rebinds run or interact onto Left Shift and E opened the editor in the
+middle of a fight (#82, and a comment on #91). A player now has to bind both
+Ctrl and Shift to game buttons, and hold both, before a letter opens a tool.
+
+Measured with real key events into the game's window (XTest into a headless
+gamescope's Xwayland, not the command channel's `key` verb, which cannot hold a
+modifier that `IsKeyDown` sees): Right Shift then F, and Left Shift then F, open
+nothing; Ctrl+Shift+F opens the frame viewer and closes it again; Shift+E leaves
+the editor shut and Ctrl+Shift+E opens it. The same Right Shift then F on the old
+check opened the viewer, so the test sees the bug. The first key sent into a
+freshly started window was sometimes lost; send one before the one that counts. The frame profiler's
+Shift+P is Verdite Core's (`FrameProfiler.cs`) and is unchanged here; P is bound
+to nothing in the shipped layout. The map mod's Shift+G is a player's key, not a
+tool's, and stays.
+
 ## Auto reload
 
 `patches/AutoReload.cs` reloads the last save when the player dies. King's Field
