@@ -350,6 +350,7 @@ How the port's own code attaches, where its settings go, plus frame pacing, auto
 - Shortcuts
 - NPC dialogue
 - Enemies turn faster
+- Enemies flash when hit
 - A dynamic map
 - Five map controls that were not choices
 - What the Map page is down to

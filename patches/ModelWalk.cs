@@ -648,6 +648,7 @@ public static class ModelWalk
         _walkOwns = true;
         ProjectileLights.BeginWalk();
         _liveCreatures = _liveObjects = _liveEffects = _liveSprites = 0;
+        HitFlash.Scan(mem);
 
         Memset(c, mem, sp + 0x58u, 0x20u, 0x800331F0u);
         Memset(c, mem, sp + 0x198u, 0x10u, 0x80033200u);
@@ -1274,6 +1275,7 @@ public static class ModelWalk
         }
 
         Light(c, mem, sp, light, light2 & 0xFFu, (uint)(short)weight);
+        if (_kind == ModelKind.Creature) HitFlash.Apply(_record);
 
         c.A0 = sp + 0x50u;
         c.RA = 0x80032964u;
