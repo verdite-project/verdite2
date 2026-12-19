@@ -1361,6 +1361,10 @@ Kf2.HitFlash.Configure(Environment.GetEnvironmentVariable("KF2_HITFLASH"),
                        Environment.GetEnvironmentVariable("KF2_HITFLASH_PROBE"));
 Kf2.HitFlash.Install();
 
+// The area's models and map written as OBJ with their textures (#78): Debug > GPU >
+// Export models and map, or the shell's `export`. Into dump/<game>/export/areaNN.
+Kf2.ModelExport.Install();
+
 // Widescreen. The runtime already renders a margin either side of the display
 // buffer and presents the whole thing at Display.WideAspect, so setting that one
 // number is the entire hookup; the replacement of DrawOTag here is only for the
