@@ -4421,10 +4421,11 @@ begins and `Apply` once a creature's model is lit.
   final boss's first killing blow, which the area module tops back up (GAME_INTERNALS,
   "An area module gets a hook on every hit"), leaves the HP where it was and doesn't
   flash.
-- **The flash is the GTE's back colour**, raised toward white (`0xFF0` a channel,
-  SetBackColor's units) by `1 - t/250 ms` for that one submit, after the game's own
-  `SetBackColor`. The lit assembler reads it per vertex, and the GPU world reads it
-  into each instance (`RetainedModels`, `Bk0`-`Bk2`), so both paths flash without
+- **The flash is the GTE's light colour matrix**, blended toward King's Field's damage
+  red for that one submit, after the game's own `SetColorMatrix`: all of it at the
+  blow, none of it 300 ms on, linearly. This is Verdite1's flash (see "The flash is
+  Verdite1's" below). The lit assembler reads the matrix per vertex, and the GPU
+  world reads it into each instance (`RetainedModels`), so both paths flash without
   knowing about it. Timed on the wall clock, so it lasts as long at any frame rate.
   Effects, billboards and the arm are left alone.
 - Needs the C# object walk (`KF2_MODELWALK`), which is on by default. The Settings
@@ -4446,8 +4447,38 @@ Acceptance with the flash at its default (off): 144.0 fps drawn at 14.9-15.0
 ticks/s, presents OK. 24 fuzz runs with it on: 0 findings, though no run landed a
 hit, so they tested the scan and not a flash.
 
-**Not judged:** whether white at full strength for 250 ms looks right. KF III's own
-flash hasn't been compared frame by frame.
+The table above was the first version, which raised the back colour toward white
+for 250 ms.
+
+### The flash is Verdite1's (2026-12-19)
+
+At the user's word, the white flash was replaced by the one Verdite1 has
+(verdite1-decomp, `port/ext/creature_feedback_rule.cpp` and `render_draw_actor_as`
+in `patches/src/game.patch`). There a struck monster's colour matrix is blended
+toward `KF_GAME_COLOR_DAMAGE` (rows `{3000, 1000, 4000}`, `{200, 70, 400}`,
+`{200, 70, 400}`), the matrix King's Field lights the world with when the player is
+hurt, by `4096 x left / 18` vblanks (`matrix_interpolate`). King's Field II has no
+such matrix, since its hurt is a screen wash (`0x80192D45`, "The tints strobed
+between ticks"), so the first game's values are taken as they are. Verdite1 steps
+its share once per game update; here it is the wall clock, so it fades smoothly.
+The back colour is left alone, as Verdite1 leaves it.
+
+**Measured** the same way, creature 158 in area 1 (HP 500, lowered by one with a
+test-only trigger), world paused, camera 3000 units off it:
+
+| path | first read-back (~180 ms) | next (~370 ms) | from ~550 ms | before vs after |
+|---|---|---|---|---|
+| GPU world | 30173 px in a 432×514 box: R 70 → 70, G 69 → 41, B 54 → 32 | 375-1532 px, fading | 0 | 0 px |
+| packets (`gpuworld off`) | 30148 px, the same shift | 26964-28771 px, G -26 | 0 | 0 px |
+
+The read-backs return late (about 180 ms apart), so the frame each holds is earlier
+than its time. Red holds and green and blue fall by about 40%, so the creature reads
+redder, not brighter: this creature's red row is already near the damage matrix's.
+Acceptance with the flash on: 144.0 fps drawn at 14.9-15.0 ticks/s, presents OK.
+
+**Not judged:** whether the red reads well on KF II's creatures, whose light rows
+differ from the first game's, and its strength and length. Still off by default for
+that reason, where Verdite1 ships it on.
 
 ## Exporting models and the map (2026-12-18)
 

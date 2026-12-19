@@ -6,14 +6,16 @@ using RecompOne.Runtime.Memory;
 namespace Kf2;
 
 /// <summary>
-/// A creature that takes a hit flashes white for a moment, as King's Field III's do
-/// (issue #74). No hooks of its own: <see cref="ModelWalk"/> calls <see cref="Scan"/>
+/// A creature that takes a hit flushes red for a moment, as King's Field III's do
+/// (issue #74), the way Verdite1 does it (`port/ext/creature_feedback_rule.cpp` and
+/// `render_draw_actor_as` in verdite1-decomp). No hooks of its own: <see cref="ModelWalk"/> calls <see cref="Scan"/>
 /// as the walk begins and <see cref="Apply"/> once a creature's model is lit, so it
 /// needs the C# object walk. The hit is read off the creature's HP (`u16` at
 /// `rec+0x1A`, which `func_8003A9CC` lowers), so a blow, a spell and a trap all
-/// count, and a heal does not. The flash is the GTE's back colour raised toward
-/// white for that one submit: the lit assembler and the GPU world's instances both
-/// read the back colour as the model is drawn, so both paths show it. Timed on the
+/// count, and a heal does not. The flash is the GTE's light colour matrix blended
+/// toward King's Field's damage red for that one submit, all of it at the blow and
+/// none of it 300 ms on: the lit assembler and the GPU world's instances both read
+/// the matrix as the model is drawn, so both paths show it. Timed on the
 /// wall clock, so it lasts as long at any frame rate. See "Enemies flash when hit"
 /// in docs/PATCHES_AND_MODS.md.
 /// </summary>
@@ -21,12 +23,16 @@ public static class HitFlash
 {
     public const string OnKey = "kf2.hitflash";
 
-    /// <summary>How long a flash takes to fade out, in milliseconds.</summary>
-    public const int FlashMs = 250;
+    /// <summary>How long a flash takes to fade out, in milliseconds: Verdite1's
+    /// `hit_flash_vblanks`, 18 vblanks at 60 Hz.</summary>
+    public const int FlashMs = 300;
 
-    /// <summary>The back colour a flash starts at, in the GTE's units (SetBackColor's
-    /// `r &lt;&lt; 4`): full white.</summary>
-    const int Peak = 0xFF0;
+    /// <summary>The colour matrix a flash starts at, row-major (rows R, G, B; a
+    /// column per light; 4096 = 1.0): King's Field's `KF_GAME_COLOR_DAMAGE`, the
+    /// matrix that game lights the world with when the player is hurt, which is
+    /// what Verdite1 flushes a struck monster toward. King's Field II has no such
+    /// matrix (its hurt is a screen wash), so the first game's is taken as it is.</summary>
+    static readonly short[] DamageRed = { 3000, 1000, 4000, 200, 70, 400, 200, 70, 400 };
 
     // The creature table, as ModelWalk walks it.
     const uint Creatures = 0x8016C544, Stride = 0x7C;
@@ -88,8 +94,10 @@ public static class HitFlash
         }
     }
 
-    /// <summary>Raise the GTE's back colour toward white for a creature hit within
-    /// the last <see cref="FlashMs"/>. Called with the model's light already set.</summary>
+    /// <summary>Blend the GTE's light colour matrix toward <see cref="DamageRed"/> for
+    /// a creature hit within the last <see cref="FlashMs"/>, linearly from all of it
+    /// to none (Verdite1's `matrix_interpolate` by `red_q12`). Called with the
+    /// model's light already set; the next model's light sets the matrix again.</summary>
     public static void Apply(uint record)
     {
         if (!Enabled || record < Creatures) return;
@@ -101,11 +109,15 @@ public static class HitFlash
         double ms = Stopwatch.GetElapsedTime(at).TotalMilliseconds;
         if (ms >= FlashMs) return;
 
-        double k = 1.0 - ms / FlashMs;
-        for (int reg = 13; reg <= 15; reg++)
+        int blend = (int)((1.0 - ms / FlashMs) * 4096);
+        Span<short> lcm = stackalloc short[9];
+        for (int e = 0; e < 9; e++) lcm[e] = (short)(Gte.ReadControl(16 + e / 2) >> ((e & 1) * 16));
+        for (int e = 0; e < 9; e++) lcm[e] = (short)(lcm[e] + (((DamageRed[e] - lcm[e]) * blend) >> 12));
+        for (int reg = 16; reg <= 19; reg++)
         {
-            int bk = (int)Gte.ReadControl(reg);
-            Gte.WriteControl(reg, (uint)(bk + (int)Math.Round((Peak - bk) * k)));
+            int e = (reg - 16) * 2;
+            Gte.WriteControl(reg, (ushort)lcm[e] | ((uint)(ushort)lcm[e + 1] << 16));
         }
+        Gte.WriteControl(20, (uint)(int)lcm[8]);
     }
 }

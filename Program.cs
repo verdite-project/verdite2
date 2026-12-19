@@ -1354,7 +1354,7 @@ Kf2.EnemyTurn.Configure(Environment.GetEnvironmentVariable("KF2_ENEMYTURN"),
                         Environment.GetEnvironmentVariable("KF2_ENEMYTURN_PROBE"));
 Kf2.EnemyTurn.Install();
 
-// A creature hit flashes white (#74), drawn through the C# object walk. Off by default.
+// A creature hit flushes red (#74, as Verdite1), drawn through the C# object walk. Off by default.
 //     KF2_HITFLASH=0|1         Gameplay > Enemies flash when hit (the game's GAMEPLAY page is full)
 //     KF2_HITFLASH_PROBE=1     a line for each hit seen
 Kf2.HitFlash.Configure(Environment.GetEnvironmentVariable("KF2_HITFLASH"),

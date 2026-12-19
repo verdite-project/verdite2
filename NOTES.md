@@ -351,6 +351,7 @@ How the port's own code attaches, where its settings go, plus frame pacing, auto
 - NPC dialogue
 - Enemies turn faster
 - Enemies flash when hit
+  - The flash is Verdite1's
 - Exporting models and the map
 - A dynamic map
 - Five map controls that were not choices

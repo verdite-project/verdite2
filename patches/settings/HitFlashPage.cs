@@ -31,7 +31,7 @@ public sealed class HitFlashPage : IPatchPage
 
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             ImGui.SetTooltip(walk
-                ? "An enemy flashes white for a moment when it takes damage, as in King's Field III."
+                ? "An enemy flushes red for a moment when it takes damage, as in King's Field III."
                 : "Needs the object walk in C# (KF2_MODELWALK), which is off.");
 
         ImGui.EndDisabled();
