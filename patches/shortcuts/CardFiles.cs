@@ -10,7 +10,10 @@ namespace Kf2.Shortcuts;
 /// </summary>
 static class CardFiles
 {
-    const uint SaveSlot = 0x8006E5D4;                        // u8 1..3
+    const uint SaveSlot = 0x8006E5D4;                        // u8, the save slot
+    // The game keeps more than three saves (a card holds BASLUS-001581, 2, 3, 4, 5...),
+    // so every slot a card could hold gets its files, as Verdite3's AutoStart allows 1..15.
+    const int MaxSlot = 15;
     const int SpellCount = 20, ItemCount = 120;
 
     /// <summary>Where the shortcuts last came from, for the settings page.</summary>
@@ -53,7 +56,7 @@ static class CardFiles
     public static void WriteHands(IMemory m, Hands.Hand right, Hands.Hand left, int hotkey)
     {
         int slot = m.ReadU8(SaveSlot);
-        if (slot < 1 || slot > 3) return;
+        if (slot < 1 || slot > MaxSlot) return;
         string path = HandsPathOf(slot);
         try
         {
@@ -102,7 +105,7 @@ static class CardFiles
     public static void Write(IMemory m, Shortcuts.Slot[] slots)
     {
         int slot = m.ReadU8(SaveSlot);
-        if (slot < 1 || slot > 3) return;
+        if (slot < 1 || slot > MaxSlot) return;
         string path = PathOf(slot);
         try
         {
