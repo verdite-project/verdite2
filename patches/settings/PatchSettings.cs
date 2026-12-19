@@ -258,6 +258,7 @@ public static class PatchSettings
         Register("gameplay", new MessageFadePage());
         Register("gameplay", new EnemyTurnPage());
         Register("gameplay", new HitFlashPage());
+        Register("gameplay", new GoldLootPage());
         Event.AddListener<RuntimeReadyEvent>(_ => RegisterUi());
     }
 

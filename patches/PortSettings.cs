@@ -335,6 +335,12 @@ public static class PortSettings
         null, null, () => HitFlash.Enabled, v => HitFlash.Enabled = v, false,
         tip: "An enemy flushes red for a moment when it takes damage.");
 
+    /// <summary>Gold in reach is taken without a press. In the Settings window only:
+    /// the game's GAMEPLAY page is full (seven rows).</summary>
+    public static readonly PortSetting GoldLootOn = Switch(GoldLoot.OnKey, "KF2_GOLDLOOT", "Pick up gold automatically",
+        null, null, () => GoldLoot.Enabled, v => GoldLoot.Enabled = v, false,
+        tip: "Gold within reach goes straight into your purse. You still open chests yourself.");
+
     /// <summary>Souls-style hands and hotkeys. Their keys and labels stay in the Settings window.</summary>
     public static readonly PortSetting ShortcutsOn = Switch(Shortcuts.Shortcuts.OnKey, "KF2_SHORTCUTS", "Shortcuts",
         ControlsPage, "SHORTCUTS", () => Shortcuts.Shortcuts.Enabled, v => Shortcuts.Shortcuts.Enabled = v, false,
@@ -566,7 +572,7 @@ public static class PortSettings
         Display, Resolution, Downsample, Crt, Aspect, HudAnchor, FrameRate, Smoothing,
         Mipmaps, Anisotropy, PerPixel, Ao, AoQuality, NoDitherOn, TrueColorOn,
         RenderDist, FogMode, MurkyWater, WaterWaves, Planar,
-        Language, Font, AutoReloadOn, GearCompareOn, CursorMemoryOn, ShortcutsOn, NpcDialogueOn, EnemyTurnSpeed, HitFlashOn, FocusPauseOn,
+        Language, Font, AutoReloadOn, GearCompareOn, CursorMemoryOn, ShortcutsOn, NpcDialogueOn, EnemyTurnSpeed, HitFlashOn, GoldLootOn, FocusPauseOn,
         Controls, StickAccel, InvertedCamera, StickTurn, StickLook, MouseTurn, MouseLookSens, ItemTurnOn, ItemTurnGyro, GyroAimOn, RumbleOn, RumbleHd,
         Positional,
     ];

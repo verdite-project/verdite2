@@ -4480,6 +4480,46 @@ Acceptance with the flash on: 144.0 fps drawn at 14.9-15.0 ticks/s, presents OK.
 differ from the first game's, and its strength and length. Still off by default for
 that reason, where Verdite1 ships it on.
 
+## Gold is picked up without a press (2026-12-19)
+
+Holyland's *Auto-loot gold drops*, made for this game. `patches/GoldLoot.cs`, off by
+default: Gameplay ▸ *Pick up gold automatically* (`kf2.goldloot`, `KF2_GOLDLOOT`).
+
+**Enemies drop no gold here, so Holyland's rule would never fire.** A creature's drop is
+made by `func_8003719C(source, id, pos, dy)` from the death arm of the creature runtime.
+Its id comes from the placed creature (`rec+0xB`) or from the death rule of its type
+(type 3; id at `+0xC`, chance at `+0xD`; groups at `0x8016C544 + 0x60E0`, `0x78` each,
+rules at `+0x38`). Read in areas 0-6, none names the one gold template, object 70 (kind
+`0x20` at template `+1`). Area 7's tables read empty after a warp, so it is not covered.
+Nor does the spawner write an amount, so a pile made through it gave 0.
+
+**Gold is in chests, and one pile is loose.** Areas 0-6 hold 20: 19 linked to a chest
+(box `+0x3A` is the index of the object inside) and area 2's 75, object 331. A chest
+opened with Cross leaves its gold lying there, for a second Cross.
+
+**The mechanism** is Cross's own (`func_800489FC`): `func_80036EC8(first, probe, 800,
+2500, yaw, 512)` finds the next object in reach, and `func_8004831C(obj)` picks it up,
+which for gold is message `0x15`, the amount at `obj+0x3A` added to the purse, and the
+object cleared. Both run from a post on stage 3 once a tick, with the angle's tolerance
+`0x800`, so facing does not matter. The area's own Cross callback is not run.
+
+**A closed chest's gold reads as takeable for a moment after a load.** The chest disarms it
+(`obj+0x38` = 0, layer 0) on the chest's first step, and stage 3 runs once before that. So
+the pickup also asks the chest: one whose state (`box+0x38`) is not `0xFE`, opened, keeps
+its gold. The probe shows every chest's gold refused in that window.
+
+**Measured**, headless, from a New Game:
+
+| | on | off |
+|---|---|---|
+| beside area 0's closed chest (object 147) | nothing taken | nothing taken |
+| Cross on it | opens, then 0 -> 35 as the lid comes up | opens, gold stays |
+| a second Cross | nothing left | 0 -> 35 |
+| beside area 2's loose pile, either way round | 35 -> 110 | nothing taken |
+| Cross on it | nothing left | 35 -> 110 |
+
+Not looked at: the message on screen, and how it feels to play.
+
 ## Exporting models and the map (2026-12-18)
 
 **Added (#78), measured.** A player asked for textures and models with their UV
