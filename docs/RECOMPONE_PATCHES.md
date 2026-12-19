@@ -2374,6 +2374,46 @@ Four files in the directory have no entry below:
   headless: the swell's water positions in fdat14 and fdat20 go from 652 and 508 to 0,
   fdat02's 5174 and fdat05's 133 unchanged; `PrimFs` compiles under
   `glslangValidator`. **The lava's picture is not judged here.** **No recompile.**
+- `0131-sky-slots-before-main.patch` — the table walk drew the retained main view
+  (and a capture's mirror) at the start of slot 1, and a game whose sky takes the
+  table's last two keys had its second sky slot walked *after* the map. Those
+  packets carry no depth, so they painted over the finished map wherever the dome
+  reached: in KF2, with per-pixel lighting off or `KF2_GPUWORLD_SKY=0` (the sky then
+  on the packets, at keys 0x1FFF and 0x1FFE), the top of a wall seen from inside a
+  building was the night sky, cut along the dome's rim (verdite2 #99).
+  `RetainedScene.MainSlot`, which the port sets: the slot at whose start the main
+  view and the mirror are drawn, and past which `0096`'s under-world slots count.
+  **1, the default, is the walk as it was.** Measured in KF2, headless, by tours of
+  the view override against the CPU path (GPU world off): area 1 with per-pixel off,
+  views differing by more than 96 on over 0.3% of the screen go from 31 of 160 (up to
+  35%) to 11 (at most 1.6%, texel edges on a wall seen at close range); with
+  per-pixel on, 160 of 160 views in area 1 and, with the waves held, 160 of 160 in
+  area 0 are byte-identical at 1 and 2. **No recompile.**
+- `0132-fullscreen-own-monitor.patch` — fullscreen filled the primary monitor
+  whatever the window was on: Silk.NET's `GlfwWindow` (2.23, the version the runtime uses) sets
+  `WindowState.Fullscreen` with `glfwGetPrimaryMonitor()`, so F11 on a second screen
+  (a television on its own output, say) filled the first (verdite2 #84).
+  `HostWindow.SetFullscreen` reads the window's monitor while it is still a window
+  (Silk's `Monitor`, the one holding the window's centre), goes fullscreen, and moves
+  the fullscreen window there through Silk's monitor setter, so leaving fullscreen
+  still restores the window where it was. Not on Wayland, where a window has no
+  position to read; Borderless (Windows) already sized itself to the window's monitor.
+  Measured in a nested KWin with two virtual 1600x900 outputs, through Xwayland: a
+  window at (1900, 200) went fullscreen at (0, 0) on `Virtual-0` before and at
+  (1280, 0) on `Virtual-1` after, and came back to (1900, 200); a window on
+  `Virtual-0` is unchanged. **No recompile.**
+- `0133-contain-window-callbacks.patch` — an exception in a handler GLFW calls
+  ended the process: .NET does not unwind through native frames, so a throw in the
+  key, mouse, scroll, focus, move, close or framebuffer-resize callback aborted the
+  game (measured on Linux: `abort()`, exit 134, the exception printed; on Windows
+  the C runtime's `abort()` is exit 0xC0000409, the code in verdite2 #103). Each
+  handler is now contained: `InputManager`'s six in a `try` of their own (no closure
+  per mouse move), `HostWindow`'s four through `Contain`, both into
+  `CrashReport.Contained`, which writes a fault report for the first exception from
+  each handler and counts the rest, printing at each power of ten. Measured with a
+  test-only throw on F8: twelve presses, the game still in an area at 144.0 fps
+  drawn, one fault report, one line at the tenth. Render and load are not wrapped:
+  Silk calls them from its own managed loop. **No recompile.**
 
 ## Package bumps
 
