@@ -352,6 +352,7 @@ How the port's own code attaches, where its settings go, plus frame pacing, auto
 - Enemies turn faster
 - Enemies flash when hit
   - The flash is Verdite1's
+- Gold is picked up without a press
 - Exporting models and the map
 - A dynamic map
 - Five map controls that were not choices

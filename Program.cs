@@ -1361,6 +1361,13 @@ Kf2.HitFlash.Configure(Environment.GetEnvironmentVariable("KF2_HITFLASH"),
                        Environment.GetEnvironmentVariable("KF2_HITFLASH_PROBE"));
 Kf2.HitFlash.Install();
 
+// Gold in reach is picked up without a press (Holyland's auto-loot, made for this game). Off by default.
+//     KF2_GOLDLOOT=0|1          Gameplay > Pick up gold automatically
+//     KF2_GOLDLOOT_PROBE=1      a line for each gold object whose state changes, and each one picked up
+Kf2.GoldLoot.Configure(Environment.GetEnvironmentVariable("KF2_GOLDLOOT"),
+                       Environment.GetEnvironmentVariable("KF2_GOLDLOOT_PROBE"));
+Kf2.GoldLoot.Install();
+
 // The area's models and map written as OBJ with their textures (#78): Debug > GPU >
 // Export models and map, or the shell's `export`. Into dump/<game>/export/areaNN.
 Kf2.ModelExport.Install();
