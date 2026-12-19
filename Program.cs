@@ -311,7 +311,7 @@ Verdite.Core.ProfilerPanel.Configure(() => Kf2.FramePacing.Enabled ? 1000.0 / Kf
 // The frame viewer: capture one run of stage 13 and scrub it a GP0 command at a
 // time, replayed on a detached software GPU -- who emitted each primitive, what it
 // cost to send, the fragments it rasterized and the GL batch submits it forced.
-// Shift+F opens the panel. See "Watching a frame being built" in docs/DEVELOPMENT.md.
+// Ctrl+Shift+F opens the panel. See "Watching a frame being built" in docs/DEVELOPMENT.md.
 //
 //     KF2_FRAMEVIEW=panel          open the panel at boot
 //     KF2_FRAMEVIEW_CAPTURE=20,40  capture at these seconds after boot, summary on the console
@@ -891,7 +891,7 @@ Kf2.GpuWorldCensus.Install();
 // The remaster (docs/REMASTER.md): authored data from a pack, applied over the
 // game: materials on tile faces, read by the reflection pass, and point and spot
 // lights in the prim shader (0071). Off by default and nothing is authored until
-// the editor (Shift+E) saves something.
+// the editor (Ctrl+Shift+E) saves something.
 Kf2.Remaster.Host.Configure(Environment.GetEnvironmentVariable("KF2_REMASTER"),
                             Environment.GetEnvironmentVariable("KF2_REMASTER_PACK"),
                             Environment.GetEnvironmentVariable("KF2_REMASTER_PROBE"),
@@ -1318,13 +1318,15 @@ Kf2.CursorMemory.Install();
 // SHORTCUTS.
 //
 //     KF2_SHORTCUTS=0|1       off or on for the run
+//     KF2_SHORTCUTS_PAD=original|modern|modern_triggers  the pad's buttons (original)
 //     KF2_SHORTCUTS_PROBE=1   a line for each assignment, shortcut fired and card load
 //     KF2_SHORTCUTS_FADE=0|1  the hands cross fades when idle (on), or stays solid
 //     KF2_SHORTCUTS_REFUSE=<hex>[,<hex>]  the refusal's sound id and volume (12,30)
 Kf2.Shortcuts.Shortcuts.Configure(Environment.GetEnvironmentVariable("KF2_SHORTCUTS"),
                                   Environment.GetEnvironmentVariable("KF2_SHORTCUTS_PROBE"),
                                   Environment.GetEnvironmentVariable("KF2_SHORTCUTS_FADE"),
-                                  Environment.GetEnvironmentVariable("KF2_SHORTCUTS_REFUSE"));
+                                  Environment.GetEnvironmentVariable("KF2_SHORTCUTS_REFUSE"),
+                                  Environment.GetEnvironmentVariable("KF2_SHORTCUTS_PAD"));
 Kf2.Shortcuts.Shortcuts.Install();
 
 // NPC conversations as King's Field III's: while an NPC's line is up, Interact
@@ -1353,6 +1355,24 @@ Kf2.EnemyTurn.Configure(Environment.GetEnvironmentVariable("KF2_ENEMYTURN"),
                         Environment.GetEnvironmentVariable("KF2_ENEMYTURN_ALL"),
                         Environment.GetEnvironmentVariable("KF2_ENEMYTURN_PROBE"));
 Kf2.EnemyTurn.Install();
+
+// A creature hit flushes red (#74, as Verdite1), drawn through the C# object walk. Off by default.
+//     KF2_HITFLASH=0|1         Gameplay > Enemies flash when hit (the game's GAMEPLAY page is full)
+//     KF2_HITFLASH_PROBE=1     a line for each hit seen
+Kf2.HitFlash.Configure(Environment.GetEnvironmentVariable("KF2_HITFLASH"),
+                       Environment.GetEnvironmentVariable("KF2_HITFLASH_PROBE"));
+Kf2.HitFlash.Install();
+
+// Gold in reach is picked up without a press (Holyland's auto-loot, made for this game). Off by default.
+//     KF2_GOLDLOOT=0|1          Gameplay > Pick up gold automatically
+//     KF2_GOLDLOOT_PROBE=1      a line for each gold object whose state changes, and each one picked up
+Kf2.GoldLoot.Configure(Environment.GetEnvironmentVariable("KF2_GOLDLOOT"),
+                       Environment.GetEnvironmentVariable("KF2_GOLDLOOT_PROBE"));
+Kf2.GoldLoot.Install();
+
+// The area's models and map written as OBJ with their textures (#78): Debug > GPU >
+// Export models and map, or the shell's `export`. Into dump/<game>/export/areaNN.
+Kf2.ModelExport.Install();
 
 // Widescreen. The runtime already renders a margin either side of the display
 // buffer and presents the whole thing at Display.WideAspect, so setting that one

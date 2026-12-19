@@ -4716,3 +4716,29 @@ Measured (area 2, slot 3, spell 0, the effect table and the verb sampled every 2
 the last effect record went at 5.83 s after the cast, its light was reported fading
 from then, and was gone at 6.18 s. The fade itself has not been judged by eye.
 
+## Grey flicker at 120 fps, reported on NVIDIA (2026-12-18)
+
+**Open (#64): not reproduced here.** Reported from Windows 11 on an RTX 3060 Ti at
+120 fps on a 144 Hz monitor: a grey flicker that turning the other enhancements
+down didn't change, and that 60 fps removed.
+
+Measured on this machine (radeonsi, Linux, headless gamescope at 1280x720) by
+reading back every presented frame, 400 in a row, through `PresentSnap`, with a
+test-only hook. For each frame: the mean colour, the share of near-grey pixels
+(channels within 6 of each other, above 60), and the mean change from the frame
+before. A flicker would show as one frame off both of its neighbours.
+
+| run | fps drawn | frames | mean change | one-frame spikes |
+|---|---|---|---|---|
+| standing still in the New Game, 120 fps | 116-120 | 400 | 0.00 (all 400 identical) | 0 |
+| the same at 60 fps | 60 | 400 | 0.00 | 0 |
+| turning (Left held), 120 fps | 120 | 400 | median 0.00, max 3.79 | 0 in brightness, 0 in grey share |
+
+So the frames this build presents at 120 fps carry no grey frame on this GPU. What's
+left is the reporter's driver or the way their monitor receives the frames:
+120 fps on a 144 Hz display without VSync, or the GL 4.5 path's
+`TextureBarrier` feedback reads (the second of the four NVIDIA questions in
+TODO.md), which radeonsi may serve consistently and another driver may not.
+`KF2_GLDEBUG=1` and a short video at 120 fps from an NVIDIA machine are what
+would narrow it.
+

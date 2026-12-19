@@ -2086,3 +2086,46 @@ streaming (the build at the layout's change is still made). The crossings are in
 tunnels and the game's own picture is mid-load then too. A report of mismatched
 *textures* at a crossing, and the noclip route that showed the same, were not
 reproduced. **Mechanism measured; the reporter's picture not yet confirmed fixed.**
+
+## The sky walked after the map (2026-12-18)
+
+**Fixed (#99).** With per-pixel lighting off, the top of a wall could be missing,
+the night sky showing in its place, cut along a curve. Measured headless in area 1
+from inside a wooden building (`view 37888 -20544 152576 0 3072 0`): the frame
+with the GPU world off draws the whole wall; with it on and per-pixel lighting off,
+the wall stops at a curve two thirds of the way down.
+
+The curve is the sky's rim. Without per-pixel lighting the GPU world takes no
+models (`ModelsNow` needs it), so the sky object, kind `0xF0` through
+`func_80032AC4`, stays on the packets instead of its mesh (`TrySpecial`).
+`KF2_GPUWORLD_SKY=0` does the same with per-pixel lighting on, and shows the same
+cut. A frame capture shows the sky's 30 packets at keys 0x1FFF and 0x1FFE, the
+walk's slots 0 and 1, and the table walk drew the map at the *start* of slot 1. So
+slot 1's half of the sky was walked after the map, and having no depth, it painted
+over the map wherever its dome reached. In the frame with the GPU world off, the map's
+packets come from slot 7000 on, after the whole sky.
+
+The fix is RecompOne's `0131`: `RetainedScene.MainSlot`, the slot at whose start the
+walk draws the main view and the mirror, and which `GpuWorld` sets to 2, past both
+of the sky's slots (`KF2_GPUWORLD_MAINSLOT=1` compares). With the sky on its mesh,
+both slots are empty and nothing moves.
+
+**Measured, by tours rather than by eye** (`view` from 40 random walkable tile
+centres at four headings, each snapped twice under different switches):
+
+- Area 1, per-pixel lighting off, GPU world against the CPU path: views differing
+  by more than 96 in a channel on more than 0.3% of the screen go from 31 of 160
+  (24 over 1%, up to 35%) to 11 (3 over 1%, at most 1.6%). The ones left are texel
+  edges on a wall seen from very close, and they're the same before and after.
+- The wall above: per-pixel off now draws byte for byte what per-pixel on draws.
+- No change at the default settings: per-pixel on, 160 of 160 views in area 1 are
+  byte-identical at `MAINSLOT` 1 and 2, and with the waves held (`waves off`) so
+  are 160 of 160 in area 0, water views included. Without the waves held, area 0
+  is not repeatable from one run to the next (69 of 160 views differ between two
+  runs of the same build), so a comparison there needs them held.
+- Area 0 with per-pixel off: 9 of 160 views over 0.3% at both settings, all texel
+  edges at close range. Its sky never lands in slot 1 at these views.
+
+**Not looked at by a person:** the town in #99's own screenshot, and the mirror's
+sky on water with per-pixel lighting off.
+

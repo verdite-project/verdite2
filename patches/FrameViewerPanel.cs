@@ -9,7 +9,7 @@ using PsxGpu = RecompOne.Runtime.Gpu;
 namespace Kf2;
 
 /// <summary>
-/// The frame viewer's window: Shift+F. Capture one run of stage 13, then scrub it a
+/// The frame viewer's window: Ctrl+Shift+F. Capture one run of stage 13, then scrub it a
 /// command at a time -- the picture as it stood after each one, who emitted it,
 /// what it cost, and the batch submits it forced. See <see cref="FrameCapture"/>.
 /// </summary>

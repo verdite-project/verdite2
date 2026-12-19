@@ -80,7 +80,7 @@ public static class Analog
     const uint TurnVel    = 0x80199544;   // s16, added to yaw each frame
     const uint PitchVel   = 0x80199546;   // s16, added to pitch each frame
     const uint MoveSpeed  = 0x80199558;   // u32, this frame's walk speed  (0xC8 = 200)
-    const uint TurnRate   = 0x8019955C;   // u32, this frame's turn rate   (0x1C walking, 0x23 standing)
+    internal const uint TurnRate = 0x8019955C;   // u32, this frame's turn rate   (0x1C walking, 0x23 standing; 0 paralysed)
 
     // The view angles, for the probe. base pitch/yaw/roll; the composed triple
     // the renderer reads is at 0x80199504/06/08.
@@ -160,10 +160,10 @@ public static class Analog
     /// <see cref="ControlsKey"/>, as every switch of this port is.</summary>
     public static bool Tank;
 
-    /// <summary>3D controls in effect: <see cref="Tank"/>, unless the Souls layout of
-    /// Shortcuts has the pad (<see cref="Kf2.Shortcuts.PadLayout"/>), which takes the
-    /// shoulders and the d-pad off movement and so needs both sticks.</summary>
-    public static bool OneStick => Tank && !Kf2.Shortcuts.PadLayout.On;
+    /// <summary>3D controls in effect: <see cref="Tank"/>, unless Shortcuts' Modern
+    /// buttons have the pad (<see cref="Kf2.Shortcuts.PadLayout"/>), which take the
+    /// shoulders off strafing and looking and so need both sticks.</summary>
+    public static bool OneStick => Tank && !Kf2.Shortcuts.PadLayout.NeedsBothSticks;
 
     // Look acceleration: hold the stick out and the camera keeps speeding up for
     // the first half second, instead of sitting at one rate the moment you touch

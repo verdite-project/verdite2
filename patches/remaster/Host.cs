@@ -34,7 +34,7 @@ public interface IRemasterFeature
 ///     KF2_REMASTER_LEVEL=1   apply the pack's level edits, which change gameplay (off by default)
 ///     KF2_REMASTER_PROPS=0   leave the pack's props out
 ///
-/// Shift+E opens the editor, which pauses the world. See docs/REMASTER.md.
+/// Ctrl+Shift+E opens the editor, which pauses the world. See docs/REMASTER.md.
 /// </summary>
 public static class Host
 {

@@ -124,7 +124,8 @@ this.
    all resolve there and none of them needed a patch.
 
    `%LOCALAPPDATA%\Verdite2`, or `$XDG_DATA_HOME/verdite2` else
-   `~/.local/share/verdite2`. `VERDITE2_DATA` overrides it.
+   `~/.local/share/verdite2`. `VERDITE2_DATA` overrides it, and a `portable.txt`
+   beside the game puts it in `data/` there (see "A portable install").
 
 2. `Runtime.DiscValidator = DiscCheck.Validate`. **That slot has existed since the
    runtime was written and nothing ever filled it**, so until now any file at all
@@ -593,6 +594,44 @@ on Plasma, or a relog.
 
 **Never looked at by eye:** the icon at the sizes a taskbar actually draws it, on
 either platform.
+
+## A portable install (2026-12-18)
+
+**Added (#83), measured.** A player asked to keep everything in the game's folder
+instead of the user profile. An empty file named **`portable.txt`** beside what the
+player starts now makes the install portable. The data directory becomes `data/`
+beside it, so saves, settings, the built game, mods and the update check's state
+all live there.
+
+- **Where the file goes:** beside `Verdite2.exe` in the Windows zip, beside the
+  executable in a Linux tree, and for an AppImage beside the `.AppImage` file
+  (`$APPIMAGE`'s folder), since the AppImage's own tree is read-only. Only the file's
+  name matters. Its contents are not read. The Windows installer puts the game under
+  Program Files, which a player can't write to, so portable mode is for the zip.
+- **Precedence:** `VERDITE2_DATA` first, then the marker, then the profile. With
+  both present, the env var wins, and the install isn't treated as portable.
+- **Nothing written outside the folder:** the launcher sets `VERDITE_PORTABLE=1` in
+  its own process, and Verdite Core's `DesktopEntry` then leaves the Linux icon
+  theme and `~/.local/share/applications` alone. The cost: under Wayland a
+  portable run's window has no icon unless an installed entry already provides one.
+  Windows shortcuts already found on the desktop are still re-iconed, as before.
+- **Moving an existing install:** the launcher doesn't copy the profile's data
+  into `data/`. Copy the old folder's contents over (saves are `carda.sav` and
+  `cardb.sav`).
+
+Measured with the launcher's own build folder as the install (headless gamescope,
+a launcher run of about 20 s each):
+
+| marker | `VERDITE2_DATA` | `XDG_DATA_HOME` | data went to | `portable:` line |
+|---|---|---|---|---|
+| yes | unset | unset | `data/` beside it (builds, the cards, mods, `settings.json`, `update.json`) | 1 |
+| yes | a scratch folder | unset | the scratch folder; no `data/` beside | 0 |
+| no | unset | a scratch folder | `$XDG_DATA_HOME/verdite2` | 0 |
+
+In the first run, `~/.local/share/verdite2` was byte-for-byte unchanged (a digest
+of every file's time, size and path before and after). No measurement here could
+say whether a Windows shell or an antivirus objects to an executable writing
+beside itself.
 
 ## The one patch this needed
 

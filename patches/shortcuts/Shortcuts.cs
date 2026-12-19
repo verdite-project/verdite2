@@ -1,5 +1,6 @@
 using System.Reflection;
 using ImGuiNET;
+using RecompOne.Runtime.Config;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Events;
 using RecompOne.Runtime.Host;
@@ -13,14 +14,16 @@ namespace Kf2.Shortcuts;
 /// Souls-style hands and hotkeys. The right hand holds two weapons and the left two
 /// attack spells (<see cref="Hands"/>); five hotkeys hold an item or a spell each, the
 /// game's Select shortcut five times over, from the Shortcuts mod (kf2.shortcuts) of
-/// PerdueEgg's verdite2-mods. On the pad (<see cref="PadLayout"/>): R1 swings, L1 casts,
-/// Square uses the current hotkey, d-pad Right and Left swap the right and left hands,
-/// Down and Up cycle the hotkeys, and the sticks move. On the keyboard: 1 swaps the
-/// weapon, 2 the spell, 3 steps to the next hotkey and R uses the current one; each
-/// hotkey can also be given a key of its own (none by default). Drawn bottom left (<see cref="HandsHud"/>). Stands
+/// PerdueEgg's verdite2-mods. On the pad (<see cref="PadLayout"/>): d-pad Right and Left
+/// swap the right and left hands, Down and Up cycle the hotkeys, and Select uses the
+/// current one; every other button is the game's, or in the Modern scheme R1 swings, L1
+/// casts and Square uses the hotkey (Modern Triggers: R2, L2 and L1). On the keyboard, as
+/// in Holyland: 1 or R swaps the weapon, 2 or T the spell, 3 steps to the next hotkey, 4
+/// to the previous, and Backspace (or the game's Select) uses the current one; each hotkey can also be given a key of its own (none by default). Drawn bottom left (<see cref="HandsHud"/>). Stands
 /// down while the mod is enabled. See "Shortcuts" in docs/PATCHES_AND_MODS.md.
 ///
 ///     KF2_SHORTCUTS=0|1       off or on for the run (Gameplay ▸ Shortcuts)
+///     KF2_SHORTCUTS_PAD=original|modern|modern_triggers  the pad's buttons (Gameplay ▸ Shortcuts)
 ///     KF2_SHORTCUTS_PROBE=1   a line for each assignment, swap, hotkey used and card load
 ///     KF2_SHORTCUTS_FADE=0|1  the cross fades when idle, or stays solid (Gameplay ▸ Shortcuts)
 ///     KF2_SHORTCUTS_REFUSE=0C[,60]  the refusal's sound id and volume, in hex (12,30: the menu's cancel)
@@ -54,10 +57,11 @@ namespace Kf2.Shortcuts;
 /// the signature merge misnamed SsSetAutoKeyOffMode, from 0x8001AD68): which of the
 /// hand's two slots. The slot that is out lets the game's setter run.
 ///
-/// Using: the pad's Square or a hotkey's key latches a press. At the next func_8002957C
-/// Select is pressed on the game's behalf for that one call; for hotkeys 2-5 their
-/// spell or item is first put in the Select slot, and afterwards the slot and the pad
-/// words are put back. Hotkey 1 is the game's Select.
+/// Using: Select, from any device, uses the current hotkey; the use key, a hotkey's own
+/// key or Modern's Square latches a press. At the next func_8002957C Select is pressed
+/// on the game's behalf for that one call; for hotkeys 2-5 their spell or item is first
+/// put in the Select slot, and afterwards the slot and the pad words are put back.
+/// Hotkey 1 is the game's Select slot.
 ///
 /// The Equipment page copies its ten row labels into a buffer on its frame and draws
 /// them from there (func_800209E0 from 0x8001A4B0); with keyboard labels, row 9 is
@@ -107,15 +111,30 @@ public static class Shortcuts
     public const string OnKey = "kf2.shortcuts.on";
     public const string LabelsKey = "kf2.shortcuts.labels";
     public const string FadeKey = "kf2.shortcuts.fade";
-    public const string WeaponKeyKey = "kf2.shortcuts.keyweapon";
-    public const string SpellKeyKey = "kf2.shortcuts.keyspell";
-    public const string NextHotkeyKeyKey = "kf2.shortcuts.keynext";
-    public const string UseHotkeyKeyKey = "kf2.shortcuts.keyuse";
-    public static string KeyKey(int i) => $"kf2.shortcuts.key{i + 1}";
+    public const string PadKey = "kf2.shortcuts.pad";
 
-    /// <summary>No hotkey has a key of its own by default: 1-3 are the hands and the
-    /// step, R the use.</summary>
-    static readonly Key[] DefaultKeys = [Key.Unknown, Key.Unknown, Key.Unknown, Key.Unknown, Key.Unknown];
+    /// <summary>A key row: the settings key it is kept under, and its default.</summary>
+    readonly record struct KeyRow(string Stored, Key Default);
+
+    /// <summary>The key rows, in the settings page's order, with Holyland's defaults. A
+    /// hotkey has no key of its own by default.</summary>
+    static readonly KeyRow[] KeyTable =
+    [
+        new("kf2.shortcuts.key1", Key.Unknown), new("kf2.shortcuts.key2", Key.Unknown), new("kf2.shortcuts.key3", Key.Unknown),
+        new("kf2.shortcuts.key4", Key.Unknown), new("kf2.shortcuts.key5", Key.Unknown),
+        new("kf2.shortcuts.keyweapon", Key.Number1), new("kf2.shortcuts.keyweapon2", Key.R),
+        new("kf2.shortcuts.keyspell", Key.Number2), new("kf2.shortcuts.keyspell2", Key.T),
+        new("kf2.shortcuts.keynext", Key.Number3), new("kf2.shortcuts.keyprevious", Key.Number4),
+        new("kf2.shortcuts.keyuse", Key.Backspace),
+    ];
+
+    /// <summary>The rows of <see cref="KeyTable"/>: the five hotkeys, two keys for each
+    /// hand's swap, the two steps and the use.</summary>
+    public const int WeaponRow = Count, WeaponRow2 = Count + 1, SpellRow = Count + 2, SpellRow2 = Count + 3,
+                     NextHotkeyRow = Count + 4, PreviousHotkeyRow = Count + 5, UseHotkeyRow = Count + 6,
+                     KeyRows = Count + 7;
+
+    static readonly Key[] _keys = [.. KeyTable.Select(row => row.Default)];
 
     /// <summary>Off by default: not yet played in the port.</summary>
     public static bool Enabled { get; set; }
@@ -123,23 +142,6 @@ public static class Shortcuts
     /// <summary>The in-game list names keyboard keys (and the Select row says HOTKEYS),
     /// or controller buttons.</summary>
     public static bool KeyboardLabels { get; set; } = true;
-
-    /// <summary>Each hotkey's key; Key.Unknown for none.</summary>
-    public static readonly Key[] Keys = new Key[Count];
-
-    /// <summary>The keys that swap the right hand (weapons) and the left (spells).</summary>
-    public static Key WeaponKey { get; set; } = Key.Number1;
-    public static Key SpellKey { get; set; } = Key.Number2;
-
-    /// <summary>The keys that step to the next hotkey holding something, and use the
-    /// current one (the pad's d-pad Down and Square).</summary>
-    public static Key NextHotkeyKey { get; set; } = Key.Number3;
-    public static Key UseHotkeyKey { get; set; } = Key.R;
-
-    /// <summary>The settings page's key rows: the five hotkeys, the two hands, then the
-    /// step and the use.</summary>
-    public const int KeyRows = Count + 4, WeaponRow = Count, SpellRow = Count + 1,
-                     NextHotkeyRow = Count + 2, UseHotkeyRow = Count + 3;
 
     /// <summary>A key row (<see cref="KeyRows"/>) whose key the settings page is waiting
     /// for, or -1.</summary>
@@ -176,7 +178,7 @@ public static class Shortcuts
     /// a scene was between them, and the pad's counted presses belong to it.</summary>
     const int ControlGapMs = 250;
 
-    /// <summary>The hotkey Square uses, 0..4 (0 the game's Select); game thread.</summary>
+    /// <summary>The hotkey Select uses, 0..4 (0 the game's Select); game thread.</summary>
     static int _hotkey;
     internal static int Hotkey => _hotkey;
 
@@ -189,7 +191,7 @@ public static class Shortcuts
     const int NoPicker = -2, Back = -1;
     static int _decision = NoPicker;
 
-    static bool _fromEnv, _fadeFromEnv, _probe;
+    static bool _fromEnv, _fadeFromEnv, _padFromEnv, _probe;
 
     static readonly ModInfo _self = new()
     {
@@ -199,8 +201,15 @@ public static class Shortcuts
         Description = "Five Select shortcuts, each holding an item or a spell.",
     };
 
-    public static void Configure(string? env, string? probe, string? fade, string? refuse)
+    public static void Configure(string? env, string? probe, string? fade, string? refuse, string? pad)
     {
+        if (TryParseScheme(pad, out var scheme))
+        {
+            PadLayout.Scheme = scheme;
+            _padFromEnv = true;
+        }
+        else if (!string.IsNullOrWhiteSpace(pad))
+            Console.WriteLine($"[KF2] shortcuts: KF2_SHORTCUTS_PAD is original, modern or modern_triggers, not '{pad}'; ignored");
         if (!string.IsNullOrWhiteSpace(refuse))
         {
             if (CrossFeedback.TryParseSound(refuse, out var sound)) CrossFeedback.RefuseSound = sound;
@@ -224,6 +233,18 @@ public static class Shortcuts
         else Console.WriteLine($"[KF2] shortcuts: KF2_SHORTCUTS is 0 or 1, not '{env}'; ignored");
     }
 
+    /// <summary>How a pad scheme is kept and spelled, as Holyland spells them.</summary>
+    public static string SchemeName(PadScheme scheme) => SchemeNames[(int)scheme];
+
+    static readonly string[] SchemeNames = ["original", "modern", "modern_triggers"];   // PadScheme's order
+
+    static bool TryParseScheme(string? text, out PadScheme scheme)
+    {
+        int at = Array.IndexOf(SchemeNames, text?.Trim().ToLowerInvariant());
+        scheme = (PadScheme)Math.Max(at, 0);
+        return at >= 0;
+    }
+
     public static void Install()
     {
         ClearSlots();
@@ -233,11 +254,8 @@ public static class Shortcuts
             if (!_fromEnv) Enabled = view.GetBool(OnKey, Enabled);
             KeyboardLabels = view.GetString(LabelsKey, "keyboard") != "controller";
             if (!_fadeFromEnv) CrossFeedback.FadeWhenIdle = view.GetBool(FadeKey, CrossFeedback.FadeWhenIdle);
-            for (int i = 0; i < Count; i++) Keys[i] = ReadKey(view.GetString(KeyKey(i), DefaultKeys[i].ToString()));
-            WeaponKey = ReadKey(view.GetString(WeaponKeyKey, WeaponKey.ToString()));
-            SpellKey = ReadKey(view.GetString(SpellKeyKey, SpellKey.ToString()));
-            NextHotkeyKey = ReadKey(view.GetString(NextHotkeyKeyKey, NextHotkeyKey.ToString()));
-            UseHotkeyKey = ReadKey(view.GetString(UseHotkeyKeyKey, UseHotkeyKey.ToString()));
+            ReadKeys(view);
+            if (!_padFromEnv && TryParseScheme(view.GetString(PadKey, ""), out var scheme)) PadLayout.Scheme = scheme;
         });
         Event.AddListener<VSyncEvent>(_ => Latch());
         PadLayout.Install();
@@ -245,39 +263,24 @@ public static class Shortcuts
         HookAttach.OnOverlayLoad("shortcuts", Attach);
     }
 
-    static Key ReadKey(string name) => Enum.TryParse<Key>(name, out var key) ? key : Key.Unknown;
-
-    /// <summary>Key row <paramref name="row"/>'s key (<see cref="KeyRows"/>).</summary>
-    public static Key KeyOf(int row) => row switch
+    /// <summary>The kept keys, then the defaults of the rows with none kept, each only
+    /// if no other row has its key: a key the player chose is never shared.</summary>
+    static void ReadKeys(ViewConfig view)
     {
-        WeaponRow => WeaponKey,
-        SpellRow => SpellKey,
-        NextHotkeyRow => NextHotkeyKey,
-        UseHotkeyRow => UseHotkeyKey,
-        _ => Keys[row],
-    };
-
-    /// <summary>Sets key row <paramref name="row"/>; host thread (the settings page).</summary>
-    public static void SetKey(int row, Key key)
-    {
-        switch (row)
-        {
-            case WeaponRow: WeaponKey = key; break;
-            case SpellRow: SpellKey = key; break;
-            case NextHotkeyRow: NextHotkeyKey = key; break;
-            case UseHotkeyRow: UseHotkeyKey = key; break;
-            default: Keys[row] = key; break;
-        }
+        for (int i = 0; i < KeyRows; i++)
+            _keys[i] = Enum.TryParse<Key>(view.GetString(KeyTable[i].Stored, ""), out var key) ? key : Key.Unknown;
+        for (int i = 0; i < KeyRows; i++)
+            if (!view.Has(KeyTable[i].Stored) && !_keys.Contains(KeyTable[i].Default)) _keys[i] = KeyTable[i].Default;
     }
 
-    public static string KeyKeyOf(int row) => row switch
-    {
-        WeaponRow => WeaponKeyKey,
-        SpellRow => SpellKeyKey,
-        NextHotkeyRow => NextHotkeyKeyKey,
-        UseHotkeyRow => UseHotkeyKeyKey,
-        _ => KeyKey(row),
-    };
+    /// <summary>Key row <paramref name="row"/>'s key (<see cref="KeyRows"/>); Key.Unknown for none.</summary>
+    public static Key KeyOf(int row) => _keys[row];
+
+    /// <summary>Sets key row <paramref name="row"/>; host thread (the settings page).</summary>
+    public static void SetKey(int row, Key key) => _keys[row] = key;
+
+    /// <summary>The settings key row <paramref name="row"/> is kept under.</summary>
+    public static string KeyKeyOf(int row) => KeyTable[row].Stored;
 
     static readonly HashSet<uint> _hooked = [];
 
@@ -377,13 +380,22 @@ public static class Shortcuts
     /// <summary>A text field has the keyboard, so a key is not a shortcut.</summary>
     static bool Typing => ImGui.GetCurrentContext() != nint.Zero && ImGui.GetIO().WantTextInput;
 
+    /// <summary>The use key is also the key bound to the game's Select, which uses the
+    /// hotkey itself: one press must not use it twice.</summary>
+    static bool IsSelectKey(Key key)
+    {
+        string name = key.ToString();
+        return ConfigManager.Game.Keys.Select == name || ConfigManager.Game.Keys2.Select == name;
+    }
+
     static void Latch()
     {
         bool typing = Typing;
         for (int i = 0; i < KeyRows; i++)
         {
             var key = KeyOf(i);
-            bool down = !typing && key != Key.Unknown && HostWindow.IsKeyDown(key);
+            bool down = !typing && key != Key.Unknown && HostWindow.IsKeyDown(key)
+                        && !(i == UseHotkeyRow && IsSelectKey(key));
             if (_inMenu || Capture >= 0 || !Live) _latch[i] = 0;
             else if (down && !_held[i]) _latch[i] = LatchFrames;
             else if (_latch[i] > 0) _latch[i]--;
@@ -429,18 +441,18 @@ public static class Shortcuts
         bool Asked(PadLayout.Press p) => asked == (int)p;
 
         // A swap or a step plays the menu's cursor sound, a press that does nothing its cancel.
-        if (PadLayout.Take(PadLayout.Press.SwapWeapon) > 0 | Fired(WeaponRow) | Asked(PadLayout.Press.SwapWeapon))
+        if (PadLayout.Take(PadLayout.Press.SwapWeapon) > 0 | Fired(WeaponRow) | Fired(WeaponRow2) | Asked(PadLayout.Press.SwapWeapon))
         {
             if (Hands.SwapWeapon(c, m, _probe)) CrossFeedback.Stepped(c, m);
             else CrossFeedback.Refused(c, m, CrossFeedback.Card.Weapon);
         }
-        if (PadLayout.Take(PadLayout.Press.SwapSpell) > 0 | Fired(SpellRow) | Asked(PadLayout.Press.SwapSpell))
+        if (PadLayout.Take(PadLayout.Press.SwapSpell) > 0 | Fired(SpellRow) | Fired(SpellRow2) | Asked(PadLayout.Press.SwapSpell))
         {
             if (Hands.SwapSpell(m, _probe)) CrossFeedback.Stepped(c, m);
             else CrossFeedback.Refused(c, m, CrossFeedback.Card.Magic);
         }
         int steps = PadLayout.Take(PadLayout.Press.NextHotkey) - PadLayout.Take(PadLayout.Press.PreviousHotkey)
-                    + (Fired(NextHotkeyRow) ? 1 : 0)
+                    + (Fired(NextHotkeyRow) ? 1 : 0) - (Fired(PreviousHotkeyRow) ? 1 : 0)
                     + (Asked(PadLayout.Press.NextHotkey) ? 1 : 0) - (Asked(PadLayout.Press.PreviousHotkey) ? 1 : 0);
         if (steps != 0)
         {
@@ -450,13 +462,15 @@ public static class Shortcuts
         HandsHud.Prepare(c, m, _probe);
 
         int fire = Array.FindIndex(_latch, 0, Count, l => l > 0);
-        if (PadLayout.Take(PadLayout.Press.UseHotkey) > 0 | Fired(UseHotkeyRow) | Asked(PadLayout.Press.UseHotkey))
+        if (PadLayout.Take(PadLayout.Press.UseHotkey) > 0 | Fired(UseHotkeyRow) | Asked(PadLayout.Press.UseHotkey)
+            | SelectPressed(m))
             fire = _hotkey;
         Array.Clear(_latch);
         if (fire < 0) return;
         if (_probe) Console.WriteLine($"[KF2] shortcuts: hotkey {fire + 1} used");
 
-        // Hotkey 1 is the game's Select as it stands; 2-5 lend it their contents.
+        // Hotkey 1 is the game's Select as it stands; 2-5 lend it their contents, an empty
+        // one too, or a real Select press would use hotkey 1 in its place.
         _swapped = false;
         var (heldSpell, heldItem) = Labels.Held(m, fire);
         if (heldSpell == None && heldItem == None) CrossFeedback.Refused(c, m, CrossFeedback.Card.Hotkey);
@@ -464,7 +478,6 @@ public static class Shortcuts
         if (fire > 0)
         {
             var s = Get(fire);
-            if (s.Spell == None && s.Item == None) return;
             _savedSpell = m.ReadU8(SlotSpell);
             _savedItem = m.ReadU8(SlotItem);
             m.WriteU8(SlotSpell, s.Spell);
@@ -481,6 +494,13 @@ public static class Shortcuts
     }
 
     static bool Fired(int row) => _latch[row] > 0;
+
+    /// <summary>The game is about to see Select just pressed, by its own test.</summary>
+    static bool SelectPressed(IMemory m)
+    {
+        uint sel = m.ReadU32(SelectMask);
+        return (m.ReadU16(PadNow) & sel) != 0 && (m.ReadU16(PadLast) & sel) == 0;
+    }
 
     /// <summary>Steps the current hotkey <paramref name="steps"/> along the ones that
     /// hold something (back for a negative count); stays put, and is false, when no
@@ -742,7 +762,7 @@ public static class Shortcuts
 
         var r = Hands.Right;
         var l = Hands.Left;
-        return "{\"ok\":true,\"live\":" + (Live ? "true" : "false") +
+        return "{\"ok\":true,\"live\":" + (Live ? "true" : "false") + ",\"pad\":\"" + SchemeName(PadLayout.Scheme) + "\"" +
                ",\"weapon\":" + m.ReadU8(Hands.Weapon) + ",\"weaponOut\":" + (r.Out + 1) + ",\"weaponAway\":" + r.Away +
                ",\"spell\":" + m.ReadU8(Hands.AttackSpell) + ",\"spellOut\":" + (l.Out + 1) + ",\"spellAway\":" + l.Away +
                ",\"hotkey\":" + (_hotkey + 1) + ",\"holds\":" + HeldJson(m, _hotkey) +

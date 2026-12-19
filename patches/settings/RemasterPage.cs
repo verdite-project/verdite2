@@ -25,9 +25,9 @@ public sealed class RemasterPage : IPatchPage
           "es-419": "Paquetes de remasterización"
         },
         "kf2.remaster.tooltip": {
-          "en": "Apply authored materials from the working pack. Off, nothing a pack holds reaches the picture. Shift+E opens the editor. Experimental.",
-          "pt-BR": "Aplica os materiais criados no pacote de trabalho. Desligado, nada do pacote chega à imagem. Shift+E abre o editor. Experimental.",
-          "es-419": "Aplica los materiales creados en el paquete de trabajo. Apagado, nada del paquete llega a la imagen. Shift+E abre el editor. Experimental."
+          "en": "Apply authored materials from the working pack. Off, nothing a pack holds reaches the picture. Ctrl+Shift+E opens the editor. Experimental.",
+          "pt-BR": "Aplica os materiais criados no pacote de trabalho. Desligado, nada do pacote chega à imagem. Ctrl+Shift+E abre o editor. Experimental.",
+          "es-419": "Aplica los materiales creados en el paquete de trabajo. Apagado, nada del paquete llega a la imagen. Ctrl+Shift+E abre el editor. Experimental."
         }
       }
     }

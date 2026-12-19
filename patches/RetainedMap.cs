@@ -354,6 +354,11 @@ public static class RetainedMap
 
     static RetainedScene.Vertex[] _tris = new RetainedScene.Vertex[1 << 16];
     static int _n;
+
+    /// <summary>The map as the last build left it: world-space triangles, three corners
+    /// each, with their texture page, palette and UVs (<see cref="ModelExport"/>).
+    /// Game thread only.</summary>
+    public static ReadOnlySpan<RetainedScene.Vertex> Triangles => _tris.AsSpan(0, _n);
     static (int X, int Y, int Z)[] _raw = new (int, int, int)[1 << 16];
     static readonly Gte.State _gteSaved = new();
     static readonly Dictionary<int, (float Dqa, float Dqb)> _cue = new();

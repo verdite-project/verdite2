@@ -1112,6 +1112,36 @@ settles back by **1 unit** (0.09°) at the next tick on about one stop in ten,
 because the game truncates its step and carries the fraction while the picture
 rounds. Pacing held at 144.0 fps drawn and 20.0 ticks/s.
 
+#### Paralysed, there is nothing to lead
+
+Reported from play (#96): paralysed, the mouse moved the view a little and it
+snapped back, as often as the hand moved. The game turns by nothing while the
+PARALYZE timer (`0x80199474`) runs: the condition's tick, inside
+`func_8002A550`, zeroes the walk speed and the turn rate (`0x80199558`,
+`0x8019955C`) after setting them, and `Analog.BeforeLook` already refuses to
+drive a zero rate. The lead did not ask the rate, so it drew the pending motion
+on every frame and the tick put the view back.
+
+`FrameSmoothing.MouseLead` now leads nothing while the turn rate is zero. That is
+the game's own word for "the player cannot turn", rather than the timer, so any
+state that zeroes it is covered. The motion is still drained, and
+`Mouse.TakeLook` empties it on every tick, so none of it turns the player when
+the paralysis wears off.
+
+**Measured** with real relative mouse motion (XTest into a headless gamescope,
+pointer captured, 6 px every 10 ms for 3 s, 144 fps, `KF2_SMOOTH_PROBE=1`), and the
+timer held by a local test switch that was not committed:
+
+| | the game's yaw | frames led a second | lead |
+|---|---|---|---|
+| paralysed, before | 3021 → 3021 | 246 | 34.3 u ahead (3°), taken back each tick |
+| paralysed, after | 3021 → 3021 | 0 | none |
+| not paralysed, after | 3021 → 4056 | 231–289 | 23–29 u ahead, applied within 0.5 u of asked (as before) |
+
+Held paralysed, the arrow keys and W moved nothing either, which is what says the
+held timer is the game's paralysis and not only its number. **Not judged by eye**:
+how being paralysed feels with the mouse now.
+
 #### The carry is part of the lead
 
 Reported from play afterwards: instant mouse look *snaps a tiny amount*, well
@@ -1908,6 +1938,33 @@ far has opened a yes/no prompt with the pointer over it.
 `func_800208D8` and then read the pad themselves rather than calling
 `func_8001EA14`, so they are a fourth shape, with a fourth place the cursor could
 be living. Neither has been identified by what it is on screen.
+
+### A window without focus has no pointer
+
+A window that has lost focus still gets the pointer's moves while the pointer is
+over it: a browser opened over half the game, the pointer crossing the half left
+uncovered. With the menu open, those moves were hover, and hover moves the cursor,
+so the item list scrolled with its sounds while the player was in another program
+(#54). The stage gate `FocusPause` holds does not reach the menu, which is a modal
+loop inside stage 3.
+
+`MenuMouse.Sample` now returns early while `HostWindow.Focused` is false: the last
+position is forgotten, so the first sample after focus comes back is a position
+rather than a move, and both buttons read as already held, so the click that gives
+the window focus back is not also a click on a row. `TakeWheel` throws away a
+notch turned while the window has no focus. The command channel's `point` pointer
+is untouched, since nothing focuses a window a program drives.
+
+**Measured**, under a headless gamescope with a second X window taking focus
+(`KF2_FOCUS_PAUSE=1 KF2_MENUMOUSE_PROBE=1`, the in-game menu open): with focus,
+pointer moves over the rows hover them as before (25 hovers in a second); with focus
+away, the probe reads the pointer as nowhere (`NaN`) where the old code still read
+it, at the corner it last saw. **Not reproduced**: a pointer crossing an unfocused
+window. gamescope gives pointer events only to the focused window, and in a nested
+virtual KWin the injected moves never reached a window, so the scrolling the issue
+describes has not been seen with either build. The "Alt+Tab does not switch away"
+part of the issue (a Windows report) has not been reproduced on Linux: losing focus
+already releases a captured pointer (Verdite Core's `Mouse`, `FocusChanged`).
 
 ## A click captures, and the menu suspends it
 

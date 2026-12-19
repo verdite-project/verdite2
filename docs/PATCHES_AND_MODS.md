@@ -3711,6 +3711,27 @@ Measured: a focused boot into slot 2 with `KF2_FOCUS_PAUSE=1` holds 15.0 ticks/s
 so the pause is not taken while the window has focus. **Not yet seen**: the pause
 and the silence on an actual focus loss, which needs someone to click away.
 
+## Tool windows take Ctrl+Shift
+
+The frame viewer opens on **Ctrl+Shift+F** and the remaster editor on
+**Ctrl+Shift+E** (`patches/ToolChord.cs`). Both were Shift and the letter, and
+Shift is held in play: the shipped layout (`KeyLayout`) puts Select on Right Shift
+and Use on F, so pressing Select and then Use opened the frame viewer, and a
+player who rebinds run or interact onto Left Shift and E opened the editor in the
+middle of a fight (#82, and a comment on #91). A player now has to bind both
+Ctrl and Shift to game buttons, and hold both, before a letter opens a tool.
+
+Measured with real key events into the game's window (XTest into a headless
+gamescope's Xwayland, not the command channel's `key` verb, which cannot hold a
+modifier that `IsKeyDown` sees): Right Shift then F, and Left Shift then F, open
+nothing; Ctrl+Shift+F opens the frame viewer and closes it again; Shift+E leaves
+the editor shut and Ctrl+Shift+E opens it. The same Right Shift then F on the old
+check opened the viewer, so the test sees the bug. The first key sent into a
+freshly started window was sometimes lost; send one before the one that counts. The frame profiler's
+Shift+P is Verdite Core's (`FrameProfiler.cs`) and is unchanged here; P is bound
+to nothing in the shipped layout. The map mod's Shift+G is a player's key, not a
+tool's, and stays.
+
 ## Auto reload
 
 `patches/AutoReload.cs` reloads the last save when the player dies. King's Field
@@ -4002,24 +4023,43 @@ line for each assignment, swap, hotkey used, icon read and card load; the shell'
 PerdueEgg's verdite2-mods (https://github.com/PerdueEgg/verdite2-mods, `mods/shortcuts`,
 at `12df02b`); stands down while that mod is enabled.
 
-| pad, in the world | does |
-|---|---|
-| R1 (held) | the game's Square, held: swings the weapon out (a bow draws while it is held) |
-| L1 | the game's Triangle: casts the attack spell out |
-| Square | uses the current hotkey (the game's Select, the hotkey lent into its slot) |
-| d-pad Right / Left | swaps the right hand's weapon / the left hand's spell |
-| d-pad Down / Up | the next / previous hotkey that holds something |
-| L2, R2 | nothing |
-| the sticks | walk and strafe, turn and look (twin stick; 3D controls are set aside) |
+**The pad's buttons are a choice of three since 2026-12-19** (`PadScheme`; *Controller
+buttons*, `kf2.shortcuts.pad` = `original`, `modern` or `modern_triggers`, `KF2_SHORTCUTS_PAD`). Original,
+the default, is Holyland's: turning Shortcuts on moves none of the game's buttons and
+only gives the d-pad to the hands. Modern is the layout this shipped with, when it was
+the only one; Modern (triggers) is Holyland's third. A player who had Shortcuts on before the choice existed gets Original.
 
-Keyboard: unchanged (Space swings, Q casts, A/D strafe), plus 1 to swap the weapon, 2 the
-spell, 3 to step to the next hotkey and R to use the current one (the pad's d-pad Right,
-Left, Down and Square), all rebindable. A hotkey can also be given a key that uses it
-directly; none has one by default (it was 1-5, with X and Z the hands, until the four
-were put on 1-3 and R). R is the left hand's reach from WASD between Q (cast) and F
-(use), free in the layout since L2 left the keyboard, and where Dark Souls III and
-Elden Ring put "use item"; 4 is a stretch off movement, and E is the editor's. Menus keep the pad as it was.
+| pad, in the world | Original | Modern | Modern (triggers) |
+|---|---|---|---|
+| Cross | the game's action | the same | the same |
+| Square | the game's attack | uses the current hotkey | nothing |
+| Triangle | the game's cast | the same | nothing |
+| R1 (held) | the game's strafe | the game's Square, held: swings (a bow draws while it is held) | the game's Cross, held |
+| L1 | the game's strafe | the game's Triangle: casts | uses the current hotkey |
+| R2 (held) / L2 | the game's look | nothing | swings / casts |
+| Select | uses the current hotkey | the same | the same |
+| d-pad Right / Left | swaps the right hand's weapon / the left hand's spell | the same | the same |
+| d-pad Down / Up | the next / previous hotkey that holds something | the same | the same |
+| the sticks | whatever *Controls* says, 2D or 3D | walk and strafe, turn and look (3D set aside) | as Modern |
 
+Keyboard, in all three: unchanged (Space swings, Q casts, A/D strafe), plus Holyland's
+keys: 1 or R swaps the weapon, 2 or T the spell, 3 and 4 step to the next and previous
+hotkey, and Backspace uses the current one, as the game's Select key (Right Shift) does.
+All are rebindable, each swap with two rows of its own (`keyweapon2`, `keyspell2`).
+Holyland's second key for the next hotkey, G, is left out: it is the map mod's. A hotkey
+can also be given a key that uses it directly; none has one by default. A default is
+given only where no key the player chose already has it. A use key that is also the
+game's Select key is not latched, or one press would use the hotkey twice. (The use was
+on R until 2026-12-19, and the hotkeys on 1-5 before that.) Menus keep the pad as it was.
+
+- **Select uses the current hotkey** from any device, as in Holyland; it used to be
+  hotkey 1 whichever was current. Player control's pre-hook makes the game's own test
+  (the mask at `0x8006E578` in `0x80199554` and not in `0x80199556`) and lends the Select
+  slot the current hotkey's contents, an empty one's too: the game skips a slot of two
+  `0xFF`s, and left alone it would have used hotkey 1.
+- **An empty slot is swapped to like any other**, as in Holyland: the bare hand through
+  the game's equip, which takes `0xFF` (the weapon page's REMOVE row passes it), or no
+  attack spell. Only two empty slots refuse.
 - **What a hand has out is the game's own equipment.** The weapon out is the weapon
   byte `0x801994AF`, swapped through the game's own equip `func_80026210(id)` (the
   byte, the record at `0x80199494`, the arm's model read from disc, the stats); the spell
@@ -4037,18 +4077,20 @@ Elden Ring put "use item"; 4 is a stretch off movement, and E is the editor's. M
   hotkey 1 is the game's Select slot.
 - **The pad** (`PadLayout`). The physical pad's buttons are watched where the runtime
   polls them (0123's `HostWindow.PadButtons`, chained after the Japanese ○/× swap, and
-  returned unchanged), and each new press of Square or a d-pad direction is counted.
+  returned unchanged), and each new press of a d-pad direction (and of Modern's Square or the triggers' L1) is counted.
   A press is a real button's only: the runtime's default bindings put the left
   stick's four directions on the d-pad's bits too (`Up = [11, 104]`, …), so pushing
   the stick swapped weapons and cycled hotkeys (reported from play). A button held
   only through a stick binding (RecompOne 0125's `HostWindow.PadStickButtons`) is not
-  counted; it still leaves the game's word with the rest of the taken bits.
+  counted, and since 2026-12-19 it stays in the game's word as well, so the stick reads
+  as it does without Shortcuts (with analog movement off it is the only way to walk).
   The game's pad word `0x80199554` is rewritten in player control's pre-hook
-  (`func_8002957C`), which runs only in the world: the taken buttons' mask bits out,
-  R1 as Square, L1 as Triangle. Stage 3 copies that word into `0x80199556` before its
+  (`func_8002957C`), which runs only in the world: the scheme's taken buttons' mask bits
+  out, and in Modern R1 as Square, L1 as Triangle, with triggers R2, L2 and R1 as Cross
+  (the action is read in `func_80029CBC`, which stage 3 calls after player control). Stage 3 copies that word into `0x80199556` before its
   next read, so the edges stay the game's. Presses counted across a gap of more than
   250 ms between control ticks (a menu, a message, a scene) are dropped.
-  `Analog.OneStick` is `Tank` unless the layout has the pad.
+  `Analog.OneStick` is `Tank` unless a modern layout has the pad.
 - **The HUD** (`HandsHud`), after the HUD builder `func_80031D5C` while the HP panel's
   record (`0x80067774 + 0x24`, its `+0` byte) is drawn: a Souls cross of three cards,
   the left the magic hand, the right the weapon hand, the middle one 14 pixels lower
@@ -4153,7 +4195,9 @@ Elden Ring put "use item"; 4 is a stretch off movement, and E is the editor's. M
 - **Files.** `shortcuts_slotN.txt`, the mod's own format, for hotkeys 2-5;
   `hands_slotN.txt`, one line `rightOut,rightAway,leftOut,leftAway,hotkey` (-1 none),
   for the rest, beside it. Written on a card save while on or anything is kept, read on
-  every card load, cleared by a new game or a death without Seath's Tear.
+  every card load, cleared by a new game or a death without Seath's Tear. Every save slot
+  has its pair, 1 to 15 as a card's blocks allow: the game keeps more than three saves, and
+  slots 4 and up were once left without files, so their hotkeys came back empty on a load.
 - **Hidden with the game's panel.** The gate was `u8 0x801994DD`, the options
   screen's HUD toggle the records are copied from, and it stays 1 in a menu: before the
   menu loop (and a shop or a talk) `func_80029C50` runs stage 13 once with the toggle
@@ -4163,7 +4207,7 @@ Elden Ring put "use item"; 4 is a stretch off movement, and E is the editor's. M
   `press Start`: the toggle read 1 on every frame; the record read hidden on all 61
   menu frames a second and drawn on all 121 in play.
 - **Gone**: a pad button per shortcut and the d-pad takeover (`kf2.shortcuts.padN`,
-  `kf2.shortcuts.dpad` are no longer read; the pad's layout is fixed).
+  `kf2.shortcuts.dpad` are no longer read; the pad's layout is one of the three above).
 
 Measured 2026-11-11, slot 2 in fdat05, headless through `KF2_SHELL` with
 `KF2_SHORTCUTS=1 KF2_SHORTCUTS_PROBE=1`: `12/12 hooked`; the weapon out's model read
@@ -4181,6 +4225,13 @@ Snapped 2026-11-11 (`snap`, windowed, HUD anchored): the textures are in VRAM in
 WIND I, EARTH IV, LIGHT II, DARK I and FIRE I crystals, the BLOOD STONE, the dagger
 and the short sword (after the spread fix) each fill their box with the numerals and
 slot numbers clear of them; the name line in the full-size menu font.
+
+Measured 2026-12-19, slot 2 in fdat05, headless: `PadLayout` driven by reflection over a
+fake pad word, every button case right in all three schemes (what the game sees, what
+is counted, a stick on the d-pad's bits, the keyboard's own bits). Through `KF2_SHELL`:
+`hands weapon` went 1 to 255 (slot 2, the bare hand) and back to 1; with item 71 on
+hotkey 2 and hotkey 1 empty, `hands next` then `press Select` used one (2 to 1). **Not
+tried**: a physical pad in any scheme, and the PORT SETTINGS row in the menu.
 
 ### The cross fades when idle, and answers a press
 
@@ -4382,6 +4433,169 @@ the player; and whether a creature that loses the player still turns at the game
 pace. A creature whose descriptor has `desc+0x34 & 0x10000` already faces the
 player outright every tick. The in-game PORT SETTINGS ▸ GAMEPLAY page has no row
 for this: it is full at its seven.
+
+## Enemies flash when hit (2026-12-18)
+
+**Added (#74), off; measured on both render paths, not judged by eye.** In King's
+Field III a creature flashes when it takes a hit, and a player asked for the same
+here. `HitFlash` has no hooks of its own. `ModelWalk` calls `Scan` as its walk
+begins and `Apply` once a creature's model is lit.
+
+- **The hit is read off the HP**, the `u16` at `rec+0x1A` that `func_8003A9CC`
+  lowers ("The creature turn is one routine" in GAME_INTERNALS.md). A fall in it on
+  a record that was drawn (`u8[+0x9] == 1`) the walk before counts, so a blow, a
+  spell and a trap all flash, and a heal or a record coming alive doesn't. The table
+  is forgotten at an overlay load, since an area's creatures reuse its records. The
+  final boss's first killing blow, which the area module tops back up (GAME_INTERNALS,
+  "An area module gets a hook on every hit"), leaves the HP where it was and doesn't
+  flash.
+- **The flash is the GTE's light colour matrix**, blended toward King's Field's damage
+  red for that one submit, after the game's own `SetColorMatrix`: all of it at the
+  blow, none of it 300 ms on, linearly. This is Verdite1's flash (see "The flash is
+  Verdite1's" below). The lit assembler reads the matrix per vertex, and the GPU
+  world reads it into each instance (`RetainedModels`), so both paths flash without
+  knowing about it. Timed on the wall clock, so it lasts as long at any frame rate.
+  Effects, billboards and the arm are left alone.
+- Needs the C# object walk (`KF2_MODELWALK`), which is on by default. The Settings
+  window's checkbox is dimmed without it. No row on the game's page: GAMEPLAY is
+  full at seven, and the start-up check refused an eighth.
+
+**Measured** in area 1, world paused, camera pinned 3000 units from creature 79,
+with a test-only trigger (not committed) lowering its HP by one. Every presented
+frame was read back for 600 ms after the hit and compared with the frame 1.6 s on:
+
+| path | ~100 ms | ~250 ms | ~350 ms on | before vs after |
+|---|---|---|---|---|
+| GPU world (default) | 31656 px changed, all brighter, mean level 79 → 121 | 19048 px, all brighter | 0 | 0 px |
+| packets (`gpuworld off`) | 29339 px, all brighter, 83 → 121 | 1 px | 0 | 0 px |
+
+The changed pixels sit in one box, 151×299 px, the creature's. The snaps' times
+are when each read-back returned, so each frame is a little earlier than its time.
+Acceptance with the flash at its default (off): 144.0 fps drawn at 14.9-15.0
+ticks/s, presents OK. 24 fuzz runs with it on: 0 findings, though no run landed a
+hit, so they tested the scan and not a flash.
+
+The table above was the first version, which raised the back colour toward white
+for 250 ms.
+
+### The flash is Verdite1's (2026-12-19)
+
+At the user's word, the white flash was replaced by the one Verdite1 has
+(verdite1-decomp, `port/ext/creature_feedback_rule.cpp` and `render_draw_actor_as`
+in `patches/src/game.patch`). There a struck monster's colour matrix is blended
+toward `KF_GAME_COLOR_DAMAGE` (rows `{3000, 1000, 4000}`, `{200, 70, 400}`,
+`{200, 70, 400}`), the matrix King's Field lights the world with when the player is
+hurt, by `4096 x left / 18` vblanks (`matrix_interpolate`). King's Field II has no
+such matrix, since its hurt is a screen wash (`0x80192D45`, "The tints strobed
+between ticks"), so the first game's values are taken as they are. Verdite1 steps
+its share once per game update; here it is the wall clock, so it fades smoothly.
+The back colour is left alone, as Verdite1 leaves it.
+
+**Measured** the same way, creature 158 in area 1 (HP 500, lowered by one with a
+test-only trigger), world paused, camera 3000 units off it:
+
+| path | first read-back (~180 ms) | next (~370 ms) | from ~550 ms | before vs after |
+|---|---|---|---|---|
+| GPU world | 30173 px in a 432×514 box: R 70 → 70, G 69 → 41, B 54 → 32 | 375-1532 px, fading | 0 | 0 px |
+| packets (`gpuworld off`) | 30148 px, the same shift | 26964-28771 px, G -26 | 0 | 0 px |
+
+The read-backs return late (about 180 ms apart), so the frame each holds is earlier
+than its time. Red holds and green and blue fall by about 40%, so the creature reads
+redder, not brighter: this creature's red row is already near the damage matrix's.
+Acceptance with the flash on: 144.0 fps drawn at 14.9-15.0 ticks/s, presents OK.
+
+**Not judged:** whether the red reads well on KF II's creatures, whose light rows
+differ from the first game's, and its strength and length. Still off by default for
+that reason, where Verdite1 ships it on.
+
+## Gold is picked up without a press (2026-12-19)
+
+Holyland's *Auto-loot gold drops*, made for this game. `patches/GoldLoot.cs`, off by
+default: Gameplay ▸ *Pick up gold automatically* (`kf2.goldloot`, `KF2_GOLDLOOT`).
+
+**Enemies drop no gold here, so Holyland's rule would never fire.** A creature's drop is
+made by `func_8003719C(source, id, pos, dy)` from the death arm of the creature runtime.
+Its id comes from the placed creature (`rec+0xB`) or from the death rule of its type
+(type 3; id at `+0xC`, chance at `+0xD`; groups at `0x8016C544 + 0x60E0`, `0x78` each,
+rules at `+0x38`). Read in areas 0-6, none names the one gold template, object 70 (kind
+`0x20` at template `+1`). Area 7's tables read empty after a warp, so it is not covered.
+Nor does the spawner write an amount, so a pile made through it gave 0.
+
+**Gold is in chests, and one pile is loose.** Areas 0-6 hold 20: 19 linked to a chest
+(box `+0x3A` is the index of the object inside) and area 2's 75, object 331. A chest
+opened with Cross leaves its gold lying there, for a second Cross.
+
+**The mechanism** is Cross's own (`func_800489FC`): `func_80036EC8(first, probe, 800,
+2500, yaw, 512)` finds the next object in reach, and `func_8004831C(obj)` picks it up,
+which for gold is message `0x15`, the amount at `obj+0x3A` added to the purse, and the
+object cleared. Both run from a post on stage 3 once a tick, with the angle's tolerance
+`0x800`, so facing does not matter. The area's own Cross callback is not run.
+
+**A closed chest's gold reads as takeable for a moment after a load.** The chest disarms it
+(`obj+0x38` = 0, layer 0) on the chest's first step, and stage 3 runs once before that. So
+the pickup also asks the chest: one whose state (`box+0x38`) is not `0xFE`, opened, keeps
+its gold. The probe shows every chest's gold refused in that window.
+
+**Measured**, headless, from a New Game:
+
+| | on | off |
+|---|---|---|
+| beside area 0's closed chest (object 147) | nothing taken | nothing taken |
+| Cross on it | opens, then 0 -> 35 as the lid comes up | opens, gold stays |
+| a second Cross | nothing left | 0 -> 35 |
+| beside area 2's loose pile, either way round | 35 -> 110 | nothing taken |
+| Cross on it | nothing left | 35 -> 110 |
+
+Not looked at: the message on screen, and how it feels to play.
+
+## Exporting models and the map (2026-12-18)
+
+**Added (#78), measured.** A player asked for textures and models with their UV
+layout, to use in modelling. The texture dump the runtime already had works (Debug ▸
+GPU ▸ *Dump textures*), but it writes sampled tiles keyed by hash into
+`dump/<game>/textures` inside the data folder. That's easy to miss, and it has no
+models. `ModelExport` writes the area as it is loaded:
+
+- **Every model** the slot table at `0x8018E1A0` holds resident (`ModelWalk.Resident`),
+  one `model_NNN.obj` each, its TMD objects as `o objN`. A slot's block points at its
+  TMD through `entry + u32[entry + 8]`, as `func_80034834` reads it. The packets are
+  the standard lit TMD layouts, the ones the game's fix-up `func_8002E314` walks: it
+  turns each vertex and normal index into a byte offset (x 8), which the export
+  undoes when every index of an object is a multiple of 8. Unlit and non-polygon
+  primitives are skipped and counted. An animated model is written in its TMD's own
+  pose, not the MO blend's.
+- **The map**, `map.obj`, from `RetainedMap`'s world-space triangles (the same mesh the
+  GPU world draws), so it's written only while the GPU world is on.
+- **Textures:** each texture page and palette a face uses, decoded from VRAM as it is at
+  the export (4- and 8-bit through the palette, 15-bit as is; a texel of colour 0
+  transparent, as the GPU draws it), one 256x256 `tpXXX_cYYYY.png` each, named by
+  `materials.mtl`. The faces' UVs are the TMD's and the packets', at texel centres.
+- **Axes:** Y up, X kept, Y and Z negated (a half turn about X, so handedness and
+  winding survive), 1 unit = 1024 game units, so a map tile is 2 units. The
+  PlayStation's front face is clockwise on screen, so each triangle is written reversed
+  for OBJ's counter-clockwise, and a quad is the GPU's (0, 1, 2), (1, 3, 2).
+- **Where:** `dump/<game>/export/areaNN/` in the data folder. Debug ▸ GPU ▸ *Export
+  models and map* only asks, from the host thread. The next VSync writes it on the game
+  thread, where guest memory and the VRAM read belong, and a toast names the folder.
+  The shell's `export` does the same and replies with the counts.
+
+**Measured** in area 1 (`fdat05`), the New Game's entry:
+
+| check | result |
+|---|---|
+| written | 85 models (7101 faces, 0 skipped), the map (67501 triangles), 90 textures, 177 files, 14 MB |
+| OBJ validity | every vertex and UV index in range, every material defined (a parser over all 86 OBJ files) |
+| winding | the written triangle faces the way the model's own normal does on 7446 of 8014 (93%); the other order would be the 7% |
+| texture and UV | the UV centre of 74999 of 75462 textured faces (99.4%) lands on a painted texel of its page; a wrong page, depth or V flip would land mostly on empty ones |
+| the one empty page | `tp005` (x 320, y 0, beside the display buffer), used by 2 of the map's faces |
+| repeat | two exports with the world paused: all 177 files byte-identical |
+| the menu's path | the request flag set from outside the game thread: one export at the next VSync, the game in its area after |
+| side effects | acceptance 144.0 fps drawn at 15.0 ticks/s, presents OK; 24 fuzz runs, 0 findings (the export isn't run by them) |
+
+**Not checked:** opening the files in a modelling program. Nothing here can say whether
+a model *looks* right in Blender. The palette per face is the one its packet names,
+and whether that's the colour the game shows wasn't compared pixel for pixel.
+Placing the models where the area puts them isn't done: each is in its own space.
 
 ## A dynamic map
 

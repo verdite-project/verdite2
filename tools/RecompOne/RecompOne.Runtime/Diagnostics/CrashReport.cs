@@ -74,6 +74,46 @@ public static class CrashReport
         Watchdog.Start();
     }
 
+    private static readonly Dictionary<string, long> _contained = [];
+
+    /// <summary>0133. An exception thrown in a handler that native code calls (a GLFW
+    /// window or input callback), caught there and dropped with its one event. It
+    /// cannot be allowed out: .NET does not unwind through native frames, so the
+    /// process aborts, which Windows reports as 0xC0000409 with no report written. The
+    /// first from each handler writes a fault report; the rest are counted, printed at
+    /// each power of ten, so a handler that throws on every mouse move cannot flood
+    /// the console or spend the session's reports. Never throws.</summary>
+    public static void Contained(string handler, Exception e)
+    {
+        long n;
+        lock (_contained)
+        {
+            _contained.TryGetValue(handler, out n);
+            _contained[handler] = ++n;
+        }
+
+        if (n == 1)
+        {
+            Write("fault", e, $"thrown in the window's {handler} callback; that event was dropped and the game goes on");
+            return;
+        }
+
+        if (!IsPowerOfTen(n)) return;
+        try
+        {
+            Console.Error.WriteLine($"[Runtime] {handler} callback has thrown {n} times: {e.GetType().Name}: {e.Message}");
+        }
+        catch
+        {
+        }
+    }
+
+    private static bool IsPowerOfTen(long n)
+    {
+        while (n >= 10 && n % 10 == 0) n /= 10;
+        return n == 1;
+    }
+
     /// <summary>Write a report; its path, or null if none was written.
     /// <paramref name="kind"/> is "crash", "fault" or "hang". Never throws.</summary>
     public static string? Write(string kind, Exception? e, string? note = null, string? stack = null)

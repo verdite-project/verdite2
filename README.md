@@ -28,6 +28,32 @@ Verdite2 is a PC port of King's Field (US) built atop of the [RecompOne](https:/
 - Modern Twin-stick FPS controls
 - Mod support
 
+## Controls
+
+Keyboard and mouse, as shipped. Every key can be changed in the Settings window
+(F1 shows the menu bar) under **Input**, which lists each binding next to what it
+does in King's Field. A pad works out of the box.
+
+| Key | Mouse | Does |
+|---|---|---|
+| W / S, or Up / Down | | walk forward / back |
+| A / D | | strafe left / right |
+| Left / Right | move left / right | turn |
+| | move up / down | look up / down |
+| Space | left button | attack |
+| F | middle button | use: open doors, talk, pick up, confirm |
+| Q | right button | cast the equipped spell |
+| Tab or Escape | | the game's menu; back out of a menu |
+| Right Shift | | the second spell or item (Select) |
+| Enter | | Start |
+| M | | look at the map you carry, if you have one |
+| F11 | | fullscreen |
+
+Click the picture to capture the pointer for mouse look; opening the menu
+(Tab or Escape) gives it back. The port's tool windows open on Ctrl+Shift: F the
+frame viewer, E the remaster editor. With the map mod enabled, G opens the map
+and N the minimap.
+
 ## Status
 
 Game is playable from start to finish.

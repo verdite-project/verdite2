@@ -2463,6 +2463,33 @@ maps' pictures and whether each is the right one for the area; whether a second 
 changes the picture; the refusals (logged, not run); a map opened in another area. **Not
 judged by eye**: whether the right picture is shown and how it looks.
 
+**The arrow, and why it can look wrong (#104).** The page is drawn 1:1, 200×200 at
+screen (60, 20). The arrow is a 15-pixel quad at `(X/819 + 0x34, 0xD4 - Z/819)`, so its
+centre is page `(X/819 - 0.5, 199.5 - Z/819)`: one linear map from the area's 80×80
+tiles, the same for every page. The page byte `0x8017E065` is copied by the area loader
+`func_8001689C` from `0x8017E06C`, and measured, it equals the area (0..7) in every
+area. So a map item has a page per area: `0x1E0 + item * 8 + area` in `ITEM.T`, each a
+4-bit 200×200 TIM.
+
+Measured 2026-12-18 against the area's own tile grid (`0x801C8484`, dumped after a warp
+into each area): the edges between floor and no-floor tiles were put through the
+formula and counted against the page's drawn lines, then the offset was searched
+(±40 page pixels) for the best fit. For every page that draws anything, all eight of
+PIRATE'S, MINER'S and NECRON'S, the best fit is within half a page pixel of the
+formula's offset, area 1's PIRATE'S page included (0.424 of edge points on a line
+against a median of 0.192 over all offsets). The exceptions are pages with almost
+nothing drawn: PIRATE'S for areas 6 and 7 (1% of pixels dark), and MINER'S for area 0,
+whose weak best fit sits 4.5 px left. And the port draws the arrow where the formula
+puts it: read off the presented picture in area 1, at the game's own entry point
+`(122880, -9344, 139264)`, the arrow is centred at page (149.4, 29.4), against the
+formula's (149.5, 29.5).
+
+So the arrow is in the right place relative to each page, in the port as in the
+original. What a player sees as "wrong" in area 1 is the page itself: drawn by hand,
+it stops the entry corridor at about tile 57 while the floor runs to tile 61, so the
+arrow at the entry point sits past the drawn corridor's end. **Not checked**: a page in
+the original running on a PlayStation or an emulator, side by side.
+
 ## Full-screen messages are pictures, and the world behind them is a 1x copy
 
 Signs and NPC dialogue do not go through the font drawer `func_80021FCC` at all.

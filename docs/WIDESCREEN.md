@@ -998,3 +998,46 @@ code path: `Build` returns before touching anything and `Any` is false.
 seam, whether something appears in it that the game's flood would have hidden (it
 has no wall test of its own), and whether the reflections' pop-in moved outward or
 went.
+
+## Holes beside the camera are the game's own flood (2026-12-18)
+
+**Measured, not fixed (#97, #98).** Both reports are of holes near the camera, one
+"at the left corner of display" near the first town. I couldn't reproduce either
+spot. A tour of area 1 found holes of the same kind, and they are the game's own
+cull, at 4:3 as at 16:9 and with the GPU world off as on.
+
+**The method, with no eye in the loop.** The oracle is the frame with every cell of
+the 24×24 window drawn: a test-only hook ORs `3` into every cell after the build.
+Anything that frame shows and the normal frame doesn't is geometry the cull
+removed. The player is put at each of 40 random walkable tile centres with `goto`, at
+four headings, and the camera is then pinned where it settled (`view` with its own
+camera), so the grid is rebuilt every frame from the player's own floor level. The
+`view` override alone, far from the player, floods from the player's level and
+draws nothing, which is not something play can reach.
+
+**What it found.** Area 1: 3 views (of 160, excluding the player standing inside a
+solid block) lose more than 0.3% of the screen, at most 9.4%. In the town
+(`goto 48128 -14848 74752 3072`) a brick tower at the left edge of the view is missing.
+The same is true at 4:3. Its cells are two and three columns from the camera, beside
+it, and the dumped grid shows them as `e0` and `c0`: in the view's footprint, or the
+near rescue, with no draw bit. The `0xC0` rescue picks the near assembler and
+never adds a draw bit (see "A widened cone dropped stock tiles"). The tower is
+the *other* half of those tiles, the town's level, while the player stands in
+the rocky ground below it.
+
+**Why it is not fixed here.** Restoring the draw bits within three cells of the
+camera, for cells in the footprint (`0x20`):
+
+- Restoring **both halves** makes the town view match the all-cells frame exactly,
+  and takes area 1's worst view from 7.2% to 1.4%. But in a torch-lit room below the
+  town (`goto 48128 -14848 74752 2048`) it puts the town's brick wall and gravel floor
+  right in front of the player. Near the eye the other half is not always
+  something the player can see, and the game's flood is what keeps it out.
+- Restoring **the eye's half only** adds nothing at any of the three spots tried.
+
+So the holes are the flood's 2D occlusion, which treats a blocking cell as opaque at
+every height, and the shipped game very likely shows them too. A fix needs a test
+the flood doesn't have, such as whether the other half's geometry is above the eye
+and in front of what blocks it. **Not checked:** the reported spots, the original on a
+PlayStation, and any area but 1.
+

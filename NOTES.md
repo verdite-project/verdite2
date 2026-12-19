@@ -202,6 +202,7 @@ Turning the port into something a person can download.
 - Versioning
 - Telling the player about a new release
 - Building a release
+- A portable install
 - The one patch this needed
 - Not done
 
@@ -246,6 +247,8 @@ What a static recompilation loses (interrupts, VSync-driven work) and the patche
 - Minimising froze the game on Wayland
 - Two general shapes worth keeping
 - Upstream contribution policy
+- Fullscreen goes to the window's own monitor
+- An exception in a window callback ended the game
 
 ### [RENDERING.md](docs/RENDERING.md)
 
@@ -276,6 +279,7 @@ Recovering the depth and the sub-pixel fraction the GP0 packet threw away: persp
 - Fog by distance from the eye
 - Magic projectiles give off light
 - A light goes out instead of off
+- Grey flicker at 120 fps, reported on NVIDIA
 
 ### [WIDESCREEN.md](docs/WIDESCREEN.md)
 
@@ -295,6 +299,7 @@ Aspect ratio, the HUD and screen-space effects authored 320 wide, and the three 
 - Is the 24-tile window worth lifting? Measured: binding, and barely
 - There is a third cull and it is none of the obvious ones
 - Render distance: the game's flood carried past its window
+- Holes beside the camera are the game's own flood
 
 ### [GAME_INTERNALS.md](docs/GAME_INTERNALS.md)
 
@@ -338,12 +343,17 @@ How the port's own code attaches, where its settings go, plus frame pacing, auto
 - The game's text in new fonts
 - The Retranslation
 - Pausing when the window loses focus
+- Tool windows take Ctrl+Shift
 - Auto reload
 - Comparing gear on the equip prompt
 - Cursor memory
 - Shortcuts
 - NPC dialogue
 - Enemies turn faster
+- Enemies flash when hit
+  - The flash is Verdite1's
+- Gold is picked up without a press
+- Exporting models and the map
 - A dynamic map
 - Five map controls that were not choices
 - What the Map page is down to
@@ -489,6 +499,7 @@ The plan to draw the world from meshes kept on the GPU (retained-mode rendering)
 - A rebuild for a half that draws nothing
 - Only the cells near a change are rebuilt
 - The scene is patched by chunk too
+- The sky walked after the map
 
 ### [JAPANESE.md](docs/JAPANESE.md)
 

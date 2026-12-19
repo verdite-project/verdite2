@@ -32,8 +32,28 @@ static class Paths
     public static string ContentMods { get; } = Path.Combine(Install, "content", "mods");
 
     /// <summary>
+    /// The folder a portable install keeps its data beside, or null. A file named
+    /// <c>portable.txt</c> next to what the player starts makes the install
+    /// portable: the install root (the stub on Windows, the executable on Linux),
+    /// or for an AppImage the folder the .AppImage file sits in, since the
+    /// AppImage's own tree is read-only. Its contents are not read.
+    /// </summary>
+    public static string? PortableRoot { get; } = ResolvePortable();
+
+    public const string PortableMarker = "portable.txt";
+
+    /// <summary>The data is the portable install's: a marker, and no
+    /// $VERDITE2_DATA to outrank it.</summary>
+    public static bool Portable => PortableRoot != null && Data == Path.Combine(PortableRoot, "data");
+
+    /// <summary>Set in the process when the data is portable, so the game's own
+    /// code can leave the user's profile alone (DesktopEntry).</summary>
+    public const string PortableEnv = "VERDITE_PORTABLE";
+
+    /// <summary>
     /// Per-user, writable, and stable across updates:
     ///   $VERDITE2_DATA (the game's launcher prefix), if set
+    ///   data/ beside a portable install (see PortableRoot)
     ///   %LOCALAPPDATA%\Verdite2
     ///   $XDG_DATA_HOME/verdite2, else ~/.local/share/verdite2
     /// Saves live here, so it deliberately does not move when the install does.
@@ -64,6 +84,19 @@ static class Paths
         return dir;
     }
 
+    static string? ResolvePortable()
+    {
+        var places = new List<string> { Install };
+        var appImage = Environment.GetEnvironmentVariable("APPIMAGE");
+        if (!string.IsNullOrWhiteSpace(appImage) && Path.GetDirectoryName(Path.GetFullPath(appImage)) is { } beside)
+            places.Add(beside);
+
+        foreach (var dir in places)
+            if (File.Exists(Path.Combine(dir, PortableMarker)))
+                return dir;
+        return null;
+    }
+
     static string ResolveData()
     {
         var game = Launcher.Game;
@@ -73,6 +106,9 @@ static class Paths
         var pinned = game.Env("DATA");
         if (!string.IsNullOrWhiteSpace(pinned))
             return Path.GetFullPath(pinned);
+
+        if (PortableRoot != null)
+            return Path.Combine(PortableRoot, "data");
 
         if (OperatingSystem.IsWindows())
         {
@@ -109,6 +145,12 @@ static class Paths
         Directory.CreateDirectory(Data);
         Directory.CreateDirectory(Builds);
         Directory.SetCurrentDirectory(Data);
+
+        if (Portable)
+        {
+            Environment.SetEnvironmentVariable(PortableEnv, "1");
+            Console.WriteLine($"portable: {PortableMarker} in {PortableRoot}, so everything is kept in {Data}");
+        }
 
         if (!Directory.Exists(ContentMods)) return;
 

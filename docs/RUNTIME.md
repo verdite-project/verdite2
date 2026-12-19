@@ -1307,3 +1307,63 @@ be rejected, no exceptions"). That governs contributions to RecompOne itself; th
 tool is MIT and using it here is unaffected. It does mean any fix to the
 *recompiler* should go upstream as an issue rather than a PR, unless you write
 the patch yourself.
+
+## Fullscreen goes to the window's own monitor (2026-12-18)
+
+**Fixed (#84), measured.** With two screens, F11 always filled the primary one. The
+report is a television on a second output that should be the game's. Silk.NET's
+fullscreen takes `glfwGetPrimaryMonitor()` unconditionally (`GlfwWindow`'s state
+setter, 2.23, as measured below). Only the Borderless mode, Windows only, looked at the window's own
+monitor (`MonitorRect`).
+
+RecompOne `0132`: `SetFullscreen` reads the monitor the window's centre is on before
+going fullscreen, then moves the fullscreen window there with Silk's monitor setter,
+at that monitor's current mode. Leaving fullscreen restores the window where it was,
+as before. Not on Wayland, where a client can't read its own position. There the
+compositor places it as it did. A startup in fullscreen still opens on the primary,
+since the windowed position isn't saved between runs.
+
+Measured off-screen in a nested KWin (`kwin_wayland --virtual --xwayland
+--output-count 2 --width 1600 --height 900`, the game an Xwayland client), toggled by
+a test-only hook calling what F11 calls:
+
+| window before | before 0132 | after |
+|---|---|---|
+| (1900, 200), on `Virtual-1` | fullscreen at (0, 0), `Virtual-0` | fullscreen at (1280, 0) 1600x900, `Virtual-1`; F11 again: back at (1900, 200) |
+| (200, 200), on `Virtual-0` | (0, 0), `Virtual-0` | (0, 0), `Virtual-0` |
+
+**Not checked:** Windows, which is where the report came from (exclusive fullscreen
+there changes the mode on the monitor it takes, and the primary may switch once on
+the way), and a real television.
+
+## An exception in a window callback ended the game (2026-12-18)
+
+**Contained (#103), measured; not proved to be #103's crash.** The report is a
+Windows player whose game closed with 0xC0000409 after 998 s, no crash report, the
+log's last lines clicks while a popup was open. 0xC0000409 isn't how .NET reports
+an ordinary unhandled exception on Windows (0xE0434352). It is what the C runtime's
+`abort()` and a fail-fast give.
+
+One way to get there was open: an exception thrown inside a handler that GLFW calls
+from native code. These are Silk's key, mouse, scroll, focus, move, close and
+framebuffer-resize events. .NET can't unwind a managed exception through native
+frames, so the process aborts. Measured on Linux with a test-only throw in the key
+callback: `Unhandled exception`, then `Aborted (core dumped)`, exit status 134.
+None of those handlers were guarded. The `Event.Dispatch` they call catches its
+listeners, but `HostWindow.FocusChanged` is a plain event, and its subscribers
+(`FocusPause`, `Mouse`) and the handlers' own code were not covered.
+
+RecompOne `0133` contains each one and drops only that event.
+`CrashReport.Contained` writes a fault report for a handler's first exception and
+counts the rest, printing at each power of ten. The same test throw, pressed 12
+times: the game stayed in its area at 144.0 fps drawn and 14.9-15.0 ticks/s, with
+one fault report (`thrown in the window's key down callback; that event was dropped
+and the game goes on`) and one line at the tenth. Held keys still move the player
+(A: the camera from (162151, 85022) to (160844, 86669)).
+
+**Not known:** whether this was the reporter's crash. The log has no stack, and a
+native fault (the driver, the ImGui library with its asserts compiled out) would
+end the same way and still isn't caught. If it happens again, a contained exception
+now leaves a `crashes/*-fault.log` naming the handler. A native fault still leaves
+nothing.
+

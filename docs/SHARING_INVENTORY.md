@@ -476,13 +476,13 @@ FrameViewerPanel`.
 
 #### patches/FrameViewerPanel.cs  (999 lines)
 - Bucket: C (high) -- an ImGui scrubber over a `Capture`; generic UI, but it names `FrameCapture` slots and the GAME.EXE-derived capture.
-- Does: the frame viewer window (Shift+F): loads the latest `Capture`, draws a stage-13 timeline (calls, commands, GL submits, runtime sections), a scrubbable soft-GPU replay of the frame with six overlay modes, and tables for routines, sections, commands and batch submits.
-- Hooks: none of its own (the capture hooks are `FrameCapture`'s); registers an `IPanel` and a `KeyboardEvent` Shift+F toggle.
+- Does: the frame viewer window (Ctrl+Shift+F): loads the latest `Capture`, draws a stage-13 timeline (calls, commands, GL submits, runtime sections), a scrubbable soft-GPU replay of the frame with six overlay modes, and tables for routines, sections, commands and batch submits.
+- Hooks: none of its own (the capture hooks are `FrameCapture`'s); registers an `IPanel` and a `KeyboardEvent` Ctrl+Shift+F toggle (`ToolChord`).
 - Data: reads `FrameCapture.Latest`, `FrameCapture.SlotName/SlotAddr/SlotLabel`, `Capture` fields, `Profiler.*`, `GteVertexMap`/GteDepth indirectly through the capture only; VRAM coordinates via `RecompOne.Runtime.Gpu.VramWidth/VramHeight`.
 - Structs: consumes `Capture`, `CapturedCmd`, `CapturedCall`, `CapturedSection`, `CapturedFlush`, `SlotStat`, `SectionStat`, `VtxCounts`; `Replayer` (own `Coverage`/`Owner` arrays).
 - Control flow: `Draw` on the ImGui thread; `Replayer.Seek` replays up to the cursor (reset and re-step when moving backwards, checker option); `UpdateTexture` uploads the replay's VRAM view to a GL texture; mode switch picks Picture/Overdraw/Batches/Routines/Vertex-recovery/GPU-cost. It just displays; holds no game state.
 - Overlays: none directly (the captures it shows are GAME.EXE's stage 13).
-- Env / settings keys: none (panel enabled via `KF2_FRAMEVIEW`/Shift+F).
+- Env / settings keys: none (panel enabled via `KF2_FRAMEVIEW`/Ctrl+Shift+F).
 - RecompOne deps: `Diagnostics.Profiler`/`ProfileGroup`, `Hle.GpuGlAccess`/`GpuWork`, `Host.Window.IPanel`, `Silk.NET.OpenGL`/`Silk.NET.Input`, `Gpu` VRAM constants, plus all `FrameCapture` public types. Patch `0045`/`0084` supply the sections/GPU columns.
 - Mod-visible: `public sealed class FrameViewerPanel : IPanel` with `public static readonly Instance`, `Name`, `TitleKey`, `IsOpen`, `Draw`.
 - Split note: the scrubber UI and replay-picture modes are generic; the slot table, stage-13 timeline and the `Capture` it renders are KF2.
@@ -1705,8 +1705,8 @@ identifiers/hashes/the author's values — never disc payload.
 
 #### patches/remaster/Editor.cs + Editor.Header.cs + Editor.Layout.cs + Editor.Material.cs + Editor.Lights.cs + Editor.Atmosphere.cs + Editor.Level.cs + Editor.Props.cs + Editor.Share.cs  (602+107+153+417+487+440+116+136+95 lines)
 - Bucket: C (high) -- an ImGui document editor over the pack; the UI mechanism is generic, every address/key/record it names is KF2.
-- Does: `Editor` (static partial, `Panel`) draws the Shift+E editor: a header, six tabs (Material, Lights, Atmos, Level, Props, Pack), picking faces/models/textures from the frame's own triangles, live gizmos over `OutputView`, and document changes through `Pack` only (never a side table or uniform).
-- Hooks: `FramePacing.PauseWhen(() => Open && Identity.Area >= 0)`; `Event.AddListener<KeyboardEvent>` for Shift+E, Ctrl+Z/Y/S; panel registered with `PanelManager.Register`; `Stage13.ViewOverride` via `EditorCamera`. No HookManager detours of its own.
+- Does: `Editor` (static partial, `Panel`) draws the Ctrl+Shift+E editor: a header, six tabs (Material, Lights, Atmos, Level, Props, Pack), picking faces/models/textures from the frame's own triangles, live gizmos over `OutputView`, and document changes through `Pack` only (never a side table or uniform).
+- Hooks: `FramePacing.PauseWhen(() => Open && Identity.Area >= 0)`; `Event.AddListener<KeyboardEvent>` for Ctrl+Shift+E, Ctrl+Z/Y/S; panel registered with `PanelManager.Register`; `Stage13.ViewOverride` via `EditorCamera`. No HookManager detours of its own.
 - Data: player eye/feet `0x801994EC/F0/F4` (`PlayerFeet`, `PlayerLightPosition`, `Add here`); half record read through `Identity.HalfRecord`; `Editor.MeshOf` reads the half's model byte; `OutputView.GameW/H/Min/Size/Max`, `OutputView.DockId`, `Display.WideMargin` for window<->game pixels; `TileField` offsets; `Faces.Last`/`Faces.Nearest` for picking; `GteDepth`/`CameraBlock.ViewMatrix` via `Lights.ReadView`.
 - Structs: `Editor.Tab` (Material/Lights/Atmos/Level/Props/Pack), `Editor.Grow` (Connected/Texture/Mesh); selection state `Selected`, `SelectedFaces`, `SelectedModel`, `SelectedTexture`, `AnyPalette`, `MeshScope`, `SelectedLight`, `SelectedProp`; `with`-record use of `FaceRef`/`TileKey`/`ModelKey`.
 - Control flow: `Host.Frame` sets `Faces.Recording = Editor.Open || FaceProbe.On` and `Faces.Wanted`; panel `Draw` runs inside the ImGui frame, pauses the world (so stage gating holds but the renderer keeps drawing), and edges edits through `Pack.Preview*`/`Commit*` so a held slider/drag is one undo entry. A click picks from `Faces.PickAt` (the depth buffer's answer); Place arms the next click.

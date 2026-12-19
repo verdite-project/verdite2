@@ -329,10 +329,45 @@ public static class PortSettings
         tip: "The Items and Magic pages open on what you last highlighted, and the equipment menus on what is equipped.",
         usable: () => !CursorMemory.StoodDown);
 
-    /// <summary>Souls-style hands and hotkeys. Their keys and labels stay in the Settings window.</summary>
+    /// <summary>A creature hit flushes red, as King's Field III's do. In the Settings
+    /// window only: the game's GAMEPLAY page is full (seven rows).</summary>
+    public static readonly PortSetting HitFlashOn = Switch(HitFlash.OnKey, "KF2_HITFLASH", "Enemies flash when hit",
+        null, null, () => HitFlash.Enabled, v => HitFlash.Enabled = v, false,
+        tip: "An enemy flushes red for a moment when it takes damage.");
+
+    /// <summary>Gold in reach is taken without a press. In the Settings window only:
+    /// the game's GAMEPLAY page is full (seven rows).</summary>
+    public static readonly PortSetting GoldLootOn = Switch(GoldLoot.OnKey, "KF2_GOLDLOOT", "Pick up gold automatically",
+        null, null, () => GoldLoot.Enabled, v => GoldLoot.Enabled = v, false,
+        tip: "Gold within reach goes straight into your purse. You still open chests yourself.");
+
+    /// <summary>Souls-style hands and hotkeys, a part of <see cref="ShortcutsRow"/>. Their
+    /// keys and labels stay in the Settings window.</summary>
     public static readonly PortSetting ShortcutsOn = Switch(Shortcuts.Shortcuts.OnKey, "KF2_SHORTCUTS", "Shortcuts",
-        ControlsPage, "SHORTCUTS", () => Shortcuts.Shortcuts.Enabled, v => Shortcuts.Shortcuts.Enabled = v, false,
-        tip: "Two weapons and two spells in hand, five hotkeys: R1 swings, L1 casts, Square uses a hotkey, the d-pad swaps and cycles, the sticks move. Assign from Equipment.",
+        null, null, () => Shortcuts.Shortcuts.Enabled, v => Shortcuts.Shortcuts.Enabled = v, false,
+        tip: "Two weapons and two spells in hand, five hotkeys: the d-pad swaps and cycles, Select uses a hotkey. Assign from Equipment.",
+        usable: () => !Shortcuts.Shortcuts.StoodDown);
+
+    /// <summary>The pad's buttons under Shortcuts, a part of <see cref="ShortcutsRow"/>.</summary>
+    static readonly PortSetting ShortcutsPad = new()
+    {
+        Key = Shortcuts.Shortcuts.PadKey, Envs = ["KF2_SHORTCUTS_PAD"], Label = "Shortcuts: controller buttons",
+        Steps = [0, 1, 2], MenuValue = Named([0, 1, 2], "ORIGINAL", "MODERN", "TRIGGERS"),
+        Names = ["Original", "Modern", "Modern (triggers)"],
+        Default = 0, Live = () => (int)Shortcuts.PadLayout.Scheme,
+        Apply = v => Shortcuts.PadLayout.Scheme = SchemeAt(v),
+        Keys = v => [(Shortcuts.Shortcuts.PadKey, v is double d ? Shortcuts.Shortcuts.SchemeName(SchemeAt(d)) : null)],
+        Usable = () => Shortcuts.Shortcuts.Enabled && !Shortcuts.Shortcuts.StoodDown, Ui = Ui.None,
+    };
+
+    static Shortcuts.PadScheme SchemeAt(double value) => (Shortcuts.PadScheme)(int)Math.Clamp(Math.Round(value), 0, 2);
+
+    /// <summary>OFF, ORIGINAL (the game's buttons, the d-pad the hands'), MODERN (R1 swings,
+    /// L1 casts, Square uses a hotkey) or TRIGGERS (R2, L2, L1; R1 is Cross); OFF leaves the kept buttons.</summary>
+    public static readonly PortSetting ShortcutsRow = Combine("row.shortcuts", ControlsPage, "SHORTCUTS", [ShortcutsOn, ShortcutsPad],
+        [0, 1, 2, 3], Named([0, 1, 2, 3], "OFF", "ORIGINAL", "MODERN", "TRIGGERS"),
+        get => get(ShortcutsOn) == 0 ? 0 : 1 + get(ShortcutsPad),
+        (v, _) => v <= 0 ? [0, Unchanged] : [1, v - 1],
         usable: () => !Shortcuts.Shortcuts.StoodDown);
 
     /// <summary>NPC conversations as King's Field III's: Interact goes to the next line.
@@ -549,7 +584,7 @@ public static class PortSettings
         TextureFilter, PerPixel, AmbientOcclusionRow, ShadingRow,
         RenderDist, FogMode, Water,
         Language, Font, AutoReloadOn, GearCompareOn, CursorMemoryOn, NpcDialogueOn, EnemyTurnSpeed,
-        ControlsRow, InvertedCamera, StickSens, MouseSens, Gyro, RumbleRow, ShortcutsOn,
+        ControlsRow, InvertedCamera, StickSens, MouseSens, Gyro, RumbleRow, ShortcutsRow,
         Positional,
     ];
 
@@ -560,7 +595,7 @@ public static class PortSettings
         Display, Resolution, Downsample, Crt, Aspect, HudAnchor, FrameRate, Smoothing,
         Mipmaps, Anisotropy, PerPixel, Ao, AoQuality, NoDitherOn, TrueColorOn,
         RenderDist, FogMode, MurkyWater, WaterWaves, Planar,
-        Language, Font, AutoReloadOn, GearCompareOn, CursorMemoryOn, ShortcutsOn, NpcDialogueOn, EnemyTurnSpeed, FocusPauseOn,
+        Language, Font, AutoReloadOn, GearCompareOn, CursorMemoryOn, ShortcutsOn, ShortcutsPad, NpcDialogueOn, EnemyTurnSpeed, HitFlashOn, GoldLootOn, FocusPauseOn,
         Controls, StickAccel, InvertedCamera, StickTurn, StickLook, MouseTurn, MouseLookSens, ItemTurnOn, ItemTurnGyro, GyroAimOn, RumbleOn, RumbleHd,
         Positional,
     ];
