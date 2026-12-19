@@ -1307,3 +1307,32 @@ be rejected, no exceptions"). That governs contributions to RecompOne itself; th
 tool is MIT and using it here is unaffected. It does mean any fix to the
 *recompiler* should go upstream as an issue rather than a PR, unless you write
 the patch yourself.
+
+## Fullscreen goes to the window's own monitor (2026-12-18)
+
+**Fixed (#84), measured.** With two screens, F11 always filled the primary one. The
+report is a television on a second output that should be the game's. Silk.NET's
+fullscreen takes `glfwGetPrimaryMonitor()` unconditionally (`GlfwWindow`'s state
+setter, 2.22). Only the Borderless mode, Windows only, looked at the window's own
+monitor (`MonitorRect`).
+
+RecompOne `0132`: `SetFullscreen` reads the monitor the window's centre is on before
+going fullscreen, then moves the fullscreen window there with Silk's monitor setter,
+at that monitor's current mode. Leaving fullscreen restores the window where it was,
+as before. Not on Wayland, where a client can't read its own position. There the
+compositor places it as it did. A startup in fullscreen still opens on the primary,
+since the windowed position isn't saved between runs.
+
+Measured off-screen in a nested KWin (`kwin_wayland --virtual --xwayland
+--output-count 2 --width 1600 --height 900`, the game an Xwayland client), toggled by
+a test-only hook calling what F11 calls:
+
+| window before | before 0132 | after |
+|---|---|---|
+| (1900, 200), on `Virtual-1` | fullscreen at (0, 0), `Virtual-0` | fullscreen at (1280, 0) 1600x900, `Virtual-1`; F11 again: back at (1900, 200) |
+| (200, 200), on `Virtual-0` | (0, 0), `Virtual-0` | (0, 0), `Virtual-0` |
+
+**Not checked:** Windows, which is where the report came from (exclusive fullscreen
+there changes the mode on the monitor it takes, and the primary may switch once on
+the way), and a real television.
+

@@ -652,13 +652,38 @@ public static class HostWindow
                 _borderlessActive = true;
             }
         }
+        else if (on)
+        {
+            // 0132. Silk's fullscreen takes the primary monitor whatever the window is
+            // on, so F11 on a second screen filled the first. The window's own monitor
+            // is read while it is still a window, then the fullscreen window is put
+            // there. Not on Wayland, where a window has no position to read it from.
+            var onto = _window.WindowState == WindowState.Fullscreen || IsWayland() ? null : _window.Monitor;
+            _window.WindowState = WindowState.Fullscreen;
+            if (onto != null && onto.Index != _window.Monitor?.Index) FullscreenOn(onto);
+        }
         else
         {
-            _window.WindowState = on ? WindowState.Fullscreen : WindowState.Normal;
+            _window.WindowState = WindowState.Normal;
         }
 
         if (on) SetAutoIconify(false);
         ApplySwapInterval();
+    }
+
+    /// <summary>0132. Move the fullscreen window to <paramref name="monitor"/> at its
+    /// current mode: Silk's monitor setter, which needs the mode's size and rate.</summary>
+    private static void FullscreenOn(IMonitor monitor)
+    {
+        try
+        {
+            _window!.Monitor = monitor;
+            Console.WriteLine($"[Host] fullscreen on {monitor.Name}, the monitor the window was on");
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"[Host] fullscreen stays on the primary monitor: {e.Message}");
+        }
     }
 
     /// <summary>The whole of the monitor the window is on. Silk's <c>IMonitor.Bounds</c>
