@@ -1,0 +1,17 @@
+#include <kf/platform/settings_apply.h>
+
+#include <kf/platform/host.h>
+
+namespace kf {
+void apply_settings(const Settings &settings) {
+    analog_set_options(settings.analog);
+    death_reload_set_options(settings.death_reload);
+    enemy_turn_set_options(settings.enemy_turn);
+    cursor_memory_set_options(settings.cursor_memory);
+    conversation_set_options(settings.conversation);
+    item_turn_set_options(settings.item_turn);
+    bow_rumble_set_options(settings.bow_rumble);
+    gear_compare_set_options(settings.gear_compare);
+    host_apply_settings(settings);
+}
+} // namespace kf

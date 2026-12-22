@@ -1,7 +1,15 @@
-// Unit tests for settings.json's reading (port/include/kf/platform/settings.h).
+// Unit tests for settings.json's reading and writing (port/include/kf/platform/settings.h,
+// settings_file.h).
 #include <kf/platform/settings.h>
+#include <kf/platform/settings_file.h>
 
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+#include <unistd.h>
 
 using namespace kf;
 
@@ -66,6 +74,156 @@ void not_json() {
     expect(settings_parse("{not json").problems.size() == 1, "malformed: one problem");
     expect(settings_parse("[1, 2]").problems.size() == 1, "an array: one problem");
 }
+
+// A settings.json in a folder of its own, gone with it.
+class ScratchFile {
+public:
+    ScratchFile() : folder_(std::filesystem::temp_directory_path() / ("kf2_settings_" + std::to_string(getpid()))) {
+        std::filesystem::create_directories(folder_);
+    }
+    ~ScratchFile() {
+        std::error_code ignored;
+        std::filesystem::remove_all(folder_, ignored);
+    }
+    ScratchFile(const ScratchFile &) = delete;
+    ScratchFile &operator=(const ScratchFile &) = delete;
+
+    std::string path() const { return (folder_ / "settings.json").string(); }
+    void write(const std::string &text) const { std::ofstream(path(), std::ios::binary) << text; }
+    // Without its spaces, so layout does not matter.
+    std::string read(const std::string &suffix = "") const {
+        std::ifstream file(path() + suffix, std::ios::binary);
+        std::ostringstream text;
+        text << file.rdbuf();
+        std::string packed = text.str();
+        std::erase_if(packed, [](char c) { return c == ' ' || c == '\n' || c == '\t'; });
+        return packed;
+    }
+    bool exists(const std::string &suffix = "") const { return std::filesystem::exists(path() + suffix); }
+
+private:
+    std::filesystem::path folder_;
+};
+
+int applied_scale = 0;
+void note_applied(const Settings &settings) { applied_scale = settings.display.resolution_scale; }
+
+void with_scale(int scale) {
+    Settings wanted = settings();
+    wanted.display.resolution_scale = scale;
+    settings_try(wanted);
+}
+
+void edits_touch_only_their_keys() {
+    const SettingEdit edits[] = {{"a.b", "2"}, {"new.group.key", "\"x\""}, {"gone.only", std::nullopt}};
+    const auto text = settings_text_edited(R"({"z":[1,{"y":null}],"a":{"c":1.5,"b":1},"gone":{"only":1}})", edits);
+    expect(text.has_value(), "edits of an object");
+    std::string packed = text.value_or("");
+    std::erase_if(packed, [](char c) { return c == ' ' || c == '\n' || c == '\t'; });
+    expect(packed == R"({"z":[1,{"y":null}],"a":{"c":1.5,"b":2},"new":{"group":{"key":"x"}}})",
+           "other keys, their order and their values stay; an emptied group goes");
+    expect(!settings_text_edited("[1]", edits), "not an object: nothing");
+    const SettingEdit bad[] = {{"a", "nonsense"}};
+    expect(!settings_text_edited("{}", bad), "a value that is not JSON: nothing");
+}
+
+void trying_writes_nothing() {
+    const ScratchFile file;
+    expect(settings_load(file.path()).empty(), "no file: no problems");
+    settings_on_change(note_applied);
+    with_scale(6);
+    expect(settings().display.resolution_scale == 6 && applied_scale == 6, "a try is live");
+    expect(settings_unsaved(), "and unsaved");
+    expect(!file.exists(), "and not written");
+    settings_put_back();
+    expect(applied_scale == 4 && !settings_unsaved(), "put back");
+    expect(!settings_keep() && !file.exists(), "nothing changed: nothing written");
+    settings_on_change(nullptr);
+}
+
+void keeping_writes_what_changed() {
+    const ScratchFile file;
+    file.write(R"({"mine": "kept", "display": {"true_color": false, "note": 1}, "gameplay": {"enemy_turn": 1.1}})");
+    expect(settings_load(file.path()).empty(), "a good file");
+    with_scale(2);
+    expect(!settings_keep(), "saved");
+    expect(!settings_unsaved(), "nothing left to save");
+    expect(file.read() ==
+               R"({"mine":"kept","display":{"true_color":false,"note":1,"resolution_scale":2},"gameplay":{"enemy_turn":1.1}})",
+           "only the changed key is written");
+    with_scale(4);
+    expect(!settings_keep(), "saved again");
+    expect(file.read() == R"({"mine":"kept","display":{"true_color":false,"note":1},"gameplay":{"enemy_turn":1.1}})",
+           "a default is no key");
+    expect(!file.exists(".tmp"), "no temporary file left");
+}
+
+void every_kind_reads_back() {
+    const ScratchFile file;
+    expect(settings_load(file.path()).empty(), "no file");
+    Settings wanted = settings();
+    wanted.enemy_turn.multiplier = 1.25f;
+    wanted.analog.turn_sensitivity = 0.7f;
+    wanted.analog.mode = StickMode::tank;
+    wanted.display.margin_columns = 32;
+    wanted.death_reload.enabled = false;
+    wanted.map_key = "F5";
+    wanted.keys["cross"] = {"F", "\\"};
+    settings_try(wanted);
+    expect(!settings_keep(), "saved");
+    expect(settings_load(file.path()).empty(), "every value written is one that can be read");
+    const Settings &read = settings();
+    expect(read.enemy_turn.multiplier == 1.25f && read.analog.turn_sensitivity == 0.7f, "numbers");
+    expect(read.analog.mode == StickMode::tank && read.display.margin_columns == 32, "choices");
+    expect(!read.death_reload.enabled && read.map_key == "F5", "a toggle and a name");
+    expect(read.keys == wanted.keys, "a list of names");
+    wanted.keys.clear();
+    settings_try(wanted);
+    expect(!settings_keep() && settings_parse(file.read()).settings.keys.empty(), "a list taken away");
+}
+
+void a_change_outside_a_page() {
+    const ScratchFile file;
+    expect(settings_load(file.path()).empty(), "no file");
+    with_scale(8);
+    expect(!settings_change([](Settings &s) { s.display.true_color = false; }), "changed");
+    expect(file.read() == R"({"display":{"true_color":false}})", "saved without what a page is trying");
+    expect(settings().display.resolution_scale == 8 && settings_unsaved(), "which stays live and unsaved");
+    settings_put_back();
+    expect(!settings().display.true_color, "and putting that back leaves the change");
+}
+
+void a_change_by_key() {
+    const ScratchFile file;
+    expect(settings_load(file.path()).empty(), "no file");
+    expect(!settings_change_key("display.aspect", "\"21:9\""), "a choice by key");
+    expect(settings().display.margin_columns == 120 && file.read() == R"({"display":{"aspect":"21:9"}})",
+           "live and saved");
+    expect(settings_change_key("display.aspect", "\"5:4\"").has_value(), "a value it cannot take");
+    expect(settings_change_key("display.nothing", "1").has_value(), "a key it does not have");
+    expect(settings_change_key("display.true_color", "tru").has_value(), "not JSON");
+    expect(settings().display.margin_columns == 120, "refused changes change nothing");
+}
+
+void a_broken_file_is_kept_aside() {
+    const ScratchFile file;
+    file.write("{\"display\": {");
+    expect(settings_load(file.path()).size() == 1, "one problem");
+    with_scale(3);
+    expect(!settings_keep(), "saved");
+    expect(file.read() == R"({"display":{"resolution_scale":3}})", "a new file");
+    expect(file.read(".broken") == "{\"display\":{", "the old one kept");
+}
+
+void a_file_that_cannot_be_written() {
+    const ScratchFile file;
+    const std::string inside_a_file = file.path() + "/settings.json";
+    file.write("{}");
+    expect(settings_load(inside_a_file).empty(), "no such file");
+    with_scale(3);
+    expect(settings_keep().has_value(), "a reason");
+    expect(settings_unsaved() && settings().display.resolution_scale == 3, "live and still unsaved");
+}
 } // namespace
 
 int main() {
@@ -76,6 +234,14 @@ int main() {
     aspects();
     keys();
     not_json();
+    edits_touch_only_their_keys();
+    trying_writes_nothing();
+    keeping_writes_what_changed();
+    every_kind_reads_back();
+    a_change_outside_a_page();
+    a_change_by_key();
+    a_broken_file_is_kept_aside();
+    a_file_that_cannot_be_written();
     if (failures == 0)
         std::printf("settings: all passed\n");
     return failures == 0 ? 0 : 1;

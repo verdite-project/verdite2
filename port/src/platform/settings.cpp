@@ -1,16 +1,22 @@
 #include <kf/platform/settings.h>
+#include <kf/platform/settings_file.h>
 
 #include <cJSON.h>
 
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <sstream>
 
 namespace kf {
 namespace {
-Settings current;
+Settings current; // what the game runs with
+Settings kept;    // what settings.json says: current, less what is not saved yet
+std::string file_path;
+void (*apply_settings)(const Settings &) = nullptr;
 
 struct JsonDeleter {
     void operator()(cJSON *json) const { cJSON_Delete(json); }
@@ -24,7 +30,7 @@ struct NumberOption {
     float lowest, highest;
 };
 constexpr std::array<NumberOption, 10> numbers = {{
-    {"gameplay.enemy_turn", [](Settings &s) -> float & { return s.enemy_turn.multiplier; }, 1.0f, 4.0f},
+    {"gameplay.enemy_turn", [](Settings &s) -> float & { return s.enemy_turn.multiplier; }, 1.0f, 8.0f},
     {"controls.analog.turn_sensitivity", [](Settings &s) -> float & { return s.analog.turn_sensitivity; }, 0.1f, 4.0f},
     {"controls.analog.pitch_sensitivity", [](Settings &s) -> float & { return s.analog.pitch_sensitivity; }, 0.1f, 4.0f},
     {"controls.analog.move_sensitivity", [](Settings &s) -> float & { return s.analog.move_sensitivity; }, 0.1f, 2.0f},
@@ -68,6 +74,9 @@ constexpr std::array<ToggleOption, 15> toggles = {{
 }};
 
 constexpr const char *stick_mode_key = "controls.analog.sticks";
+constexpr const char *map_key_key = "controls.map_key";
+constexpr const char *keys_path = "controls.keys";
+constexpr const char *buttons_path = "controls.buttons";
 
 struct AspectChoice {
     const char *name;
@@ -174,11 +183,11 @@ void read_input_lists(const cJSON *root, const std::string &path, KeyLists &list
 }
 
 void read_map_key(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
-    const cJSON *item = find(root, "controls.map_key");
+    const cJSON *item = find(root, map_key_key);
     if (!item)
         return;
     if (!cJSON_IsString(item)) {
-        problems.emplace_back("controls.map_key: not a key name");
+        problems.push_back(std::string(map_key_key) + ": not a key name");
         return;
     }
     settings.map_key = item->valuestring;
@@ -196,6 +205,95 @@ void read_aspect(const cJSON *root, Settings &settings, std::vector<std::string>
         }
     problems.push_back(std::string(aspect_key) + ": not \"4:3\", \"16:10\", \"16:9\" or \"21:9\"");
 }
+
+// Every option root has a key for.
+void read_options(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
+    read_numbers(root, settings, problems);
+    read_wholes(root, settings, problems);
+    read_toggles(root, settings, problems);
+    read_stick_mode(root, settings.analog, problems);
+    read_aspect(root, settings, problems);
+    read_input_lists(root, keys_path, settings.keys, problems);
+    read_input_lists(root, buttons_path, settings.buttons, problems);
+    read_map_key(root, settings, problems);
+}
+
+std::string json_string(const std::string &text) {
+    const Json item(cJSON_CreateString(text.c_str()));
+    const std::unique_ptr<char, void (*)(void *)> printed(item ? cJSON_PrintUnformatted(item.get()) : nullptr,
+                                                          cJSON_free);
+    return printed ? printed.get() : "\"\"";
+}
+
+// The shortest text that reads back as value.
+std::string json_number(float value) {
+    std::array<char, 32> text{};
+    const auto end = std::to_chars(text.data(), text.data() + text.size(), value);
+    return {text.data(), end.ptr};
+}
+
+// Every option as settings.json holds it: its key and its value's JSON text.
+using StoredTexts = std::map<std::string, std::string>;
+
+void store_input_lists(StoredTexts &texts, const std::string &path, const KeyLists &lists) {
+    for (const auto &[button, names] : lists) {
+        std::string list = "[";
+        for (const std::string &name : names) {
+            if (list.size() > 1)
+                list += ',';
+            list += json_string(name);
+        }
+        list += ']';
+        texts.insert_or_assign(std::string(path).append(".").append(button), list);
+    }
+}
+
+StoredTexts stored_texts(Settings settings) {
+    StoredTexts texts;
+    for (const auto &option : numbers)
+        texts[option.key] = json_number(option.field(settings));
+    for (const auto &option : wholes)
+        texts[option.key] = std::to_string(option.field(settings));
+    for (const auto &option : toggles)
+        texts[option.key] = option.field(settings) ? "true" : "false";
+    texts[stick_mode_key] = settings.analog.mode == StickMode::tank ? "\"tank\"" : "\"twin\"";
+    for (const auto &aspect : aspects)
+        if (aspect.margin_columns == settings.display.margin_columns)
+            texts[aspect_key] = json_string(aspect.name);
+    texts[map_key_key] = json_string(settings.map_key);
+    store_input_lists(texts, keys_path, settings.keys);
+    store_input_lists(texts, buttons_path, settings.buttons);
+    return texts;
+}
+
+// What takes the file from one set of values to another: only the options that
+// differ, and a value that is the default is no key.
+std::vector<SettingEdit> edits_between(const Settings &from, const Settings &to) {
+    const StoredTexts old_texts = stored_texts(from), new_texts = stored_texts(to), defaults = stored_texts({});
+    const auto text_of = [](const StoredTexts &texts, const std::string &key) -> std::optional<std::string> {
+        const auto at = texts.find(key);
+        return at == texts.end() ? std::nullopt : std::optional(at->second);
+    };
+    std::vector<SettingEdit> edits;
+    for (const auto &[key, text] : new_texts)
+        if (text_of(old_texts, key) != text)
+            edits.push_back({key, text_of(defaults, key) == text ? std::nullopt : std::optional(text)});
+    for (const auto &[key, text] : old_texts)
+        if (!new_texts.contains(key))
+            edits.push_back({key, std::nullopt});
+    return edits;
+}
+
+// Saves what differs from what the file says. Without a file (a test, before
+// settings_load) there is nothing to write.
+std::optional<std::string> save(const Settings &wanted) {
+    const std::vector<SettingEdit> edits = edits_between(kept, wanted);
+    if (!edits.empty() && !file_path.empty())
+        if (auto problem = settings_file_edit(file_path, edits))
+            return problem;
+    kept = wanted;
+    return std::nullopt;
+}
 } // namespace
 
 SettingsRead settings_parse(const std::string &text) {
@@ -205,30 +303,70 @@ SettingsRead settings_parse(const std::string &text) {
         read.problems.emplace_back("not a JSON object");
         return read;
     }
-    read_numbers(root.get(), read.settings, read.problems);
-    read_wholes(root.get(), read.settings, read.problems);
-    read_toggles(root.get(), read.settings, read.problems);
-    read_stick_mode(root.get(), read.settings.analog, read.problems);
-    read_aspect(root.get(), read.settings, read.problems);
-    read_input_lists(root.get(), "controls.keys", read.settings.keys, read.problems);
-    read_input_lists(root.get(), "controls.buttons", read.settings.buttons, read.problems);
-    read_map_key(root.get(), read.settings, read.problems);
+    read_options(root.get(), read.settings, read.problems);
     return read;
 }
 
 std::vector<std::string> settings_load(const std::string &path) {
+    file_path = path;
+    current = kept = {};
     std::ifstream file(path, std::ios::binary);
     if (!file)
         return {}; // no file: the defaults
     std::ostringstream text;
     text << file.rdbuf();
     SettingsRead read = settings_parse(text.str());
-    current = read.settings;
-    analog_set_options(current.analog);
+    current = kept = read.settings;
     for (auto &problem : read.problems)
         problem = path + ": " + problem;
     return read.problems;
 }
 
 const Settings &settings() { return current; }
+
+void settings_on_change(void (*apply)(const Settings &)) {
+    apply_settings = apply;
+    if (apply_settings)
+        apply_settings(current);
+}
+
+void settings_try(const Settings &wanted) {
+    current = wanted;
+    if (apply_settings)
+        apply_settings(current);
+}
+
+bool settings_unsaved() { return !edits_between(kept, current).empty(); }
+
+std::optional<std::string> settings_keep() { return save(current); }
+
+void settings_put_back() {
+    if (settings_unsaved())
+        settings_try(kept);
+}
+
+std::optional<std::string> settings_change(const std::function<void(Settings &)> &change) {
+    Settings tried = current, saved = kept;
+    change(tried);
+    change(saved);
+    settings_try(tried);
+    return save(saved);
+}
+
+std::optional<std::string> settings_change_key(const std::string &key, const std::string &json) {
+    if (!stored_texts(current).contains(key))
+        return key + ": no such option";
+    // Read as the file would be, so the value is checked the same way.
+    const SettingEdit edit[] = {{key, json}};
+    const auto text = settings_text_edited("{}", edit);
+    if (!text)
+        return key + ": not a JSON value";
+    if (const SettingsRead read = settings_parse(*text); !read.problems.empty())
+        return read.problems.front();
+    return settings_change([&](Settings &changed) {
+        const Json root(cJSON_Parse(text->c_str()));
+        std::vector<std::string> none;
+        read_options(root.get(), changed, none);
+    });
+}
 } // namespace kf

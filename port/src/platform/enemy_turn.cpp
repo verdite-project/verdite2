@@ -12,7 +12,7 @@ EnemyTurnOptions options;
 
 void enemy_turn_set_options(const EnemyTurnOptions &changed) {
     options = changed;
-    options.multiplier = std::clamp(options.multiplier, 1.0f, 4.0f);
+    options.multiplier = std::clamp(options.multiplier, 1.0f, 8.0f);
 }
 
 s32 enemy_track_speed() {

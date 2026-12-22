@@ -349,7 +349,7 @@ to 9,790; the title, its fade and the HUD unchanged by eye.
 ## Enemy turn speed
 
 Verdite2's EnemyTurn, carried 2026-12-02 without its tracking while standing
-(`kf/platform/enemy_turn.h`, `gameplay.enemy_turn`, 1-4, x1.5 by default as Verdite1 found best; 1 is
+(`kf/platform/enemy_turn.h`, `gameplay.enemy_turn`, 1-8, x1.5 by default as Verdite1 found best; 1 is
 the game's own). Every creature turn goes through `actor_turn_toward_angle`; the patch there checks
 whether the target is within 16 angle units of the player's bearing (a chase: Verdite2 measured the
 chase's heading within 3 of it, and wander headings are random), and if so asks
@@ -571,8 +571,8 @@ checked: a shop's buy page, which needs a shop.
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
 (`kf/platform/settings.h`): a missing file, key or a bad value is the default, and each bad value is a
-`kf2:` line on stderr. A new option is a new row in `port/src/platform/settings.cpp`'s tables. Nothing
-writes the file yet; that comes with a settings page. cJSON is vendored in `third_party/` as Verdite1
+`kf2:` line on stderr. A new option is a field in `Settings` and a row in
+`port/src/platform/settings.cpp`'s tables. cJSON is vendored in `third_party/` as Verdite1
 has it. The options so far:
 
 ```json
@@ -587,6 +587,27 @@ has it. The options so far:
  "keys": {"cross": ["K", "Space"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true, "rumble": true,
   "item_turn": true}}
 ```
+
+**Saving**, 2026-12-22 (`main`'s rules, `docs/SETTINGS.md` there). `settings.h` holds what the game runs
+with and what the file says, apart. A page tries values live (`settings_try`) and then keeps them or puts
+them back; a key such as F11 changes and saves one option at once (`settings_change`), without saving what a
+page is trying. Saving writes the options that differ from the file and nothing else: an option back at its
+default loses its key, and keys this build does not know, other options and the order of the file stay
+(`settings_file.h`; the layout is cJSON's). The file is read again for each write, written beside itself as
+`.tmp` and renamed over. One that is not JSON is kept as `settings.json.broken` first. A write that fails
+says so on stderr and leaves the change live and unsaved.
+
+After every change `apply_settings` (`settings_apply.cpp`) hands the options to their features, so a new
+feature's `..._set_options` goes there. The renderer remakes its target for a new resolution or aspect
+(`renderer_set_target`), and GAME's clipping window reads the margin when it clips. Read at the start only:
+`controls.keys`, `controls.buttons`, `controls.map_key` and `controls.mouse.look`, which no page has a row
+for. The agent's `option <key> <JSON value>` changes any option live and saves it.
+
+Checked 2026-12-22: `tests/settings_test.cpp` (unknown keys, defaults, a broken file, a folder that cannot be
+written, every kind read back). In the first area, 1x at 4:3 changed to 2x at 21:9 live gave the same
+picture as a start with those settings, no channel of any pixel more than 24 of 255 apart; the right
+stick's turn doubled with its sensitivity; the file held only the changed keys. Not checked: Windows'
+rename.
 
 Checked 2026-12-02: with `turn_sensitivity` 2 the right stick turned 1,260 in 0.6 s against the
 D-pad's 630, and `"sticks": "both"` was reported and left at twin. Fuzz runs get their own

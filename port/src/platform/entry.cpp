@@ -1,14 +1,8 @@
 #include <kf/platform/agent.h>
-#include <kf/platform/death_reload.h>
 #include <kf/platform/crash_report.h>
-#include <kf/platform/conversation.h>
-#include <kf/platform/cursor_memory.h>
-#include <kf/platform/enemy_turn.h>
-#include <kf/platform/gear_compare.h>
-#include <kf/platform/bow_rumble.h>
-#include <kf/platform/item_turn.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/settings.h>
+#include <kf/platform/settings_apply.h>
 #include <kf/platform/host.h>
 
 #include "../runtime/runtime.h"
@@ -107,13 +101,7 @@ int main(int argc, char **argv) {
     }
     for (const std::string &problem : kf::settings_load(settings_path))
         std::fprintf(stderr, "kf2: %s\n", problem.c_str());
-    kf::death_reload_set_options(kf::settings().death_reload);
-    kf::enemy_turn_set_options(kf::settings().enemy_turn);
-    kf::cursor_memory_set_options(kf::settings().cursor_memory);
-    kf::conversation_set_options(kf::settings().conversation);
-    kf::item_turn_set_options(kf::settings().item_turn);
-    kf::bow_rumble_set_options(kf::settings().bow_rumble);
-    kf::gear_compare_set_options(kf::settings().gear_compare);
+    kf::settings_on_change(kf::apply_settings);
     kf::psx::set_saves_directory(saves);
     std::printf("kf2: memory card directory %s\n", saves);
     kf::fuzz_configure();

@@ -317,7 +317,8 @@ int clip_polygon(const SVECTOR *const *vertices, const short *const *uvs, int co
     static double near_z, far_z, slope_x, slope_y;
     near_z = std::max(1, clip_setup.near_z);
     far_z = clip_setup.far_z;
-    slope_x = double(clip_setup.half_width) / clip_setup.distance;
+    // Widescreen: the window takes in the picture's margins, which can change in play.
+    slope_x = double(clip_setup.half_width + kf::host_renderer()->margin) / clip_setup.distance;
     slope_y = double(clip_setup.half_height) / clip_setup.distance;
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z - near_z; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return far_z - p.z; });
@@ -500,8 +501,6 @@ VECTOR *ApplyMatrix(MATRIX *m, SVECTOR *v0, VECTOR *v1) {
 }
 
 void InitClip(EVECTOR *evbfad, int hw, int vw, int h, int near_z, int far_z) {
-    // Widescreen: the window takes in the picture's margins as well.
-    hw += 2L * kf::host_renderer()->margin;
     clip_setup = {evbfad, static_cast<s32>(hw / 2), static_cast<s32>(vw / 2), static_cast<s32>(h > 0 ? h : 1),
                   static_cast<s32>(near_z), static_cast<s32>(far_z)};
 }

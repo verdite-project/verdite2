@@ -7,9 +7,13 @@
 
 namespace kf {
 struct Renderer;
+struct Settings;
 
 bool host_start(const char *title);
 void host_shutdown();
+// Takes the display and mouse options as they are now; before host_start
+// nothing, as the start reads them itself.
+void host_apply_settings(const Settings &settings);
 // Services window, input and audio events. Never re-enters game code.
 void host_poll();
 std::uint64_t host_clock_ns();

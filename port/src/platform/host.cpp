@@ -319,6 +319,18 @@ bool host_start(const char *title) {
     return true;
 }
 
+void host_apply_settings(const Settings &wanted) {
+    if (!host.window)
+        return;
+    const DisplayOptions &display = wanted.display;
+    if (!renderer_set_target(&host.renderer, display.resolution_scale, display.margin_columns))
+        std::fprintf(stderr, "kf2: no render target at %dx with %d columns a side: kept as it was\n",
+                     display.resolution_scale, display.margin_columns);
+    if (host.renderer.true_color != display.true_color)
+        renderer_set_true_color(&host.renderer, display.true_color);
+    host.mouse_look.set_options(wanted.mouse);
+}
+
 void host_shutdown() {
     sound_shutdown();
     if (host.gamepad)

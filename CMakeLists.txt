@@ -174,6 +174,8 @@ add_library(kf_port STATIC
   port/src/platform/item_turn_hook.cpp
   port/src/platform/gear_compare.cpp
   port/src/platform/settings.cpp
+  port/src/platform/settings_apply.cpp
+  port/src/platform/settings_file.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
   port/src/renderer/renderer.cpp
@@ -274,8 +276,8 @@ target_include_directories(analog_test PRIVATE port/include)
 target_link_libraries(analog_test PRIVATE verdite)
 target_compile_options(analog_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME analog COMMAND analog_test)
-add_executable(settings_test tests/settings_test.cpp port/src/platform/settings.cpp port/src/platform/analog.cpp
-  port/src/platform/mouse_look.cpp port/src/platform/key_bindings.cpp)
+add_executable(settings_test tests/settings_test.cpp port/src/platform/settings.cpp
+  port/src/platform/settings_file.cpp port/src/platform/key_bindings.cpp)
 target_include_directories(settings_test PRIVATE port/include)
 target_link_libraries(settings_test PRIVATE verdite cjson)
 target_compile_options(settings_test PRIVATE -Wall -Wextra -Werror)

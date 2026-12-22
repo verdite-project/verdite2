@@ -20,6 +20,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 |---|---|---|
 | recorded inputs replay to an identical state (player, creatures, objects, effects, events, map) | in | `scripts/fuzz.py --check-determinism`, `scripts/trace_diff.py` |
 | 64-bit build | in, the default | `verdite-port.md`, "64-bit and 32-bit": same traces, same pictures, same save files |
+| settings saved: only what changed, defaults leave no key, unknown keys stay, written whole; applied live | in | `tests/settings_test.cpp`; a live change's picture against a start's |
 | Vulkan renderer (from Verdite1) | to do | pictures against the GLES renderer's |
 | Windows build | to do | |
 
@@ -60,7 +61,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Compare gear | on | in; a shop's page is not checked |
 | Cursor memory | off | in |
 | NPC dialogue | off | in |
-| Enemy turn speed, tracking while standing | original | in; the default here is x1.5 |
+| Enemy turn speed, tracking while standing | original | in, to x8; the default here is x1.5 |
 | Enemies flash when hit | off | to do |
 | Gold picked up without a press | off | to do |
 | Pause in the background | on | in, always on; no switch |

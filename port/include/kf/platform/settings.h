@@ -1,10 +1,14 @@
 #ifndef KF_PLATFORM_SETTINGS_H
 #define KF_PLATFORM_SETTINGS_H
 
-// settings.json in the user folder: the port's options, read at start. A
-// missing file, a missing key or a value of the wrong type or out of range is
-// the option's default; the file is never written until a settings page needs
-// it. Each option's key is its dotted path ("controls.analog.turn_sensitivity").
+// settings.json in the user folder: the port's options, read at start and
+// written when the player changes one. A missing file, a missing key or a value
+// of the wrong type or out of range is the option's default. Each option's key
+// is its dotted path ("controls.analog.turn_sensitivity"); a new option is a
+// field here and a row in settings.cpp's tables.
+//
+// Only what the player changed is ever written, an option at its default has no
+// key, and keys this build does not know stay. Game thread.
 
 #include <kf/platform/analog.h>
 #include <kf/platform/bow_rumble.h>
@@ -17,6 +21,8 @@
 #include <kf/platform/key_bindings.h>
 #include <kf/platform/mouse_look.h>
 
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -50,7 +56,7 @@ struct Settings {
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none
 };
 
-// Main thread, before host_start: reads path and applies every option. Returns
+// Before host_start: reads path, the file later changes are saved to. Returns
 // what it could not use, one line each ("settings.json: not JSON"), for the log.
 std::vector<std::string> settings_load(const std::string &path);
 struct SettingsRead {
@@ -60,7 +66,27 @@ struct SettingsRead {
 // Parses settings.json's text, starting from the defaults. No files, so it
 // tests on its own.
 SettingsRead settings_parse(const std::string &text);
+// What the game runs with now, saved or not.
 const Settings &settings();
+
+// apply hands the options to the features they belong to: called now, and again
+// after every change.
+void settings_on_change(void (*apply)(const Settings &));
+
+// A page of settings: its changes are tried live, then kept or put back.
+void settings_try(const Settings &wanted); // live, not saved
+bool settings_unsaved();                   // something tried differs from what is saved
+// Saves what was tried. Returns why it could not, or nothing; the changes then
+// stay live and unsaved.
+[[nodiscard]] std::optional<std::string> settings_keep();
+void settings_put_back();
+
+// One change made outside a page (a key): live and saved at once, and what a
+// page is trying stays unsaved. Returns why it could not be saved, or nothing.
+[[nodiscard]] std::optional<std::string> settings_change(const std::function<void(Settings &)> &change);
+// The same for one option by its key, its value as settings.json has it ("true",
+// "\"16:9\""): for the agent. A value the file could not hold is refused.
+[[nodiscard]] std::optional<std::string> settings_change_key(const std::string &key, const std::string &json);
 }
 
 #endif // KF_PLATFORM_SETTINGS_H

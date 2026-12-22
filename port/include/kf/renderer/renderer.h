@@ -79,6 +79,9 @@ struct Renderer {
 // scale is 1 (the console's resolution) to renderer_max_scale; margin 0 (4:3)
 // to renderer_max_margin.
 bool renderer_init(Renderer *renderer, int scale, int margin, char *error, std::size_t error_size);
+// Changes the scale and the margin, between frames: the frame buffer's picture
+// is carried over. False, with nothing changed, when the targets cannot be made.
+bool renderer_set_target(Renderer *renderer, int scale, int margin);
 void renderer_set_true_color(Renderer *renderer, bool true_color);
 void renderer_release(Renderer *renderer);
 TextureId renderer_upload(const Image *image);

@@ -19,7 +19,8 @@ std::optional<MenuPage> page_from(int page) {
 
 void cursor_memory_set_options(const CursorMemoryOptions &changed) {
     options = changed;
-    remembered = {};
+    if (!options.enabled) // on, it keeps what it remembers through a change of another setting
+        remembered = {};
 }
 
 ListCursor cursor_place(std::span<const u8> ids, u8 visible_rows, std::optional<Remembered> memory) {

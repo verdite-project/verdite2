@@ -125,6 +125,30 @@ void blit_staging_to_target(const Renderer *renderer, int x, int y, int width, i
     blit_staging_piece(renderer, x, y, margin_left - x, height);
     blit_staging_piece(renderer, margin_right, y, x + width - margin_right, height);
 }
+
+// The scaled frame buffer and its backdrop copy, at the renderer's scale and margin.
+bool make_targets(Renderer *renderer) {
+    renderer->color_texture = make_target_texture(target_width(renderer), target_height(renderer));
+    renderer->framebuffer = make_framebuffer(renderer->color_texture);
+    renderer->blend_texture = make_target_texture(target_width(renderer), target_height(renderer));
+    renderer->blend_framebuffer = make_framebuffer(renderer->blend_texture);
+    return renderer->framebuffer && renderer->blend_framebuffer;
+}
+
+void delete_targets(Renderer *renderer) {
+    glDeleteTextures(1, &renderer->color_texture);
+    glDeleteTextures(1, &renderer->blend_texture);
+    glDeleteFramebuffers(1, &renderer->framebuffer);
+    glDeleteFramebuffers(1, &renderer->blend_framebuffer);
+}
+
+void set_target_uniforms(const Renderer *renderer) {
+    glUseProgram(renderer->program);
+    glUniform1i(glGetUniformLocation(renderer->program, "scale"), renderer->scale);
+    glUniform1i(glGetUniformLocation(renderer->program, "margin"), renderer->margin);
+    glUniform2f(glGetUniformLocation(renderer->program, "target_columns"),
+                static_cast<float>(vram_width + 2 * renderer->margin), static_cast<float>(renderer->margin));
+}
 }
 
 bool renderer_init(Renderer *renderer, int scale, int margin, char *error, std::size_t size) {
@@ -243,13 +267,10 @@ void main() {
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void *>(offsetof(Vertex, u)));
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void *>(offsetof(Vertex, r)));
-    renderer->color_texture = make_target_texture(target_width(renderer), target_height(renderer));
-    renderer->framebuffer = make_framebuffer(renderer->color_texture);
-    renderer->blend_texture = make_target_texture(target_width(renderer), target_height(renderer));
-    renderer->blend_framebuffer = make_framebuffer(renderer->blend_texture);
+    const bool targets = make_targets(renderer);
     renderer->staging_texture = make_target_texture(vram_width, vram_height);
     renderer->staging_framebuffer = make_framebuffer(renderer->staging_texture);
-    if (!renderer->framebuffer || !renderer->blend_framebuffer || !renderer->staging_framebuffer) {
+    if (!targets || !renderer->staging_framebuffer) {
         std::snprintf(error, size, "Cannot create the frame-buffer render targets at scale %d.", renderer->scale);
         renderer_release(renderer);
         return false;
@@ -268,11 +289,8 @@ void main() {
     glUseProgram(renderer->program);
     glUniform1i(glGetUniformLocation(renderer->program, "image"), 0);
     glUniform1i(glGetUniformLocation(renderer->program, "backdrop"), 1);
-    glUniform1i(glGetUniformLocation(renderer->program, "scale"), renderer->scale);
-    glUniform1i(glGetUniformLocation(renderer->program, "margin"), renderer->margin);
     glUniform1i(glGetUniformLocation(renderer->program, "true_color"), 0);
-    glUniform2f(glGetUniformLocation(renderer->program, "target_columns"),
-                static_cast<float>(vram_width + 2 * renderer->margin), static_cast<float>(renderer->margin));
+    set_target_uniforms(renderer);
     renderer->display = {0, 0, 320, 240};
     return glGetError() == GL_NO_ERROR;
 }
@@ -283,17 +301,42 @@ void renderer_set_true_color(Renderer *renderer, bool true_color) {
     glUniform1i(glGetUniformLocation(renderer->program, "true_color"), true_color ? 1 : 0);
 }
 
+bool renderer_set_target(Renderer *renderer, int scale, int margin) {
+    scale = std::clamp(scale, 1, renderer_max_scale);
+    margin = std::clamp(margin, 0, renderer_max_margin);
+    if (scale == renderer->scale && margin == renderer->margin)
+        return true;
+    Renderer old = *renderer;
+    renderer->scale = scale;
+    renderer->margin = margin;
+    if (!make_targets(renderer)) {
+        delete_targets(renderer);
+        *renderer = old;
+        return false;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, renderer->framebuffer);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0, 0, 0, 0);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, old.framebuffer);
+    glBlitFramebuffer(target_x(&old, 0), 0, target_x(&old, vram_width), target_height(&old), target_x(renderer, 0), 0,
+                      target_x(renderer, vram_width), target_height(renderer), GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    // The margins were not copied: a buffer has them again once it is drawn.
+    renderer->widened_buffers.clear();
+    delete_targets(&old);
+    set_target_uniforms(renderer);
+    return glGetError() == GL_NO_ERROR;
+}
+
 void renderer_release(Renderer *renderer) {
     texture_store_release(&renderer->textures);
     renderer_delete_texture(renderer->white_texture);
     glDeleteProgram(renderer->program);
     glDeleteBuffers(1, &renderer->buffer);
     glDeleteVertexArrays(1, &renderer->vao);
-    glDeleteTextures(1, &renderer->color_texture);
-    glDeleteTextures(1, &renderer->blend_texture);
+    delete_targets(renderer);
     glDeleteTextures(1, &renderer->staging_texture);
-    glDeleteFramebuffers(1, &renderer->framebuffer);
-    glDeleteFramebuffers(1, &renderer->blend_framebuffer);
     glDeleteFramebuffers(1, &renderer->staging_framebuffer);
     *renderer = {};
 }
