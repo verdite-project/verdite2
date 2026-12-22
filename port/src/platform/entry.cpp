@@ -1,6 +1,7 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/crash_report.h>
 #include <kf/platform/debug_tools.h>
+#include <kf/platform/disc_choice.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/settings.h>
 #include <kf/platform/settings_apply.h>
@@ -10,10 +11,14 @@
 #include "../runtime/runtime.h"
 
 #include <csignal>
-#include <string>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <span>
+#include <string>
+#include <string_view>
+#include <system_error>
 
 #if defined(__linux__) && !defined(__EMSCRIPTEN__)
 #include <execinfo.h>
@@ -45,45 +50,93 @@ namespace kf::psx {
 void set_saves_directory(const char *directory);
 }
 
+namespace {
+struct StartOptions {
+    std::string disc, card_folder, settings_file; // empty: the user folder's
+};
+enum class CommandLine { play, help, unknown };
+struct StartRequest {
+    CommandLine command = CommandLine::play;
+    StartOptions options;
+};
+
+StartRequest read_command_line(std::span<char *const> arguments) {
+    StartRequest request;
+    if (const char *disc = std::getenv("KF_DISC"))
+        request.options.disc = disc;
+    for (std::size_t i = 1; i < arguments.size(); ++i) {
+        const std::string_view name = arguments[i];
+        std::string *value = name == "--disc"       ? &request.options.disc
+                             : name == "--saves"    ? &request.options.card_folder
+                             : name == "--settings" ? &request.options.settings_file
+                                                    : nullptr;
+        if (value && i + 1 < arguments.size())
+            *value = arguments[++i];
+        else if (name == "--help" || name == "-h")
+            request.command = CommandLine::help;
+        else if (!name.empty() && !name.starts_with("-"))
+            request.options.disc = name; // a desktop entry's %f, an image dropped on the program
+        else
+            request.command = CommandLine::unknown;
+        if (request.command != CommandLine::play)
+            break;
+    }
+    return request;
+}
+
+void print_usage(std::FILE *out) {
+    std::fprintf(out, "Usage: verdite2 [[--disc] IMAGE.cue|IMAGE.bin|IMAGE.iso] [--saves DIRECTORY]\n"
+                      "                [--settings FILE]\n"
+                      "The disc defaults to KF_DISC, then to the one chosen before; without one the game asks.\n"
+                      "The settings default to settings.json in the user folder: VERDITE2_DATA, else data/\n"
+                      "beside a portable.txt, else the profile's.\n");
+}
+
+// Opens the disc that was named, or else the player's (kf/platform/disc_choice.h),
+// which it remembers. False when there is none to play.
+bool open_disc(const std::string &named) {
+    if (!named.empty()) {
+        const auto problem = kf::psx::disc_open(named);
+        if (problem)
+            kf::tell_start_problem(*problem);
+        return !problem;
+    }
+    const auto chosen = kf::choose_disc(kf::settings().disc_image, {kf::psx::disc_open, kf::ask_for_disc});
+    if (!chosen)
+        return false;
+    if (!chosen->asked)
+        return true;
+    std::error_code error;
+    const std::filesystem::path whole = std::filesystem::absolute(chosen->path, error);
+    const std::string path = error ? chosen->path : whole.string();
+    if (const auto problem = kf::settings_change([&](kf::Settings &s) { s.disc_image = path; }))
+        std::fprintf(stderr, "kf2: the disc was not remembered: %s\n", problem->c_str());
+    return true;
+}
+} // namespace
+
 int main(int argc, char **argv) {
-    const char *disc = std::getenv("KF_DISC");
-    const char *saves = nullptr;
-    const char *settings_path = nullptr;
-    for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--disc") == 0 && i + 1 < argc)
-            disc = argv[++i];
-        else if (std::strcmp(argv[i], "--saves") == 0 && i + 1 < argc)
-            saves = argv[++i];
-        else if (std::strcmp(argv[i], "--settings") == 0 && i + 1 < argc)
-            settings_path = argv[++i];
-        else {
-            const bool help = std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0;
-            std::fprintf(help ? stdout : stderr,
-                         "Usage: kings-field-2 [--disc IMAGE.cue|IMAGE.bin|IMAGE.iso] [--saves DIRECTORY]\n"
-                         "                     [--settings FILE]\n"
-                         "The disc defaults to KF_DISC; the settings to settings.json in the user folder.\n"
-                         "The user folder is VERDITE2_DATA, else data/ beside a portable.txt, else the profile's.\n");
-            return help ? 0 : 1;
-        }
+    const StartRequest request = read_command_line({argv, static_cast<std::size_t>(argc)});
+    if (request.command != CommandLine::play) {
+        const bool help = request.command == CommandLine::help;
+        print_usage(help ? stdout : stderr);
+        return help ? 0 : 1;
     }
-    if (!disc) {
-        std::fprintf(stderr, "Supply your King's Field II disc (SLUS-00158 or SLPS-00069) with --disc or KF_DISC.\n");
-        return 1;
-    }
-    if (!kf::psx::disc_open(disc))
-        return 1;
+    const StartOptions &options = request.options;
     const kf::UserFolder folder = kf::user_folder();
     if (folder.problem) {
-        std::fprintf(stderr, "kf2: %s\n", folder.problem->c_str());
+        kf::tell_start_problem(*folder.problem);
         return 1;
     }
     if (folder.portable)
         std::printf("kf2: portable: everything is kept in %s\n", folder.path.c_str());
-    const std::string card_folder = saves ? saves : folder.path + "card";
-    const std::string settings_file = settings_path ? settings_path : folder.path + "settings.json";
+    const std::string card_folder = options.card_folder.empty() ? folder.path + "card" : options.card_folder;
+    const std::string settings_file = options.settings_file.empty() ? folder.path + "settings.json" : options.settings_file;
     kf::crash_report_install(folder.path);
     for (const std::string &problem : kf::settings_load(settings_file))
         std::fprintf(stderr, "kf2: %s\n", problem.c_str());
+    if (!open_disc(options.disc))
+        return 1;
     kf::settings_on_change(kf::apply_settings);
     kf::debug_tools_start(kf::settings().debug, folder.path);
     kf::psx::set_saves_directory(card_folder.c_str());

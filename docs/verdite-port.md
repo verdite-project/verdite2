@@ -868,6 +868,28 @@ changed and `crash` sent: `settings.json` and the crash report were in `data/`, 
 home folder (Mesa keeps its shader cache there). `tests/user_folder_test.cpp` covers the order. Not checked:
 Windows with a real profile.
 
+## Choosing the disc
+
+What `main`'s launcher does before the game starts, in the game itself: there is nothing to recompile, so
+no separate program. The disc is the one named (`--disc`, a bare path, `KF_DISC`), else the one chosen
+before (`disc.image` in `settings.json`), else the player is asked: a message box, then the desktop's file
+dialog, until an image opens or they quit (`kf/platform/disc_choice.h`). A disc named for one run is not
+remembered, as on `main`.
+
+`disc_open` (`port/src/runtime/runtime.h`) now checks the disc and says what is wrong in the player's
+words. SYSTEM.CNF must boot `SLUS_001.58`; King's Field II (`SLUS-00255`) and the Japanese disc get
+`main`'s messages; and each file the port reads must end inside the image, so a dump cut short is refused at
+once. The Japanese disc used to be let through with a warning at most.
+
+`main`'s language step would sit before the question, and its first-run setup after it, both in `main` of
+`entry.cpp` around `open_disc`. Neither is here yet, nor are the check for a newer release, `.chd`, and the
+window's icon read off the disc.
+
+Checked 2026-12-22: `tests/disc_test.cpp` (images made in the test: each refusal, a damaged directory, the
+asking). With no disc and a stand-in for `zenity`: a wrong file, asked again, the right one, the title; the
+next start went straight there. The message box was looked at under Xvfb. Not checked: a real desktop's
+file dialog.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start

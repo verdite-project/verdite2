@@ -166,7 +166,14 @@ constexpr std::array<ChoiceOption, 5> choice_options = {{
 }};
 
 constexpr const char *stick_mode_key = "controls.analog.sticks";
-constexpr const char *map_key_key = "controls.map_key";
+struct TextOption {
+    const char *key;
+    std::string &(*field)(Settings &);
+};
+constexpr std::array<TextOption, 2> text_options = {{
+    {"controls.map_key", [](Settings &s) -> std::string & { return s.map_key; }},
+    {"disc.image", [](Settings &s) -> std::string & { return s.disc_image; }},
+}};
 constexpr const char *keys_path = "controls.keys";
 constexpr const char *buttons_path = "controls.buttons";
 
@@ -300,15 +307,16 @@ void read_input_lists(const cJSON *root, const std::string &path, KeyLists &list
     }
 }
 
-void read_map_key(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
-    const cJSON *item = find(root, map_key_key);
-    if (!item)
-        return;
-    if (!cJSON_IsString(item)) {
-        problems.push_back(std::string(map_key_key) + ": not a key name");
-        return;
+void read_texts(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
+    for (const auto &option : text_options) {
+        const cJSON *item = find(root, option.key);
+        if (!item)
+            continue;
+        if (cJSON_IsString(item))
+            option.field(settings) = item->valuestring;
+        else
+            problems.push_back(std::string(option.key) + ": not a text");
     }
-    settings.map_key = item->valuestring;
 }
 
 void read_aspect(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
@@ -334,7 +342,7 @@ void read_options(const cJSON *root, Settings &settings, std::vector<std::string
     read_aspect(root, settings, problems);
     read_input_lists(root, keys_path, settings.keys, problems);
     read_input_lists(root, buttons_path, settings.buttons, problems);
-    read_map_key(root, settings, problems);
+    read_texts(root, settings, problems);
 }
 
 std::string json_string(const std::string &text) {
@@ -384,7 +392,8 @@ StoredTexts stored_texts(Settings settings) {
     for (const auto &aspect : aspects)
         if (aspect.margin_columns == settings.display.margin_columns)
             texts[aspect_key] = json_string(aspect.name);
-    texts[map_key_key] = json_string(settings.map_key);
+    for (const auto &option : text_options)
+        texts[option.key] = json_string(option.field(settings));
     store_input_lists(texts, keys_path, settings.keys);
     store_input_lists(texts, buttons_path, settings.buttons);
     return texts;

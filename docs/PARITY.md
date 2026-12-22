@@ -115,7 +115,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| Launcher | to do |
+| Launcher | in, inside the game: it asks for the disc, checks it and remembers it; to do: the language step, the first-run setup, the check for a newer release, the icon off the disc |
 | Packages: Linux, Windows; the release scripts | to do |
 | Portable install (`portable.txt`) | in |
 | MCP server over the command channel | to do |

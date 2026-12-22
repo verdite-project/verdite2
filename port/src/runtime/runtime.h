@@ -7,7 +7,9 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <span>
+#include <string>
 
 namespace kf::psx {
 enum class Program : u8 { Psx, Open, Game, End, Count };
@@ -17,7 +19,10 @@ void programs_capture_initial_state();
 // Runs PSX.EXE's main; it loads and executes the other programs through Exec.
 void programs_run_boot();
 
-bool disc_open(const char *path);
+// Opens the player's image (.cue, .bin or .iso) and checks that it is King's
+// Field, SLUS-00158, and whole. Returns why it cannot be used, in words for the
+// player, with no disc open; or nothing, and the reads below work.
+[[nodiscard]] std::optional<std::string> disc_open(const std::string &path);
 bool disc_read_sector(u32 lba, u8 *destination);
 inline constexpr std::size_t disc_raw_sector_bytes = 2352;
 // Reads a whole raw sector (sync, header, subheader, data); false when the

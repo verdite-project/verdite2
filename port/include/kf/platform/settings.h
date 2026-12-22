@@ -95,6 +95,7 @@ struct Settings {
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
     KeyLists buttons; // controls.buttons: the player's gamepad buttons, likewise
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none
+    std::string disc_image; // disc.image: the image the player chose, or "" before they have
 };
 
 // Before host_start: reads path, the file later changes are saved to, then the

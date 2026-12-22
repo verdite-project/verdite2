@@ -263,6 +263,8 @@ add_library(kf_port STATIC
   port/src/platform/menu_pointer_hooks.cpp
   port/src/platform/settings_page.cpp
   port/src/platform/settings_rows.cpp
+  port/src/platform/disc_choice.cpp
+  port/src/platform/disc_dialog.cpp
   port/src/platform/user_folder.cpp
   port/src/platform/user_folder_sdl.cpp
   port/src/platform/fuzz.cpp
@@ -489,6 +491,10 @@ add_executable(user_folder_test tests/user_folder_test.cpp port/src/platform/use
 target_include_directories(user_folder_test PRIVATE port/include)
 target_compile_options(user_folder_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME user_folder COMMAND user_folder_test)
+add_executable(disc_test tests/disc_test.cpp port/src/runtime/disc.cpp port/src/platform/disc_choice.cpp)
+target_include_directories(disc_test PRIVATE port/src/runtime port/include)
+target_compile_options(disc_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME disc COMMAND disc_test)
 # GAME's model heap, compiled as GAME compiles it (the patched decomp source).
 add_executable(memory_arena_test tests/memory_arena_test.cpp)
 target_include_directories(memory_arena_test PRIVATE

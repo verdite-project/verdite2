@@ -15,6 +15,8 @@ nix develop -c cmake --build --preset linux
 scripts/run-linux.sh --disc "/path/to/King's Field (USA).cue"
 ```
 
+Without `--disc` the game asks for the image and remembers it.
+
 See [AGENTS.md](AGENTS.md) for the layout and [docs/verdite-port.md](docs/verdite-port.md)
 for what works, what does not, and what comes next.
 
