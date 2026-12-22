@@ -1,7 +1,7 @@
 # Builds the packages: the AppImage and the Windows zip in containers, the Windows installer from the
 # zip. Game data never enters CI: the packages hold the game's code and ask the player for their own
 # disc. A `v*` tag opens a draft release; started by hand with preview=true
-# (scripts/prerelease.sh), the build replaces the rolling `preview` prerelease. See docs/verdite-port.md.
+# (scripts/prerelease.sh), the build replaces the rolling `decomp-preview` prerelease. See docs/verdite-port.md.
 name: release
 
 on:
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       preview:
-        description: 'Publish the build as the rolling "preview" prerelease (scripts/prerelease.sh)'
+        description: 'Publish the build as the rolling "decomp-preview" prerelease (scripts/prerelease.sh)'
         type: boolean
         default: false
 
@@ -159,13 +159,13 @@ jobs:
 
             The game asks for your disc on its first start. The US-boxed *King's Field II* (`SLUS-00255`) is a different game and will be refused.
 
-  # One prerelease under the tag `preview`, a build handed to testers, replaced whole on every run, so
+  # One prerelease under the tag `decomp-preview` (`main` has its own, `preview`), a build handed to testers, replaced whole on every run, so
   # its links never change. Each package is zipped with the PREVIEW_PASSWORD secret (AES-256). A
   # prerelease is never GitHub's "latest", so the update check never announces it, and the tag is no
   # version and starts no workflow. preview-cleanup.yml deletes it when a release is published.
   preview:
     concurrency:
-      group: preview
+      group: decomp-preview
       cancel-in-progress: false
     needs: [linux, windows, windows-installer]
     runs-on: ubuntu-latest
@@ -201,6 +201,6 @@ jobs:
 
           **Always back up your saves before installing a preview build!** They are in the `card` folder in `%APPDATA%\KingsField2\SLUS00158` on Windows and `~/.local/share/KingsField2/SLUS00158` on Linux.
           NOTES
-          gh release delete preview --cleanup-tag --yes 2>/dev/null || true
-          gh release create preview out/*.zip --target "$GITHUB_SHA" --prerelease \
-            --title "Verdite2 preview (${GITHUB_SHA::9})" --notes-file notes.md
+          gh release delete decomp-preview --cleanup-tag --yes 2>/dev/null || true
+          gh release create decomp-preview out/*.zip --target "$GITHUB_SHA" --prerelease \
+            --title "Verdite2 decomp preview (${GITHUB_SHA::9})" --notes-file notes.md

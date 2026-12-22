@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish the current branch's HEAD as the preview: the rolling `preview`
+# Publish the current branch's HEAD as the preview: the rolling `decomp-preview`
 # prerelease on GitHub, replacing the last one, each package zipped with the
 # PREVIEW_PASSWORD secret. Release.yml's preview job does the work; this starts it
 # on the branch as GitHub has it, so HEAD must be pushed. No tag is
@@ -50,4 +50,4 @@ done
 echo "    $(gh run view "$run" --json url --jq .url)"
 [ "$WAIT" = 1 ] || exit 0
 gh run watch "$run" --exit-status --interval 30 >/dev/null
-echo "==> published: $(gh release view preview --json url --jq .url)"
+echo "==> published: $(gh release view decomp-preview --json url --jq .url)"

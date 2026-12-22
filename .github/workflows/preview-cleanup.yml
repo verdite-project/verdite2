@@ -1,4 +1,4 @@
-# A published release supersedes the preview, so the rolling `preview`
+# A published release supersedes the preview, so the rolling `decomp-preview`
 # prerelease (release.yml's preview job) and its tag go once one is. On
 # publishing, not on the draft release.yml opens: the preview stays up until the
 # release is live.
@@ -19,4 +19,4 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - run: gh release delete preview --cleanup-tag --yes || echo "no preview prerelease to delete"
+      - run: gh release delete decomp-preview --cleanup-tag --yes || echo "no preview prerelease to delete"

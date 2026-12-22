@@ -1,7 +1,7 @@
 #!/bin/sh
 # Prints the version a build here calls itself, MAJOR.MINOR.PATCH. The tag is the version:
 # VERDITE_VERSION when set (release.yml hands over the tag it was pushed for), else the newest
-# vMAJOR.MINOR.PATCH tag HEAD contains, else 0.0.0. The rolling `preview` tag is no version.
+# vMAJOR.MINOR.PATCH tag HEAD contains, else 0.0.0. The rolling `decomp-preview` tag is no version.
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 version="${VERDITE_VERSION:-}"
