@@ -314,6 +314,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/runtime/mdec.cpp
   port/src/runtime/press.cpp
   port/src/runtime/scene_recorder.cpp
+  port/src/runtime/scrolling_textures.cpp
   port/src/runtime/sound.cpp)
 target_include_directories(kf_port PUBLIC port/include)
 target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite cjson kf_frontend kf_vulkan)
@@ -566,6 +567,12 @@ if(doctest_FOUND)
   target_link_libraries(scene_recorder_test PRIVATE kf_frontend doctest::doctest)
   target_compile_options(scene_recorder_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME scene_recorder COMMAND scene_recorder_test)
+
+  add_executable(scrolling_textures_test tests/scrolling_textures_test.cpp port/src/runtime/scrolling_textures.cpp)
+  target_include_directories(scrolling_textures_test PRIVATE port/src/runtime)
+  target_link_libraries(scrolling_textures_test PRIVATE kf_frontend doctest::doctest)
+  target_compile_options(scrolling_textures_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME scrolling_textures COMMAND scrolling_textures_test)
 
   add_executable(display_picture_test tests/display_picture_test.cpp port/src/runtime/display_picture.cpp)
   target_include_directories(display_picture_test PRIVATE port/src/runtime)

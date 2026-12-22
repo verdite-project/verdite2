@@ -440,6 +440,8 @@ Since 2026-12-22 (`display.frame_rate`, FRAME RATE on the DISPLAY page; 60, as o
   faces again from a camera, and with models, between the last two updates (`ViewSmoothing`, `VertexCarry`). Every
   loop of the game's that draws the world waits there, so none needs its own patch, as `main`'s do.
 - A world picture goes to the renderer as soon as it is drawn (`ahead` in `gpu.cpp`), not when the game flips to it an update later.
+- **Textures the game scrolls** (water, lava, fire, some creatures' skins: its eight floor items) are shown part of the way
+  between their last two places (`runtime/scrolling_textures.h`, `main`'s FluidSmoothing): the two whole rows on either side, blended.
 - **The view can turn to anything before the next update**, so while pictures are drawn between updates GAME draws all
   that stands around the eye, not only what its own view takes in (`FarCells::turned`, `kf_hook_model_depth`). It is for
   the picture alone: what the game loads, and what it counts as seen, still goes by its own view. A thing whose

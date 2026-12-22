@@ -33,6 +33,8 @@ layout(location = 10) in vec2 in_tile;             // x and z in model space, in
 
 layout(location = 11) flat in uint in_one_sided;   // 1: not drawn seen from behind
 
+layout(location = 12) flat in uint in_scroll;      // rows its texture moved since the update before
+
 layout(location = 0) out vec4 out_color;
 
 const uint light_set_rows = 12u;
@@ -85,9 +87,9 @@ vec4 uncovered(vec4 texel, vec4 nearest) {
 // three-point taps inside the face's rectangle, weighted by their coverage.
 // Sharp keeps each texel flat and blends only the screen pixel its edge
 // crosses, so magnified texels come out evenly sized.
-vec4 filtered(vec4 nearest, int level, vec2 dx, vec2 dy) {
+vec4 filtered(vec2 uv, vec4 nearest, int level, vec2 dx, vec2 dy) {
     vec2 size = vec2(textureSize(pages, level).xy);
-    vec2 position = in_uv * size - 0.5;
+    vec2 position = uv * size - 0.5;
     vec2 f = fract(position);
     if ((draw.flags & draw_filter_sharp) != 0u) {
         vec2 texels_per_pixel = (abs(dx) + abs(dy)) * size;
@@ -120,7 +122,7 @@ float anisotropic_footprint(vec2 dx, vec2 dy) {
 // Bilinear filtering from the mip chain by the hardware, trilinear and
 // anisotropic. The footprint is held inside the face's square, and the centre
 // inside its rectangle.
-vec4 trilinear(vec4 nearest, vec2 dx, vec2 dy) {
+vec4 trilinear(vec2 at, vec4 nearest, vec2 dx, vec2 dy) {
     vec2 size = vec2(textureSize(pages, 0).xy);
     ivec4 rect = face_texels();
     float footprint = anisotropic_footprint(dx, dy);
@@ -130,7 +132,7 @@ vec4 trilinear(vec4 nearest, vec2 dx, vec2 dy) {
     float inset = 0.5 * exp2(ceil(max(log2(max(footprint * scale, 1e-6)), 0.0)));
     vec2 centre = vec2(rect.xy + rect.zw + 1) * 0.5;
     vec2 low = min(vec2(rect.xy) + inset, centre), high = max(vec2(rect.zw + 1) - inset, centre);
-    vec2 uv = clamp(in_uv * size, low, high) / size;
+    vec2 uv = clamp(at * size, low, high) / size;
     return uncovered(textureGrad(smooth_pages, vec3(uv, float(in_flags.x)), dx * scale, dy * scale), nearest);
 }
 
@@ -138,26 +140,53 @@ vec4 trilinear(vec4 nearest, vec2 dx, vec2 dy) {
 // a pixel or more, fading into trilinear as it shrinks to half a pixel, where
 // nearest only shimmers. Measured along the footprint's long axis: nearest takes
 // one tap, so a slanted face skips texels along it whatever the anisotropy.
-vec4 minified_nearest(vec4 nearest, vec2 dx, vec2 dy) {
+vec4 minified_nearest(vec2 uv, vec4 nearest, vec2 dx, vec2 dy) {
     vec2 size = vec2(textureSize(pages, 0).xy);
     float long_axis = max(length(dx * size), length(dy * size));
     float fade = clamp(log2(max(long_axis, 1e-6)), 0.0, 1.0);
-    return fade > 0.0 ? mix(nearest, trilinear(nearest, dx, dy), fade) : nearest;
+    return fade > 0.0 ? mix(nearest, trilinear(uv, nearest, dx, dy), fade) : nearest;
 }
 
 // A world surface's texel, as the filter and mipmap options draw it.
-vec4 world_texel(vec4 nearest, vec2 dx, vec2 dy) {
+vec4 world_texel(vec2 uv, vec4 nearest, vec2 dx, vec2 dy) {
     bool mipmapped = (draw.flags & draw_mipmaps) != 0u;
     if ((draw.flags & draw_filter_sharp) != 0u) {
-        vec4 sharp = filtered(nearest, 0, dx, dy);
-        return mipmapped ? minified_nearest(sharp, dx, dy) : sharp;
+        vec4 sharp = filtered(uv, nearest, 0, dx, dy);
+        return mipmapped ? minified_nearest(uv, sharp, dx, dy) : sharp;
     }
     bool smoothed = (draw.flags & (draw_filter_bilinear | draw_filter_three_point)) != 0u;
     if (!smoothed)
-        return mipmapped ? minified_nearest(nearest, dx, dy) : nearest;
+        return mipmapped ? minified_nearest(uv, nearest, dx, dy) : nearest;
     if (mipmapped && (draw.flags & draw_filter_bilinear) != 0u)
-        return trilinear(nearest, dx, dy);
-    return filtered(nearest, mipmapped ? mip_level(dx, dy) : 0, dx, dy);
+        return trilinear(uv, nearest, dx, dy);
+    return filtered(uv, nearest, mipmapped ? mip_level(dx, dy) : 0, dx, dy);
+}
+
+// The face's texel at uv as it is drawn; alpha 0: none there.
+vec4 texel_at(vec2 uv, vec2 dx, vec2 dy) {
+    vec4 nearest = textureLod(pages, vec3(uv, float(in_flags.x)), 0.0);
+    return nearest.a > 0.0 && in_flags.w != 0u && !plain() ? world_texel(uv, nearest, dx, dy) : nearest;
+}
+
+// uv this many rows further down its scrolling texture, wrapped.
+vec2 scrolled(float rows) {
+    float height = float(textureSize(pages, 0).y);
+    vec2 bounds = vec2(in_uv_bounds.yw) / height;
+    float v = in_uv.y + rows / height;
+    return vec2(in_uv.x, v >= bounds.y ? v - (bounds.y - bounds.x) : v);
+}
+
+// A texture the game scrolls holds the update's own rows. Between updates it is shown part of the
+// way from where it was: the two whole-row places that is between, blended.
+vec4 scrolling_texel(vec2 dx, vec2 dy) {
+    float back = float(in_scroll) * draw.carry;
+    float whole = floor(back), part = back - whole;
+    vec4 a = texel_at(scrolled(whole), dx, dy);
+    if (part == 0.0)
+        return a;
+    vec4 b = texel_at(scrolled(whole + 1.0), dx, dy);
+    vec4 nearer = part < 0.5 ? a : b;
+    return a.a > 0.0 && b.a > 0.0 ? vec4(mix(a.rgb, b.rgb, part), nearer.a) : nearer;
 }
 
 // The light ambient occlusion leaves this fragment: the measured texels around
@@ -347,11 +376,9 @@ void main() {
     uint texturing = in_flags.y;
     vec4 texel_color = vec4(1.0);
     if (texturing != texturing_solid) {
-        texel_color = textureLod(pages, vec3(in_uv, float(in_flags.x)), 0.0);
+        texel_color = in_scroll != 0u && draw.carry > 0.0 ? scrolling_texel(uv_dx, uv_dy) : texel_at(in_uv, uv_dx, uv_dy);
         if (texel_color.a == 0.0)
             discard;
-        if (in_flags.w != 0u && !plain())
-            texel_color = world_texel(texel_color, uv_dx, uv_dy);
     }
     float light = occlusion_light();
     vec3 game_shade = shade();

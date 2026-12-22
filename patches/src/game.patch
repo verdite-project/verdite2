@@ -959,10 +959,18 @@ index f11deec63d07eec1b09e9d2b03873bde20fc50e1..85ee91b707a262a9a87a865d93590650
 +    }
  }
 diff --git a/src/game/floor_item_find_free.cpp b/src/game/floor_item_find_free.cpp
-index 5cbe9ebc3fc5ff7c0902fbbe0204adaf2653bc39..54af3aa9a4dbf866eaa6b68c7fa5e958b25aaa0f 100644
+index 5cbe9ebc3fc5ff7c0902fbbe0204adaf2653bc39..1be78a09470a591fcc83b50fbf4b3efecb2627ec 100644
 --- a/src/game/floor_item_find_free.cpp
 +++ b/src/game/floor_item_find_free.cpp
-@@ -41,7 +41,7 @@ void floor_item_capture_image(s32 x, s32 y, u8 update_interval, u8 row_step,
+@@ -2,6 +2,7 @@
+ #include <kf/game/graphics.h>
+ #include <kf/game/memory.h>
+ #include <stdarg.h>
++#include <kf/platform/game_hooks.h>
+ 
+ enum {
+     FLOOR_ITEM_VRAM_PIXEL_BYTES = sizeof(u16)
+@@ -41,7 +42,7 @@ void floor_item_capture_image(s32 x, s32 y, u8 update_interval, u8 row_step,
          if (kind == FLOOR_ITEM_SCROLLING_IMAGE) {
              va_start(args, kind);
              width_bytes = va_arg(args, s32);
@@ -971,6 +979,15 @@ index 5cbe9ebc3fc5ff7c0902fbbe0204adaf2653bc39..54af3aa9a4dbf866eaa6b68c7fa5e958
              item->rect.w = width_bytes >> 2;
              item->rect.h = height;
              item->pixels = (u_long *)memory_allocate(
+@@ -69,6 +70,8 @@ void floor_item_update_textures(void)
+                 setRECT(&rect, item->rect.x, item->rect.y + item->row_offset,
+                         item->rect.w, item->rect.h - item->row_offset);
+                 LoadImage(&rect, item->pixels);
++                /* PC extension: scrolled smoothly between updates. */
++                kf_hook_texture_scrolled(item->rect.x, item->rect.y, item->rect.w, item->rect.h, item->row_step);
+                 if ((s16)item->row_offset != 0) {
+                     u_long *pixels = ((rect.w * rect.h) >> 1) + item->pixels;
+                     rect.y = item->rect.y;
 diff --git a/src/game/main.cpp b/src/game/main.cpp
 index d133eab01e801028b7c097d046b59f50116a6c4c..d6fb7e4aaede6bcca704561313fe24e64d1c43c7 100644
 --- a/src/game/main.cpp

@@ -169,6 +169,7 @@ struct FaceAttributes {
     std::array<u8, 3> tint;
     u8 keep;
     u8 one_sided;
+    u8 scroll_rows;
 };
 
 FaceAttributes face_attributes(const DrawFace &face, u8 layer, const BatchRules &rules) {
@@ -183,6 +184,12 @@ FaceAttributes face_attributes(const DrawFace &face, u8 layer, const BatchRules 
     }
     FaceAttributes out{};
     out.uv_bounds = {texel(min_u), texel(min_v), texel(max_u), texel(max_v)};
+    if (const auto &scrolling = face.scrolling) {
+        const auto right = static_cast<u16>(scrolling->x + scrolling->width);
+        const auto bottom = static_cast<u16>(scrolling->y + scrolling->height);
+        out.uv_bounds = {scrolling->x, scrolling->y, right, bottom};
+        out.scroll_rows = scrolling->rows_moved;
+    }
     out.color_unity = textured ? texture_color_unity : color8_scale;
     out.layer = layer;
     out.texturing = !textured ? VertexTexturing::Solid : modulated ? VertexTexturing::Modulated : VertexTexturing::Raw;
@@ -230,6 +237,7 @@ GpuVertex gpu_vertex(const Vertex &vertex, const FaceAttributes &face) {
     out.tint = face.tint;
     out.keep = face.keep;
     out.one_sided = face.one_sided;
+    out.scroll_rows = face.scroll_rows;
     return out;
 }
 

@@ -366,6 +366,19 @@ TEST_CASE("batch: see-through world faces wait for the solid ones, and nothing p
     CHECK(blends(false) == std::vector{average, opaque, add, opaque, average, opaque});
 }
 
+TEST_CASE("batch: a scrolling texture is filtered inside its own rectangle, not the face's") {
+    TextureLayers layers;
+    layers.begin_update();
+    DrawFace face = textured_face(BlendMode::opaque);
+    face.scrolling = ScrollingTexture{64, 0, 64, 32, 4};
+    const std::vector<DrawFace> faces = {face, textured_face(BlendMode::opaque)};
+    const FrameBatch batch = batch_faces(faces, {}, layers);
+    REQUIRE(batch.vertices.size() == 6);
+    CHECK(batch.vertices[0].uv_bounds == std::array<u16, 4>{64, 0, 128, 32});
+    CHECK(batch.vertices[0].scroll_rows == 4);
+    CHECK(batch.vertices[3].scroll_rows == 0);
+}
+
 TEST_CASE("batch: a face keeps its part, and a part the update does not have is none") {
     TextureLayers layers;
     std::vector<DrawFace> faces = {solid_face(), solid_face()};

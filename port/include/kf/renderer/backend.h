@@ -35,14 +35,15 @@ struct GpuVertex {
     float w;                        // camera depth, 0: drawn the original (affine) way
     float cx, cy, cz;               // camera-space position, cz = 0: stays put (2D, HUD, held weapon)
     float u, v;                     // 0..1 across the layer
-    std::array<u16, 4> uv_bounds;   // the whole face's texel rectangle, for filtering
+    std::array<u16, 4> uv_bounds;   // the whole face's texel rectangle, for filtering; a scrolling texture's
     std::array<u8, 4> color;        // the game's vertex colour; textured: 128 is unity
     u8 layer;
     VertexTexturing texturing;
     u8 dither;                      // 1: the PS1 dithered this face
     u8 one_sided = 0;               // DrawFace::one_sided
     u16 part;                       // GameFrame::parts index + 1, 0: none (FrameView::motions)
-    u16 more_padding = 0;
+    u8 scroll_rows = 0;             // ScrollingTexture::rows_moved, scaled by FrameView::carry; 0: does not scroll
+    u8 more_padding = 0;
     float lx, ly, lz;               // a model part's vertex in model space
     // The way back to the update before, scaled by FrameView::carry: model space
     // for a model part's vertex, screen pixels (x, y) for a camera-fixed one.

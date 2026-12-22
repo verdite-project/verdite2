@@ -56,6 +56,14 @@ struct FaceMaterial {
     TextureColorMode color_mode = TextureColorMode::Modulated;
 };
 
+// A texture the game scrolls down between updates, wrapped: its texels in the page, and how many
+// rows further down it is than at the update before. Between updates it is shown part of the way.
+struct ScrollingTexture {
+    u8 x, y;
+    u16 width, height;
+    u8 rows_moved;
+};
+
 // Quads are drawn as corners (0, 1, 2) and (1, 3, 2).
 struct DrawFace {
     std::array<Vertex, 4> vertices;
@@ -79,6 +87,7 @@ struct DrawFace {
     // How much of it is laid over what is behind it, 255 = all (drawn as the game
     // drew it). Below 255 its own translucency is set aside.
     u8 keep = 255;
+    std::optional<ScrollingTexture> scrolling; // its material's texture is one
 };
 
 } // namespace kf

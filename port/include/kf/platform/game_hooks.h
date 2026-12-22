@@ -155,6 +155,9 @@ void kf_hook_clipped_face(const void *packet, int first, const void *shade);
 // with instead (kf/platform/enemy_turn.h).
 int kf_hook_enemy_turn_speed(int max_speed);
 
+// GAME moved a texture this many rows down, wrapped, in its rectangle of video memory (words).
+void kf_hook_texture_scrolled(int x, int y, int width, int height, int rows);
+
 // Vertical blanks a world update takes: 4, 15 updates a second (docs/verdite-port.md, "Frame rate").
 int kf_hook_update_vblanks(void);
 // GAME's start: nonzero skips its NEW and LOAD menu, as if NEW were chosen,

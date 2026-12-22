@@ -1,4 +1,5 @@
 #include "machine_part.h"
+#include "scrolling_textures.h"
 #include "runtime.h"
 #include "state_memory.h"
 
@@ -226,6 +227,21 @@ void set_uv(Vertex &vertex, u32 word) {
     vertex.v = static_cast<float>((word >> 8) & 0xff) / 256.0f;
 }
 
+// The texture GAME scrolls that the face shows, by the middle of what it shows.
+std::optional<ScrollingTexture> scrolling_texture_of(const DrawFace &face) {
+    if (face.material.kind != SurfaceKind::Texture)
+        return std::nullopt;
+    constexpr float page_texels = 256;
+    const auto corners = static_cast<std::size_t>(face.shape);
+    float u = 0, v = 0;
+    for (const Vertex &corner : std::span(face.vertices).first(corners)) {
+        u += corner.u;
+        v += corner.v;
+    }
+    const float scale = page_texels / static_cast<float>(corners);
+    return scrolling_textures().at(face.material.source, u * scale, v * scale);
+}
+
 // packet's face as GAME placed it in the world, if it told. colors: where each corner's colour is.
 void draw_polygon(const DrawFace &face, const void *packet, const std::array<const void *, 4> &colors) {
     const SceneFace *scene = scene_recorder().face_of(packet);
@@ -272,6 +288,7 @@ void submit_polygon(const void *packet, const u32 *words) {
     face.material.source = texture_source_from_selectors(tpage, clut);
     face.material.blend = semi ? blend_from_tpage(textured ? tpage : gpu.draw_mode_tpage) : BlendMode::opaque;
     face.material.color_mode = raw ? TextureColorMode::Raw : TextureColorMode::Modulated;
+    face.scrolling = scrolling_texture_of(face);
     face.dithered = gpu.draw.dtd != 0 && gpu.options.dither;
     if (!draw_screen_copy(face, raw))
         draw_polygon(face, packet, colors);
@@ -443,6 +460,7 @@ void start_pictures_afresh() {
     }
     gpu.copies.clear(); // the loaded game's own words of one still draw it, a texture now
     scene_recorder().start_afresh();
+    scrolling_textures().picture_done(); // what the game before had moved
 }
 
 std::function<void()> read_graphics(verdite::ByteReader &in) {
@@ -509,6 +527,10 @@ void kf::drawing_set_options(const DrawingOptions &options) {
     scene_recorder().set_enabled(options.in_world);
     scene_recorder().judge_faces({options.subpixel, options.between_updates});
     gpu.options = options;
+}
+
+extern "C" void kf_hook_texture_scrolled(int x, int y, int width, int height, int rows) {
+    scrolling_textures().moved({x, y, width, height}, rows);
 }
 
 extern "C" int kf_hook_blends_tiles(void) { return gpu.options.in_world && gpu.options.blend_tiles; }
@@ -589,6 +611,7 @@ void DrawOTag(u_int *p) {
             host_fail("Ordering table link does not name a registered packet.");
         packet = gpu.handles[next];
     }
+    scrolling_textures().picture_done();
     Scene scene = scene_recorder().finish();
     if (!gpu.drawn)
         return;

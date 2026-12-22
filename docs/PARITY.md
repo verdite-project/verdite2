@@ -33,8 +33,8 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Screen filter: downsample, CRT | off | in; the CRT is Lottes' shader as Verdite1 has it; not seen in a real window |
 | Aspect 4/3, 16/10, 16/9, 21/9 | 16/9 | in |
 | HUD at edges | off | in |
-| Frame rate: original, 30 to 360, uncapped | 60 | in; to do: scrolling textures (water, fire) between updates |
-| Smooth motion (view, objects, animation, fluids, menus, loading figure, flames, compass, gauges) | on | in, but for the fluids (the row above). Flames, menus and the loading figure keep the game's own clock at every rate |
+| Frame rate: original, 30 to 360, uncapped | 60 | in |
+| Smooth motion (view, objects, animation, fluids, menus, loading figure, flames, compass, gauges) | on | in (the row above). Flames, menus and the loading figure keep the game's own clock at every rate |
 | UI scale | | to do |
 
 ## Graphics
