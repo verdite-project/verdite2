@@ -927,8 +927,11 @@ installer from the zip, with `main`'s installer id. The version is the newest `v
 (`scripts/version.sh`), so 0.0.0 here; `--version` adds the commit. `scripts/release.sh` tags and never
 pushes; `scripts/prerelease.sh` and `.github/workflows/` publish, and are `main`'s cut to this build.
 
-Before any release, the owner decides whether one may be made: `main`'s PACKAGING.md says a compiled game
-cannot be distributed, and these packages hold compiled game code.
+The owner's rule (2026-12-22): the compiled decomp code may be distributed, and copyrighted game content may not. A
+package holds no disc data; the only bytes it shares with the disc are the decomp's own code tables. Publishing a
+release is still the owner's step.
+
+`CMAKE_BUILD_PARALLEL_LEVEL` limits the jobs of a package build, for a machine that is in use.
 
 Each package carries the licences of what it links: SDL3, cJSON, volk, VMA, vk-bootstrap, the Vulkan headers,
 and on Windows the mingw-w64 runtime. The Vulkan loader and driver are the player's own.

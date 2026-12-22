@@ -15,7 +15,7 @@ image="$("$root/scripts/builder-image.sh" appimage)"
 # The repository and git's own directory at their real paths: a worktree's and the submodule's
 # .git files name them that way.
 common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)"
-"$engine" run --rm --security-opt label=disable -e "VERDITE_VERSION=$version" -e VERDITE2_BUILD \
+"$engine" run --rm --security-opt label=disable -e "VERDITE_VERSION=$version" -e VERDITE2_BUILD -e CMAKE_BUILD_PARALLEL_LEVEL \
   -v "$root:$root:ro" -v "$common:$common:ro" -v "$out:/out" \
   -v "$ccache:/ccache" -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE \
   "$image" sh "$root/packaging/appimage/build.sh" "$root" "$version"
