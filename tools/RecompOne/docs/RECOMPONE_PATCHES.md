@@ -2429,6 +2429,16 @@ Four files in the directory have no entry below:
   **The caller owns the host stack**: restore at the place in the code the state was
   taken. A class added to the emulation must be added to `MachineState.Parts`.
   **No recompile.**
+  Since amended (2026-12-21): a state outlives the build that made it. Each field is
+  stored with its shape as text (`StateShape`), so it is read without the type it was
+  written from (`StoredMachine`), brought up to this build's layout by `StateUpgrades`,
+  and only then bound to this build's fields by name. A field with no value and no step
+  refuses the state. `State/layouts/N.txt` is what layout N holds, and
+  `StateLayout.Problems`, which a game's port runs as a check, fails when the build
+  writes something else or an earlier layout no longer comes through. `Parse` takes a
+  function for what the port itself must change first (its own memory, moved).
+  `StateUpgrades` is shared by every game on this runtime: **a changed field is a new
+  layout, whichever game changed it for.**
 
 ## Package bumps
 

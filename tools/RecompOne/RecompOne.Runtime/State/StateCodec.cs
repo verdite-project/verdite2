@@ -7,10 +7,12 @@ using System.Text;
 namespace RecompOne.Runtime.State;
 
 /// <summary>
-/// 0134. Values to bytes and back, by type. Reading builds the value without touching
-/// the live one; <see cref="Assign"/> then puts it in place, so a state is wholly read
-/// before any of it takes effect. Objects are updated where they stand, because the
-/// machine's parts hold references to each other.
+/// 0134. Values to bytes and back. Writing goes by type; <see cref="Read"/> goes by the
+/// <see cref="StateShape"/> stored beside the value, so it can read what another build
+/// wrote; <see cref="Bind"/> then asks this build's types of it, by field name. None of
+/// that touches a live value: <see cref="Assign"/> puts one in place once a state is
+/// wholly read. Objects are updated where they stand, because the machine's parts hold
+/// references to each other.
 /// </summary>
 internal static class StateCodec
 {
@@ -31,7 +33,7 @@ internal static class StateCodec
            || t == typeof(SemaphoreSlim) || t == typeof(ManualResetEventSlim)
            || typeof(Delegate).IsAssignableFrom(t) || typeof(Events.IEvent).IsAssignableFrom(t);
 
-    private static bool IsCollection(Type t)
+    public static bool IsCollection(Type t)
         => t.IsGenericType && t.GetGenericTypeDefinition() is var g
            && (g == typeof(Queue<>) || g == typeof(List<>) || g == typeof(Dictionary<,>) || g == typeof(SortedDictionary<,>));
 
@@ -43,14 +45,15 @@ internal static class StateCodec
 
     private static readonly Dictionary<Type, FieldInfo[]> _fields = new();
 
-    private static FieldInfo[] FieldsOf(Type t)
+    /// <summary>An object's stored fields, in the order they are stored.</summary>
+    public static FieldInfo[] FieldsOf(Type t)
     {
         if (_fields.TryGetValue(t, out var f)) return f;
         return _fields[t] =
         [
             .. t.GetFields(Instance)
                 .Where(x => !IsHostOnly(x.FieldType) && !x.IsDefined(typeof(NotInStateAttribute)))
-                .OrderBy(x => x.Name, StringComparer.Ordinal),
+                .OrderBy(PlainName, StringComparer.Ordinal),
         ];
     }
 
@@ -65,16 +68,6 @@ internal static class StateCodec
         else if (IsNode(t))
             foreach (var f in FieldsOf(t)) Check(f.FieldType, $"{where}.{f.Name}", depth + 1);
         else throw new InvalidOperationException($"save state: {where} is a {t}, which a state cannot hold");
-    }
-
-    /// <summary>A type's shape as text; two builds with the same signature read each other.</summary>
-    public static string Signature(Type t)
-    {
-        if (t.IsEnum) return "e";
-        if (t.IsPrimitive || t == typeof(string)) return t.Name;
-        if (t.IsArray) return Signature(t.GetElementType()!) + "[]";
-        if (IsCollection(t)) return $"{t.Name}<{string.Join(',', t.GetGenericArguments().Select(Signature))}>";
-        return $"{t.Name}{{{string.Join(';', FieldsOf(t).Select(f => $"{f.Name}:{Signature(f.FieldType)}"))}}}";
     }
 
     // ---- writing ---------------------------------------------------------------
@@ -140,45 +133,40 @@ internal static class StateCodec
 
     // ---- reading ---------------------------------------------------------------
 
-    public static object? Read(BinaryReader r, Type t)
+    /// <summary>A value as it was written; see <see cref="StoredMachine"/> for its form.</summary>
+    public static object? Read(BinaryReader r, StateShape s)
     {
-        if (t.IsEnum) return Enum.ToObject(t, ReadScalar(r, Enum.GetUnderlyingType(t)));
-        if (t.IsPrimitive) return ReadScalar(r, t);
+        if (s.Kind is ShapeKind.Scalar or ShapeKind.Enum) return ReadScalar(r, s.Scalar);
         if (!r.ReadBoolean()) return null;
 
-        if (t == typeof(string)) return r.ReadString();
-        if (t.IsArray) return ReadArray(r, t.GetElementType()!);
-        if (IsCollection(t)) return ReadCollection(r, t);
-
-        var fields = FieldsOf(t);
-        var node = new Node(fields, [.. fields.Select(f => Read(r, f.FieldType))]);
-        return t.IsValueType ? Build(t, node) : node;
-    }
-
-    private static object ReadArray(BinaryReader r, Type element)
-    {
-        var n = Count(r);
-        if (element.IsPrimitive)
+        switch (s.Kind)
         {
-            var a = Array.CreateInstance(element, n);
-            r.BaseStream.ReadExactly(Bytes(a));
-            return a;
+            case ShapeKind.String: return r.ReadString();
+            case ShapeKind.Array when s.Item!.Kind == ShapeKind.Scalar: return ReadScalars(r, s.Item.Scalar);
+            case ShapeKind.Array or ShapeKind.List:
+                var items = new object?[Count(r)];
+                for (var i = 0; i < items.Length; i++) items[i] = Read(r, s.Item!);
+                return items;
+            case ShapeKind.Map:
+                var pairs = new KeyValuePair<object?, object?>[Count(r)];
+                for (var i = 0; i < pairs.Length; i++) pairs[i] = new(Read(r, s.Item!), Read(r, s.Value!));
+                return pairs;
+            default:
+                var values = new object?[s.Fields.Length];
+                for (var i = 0; i < values.Length; i++) values[i] = Read(r, s.Fields[i]);
+                return new StoredObject(s.Names, values);
         }
-
-        // Of nodes: kept as read, since the live elements are updated in place.
-        var items = new object?[n];
-        for (var i = 0; i < n; i++) items[i] = Read(r, element);
-        return items;
     }
 
-    private static object ReadCollection(BinaryReader r, Type t)
+    private static Array ReadScalars(BinaryReader r, TypeCode element)
     {
-        var args = t.GetGenericArguments();
-        var items = new (object? Key, object? Value)[Count(r)];
-        for (var i = 0; i < items.Length; i++)
-            items[i] = (Read(r, args[0]), args.Length == 2 ? Read(r, args[1]) : null);
-        return items;
+        var a = Scalars(element, Count(r));
+        r.BaseStream.ReadExactly(Bytes(a));
+        return a;
     }
+
+    /// <summary>An array of zeros of a scalar type.</summary>
+    public static Array Scalars(TypeCode c, int length) => Array.CreateInstance(Type.GetType($"System.{c}", throwOnError: true)!, length);
 
     private static int Count(BinaryReader r)
     {
@@ -187,7 +175,7 @@ internal static class StateCodec
         return n;
     }
 
-    private static object ReadScalar(BinaryReader r, Type t) => Type.GetTypeCode(t) switch
+    private static object ReadScalar(BinaryReader r, TypeCode c) => c switch
     {
         TypeCode.Boolean => r.ReadBoolean(),
         TypeCode.Byte => r.ReadByte(),
@@ -200,21 +188,74 @@ internal static class StateCodec
         TypeCode.UInt64 => r.ReadUInt64(),
         TypeCode.Single => r.ReadSingle(),
         TypeCode.Double => r.ReadDouble(),
-        _ => throw new InvalidOperationException($"save state: no scalar {t}"),
+        _ => throw new InvalidOperationException($"save state: no scalar {c}"),
     };
 
-    // ---- putting in place --------------------------------------------------------
+    // ---- this build's types ----------------------------------------------------
 
-    /// <summary>Whether a value read for this field fits the live one: a readonly array
-    /// has the length it was made with.</summary>
-    public static string? Misfit(FieldInfo f, object? target, object? value)
+    /// <summary>A stored value as a value for this field of the live object, not yet in place.</summary>
+    /// <param name="target">The object, or null when there is none to compare with.</param>
+    /// <exception cref="InvalidDataException">The field is not in the state, or is another
+    /// type there, or is a readonly array of another length.</exception>
+    public static object? Bind(FieldInfo f, object? target, StoredObject from, string holder)
+        => Bind(f, target, from, holder, 0);
+
+    /// <param name="hint">The field's place in its type, where the state likely has it too.</param>
+    private static object? Bind(FieldInfo f, object? target, StoredObject from, string holder, int hint)
     {
-        if (!f.IsInitOnly) return null;
-        var live = f.GetValue(target);
-        if (live == null || value == null) return live == null && value == null ? null : "is missing";
-        if (live is Array a && value is Array b && a.Length != b.Length) return $"has {b.Length} entries, not {a.Length}";
-        return null;
+        if (!from.TryGetValue(PlainName(f), out var stored, hint)) throw OtherVersion(Path());
+
+        // By far the most fields are these, and a state has a quarter of a million.
+        var t = f.FieldType;
+        if (t.IsPrimitive) return stored?.GetType() == t ? stored : throw OtherVersion(Path());
+
+        var live = target != null || f.IsStatic ? f.GetValue(target) : null;
+        if (f.IsInitOnly && live is Array have && ((stored as Array)?.Length ?? -1) != have.Length) throw OtherVersion(Path());
+        return Bind(t, stored, live, Path());
+
+        string Path() => $"{holder}.{PlainName(f)}";
     }
+
+    private static object? Bind(Type t, object? stored, object? live, string path)
+    {
+        if (stored == null) return t.IsValueType ? throw OtherVersion(path) : null;
+        if (t.IsEnum) return stored.GetType() == Enum.GetUnderlyingType(t) ? Enum.ToObject(t, stored) : throw OtherVersion(path);
+        if (t.IsPrimitive || t == typeof(string)) return stored.GetType() == t ? stored : throw OtherVersion(path);
+        if (t.IsArray) return BindArray(t.GetElementType()!, stored, live as Array, path);
+        if (IsCollection(t)) return BindCollection(t.GetGenericArguments(), stored, path);
+
+        if (stored is not StoredObject o) throw OtherVersion(path);
+        var fields = FieldsOf(t);
+        var values = new object?[fields.Length];
+        for (var i = 0; i < values.Length; i++) values[i] = Bind(fields[i], live, o, path, i);
+        var node = new Node(fields, values);
+        return t.IsValueType ? Build(t, node) : node;
+    }
+
+    private static object BindArray(Type element, object stored, Array? live, string path)
+    {
+        if (element.IsPrimitive) return stored.GetType() == element.MakeArrayType() ? stored : throw OtherVersion(path);
+        if (stored is not object?[] items) throw OtherVersion(path);
+
+        // Kept apart from the live elements, which are updated in place.
+        var made = new object?[items.Length];
+        for (var i = 0; i < made.Length; i++)
+            made[i] = Bind(element, items[i], live != null && i < live.Length ? live.GetValue(i) : null, path);
+        return made;
+    }
+
+    private static (object?, object?)[] BindCollection(Type[] args, object stored, string path)
+    {
+        if (args.Length == 2 && stored is KeyValuePair<object?, object?>[] pairs)
+            return [.. pairs.Select(p => (Bind(args[0], p.Key, null, path), Bind(args[1], p.Value, null, path)))];
+        if (args.Length == 1 && stored is object?[] items)
+            return [.. items.Select(v => (Bind(args[0], v, null, path), (object?)null))];
+        throw OtherVersion(path);
+    }
+
+    private static InvalidDataException OtherVersion(string what) => new($"it was made by another version of the port ({what})");
+
+    // ---- putting in place --------------------------------------------------------
 
     public static void Assign(FieldInfo f, object? target, object? value)
     {

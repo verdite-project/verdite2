@@ -21,6 +21,9 @@ namespace RecompOne.Runtime.State;
 /// card files) or anything derived from the game, which is dropped on
 /// <see cref="StateRestoredEvent"/>.</para>
 ///
+/// <para>Every field is stored under its name with its shape, so a later build can still
+/// read it: <see cref="StateUpgrades"/> says what became of the ones that changed.</para>
+///
 /// <para>**The caller owns the host stack.** Recompiled functions are C# calls, so a
 /// state is only true at a place in the code the caller can come back to: take it and
 /// put it back at the same one, on the game's thread, with <see cref="Busy"/> null.</para>
@@ -37,6 +40,9 @@ public static class MachineState
         internal string[] Overlays = [];
     }
 
+    /// <summary>What a machine's bytes begin with.</summary>
+    private const string Mark = "machine";
+
     private static StatePart[]? _parts;
 
     /// <summary>Whether a state holds this class: every field of it that is not skipped by name.</summary>
@@ -44,7 +50,7 @@ public static class MachineState
 
     // What is left out of each, and nothing is that is not named: host objects,
     // settings, constant tables, caches keyed on nothing the state holds, counters.
-    private static StatePart[] Parts => _parts ??=
+    internal static StatePart[] Parts => _parts ??=
     [
         new(typeof(CpuContext), () => Runtime.Cpu),
         new(typeof(Interrupts), Static,
@@ -89,6 +95,13 @@ public static class MachineState
             "_fs _cd _openFiles _cardFiles _ff _ffIdx _ffCard"),
         new(typeof(BiosB), Static,
             "_tcbs _current"),
+    ];
+
+    /// <summary>What is no class's: the fields of the part <see cref="StoredMachine.Whole"/>.</summary>
+    internal static readonly (string Name, Type Type)[] Whole =
+    [
+        ("Clock", typeof(double)), ("Ram", typeof(byte[])), ("Scratchpad", typeof(byte[])),
+        ("HwRegs", typeof(byte[])), ("Vram", typeof(ushort[])), ("Overlays", typeof(string[])),
     ];
 
     private static object? Static() => null;
@@ -180,97 +193,110 @@ public static class MachineState
         using var s = new MemoryStream(mem.RamBuffer.Length + (4 << 20));
         using var w = new BinaryWriter(s);
 
-        w.Write(GuestClock.NowMs);
+        w.Write(Mark);
+        w.Write(StateUpgrades.Version);
+        w.Write(Parts.Length + 1);
+        w.Write(StoredMachine.Whole);
+        w.Write(Whole.Length);
+        object[] whole = [GuestClock.NowMs, mem.RamBuffer, mem.ScratchpadBuffer, mem.HwRegsBuffer, vram, Dispatcher.ActiveNames];
+        foreach (var ((name, type), v) in Whole.Zip(whole)) Field(w, name, type, v);
         foreach (var part in Parts)
         {
             var target = part.Target();
             w.Write(part.Name);
             w.Write(part.Fields.Length);
-            foreach (var f in part.Fields)
-            {
-                var v = f.GetValue(target);
-                w.Write(StateCodec.PlainName(f));
-                w.Write(StateCodec.Signature(f.FieldType));
-                StateCodec.Write(w, f.FieldType, v);
-            }
+            foreach (var f in part.Fields) Field(w, StateCodec.PlainName(f), f.FieldType, f.GetValue(target));
         }
-
-        StateCodec.Write(w, typeof(byte[]), mem.RamBuffer);
-        StateCodec.Write(w, typeof(byte[]), mem.ScratchpadBuffer);
-        StateCodec.Write(w, typeof(byte[]), mem.HwRegsBuffer);
-        StateCodec.Write(w, typeof(ushort[]), vram);
-        StateCodec.Write(w, typeof(string[]), Dispatcher.ActiveNames);
         w.Flush();
         return s.ToArray();
+
+        static void Field(BinaryWriter w, string name, Type t, object? v)
+        {
+            w.Write(name);
+            w.Write(StateShape.TextOf(t));
+            StateCodec.Write(w, t, v);
+        }
     }
 
     // ---- in --------------------------------------------------------------------
 
-    /// <summary>Read a state whole and check that it fits. Touches nothing.</summary>
+    /// <summary>Read a state whole, from this build or an older one, and check that it fits.
+    /// Touches nothing.</summary>
+    /// <param name="fit">What the game's port has to change in it first: its own memory,
+    /// laid out otherwise by the build that wrote it.</param>
     /// <exception cref="InvalidDataException">It is damaged or another machine's.</exception>
-    public static Parsed Parse(byte[] bytes)
+    public static Parsed Parse(byte[] bytes, Action<StoredMachine>? fit = null)
     {
         try
         {
-            return Read(bytes);
+            var stored = Read(bytes);
+            StateUpgrades.Apply(stored);
+            fit?.Invoke(stored);
+            return Bind(stored);
         }
-        catch (Exception e) when (e is EndOfStreamException or IOException or FormatException or ArgumentException)
+        catch (Exception e) when (e is EndOfStreamException or IOException or FormatException or ArgumentException
+                                      or InvalidCastException or NullReferenceException or KeyNotFoundException)
         {
             throw new InvalidDataException($"the state is damaged ({e.Message})", e);
         }
     }
 
-    private static Parsed Read(byte[] bytes)
+    private static StoredMachine Read(byte[] bytes)
     {
         using var s = new MemoryStream(bytes);
         using var r = new BinaryReader(s);
-        var state = new Parsed { ClockMs = r.ReadDouble() };
-        if (!double.IsFinite(state.ClockMs)) throw new InvalidDataException("its clock is not a time");
+        if (r.ReadString() != Mark) throw new InvalidDataException("the state is damaged (it is no machine)");
+        var state = new StoredMachine { Version = r.ReadInt32() };
 
-        foreach (var part in Parts)
+        var shapes = new Dictionary<string, StateShape>(StringComparer.Ordinal);
+        for (var parts = r.ReadInt32(); parts > 0; parts--)
         {
-            var target = part.Target();
-            var values = new object?[part.Fields.Length];
-            Expect(part.Name, r.ReadString());
-            if (r.ReadInt32() != values.Length) throw OtherVersion(part.Name);
-            for (var i = 0; i < values.Length; i++)
+            var part = new StoredObject();
+            state.Parts.Add(r.ReadString(), part);
+            for (var fields = r.ReadInt32(); fields > 0; fields--)
             {
-                Expect(StateCodec.PlainName(part.Fields[i]), r.ReadString());
-                Expect(StateCodec.Signature(part.Fields[i].FieldType), r.ReadString());
-                values[i] = StateCodec.Read(r, part.Fields[i].FieldType);
-                if (StateCodec.Misfit(part.Fields[i], target, values[i]) is { } why)
-                    throw new InvalidDataException($"{part.Name}.{part.Fields[i].Name} {why}");
+                string name = r.ReadString(), text = r.ReadString();
+                if (!shapes.TryGetValue(text, out var shape)) shapes[text] = shape = StateShape.Parse(text);
+                part.Add(name, StateCodec.Read(r, shape));
             }
-            state.Parts.Add((part, target, values));
         }
-
-        var mem = Memory;
-        state.Ram = Bytes("RAM", mem.RamBuffer.Length);
-        state.Scratchpad = Bytes("the scratchpad", mem.ScratchpadBuffer.Length);
-        state.HwRegs = Bytes("the hardware registers", mem.HwRegsBuffer.Length);
-        state.Vram = (ushort[])(StateCodec.Read(r, typeof(ushort[])) ?? Array.Empty<ushort>());
-        if (state.Vram.Length != Gpu.VramWidth * Gpu.VramHeight) throw new InvalidDataException("VRAM is the wrong size");
-        state.Overlays = [.. ((object?[])(StateCodec.Read(r, typeof(string[])) ?? Array.Empty<object?>())).Cast<string>()];
-        foreach (var name in state.Overlays)
-            if (!Dispatcher.IsRegistered(name)) throw new InvalidDataException($"it needs code this build does not have ({name})");
         if (s.Position != s.Length) throw new InvalidDataException("there is more in it than there should be");
         return state;
+    }
 
-        // The names are in the state so that a build whose parts differ says so, and does
-        // not read one field into another. A change that should still read older states
-        // is made here, by name, when there is one.
-        static void Expect(string have, string found)
+    /// <summary>The stored values as this build's, every one of which must be there.</summary>
+    private static Parsed Bind(StoredMachine from)
+    {
+        var state = BindParts(from);
+        var mem = Memory;
+        var whole = from.Parts[StoredMachine.Whole];
+        state.ClockMs = (double)whole["Clock"]!;
+        if (!double.IsFinite(state.ClockMs)) throw new InvalidDataException("its clock is not a time");
+        state.Ram = Sized<byte>("Ram", mem.RamBuffer.Length);
+        state.Scratchpad = Sized<byte>("Scratchpad", mem.ScratchpadBuffer.Length);
+        state.HwRegs = Sized<byte>("HwRegs", mem.HwRegsBuffer.Length);
+        state.Vram = Sized<ushort>("Vram", Gpu.VramWidth * Gpu.VramHeight);
+        state.Overlays = from.Overlays;
+        foreach (var name in state.Overlays)
+            if (!Dispatcher.IsRegistered(name)) throw new InvalidDataException($"it needs code this build does not have ({name})");
+        return state;
+
+        T[] Sized<T>(string field, int length)
+            => whole[field] is T[] a && a.Length == length ? a : throw new InvalidDataException($"its {field} is the wrong size");
+    }
+
+    /// <summary>The classes' half of <see cref="Bind"/>, which needs no game running.</summary>
+    internal static Parsed BindParts(StoredMachine from)
+    {
+        var state = new Parsed();
+        foreach (var part in Parts)
         {
-            if (have != found) throw OtherVersion(have);
+            if (!from.Parts.TryGetValue(part.Name, out var stored))
+                throw new InvalidDataException($"it was made by another version of the port ({part.Name})");
+            var target = part.Target();
+            state.Parts.Add((part, target, [.. part.Fields.Select(f => StateCodec.Bind(f, target, stored, part.Name))]));
         }
-
-        static InvalidDataException OtherVersion(string what) => new($"it was made by another version of the port ({what})");
-
-        byte[] Bytes(string what, int size)
-        {
-            var b = (byte[])(StateCodec.Read(r, typeof(byte[])) ?? Array.Empty<byte>());
-            return b.Length == size ? b : throw new InvalidDataException($"{what} is the wrong size");
-        }
+        return state;
     }
 
     /// <summary>Put a state in place of the running machine and tell everyone.</summary>
