@@ -7,6 +7,7 @@
 #pragma clang section bss = "kf_game_bss" data = "kf_game_data"
 namespace kf_game {
 #include <kf/game/callback.h>
+#include <kf/game/card.h>
 #include <kf/game/collision_cache.h>
 #include <kf/game/event_counter.h>
 #include <kf/game/map_cell.h>
@@ -151,6 +152,14 @@ extern "C" KfDebugSteps kf_game_debug_steps(void) {
     const auto down = [held](u32 mask) { return (held & mask) != 0 ? 1 : 0; };
     return {down(pad_move_forward_mask) - down(pad_move_back_mask), down(pad_strafe_left_mask),
             down(pad_strafe_right_mask)};
+}
+
+extern "C" KfDebugEngine kf_game_debug_engine(void) {
+    const PlayerState &player = cur_avatar_status;
+    return {static_cast<int>(enum_encode<u8>(player.death_state)), player.death_transition_frame,
+            static_cast<int>(memory_card_loaded_slot), static_cast<int>(player.movement_step_limit),
+            static_cast<int>(player.turn_step_limit), player.forward_velocity, player.strafe_velocity,
+            player.yaw_step, player.pitch_step, static_cast<unsigned int>(player.pad_buttons.current)};
 }
 
 extern "C" int kf_game_debug_player_dead(void) { return cur_avatar_status.death_state == PLAYER_REACTION_DEATH; }

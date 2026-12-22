@@ -5,6 +5,7 @@
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/ElementInstancer.h>
 #include <RmlUi/Core/Elements/ElementFormControl.h>
+#include <RmlUi/Core/Elements/ElementFormControlInput.h>
 #include <RmlUi/Core/FontEngineInterface.h>
 #include <RmlUi/Core/Geometry.h>
 #include <RmlUi/Core/Mesh.h>
@@ -317,6 +318,15 @@ void Document::set_field(std::string_view id, std::string_view value) {
 void Document::focus_field(std::string_view id) {
     if (Rml::Element *element = state_->part(id)) {
         element->Focus(true);
+    }
+}
+
+void Document::focus_field_selected(std::string_view id) {
+    focus_field(id);
+    // (the text is laid out before it can be selected)
+    if (auto *input = rmlui_dynamic_cast<Rml::ElementFormControlInput *>(state_->part(id))) {
+        state_->document->UpdateDocument();
+        input->Select();
     }
 }
 

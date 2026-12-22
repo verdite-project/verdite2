@@ -2,6 +2,7 @@
 
 #include <kf/audio/positional.h>
 #include <kf/audio/sound.h>
+#include <kf/platform/debug_tools.h>
 #include <kf/platform/gold_pickup.h>
 #include <kf/platform/hit_flash.h>
 #include <kf/platform/host.h>
@@ -31,6 +32,7 @@ void apply_settings(const Settings &settings) {
     sound_set_options(settings.sound);
     positional_set_mode(settings.sound.positional);
     save_states_set_options(settings.save_states);
+    debug_tools_set_options(settings.debug);
     host_apply_settings(settings);
 }
 } // namespace kf

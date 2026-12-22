@@ -217,6 +217,9 @@ TEST_CASE("ui: a text field takes typing and Enter") {
     CHECK(entered);
     page.set_field("name", "ABCD");
     CHECK(page.field("name") == "ABCD");
+    page.focus_field_selected("name");
+    f.screen->text_input("12");
+    CHECK(page.field("name") == "12");
     page.blur();
     CHECK_FALSE(f.screen->wants_text());
 }

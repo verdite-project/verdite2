@@ -8,7 +8,8 @@
 // player or runs the game's own routines waits for the player's next update.
 // Game thread throughout (the host's events are pumped there).
 //
-// The keys, with debug.hotkeys: F3 noclip, Shift+F4 invincibility, F5 and F6
+// The panel (port/src/interface/debug_panel.h) has Shift+F2. The keys, with
+// debug.hotkeys: F3 noclip, Shift+F4 invincibility, F5 and F6
 // keep and restore bookmark 1, F7 snap to the floor, F8 back to where the flight
 // began, V (or the pad's mute button) film mode. In flight: Space up, Left Ctrl
 // down, Left Shift fast; on a pad R1, L1 and L3.
@@ -30,8 +31,10 @@ struct DebugOptions {
     float speed_multiplier = 2.0f; // debug.speed_multiplier: walk and turn, while DebugSwitch::speed is on
     FlightOptions flight;
 };
-// At start. folder is where the bookmarks are kept; "" keeps them for this run only.
+// At start: folder is where the bookmarks are kept; "" keeps them for this run only.
 void debug_tools_start(const DebugOptions &options, const std::string &folder);
+// The options as they are now. Turned off, every switch goes off with them.
+void debug_tools_set_options(const DebugOptions &options);
 bool debug_tools_enabled();
 
 enum class DebugSwitch : u8 {
@@ -44,7 +47,8 @@ enum class DebugSwitch : u8 {
     lock_ratings, // the ratings held at what they are now, against the game's rework
     count
 };
-const char *debug_switch_name(DebugSwitch which);
+const char *debug_switch_name(DebugSwitch which);  // the agent's: "infinite_mp"
+const char *debug_switch_label(DebugSwitch which); // the player's: "Infinite MP"
 bool debug_switch_on(DebugSwitch which);
 void debug_set_switch(DebugSwitch which, bool on);
 // Noclip, cinematic and peaceful together: all on, or all off when they are.
@@ -58,6 +62,8 @@ const Bookmarks &debug_bookmarks();
 void debug_move_to(s32 x, s32 y, s32 z);
 void debug_snap_to_floor();
 void debug_return_to_entry(); // where the last flight began
+std::string debug_entry_text(); // that place, and how far the player is from it; "" with no flight yet
+void debug_warp(int region);  // 0 to 7: the game's own area load, before its next update
 void debug_full_heal();
 void debug_cure_conditions();
 void debug_level_up(int times);
@@ -81,7 +87,8 @@ const std::vector<std::string> &debug_item_names();
 std::vector<ItemCategory> debug_item_categories();
 void debug_set_item_count(int item, int count); // 0 to 255
 
-// What the last request did, for the panel and the agent: "gave 2 items".
+// What the last request did, for the panel and the agent: "gave 2 items". Each is also a notice
+// on the screen (kf/platform/interface.h), but in film mode, which keeps the picture clean.
 const std::string &debug_status();
 
 // From the host: a key or a gamepad button went down. True when the debug tools

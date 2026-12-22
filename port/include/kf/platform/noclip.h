@@ -24,6 +24,8 @@ struct FlightOptions {
     float fast_multiplier = 4.0f; // debug.noclip_fast
     bool invert_rise = false;    // debug.noclip_invert_vertical
     bool invert_strafe = false;  // debug.noclip_invert_strafe
+    float glide_s = 0.35f;       // debug.noclip_glide_s: the cinematic camera's flight, building up and coasting down
+    float trail_s = 0.25f;       // debug.noclip_trail_s: and how far its view trails the input
 };
 // View angles, 4096 a turn, -2048..2047: pitch grows looking down, yaw turning left.
 struct ViewAngles {

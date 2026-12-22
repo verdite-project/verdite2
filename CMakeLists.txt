@@ -280,8 +280,11 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
   port/src/interface/binding_capture.cpp
   port/src/interface/commands.cpp
+  port/src/interface/debug_pages.cpp
+  port/src/interface/debug_panel.cpp
   port/src/interface/menu_input.cpp
   port/src/interface/notices.cpp
+  port/src/interface/rml.cpp
   port/src/interface/settings_options.cpp
   port/src/interface/settings_window.cpp
   port/src/interface/setup_list.cpp
@@ -643,6 +646,15 @@ if(doctest_FOUND)
   target_link_libraries(settings_options_test PRIVATE verdite cjson doctest::doctest)
   target_compile_options(settings_options_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME settings_options COMMAND settings_options_test)
+
+  # The panel's pages over the real debug tools; the test stands in for the game and the host.
+  add_executable(debug_pages_test tests/debug_pages_test.cpp port/src/interface/debug_pages.cpp
+    port/src/interface/rml.cpp port/src/platform/bookmarks.cpp port/src/platform/debug_tools.cpp
+    port/src/platform/item_names.cpp port/src/platform/noclip.cpp)
+  target_include_directories(debug_pages_test PRIVATE port/include port/src/interface)
+  target_link_libraries(debug_pages_test PRIVATE verdite cjson SDL3::SDL3 doctest::doctest)
+  target_compile_options(debug_pages_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME debug_pages COMMAND debug_pages_test)
 
   add_executable(setup_spec_test tests/setup_spec_test.cpp port/src/interface/settings_options.cpp
     port/src/interface/setup_list.cpp port/src/interface/setup_spec.cpp

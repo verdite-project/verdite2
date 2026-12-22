@@ -112,7 +112,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | feature | default | status |
 |---|---|---|
 | Map: full map, minimap, fog of war, markers | off | to do |
-| Debug: character, items, warp, noclip, invincibility | off | in, by hotkeys and the agent; to do: the panel (Shift+F2), on-screen notices, and the warp by region, which only the agent has |
+| Debug: character, items, warp, noclip, invincibility | off | in, with the panel on Shift+F2 ("Debug tools" in the port doc) |
 
 ## Around the game
 
@@ -136,4 +136,3 @@ On local branches only, none pushed or reviewed:
 | branch | worktree | state |
 |---|---|---|
 | `parity/wip-text` | `v2d-text` | fonts and the Retranslation done; Japanese in part, with uncommitted changes; `.chd` images to do |
-| `parity/wip-interface` | `v2d-ui` | the debug panel in part |

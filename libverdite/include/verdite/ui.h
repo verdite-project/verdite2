@@ -118,6 +118,8 @@ public:
     void set_field(std::string_view id, std::string_view value);
     // Keyboard focus into a text field, or away from every field.
     void focus_field(std::string_view id);
+    // The same with all of its text selected, for typing to replace it.
+    void focus_field_selected(std::string_view id);
     void blur();
     void scroll_to_end(std::string_view id);
     void scroll_into_view(std::string_view id);

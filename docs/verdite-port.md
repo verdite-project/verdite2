@@ -914,13 +914,22 @@ or speakers. Not checked: more than a few placed voices at once, by measurement.
 ## Debug tools
 
 `main`'s kf2debug mod, built in 2026-12-22, off unless `debug.enabled` (`kf/platform/debug_tools.h`: the
-one interface for the hotkeys, the agent and, later, the panel). Switches: `invincible`, `infinite_mp`,
+one interface for the hotkeys, the agent and the panel). Switches: `invincible`, `infinite_mp`,
 `peaceful`, `speed`, `noclip`, `cinematic`, `lock_ratings`. Actions: four bookmarks (kept in
 `debug-bookmarks.json` in the user folder), move to a place, snap to the floor, back to where the flight
 began, heal, cure, level up by the game's own routine, every field of the character, and the items by the
 game's own names and categories. The keys are `main`'s: F3 noclip, Shift+F4 invincible, F5 and F6 keep and
 restore bookmark 1, F7 snap, F8 back, V (or the pad's mute button) film mode; in flight Space, Left Ctrl
 and Left Shift are up, down and fast (R1, L1, L3 on a pad).
+
+**The panel**, `main`'s KF2 Debug, is on Shift+F2: Cheats, Attributes, Items, Warp (bookmarks, coordinates, the
+area), State and Keys. It is for the mouse; the game plays on behind it with the keys and the pad, and only a
+number or the search being typed takes the keys (Enter sets it, Escape leaves it as it was). It is moved by its
+title. "Debug tools" on the settings window's Interface page turns all of it on and off at once.
+`port/src/interface/debug_pages.h` is what each page shows and does, `debug_panel.cpp` the panel around it.
+What a control does shows at the foot of the panel, not beside the pointer. `main` warns that items from 112 up
+may not be saved; the save holds all 120 counts (`CardSavePayload::game_counters`), so there is no such warning.
+What the tools did is also a notice on the screen, but in film mode.
 
 - **One place to act.** `kf_hook_player_updated` runs in `player_update_frame` once the player has moved
   and the view is composed, and before the map counts them into the cells they stand in, so a flight or a
@@ -944,7 +953,9 @@ of 7,000 units in a second, up with Space, F5 to F8, film mode's glide and trail
 `kill` with and without invincibility; level 1 to 4 with the game's gains; a held rating against a
 recalculation; items given by the game's routine; the turn doubled by `speed`. In region 3 a level-1 player
 stood 30 s at full HP with `peaceful` and died without it. `tests/noclip_test.cpp`,
-`tests/debug_data_test.cpp`. Not checked: a real pad's buttons, and how the cinematic camera looks.
+`tests/debug_data_test.cpp`. The panel, 2026-12-22: `tests/debug_pages_test.cpp`, and in play by mouse and keys: every
+page, numbers typed and stepped, a bookmark, a warp to area 1, dragging, and walking behind it. Not checked: the panel
+against `main`'s side by side, a real pad's buttons, and how the cinematic camera looks.
 
 ## Enemies flash red when hit
 
@@ -1106,7 +1117,8 @@ has it. The options so far:
  "keys": {"cross": ["E", "Mouse Middle"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true, "rumble": true,
   "item_turn": true, "shortcut_keys": {"hotkey2": ["F"]}},
  "debug": {"enabled": false, "hotkeys": true, "noclip_speed": 7000, "noclip_fast": 4,
-  "noclip_invert_vertical": false, "noclip_invert_strafe": false, "speed_multiplier": 2},
+  "noclip_invert_vertical": false, "noclip_invert_strafe": false,
+  "noclip_glide_s": 0.35, "noclip_trail_s": 0.25, "speed_multiplier": 2},
  "interface": {"scale": 1.0, "show_fps": false}}
 ```
 

@@ -39,6 +39,17 @@ struct KfDebugSteps {
 };
 struct KfDebugSteps kf_game_debug_steps(void);
 
+// What the panel's State page reads of the game's own workings.
+struct KfDebugEngine {
+    int reaction;     // PlayerReaction: what the player is going through
+    int death_frame;
+    int save_slot;    // last saved to or loaded, 0 for none
+    int walk_limit, turn_limit; // this update's
+    int forward, strafe, turn, pitch; // velocities
+    unsigned int pad; // the pad word
+};
+struct KfDebugEngine kf_game_debug_engine(void);
+
 int kf_game_debug_player_dead(void);
 // Forgets a fall the game marked as fatal while the player could not die.
 void kf_game_debug_forget_fatal_fall(void);

@@ -42,6 +42,8 @@ constexpr auto numbers = std::to_array<NumberOption>({
     {"controls.analog.look_acceleration_s", [](Settings &s) -> float & { return s.analog.look_acceleration_s; }, 0.0f, 2.0f},
     {"debug.noclip_speed", [](Settings &s) -> float & { return s.debug.flight.speed_per_s; }, 20.0f, 8000.0f},
     {"debug.noclip_fast", [](Settings &s) -> float & { return s.debug.flight.fast_multiplier; }, 1.0f, 10.0f},
+    {"debug.noclip_glide_s", [](Settings &s) -> float & { return s.debug.flight.glide_s; }, 0.05f, 2.0f},
+    {"debug.noclip_trail_s", [](Settings &s) -> float & { return s.debug.flight.trail_s; }, 0.05f, 2.0f},
     {"debug.speed_multiplier", [](Settings &s) -> float & { return s.debug.speed_multiplier; }, 0.25f, 8.0f},
     {"gameplay.enemy_turn", [](Settings &s) -> float & { return s.enemy_turn.multiplier; }, 1.0f, 8.0f},
     {"controls.analog.turn_sensitivity", [](Settings &s) -> float & { return s.analog.turn_sensitivity; }, 0.1f, 4.0f},

@@ -1,7 +1,9 @@
+#include <kf/platform/area_warp.h>
 #include <kf/platform/debug_tools.h>
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
+#include <kf/platform/interface.h>
 
 #include <verdite/agent.h>
 #include <verdite/stick.h>
@@ -10,6 +12,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -23,8 +26,6 @@ namespace kf {
 namespace {
 constexpr double ns_per_second = 1e9;
 constexpr double longest_step_s = 0.1; // across a load or a menu the flight stands still
-constexpr double cinematic_glide_s = 0.35;
-constexpr double cinematic_trail_s = 0.25;
 constexpr verdite::StickShape flight_stick{0.15f, 1.0f};
 // The creatures' ranges are 16-bit: past them all, and still a distance the
 // 80-tile map could give.
@@ -35,11 +36,13 @@ constexpr KfStat first_rating = KF_STAT_STR_POWER;
 struct DebugState {
     DebugOptions options;
     std::string bookmarks_path; // "" keeps none on disk
+    bool bookmarks_read = false; // from bookmarks_path, once the tools are first on
     Bookmarks bookmarks;
     std::array<bool, static_cast<std::size_t>(DebugSwitch::count)> switches{};
     std::vector<std::function<void()>> requests; // run at the player's next update
     std::array<int, KF_STAT_COUNT> held_ratings{};
     std::string status;
+    bool film_mode_turned = false; // until the next update's reports are out: it gives no notice
 
     bool flying = false; // as of the last update
     KfDebugPlace entry{};
@@ -55,6 +58,11 @@ void report(std::string line) {
     debug.status = std::move(line);
     std::printf("kf2: debug: %s\n", debug.status.c_str());
     verdite::agent_note("{\"debug\":" + verdite::json_quote(debug.status) + "}");
+    if (debug.status.empty() || debug.film_mode_turned || debug_switch_on(DebugSwitch::cinematic))
+        return;
+    std::string notice = debug.status;
+    notice.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(notice.front())));
+    interface_notice(notice);
 }
 
 std::string at_text(const KfDebugPlace &place) {
@@ -129,7 +137,7 @@ bool moved_elsewhere() {
 
 // The view trails the input; the bob and recoil the game adds stay on top.
 KfDebugView trail_view(KfDebugView view, double elapsed_s) {
-    const ViewAngles shown = debug.trailing_view.step({view.base_pitch, view.base_yaw}, cinematic_trail_s, elapsed_s);
+    const ViewAngles shown = debug.trailing_view.step({view.base_pitch, view.base_yaw}, debug.options.flight.trail_s, elapsed_s);
     const KfDebugView trailed{shown.pitch, shown.yaw, view.seen_pitch - view.base_pitch + shown.pitch,
                               view.seen_yaw - view.base_yaw + shown.yaw};
     kf_game_debug_set_view(trailed);
@@ -143,7 +151,7 @@ void fly() {
     if (cinematic)
         view = trail_view(view, elapsed_s);
     const FlightPoint at = debug.flight.step(flight_input(), {view.seen_pitch, view.seen_yaw}, debug.options.flight,
-                                             cinematic ? cinematic_glide_s : 0.0, elapsed_s);
+                                             cinematic ? debug.options.flight.glide_s : 0.0, elapsed_s);
     kf_game_debug_fly_to(static_cast<int>(at.x), static_cast<int>(at.y), static_cast<int>(at.z));
     debug.flown_to = kf_game_debug_place();
 }
@@ -224,6 +232,7 @@ void player_updated() {
     if (debug_switch_on(DebugSwitch::invincible) || debug_switch_on(DebugSwitch::noclip))
         kf_game_debug_forget_fatal_fall();
     update_flight();
+    debug.film_mode_turned = false;
 }
 
 // ---- The keys ----
@@ -249,6 +258,9 @@ constexpr std::array<SDL_Keycode, 3> flight_keys = {SDLK_SPACE, SDLK_LCTRL, SDLK
 
 constexpr std::array<const char *, static_cast<std::size_t>(DebugSwitch::count)> switch_names = {
     "invincible", "infinite_mp", "peaceful", "speed", "noclip", "cinematic", "lock_ratings"};
+constexpr std::array<const char *, static_cast<std::size_t>(DebugSwitch::count)> switch_labels = {
+    "Invincibility", "Infinite MP",      "Enemies ignore you", "Speed multiplier",
+    "Noclip flight", "Cinematic camera", "Hold these values"};
 
 constexpr std::array<DebugStat, KF_STAT_COUNT> stat_rows = {{
     {KF_STAT_EXPERIENCE, "experience", "Progress", "Experience"},
@@ -289,10 +301,22 @@ constexpr std::array<DebugStat, KF_STAT_COUNT> stat_rows = {{
 } // namespace
 
 void debug_tools_start(const DebugOptions &options, const std::string &folder) {
+    if (!folder.empty())
+        debug.bookmarks_path = folder + "debug-bookmarks.json";
+    debug_tools_set_options(options);
+}
+
+void debug_tools_set_options(const DebugOptions &options) {
     debug.options = options;
-    if (!options.enabled || folder.empty())
+    if (!options.enabled) {
+        debug.switches.fill(false);
+        debug.requests.clear();
+        debug.flying = false;
         return;
-    debug.bookmarks_path = folder + "debug-bookmarks.json";
+    }
+    if (debug.bookmarks_read || debug.bookmarks_path.empty())
+        return;
+    debug.bookmarks_read = true;
     std::ostringstream text;
     if (std::ifstream file(debug.bookmarks_path, std::ios::binary); file)
         text << file.rdbuf();
@@ -301,6 +325,7 @@ void debug_tools_start(const DebugOptions &options, const std::string &folder) {
 
 bool debug_tools_enabled() { return debug.options.enabled; }
 
+const char *debug_switch_label(DebugSwitch which) { return switch_labels.at(static_cast<std::size_t>(which)); }
 const char *debug_switch_name(DebugSwitch which) { return switch_names[static_cast<std::size_t>(which)]; }
 
 bool debug_switch_on(DebugSwitch which) {
@@ -317,12 +342,13 @@ void debug_set_switch(DebugSwitch which, bool on) {
         note_ratings();
     // Flight reports its own start and end, with the place.
     if (which != DebugSwitch::noclip)
-        report(std::string(debug_switch_name(which)) + (on ? " on" : " off"));
+        report(std::string(debug_switch_label(which)) + (on ? " on" : " off"));
 }
 
 void debug_toggle_film_mode() {
     constexpr std::array parts = {DebugSwitch::cinematic, DebugSwitch::peaceful, DebugSwitch::noclip};
     const bool on = std::all_of(parts.begin(), parts.end(), debug_switch_on);
+    debug.film_mode_turned = true;
     for (const DebugSwitch part : parts)
         debug_set_switch(part, !on);
 }
@@ -399,6 +425,23 @@ void debug_return_to_entry() {
     });
 }
 
+std::string debug_entry_text() {
+    if (debug.flown_ns == 0)
+        return "";
+    const KfDebugPlace now = kf_game_debug_place();
+    const double away = std::hypot(now.x - debug.entry.x, now.y - debug.entry.y, now.z - debug.entry.z);
+    return at_text(debug.entry) + ", " + std::to_string(std::lround(away)) + " units away";
+}
+
+void debug_warp(int region) {
+    if (!in_play())
+        return;
+    if (!area_warp_request(region, [](int asked, const char *why) {
+            report(why ? "no warp: " + std::string(why) : "warped to area " + std::to_string(asked));
+        }))
+        report("no area " + std::to_string(region));
+}
+
 void debug_full_heal() {
     request([] {
         fill_vital(KF_STAT_HP, KF_STAT_MAX_HP);
@@ -452,7 +495,7 @@ void debug_set_stat(KfStat stat, int amount) {
         debug.held_ratings[static_cast<std::size_t>(stat)] = kf_game_debug_stat(stat);
         const auto row = std::find_if(stat_rows.begin(), stat_rows.end(),
                                       [stat](const DebugStat &entry) { return entry.stat == stat; });
-        report(std::string(row->key) + " set to " + std::to_string(kf_game_debug_stat(stat)));
+        report(std::string(row->name) + " set to " + std::to_string(kf_game_debug_stat(stat)));
     });
 }
 

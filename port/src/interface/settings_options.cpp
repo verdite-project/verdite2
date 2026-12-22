@@ -141,7 +141,11 @@ OptionPage interface_page(const RowMaker &rows) {
               {rows.toggle({"interface.show_fps", "Show FPS", "Pictures shown a second, at the top left."},
                            [](Settings &s) -> bool & { return s.interface.show_fps; }),
                rows.number({"interface.scale", "UI scale", "Scales the whole interface."},
-                           [](Settings &s) -> float & { return s.interface.scale; }, {0.5, 3, 0.05, "%.2fx"})}}}};
+                           [](Settings &s) -> float & { return s.interface.scale; }, {0.5, 3, 0.05, "%.2fx"})}},
+             {"Debug tools",
+              {rows.toggle({"debug.enabled", "Debug tools",
+                            "Noclip, invincibility, warps, the character and the items. Shift+F2 opens their panel."},
+                           [](Settings &s) -> bool & { return s.debug.enabled; })}}}};
 }
 
 int window_mode(const Settings &s) { return !s.display.fullscreen ? 0 : s.display.borderless ? 2 : 1; }

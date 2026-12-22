@@ -190,6 +190,14 @@ bool opening_event(const SDL_Event &event) {
     return false;
 }
 
+// Whether a window was waiting for this event: only the one that has every input, if one has.
+bool captured(const SDL_Event &event) {
+    if (InterfaceWindow *taker = input_taker())
+        return taker->capture(event);
+    return std::ranges::any_of(shell->windows,
+                               [&event](const auto &window) { return window->is_open() && window->capture(event); });
+}
+
 bool is_input(Uint32 type) {
     return (type >= SDL_EVENT_KEY_DOWN && type <= SDL_EVENT_TEXT_INPUT) ||
            (type >= SDL_EVENT_MOUSE_MOTION && type <= SDL_EVENT_MOUSE_WHEEL) ||
@@ -295,7 +303,7 @@ bool interface_event(const SDL_Event &event) {
                                 event.key.scancode == SDL_SCANCODE_F11;
     if (fullscreen_key) // the host's, whatever is open
         return false;
-    if (InterfaceWindow *first = input_taker(); first && first->capture(event))
+    if (captured(event))
         return true;
     const bool open = any_open();
     if (open && shell->screen &&

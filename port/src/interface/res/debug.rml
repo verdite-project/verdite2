@@ -1,0 +1,18 @@
+<rml>
+<head>
+	<title>Debug</title>
+	<link type="text/rcss" href="style.rcss"/>
+</head>
+<!-- The debug panel (port/src/interface/debug_panel.cpp fills #tabs, #rows, #tip and #status) -->
+<body class="debug">
+	<div id="dock">
+		<handle id="grip" move_target="dock"><span id="title">KF2 Debug</span></handle>
+		<push id="shut" data-action="close" data-value="debug">x</push>
+		<div id="tabs"></div>
+		<div id="search"><input type="text" id="needle" maxlength="32"/><check id="held" data-action="held" data-value="held"><box/>Held only</check></div>
+		<div id="rows"></div>
+		<div id="tip"></div>
+		<div id="status"></div>
+	</div>
+</body>
+</rml>
