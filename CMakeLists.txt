@@ -263,6 +263,8 @@ add_library(kf_port STATIC
   port/src/platform/menu_pointer_hooks.cpp
   port/src/platform/settings_page.cpp
   port/src/platform/settings_rows.cpp
+  port/src/platform/user_folder.cpp
+  port/src/platform/user_folder_sdl.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
   port/src/renderer/frontend.cpp
@@ -483,6 +485,10 @@ target_include_directories(debug_data_test PRIVATE port/include)
 target_link_libraries(debug_data_test PRIVATE cjson)
 target_compile_options(debug_data_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME debug_data COMMAND debug_data_test)
+add_executable(user_folder_test tests/user_folder_test.cpp port/src/platform/user_folder.cpp)
+target_include_directories(user_folder_test PRIVATE port/include)
+target_compile_options(user_folder_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME user_folder COMMAND user_folder_test)
 # GAME's model heap, compiled as GAME compiles it (the patched decomp source).
 add_executable(memory_arena_test tests/memory_arena_test.cpp)
 target_include_directories(memory_arena_test PRIVATE

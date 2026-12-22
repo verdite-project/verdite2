@@ -117,7 +117,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 |---|---|
 | Launcher | to do |
 | Packages: Linux, Windows; the release scripts | to do |
-| Portable install (`portable.txt`) | to do |
+| Portable install (`portable.txt`) | in |
 | MCP server over the command channel | to do |
 | Disc images: `.cue`/`.bin`, `.iso`, `.chd` | in without `.chd` |
 

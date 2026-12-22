@@ -5,10 +5,9 @@
 #include <kf/platform/settings.h>
 #include <kf/platform/settings_apply.h>
 #include <kf/platform/host.h>
+#include <kf/platform/user_folder.h>
 
 #include "../runtime/runtime.h"
-
-#include <SDL3/SDL.h>
 
 #include <csignal>
 #include <string>
@@ -62,7 +61,8 @@ int main(int argc, char **argv) {
             std::fprintf(help ? stdout : stderr,
                          "Usage: kings-field-2 [--disc IMAGE.cue|IMAGE.bin|IMAGE.iso] [--saves DIRECTORY]\n"
                          "                     [--settings FILE]\n"
-                         "The disc defaults to KF_DISC; the settings to settings.json in the user folder.\n");
+                         "The disc defaults to KF_DISC; the settings to settings.json in the user folder.\n"
+                         "The user folder is VERDITE2_DATA, else data/ beside a portable.txt, else the profile's.\n");
             return help ? 0 : 1;
         }
     }
@@ -72,38 +72,22 @@ int main(int argc, char **argv) {
     }
     if (!kf::psx::disc_open(disc))
         return 1;
-    if (!saves) {
-        // The default card directory follows the platform's per-user data location.
-        if (char *preference = SDL_GetPrefPath("KingsField2", "SLUS00158")) {
-            static std::string directory;
-            directory = std::string(preference) + "card";
-            SDL_free(preference);
-            saves = directory.c_str();
-        } else {
-            saves = "saves";
-        }
+    const kf::UserFolder folder = kf::user_folder();
+    if (folder.problem) {
+        std::fprintf(stderr, "kf2: %s\n", folder.problem->c_str());
+        return 1;
     }
-    if (!settings_path) {
-        static std::string user_settings = "settings.json";
-        if (char *preference = SDL_GetPrefPath("KingsField2", "SLUS00158")) {
-            user_settings = std::string(preference) + "settings.json";
-            SDL_free(preference);
-        }
-        settings_path = user_settings.c_str();
-    }
-    // Crash reports and the debug tools' bookmarks go beside the user's settings.
-    std::string user_folder;
-    if (char *preference = SDL_GetPrefPath("KingsField2", "SLUS00158")) {
-        user_folder = preference;
-        SDL_free(preference);
-    }
-    kf::crash_report_install(user_folder);
-    for (const std::string &problem : kf::settings_load(settings_path))
+    if (folder.portable)
+        std::printf("kf2: portable: everything is kept in %s\n", folder.path.c_str());
+    const std::string card_folder = saves ? saves : folder.path + "card";
+    const std::string settings_file = settings_path ? settings_path : folder.path + "settings.json";
+    kf::crash_report_install(folder.path);
+    for (const std::string &problem : kf::settings_load(settings_file))
         std::fprintf(stderr, "kf2: %s\n", problem.c_str());
     kf::settings_on_change(kf::apply_settings);
-    kf::debug_tools_start(kf::settings().debug, user_folder);
-    kf::psx::set_saves_directory(saves);
-    std::printf("kf2: memory card directory %s\n", saves);
+    kf::debug_tools_start(kf::settings().debug, folder.path);
+    kf::psx::set_saves_directory(card_folder.c_str());
+    std::printf("kf2: memory card directory %s\n", card_folder.c_str());
     kf::fuzz_configure();
     if (!kf::host_start("King's Field II", user_folder))
         return 1;

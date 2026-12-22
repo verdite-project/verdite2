@@ -853,6 +853,21 @@ default) is false. The pad and the keys are ignored without the focus either way
 agent's `focus off`: the game's clock moves 0 ms in 2 s paused and 2,000 ms with the switch off, and play
 goes on after `focus on`. Not checked: a real desktop's focus, and that the sound is heard.
 
+## The user folder, and a portable install
+
+One module decides where everything the port writes goes (`kf/platform/user_folder.h`): the settings, the
+memory card, the bookmarks and the crash reports. `VERDITE2_DATA` names the folder; else a `portable.txt`
+beside the game, or beside the `.AppImage`, puts it in `data/` there; else it is the profile's, as before
+(`~/.local/share/KingsField2/SLUS00158`, `%APPDATA%\KingsField2\SLUS00158`). These are `main`'s rules, but
+not its profile folder: `main` keeps a `settings.json` of another form in `verdite2/`, and saves made with
+this build are already in the other one. A portable run never asks SDL for the profile's folder, since
+asking makes it. `--saves` and `--settings` still win for a run.
+
+Checked 2026-12-22: a copy of the game with a `portable.txt` beside it, played to the first area, an option
+changed and `crash` sent: `settings.json` and the crash report were in `data/`, and nothing of ours in the
+home folder (Mesa keeps its shader cache there). `tests/user_folder_test.cpp` covers the order. Not checked:
+Windows with a real profile.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
