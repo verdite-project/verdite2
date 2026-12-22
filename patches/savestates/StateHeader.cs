@@ -6,8 +6,8 @@ namespace Kf2.SaveStates;
 
 /// <summary>
 /// A state's label: what the menu shows of it, and what this game must be for it to be
-/// loaded at all. A state holds addresses on the disc and in the port's own memory, so
-/// it is for one pressing of the game and one layout; the port's settings may differ.
+/// loaded at all. A state holds addresses on the disc, so it is for one pressing of the
+/// game; the port's settings and its version may differ.
 /// </summary>
 static class StateHeader
 {
@@ -28,12 +28,11 @@ static class StateHeader
         h["maxhp"] = m.ReadU16(MaxHp).ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <exception cref="InvalidDataException">It is another game's, disc's or layout's.</exception>
+    /// <exception cref="InvalidDataException">It is another game's or disc's.</exception>
     public static void Check(IReadOnlyDictionary<string, string> h)
     {
         Same("game", Verdite.Core.Game.Id, "it is another game's");
         Same("disc", Disc, "it was made with a different disc image");
-        Same("layout", Layout, "it was made with different memory settings");
 
         void Same(string key, string now, string otherwise)
         {
@@ -41,8 +40,10 @@ static class StateHeader
         }
     }
 
-    /// <summary>Where the port has put its buffers; see <see cref="PrimBuffer"/>.</summary>
-    static string Layout => $"{RecompOne.Runtime.Runtime.RamSize:X}-{(PrimBuffer.Relocated ? PrimBuffer.MirrorArena : 0):X}-{(PrimBuffer.HasIconScratch ? PrimBuffer.IconScratch : 0):X}";
+    /// <summary>Whether the build that made it kept the port's own memory where this one does.</summary>
+    public static bool SameLayout(IReadOnlyDictionary<string, string> h) => h.GetValueOrDefault("layout") == Layout;
+
+    static string Layout => PrimBuffer.Relocated ? PrimBuffer.Layout : $"{RecompOne.Runtime.Runtime.RamSize:X}-stock";
 
     /// <summary>The game's program and where it is on the disc: the same program mastered
     /// elsewhere has its files at other places.</summary>

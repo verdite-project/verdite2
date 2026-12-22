@@ -45,21 +45,15 @@ static class StateCensus
         return wrong == 0;
     }
 
-    /// <summary><c>KF2_STATE_AUDIT</c>: "list" prints the fields no one has decided about, in the
-    /// list's own form; anything else checks.</summary>
-    public static bool Answer(string how)
+    /// <summary>Print the fields no one has decided about, in the list's own form.</summary>
+    public static void List(string listPath)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "config", "state_census.txt");
-        if (!File.Exists(path)) path = Path.Combine("config", "state_census.txt");
-        if (how != "list") return Run(path) & StateFormatCheck.Run();
-
-        var known = File.Exists(path) ? Read(path) : [];
+        var known = File.Exists(listPath) ? Read(listPath) : [];
         foreach (var g in Changing()
                      .Where(f => !f.IsDefined(typeof(RememberedAttribute)) && !known.Contains(NameOf(f)))
                      .GroupBy(f => f.DeclaringType!.FullName!)
                      .OrderBy(g => g.Key, StringComparer.Ordinal))
             Console.WriteLine($"{g.Key}: {string.Join(' ', g.Select(ShortName).Distinct().Order(StringComparer.Ordinal))}");
-        return true;
     }
 
     static HashSet<string> Read(string path)

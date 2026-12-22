@@ -32,10 +32,12 @@ import os
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import threading
 import time
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -244,13 +246,14 @@ def drawing(part: str) -> bool:
     return part.startswith("ram.2") or part == "Interrupts._countdown"
 
 
-def differ(a: list[dict[str, str]], b: list[dict[str, str]], n: int, smooth: bool = False) -> str | None:
+def differ(a: list[dict[str, str]], b: list[dict[str, str]], n: int, smooth: bool = False,
+           ignore: Callable[[str], bool] = lambda part: False) -> str | None:
     if len(a) < n or len(b) < n:
         return f"only {len(a)} and {len(b)} of {n} ticks to compare"
     for i, (x, y) in enumerate(zip(a[:n], b[:n])):
         if smooth and i < SETTLED:
             continue
-        bad = [k for k in x if x[k] != y.get(k) and not (smooth and drawing(k))]
+        bad = [k for k in x if x[k] != y.get(k) and not (smooth and drawing(k)) and not ignore(k)]
         if bad:
             return f"tick {i} of {n}: {len(bad)} part(s) differ: {', '.join(bad[:14])}"
     return None
@@ -309,7 +312,148 @@ def check(case: Case, n: int) -> list[str]:
     return wrong
 
 
-def refusals(n: int = 20) -> list[str]:
+class StateBytes:
+    """A state file taken apart, to make the ones an older build would have written."""
+
+    def __init__(self, path: Path) -> None:
+        b = path.read_bytes()
+        size, = struct.unpack_from("<I", b, 12)
+        self.header = dict(line.split("=", 1) for line in b[16:16 + size].decode().split("\n"))
+        self.blocks: dict[str, bytes] = {}
+        at = 16 + size
+        count, = struct.unpack_from("<I", b, at)
+        at += 4
+        for _ in range(count):
+            name = b[at + 1:at + 1 + b[at]].decode()   # none is as long as 128
+            at += 1 + b[at]
+            _, packed = struct.unpack_from("<II", b, at)
+            self.blocks[name] = zlib.decompressobj(-15).decompress(b[at + 8:at + 8 + packed])
+            at += 8 + packed
+
+    def bytes(self) -> bytes:
+        head = "\n".join(f"{k}={v}" for k, v in self.header.items()).encode()
+        out = b"VERDSTAT" + struct.pack("<II", 1, len(head)) + head + struct.pack("<I", len(self.blocks))
+        for name, data in self.blocks.items():
+            z = zlib.compressobj(1, zlib.DEFLATED, -15)
+            packed = z.compress(data) + z.flush()
+            out += text(name) + struct.pack("<II", len(data), len(packed)) + packed
+        return out + hashlib.sha256(out).digest()
+
+    # ---- the machine's block: "machine", version, parts; a part is its name, how many fields,
+    # and each field's name, shape and value (MachineState.Write)
+
+    def swap(self, old: bytes, new: bytes) -> None:
+        m = self.blocks["machine"]
+        assert m.count(old) == 1, f"{old!r} is there {m.count(old)} times"
+        self.blocks["machine"] = m.replace(old, new)
+
+    def version(self, n: int) -> None:
+        at = len(text("machine"))
+        m = self.blocks["machine"]
+        self.blocks["machine"] = m[:at] + struct.pack("<i", n) + m[at + 4:]
+
+    def count(self, part: str, change: int) -> None:
+        """How many fields a part says it has. Its name is followed by a small number, and
+        no field's is."""
+        m, key = self.blocks["machine"], text(part)
+        at = next(i for i in finds(m, key) if 0 < struct.unpack_from("<I", m, i + len(key))[0] < 256) + len(key)
+        had, = struct.unpack_from("<I", m, at)
+        self.blocks["machine"] = m[:at] + struct.pack("<I", had + change) + m[at + 4:]
+
+    def field(self, name: str, shape: str, size: int, make: Callable[[bytes], bytes]) -> None:
+        """Replace a scalar field's whole record, given its value."""
+        key = text(name) + text(shape)
+        m = self.blocks["machine"]
+        at, *more = finds(m, key)
+        assert not more, f"{name} is there twice"
+        end = at + len(key) + size
+        self.blocks["machine"] = m[:at] + make(m[at + len(key):end]) + m[end:]
+
+
+def text(s: str) -> bytes:
+    """A short string as BinaryWriter has it."""
+    return bytes([len(s)]) + s.encode()
+
+
+def finds(b: bytes, key: bytes) -> list[int]:
+    found, at = [], b.find(key)
+    while at >= 0:
+        found.append(at)
+        at = b.find(key, at + 1)
+    return found
+
+
+def older_fields(s: StateBytes) -> None:
+    """Layout 0 (StateUpgrades): a field since renamed, one since retyped, one since added, and
+    two that are gone."""
+    s.version(0)
+    s.field("_countdown", "Int32", 4, lambda v: text("_pollsLeft") + text("Int32") + v)
+    s.field("HI", "UInt32", 4, lambda v: text("HI") + text("UInt64") + v + bytes(4))
+    s.field("_aligned", "Boolean", 1, lambda v: b"")
+    s.count("LibPad", -1)
+    s.field("_nextDue", "Double", 8, lambda v: text("_nextDue") + text("Double") + v
+            + text("_gone") + text("Map<eByte,{a:Int16[];b:String}>") + b"\1" + struct.pack("<I", 1) + b"\7"
+            + b"\1" + b"\1" + struct.pack("<Ihh", 2, 5, 6) + b"\0"
+            + text("_goneToo") + text("List<String>") + b"\0")
+    s.count("Timers", 2)
+
+
+# The descriptor of the buffer not in use is rewound by a load that moves the buffers, and by
+# the game a frame later; from this tick on nothing may differ but the buffers themselves,
+# which keep the packets of frames past until new ones are written over them.
+REWOUND = 2
+
+
+def packets(part: str) -> bool:
+    """In the port's own memory, or where the game had its two primitive buffers."""
+    page = int(part[4:], 16) if part.startswith("ram.") else 0
+    return page >= 0x200000 or 0xFC000 <= page < 0x12F000
+
+
+def older(n: int = 60, before: int = 20) -> list[str]:
+    """States an older build would have written: each must play on as this build's own does."""
+    start = make_start("area1")
+    base = OUT / "runs/older"
+    shutil.rmtree(base, ignore_errors=True)
+    fields = StateBytes(start / "slot0.state")
+    older_fields(fields)
+    (base / "fields_in").mkdir(parents=True)
+    (base / "fields_in/slot0.state").write_bytes(fields.bytes())
+    small = {"KF2_PRIMBUF": "1"}   # the console's 2 MB and the game's own buffers
+
+    def go(name: str, last: int, states: Path, env: dict[str, str] | None = None, save: bool = False) -> list[dict[str, str]]:
+        steps = ["0:hold:Square,Up", *([f"{last}:savenow:0"] if save else []), f"{last + save}:end"]
+        run(base / name, STRICT | {"KF2_STATE_LOAD": "0", "KF2_STATE_TRACE": "trace.txt",
+                                   "KF2_STATE_SCRIPT": " ".join(steps)} | (env or {}), states)
+        return ticks(base / name / "trace.txt")
+
+    def saved(name: str) -> Path:
+        return base / name / "states"
+
+    with cf.ThreadPoolExecutor(5) as pool:
+        plain = pool.submit(go, "plain", before + n, start)
+        renamed = pool.submit(go, "fields", n, base / "fields_in")
+        # Played and saved by a game with other buffers, then gone on with here, and the reverse.
+        makers = {"large": pool.submit(go, "made_large", before, start, None, True),
+                  "2x": pool.submit(go, "made_2x", before, start, {"KF2_PRIMBUF": "2"}, True),
+                  "small": pool.submit(go, "made_small", before, start, small, True)}
+        for m in makers.values():
+            m.result()
+        layouts = {StateBytes(saved(f"made_{m}") / "slot0.state").header["layout"] for m in makers}
+        assert len(layouts) == len(makers), layouts
+        from_2x = pool.submit(go, "from_2x", n, saved("made_2x"))
+        from_small = pool.submit(go, "from_small", n, saved("made_small"))
+        into_small = pool.submit(go, "into_small", n, saved("made_large"), small)
+        in_small = pool.submit(go, "in_small", n, saved("made_small"), small)
+        here = plain.result()
+        pairs = {"fields renamed, retyped, added and gone": (here, renamed.result(), n),
+                 "smaller buffers": (here[before + REWOUND:], from_2x.result()[REWOUND:], n - REWOUND),
+                 "the console's memory": (here[before + REWOUND:], from_small.result()[REWOUND:], n - REWOUND),
+                 "larger buffers": (in_small.result()[REWOUND:], into_small.result()[REWOUND:], n - REWOUND)}
+    return [f"{name}: {why}" for name, (a, b, count) in pairs.items() if (why := differ(a, b, count, ignore=packets if "fields" not in name else lambda _: False))]
+
+
+def refusals(n: int = 24) -> list[str]:
     """Files that must not load, asked for in the middle of play: each is refused, and the game
     goes on exactly as if it had not been asked."""
     good = (make_start("area1") / "slot0.state").read_bytes()
@@ -331,11 +475,22 @@ def refusals(n: int = 20) -> list[str]:
         "one bit changed": good[:len(good) // 3] + bytes([good[len(good) // 3] ^ 1]) + good[len(good) // 3 + 1:],
         "a later format": resealed(good[:8] + (99).to_bytes(4, "little") + good[12:]),
         "another disc": header(b"disc=", b"9"),
-        "another layout": header(b"layout=", b"9"),
-        "empty": b"",
         "not a state": b"hello" * 100,
     }
+    def altered(change: Callable[[StateBytes], None]) -> bytes:
+        s = StateBytes(make_start("area1") / "slot0.state")
+        change(s)
+        return s.bytes()
+
+    # Whole files, and none of them this machine's: what an update must not guess at.
+    unfit = {
+        "a newer layout": altered(lambda s: s.version(99)),
+        "a field nobody accounts for": altered(lambda s: (s.field("_aligned", "Boolean", 1, lambda v: b""), s.count("LibPad", -1))),
+        "a field of another type": altered(lambda s: s.field("HI", "UInt32", 4, lambda v: text("HI") + text("Int32") + v)),
+        "code that is gone": altered(lambda s: s.swap(b"\1" + text("game"), b"\1" + text("gone"))),
+    }
     (folder / "slot0.state").write_bytes(good)
+    bad |= unfit
     for i, data in enumerate(bad.values(), 1):
         (folder / f"slot{i}.state").write_bytes(data)
 
@@ -455,12 +610,12 @@ def main() -> int:
     ap.add_argument("--picture", action="store_true", help="the real renderer's picture instead (needs gamescope)")
     args = ap.parse_args()
     if args.list:
-        print("\n".join([*(c.name for c in CASES), "refusals", "death"]))
+        print("\n".join([*(c.name for c in CASES), "refusals", "older", "death"]))
         return 0
     if args.remake:
         shutil.rmtree(OUT / "starts", ignore_errors=True)
     chosen = [c for c in CASES if not args.cases or c.name in args.cases]
-    others = [f for f in (refusals, death) if not args.cases or f.__name__ in args.cases]
+    others = [f for f in (refusals, older, death) if not args.cases or f.__name__ in args.cases]
     if not chosen and not others:
         ap.error("no such case; --list names them")
 

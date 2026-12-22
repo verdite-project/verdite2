@@ -300,6 +300,8 @@ judged by eye; say which of the two a change has when you write it up.
   correctly**: mark it `[Remembered]`, or see "What a patch has to do" in
   `docs/SAVE_STATES.md`. `KF2_STATE_AUDIT=1` fails on one nobody decided about, and
   `scripts/state_check.py` proves loads exact; run both after changing a patch's state.
+  A change to a field of an emulated class, or to `PrimBuffer`'s layout, is a new state layout and
+  needs a step for older states: "When what a state holds changes" there.
 - **Changing the shipped keyboard layout** means bumping `KeyLayout.Version` and
   recording the old layout in `Superseded`, or an existing config reads as
   customised and is never corrected.

@@ -104,6 +104,7 @@ public static class Waves
     sealed class InStates : IStateCompanion
     {
         public string Name => "waves";
+        public int Version => 1;
 
         public byte[] Capture() => ByteBlock.Write(w => { w.Write(_ticks); w.Write(_lastWorld); w.Write(Time); });
 

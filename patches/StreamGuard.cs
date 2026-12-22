@@ -157,6 +157,7 @@ public static class StreamGuard
     sealed class InStates : IStateCompanion
     {
         public string Name => "streamguard";
+        public int Version => 1;
 
         public byte[] Capture() => _holding ? ByteBlock.Write(w => { w.Write(_forStep); w.Write(_kept); }) : [];
 

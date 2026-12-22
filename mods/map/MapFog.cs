@@ -249,6 +249,7 @@ public static class MapFog
     sealed class FogInStates : SaveStates.IStateCompanion
     {
         public string Name => "map.fog";
+        public int Version => 1;
 
         static int SlotNow => RecompOne.Runtime.Runtime.Mem?.ReadU8(CurrentSlot) ?? 0;
 

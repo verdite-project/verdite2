@@ -7,6 +7,7 @@ namespace Kf2.Shortcuts;
 sealed class ShortcutsState : IStateCompanion
 {
     public string Name => "shortcuts";
+    public int Version => 1;
 
     public byte[] Capture()
     {

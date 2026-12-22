@@ -17,7 +17,14 @@ public interface IStateCompanion
     /// <summary>The block's name in the file. Never changes once shipped.</summary>
     string Name { get; }
 
+    /// <summary>What <see cref="Capture"/> writes. Raise it when the bytes change.</summary>
+    int Version { get; }
+
     byte[] Capture();
+
+    /// <summary>The bytes of an older version as this one's, or null when they cannot be:
+    /// the state then loads as one that has none. Touches nothing else.</summary>
+    byte[]? Upgrade(byte[] data, int from) => null;
 
     /// <summary>Put it back, on the game's thread, after the machine. Null when the state
     /// has none: it was made before this existed, or without its mod.</summary>
@@ -236,7 +243,7 @@ public static class SaveStates
         var file = new StateFile();
         StateHeader.Fill(file.Header, m);
         GuestEdits.Without(m, () => file.Blocks[MachineBlock] = MachineState.Capture());
-        foreach (var c in Companions()) file.Blocks[c.Name] = c.Capture();
+        foreach (var c in Companions()) file.Blocks[c.Name] = [.. BitConverter.GetBytes(c.Version), .. c.Capture()];
         CaptureMs = Stopwatch.GetElapsedTime(from).TotalMilliseconds;
         return file;
     }
@@ -245,13 +252,15 @@ public static class SaveStates
     {
         StateFile file;
         MachineState.Parsed machine;
+        (IStateCompanion, byte[]?)[] companions;
         try
         {
             // Everything that can refuse, before anything is touched.
             file = load.File.GetAwaiter().GetResult();
             StateHeader.Check(file.Header);
             if (!file.Blocks.TryGetValue(MachineBlock, out var bytes)) throw new InvalidDataException("the file is damaged");
-            machine = MachineState.Parse(bytes);
+            machine = MachineState.Parse(bytes, StateHeader.SameLayout(file.Header) ? null : PrimBuffer.Fit);
+            companions = [.. Companions().Select(c => (c, BlockOf(c, file)))];
         }
         catch (Exception e)
         {
@@ -260,23 +269,33 @@ public static class SaveStates
             return;
         }
 
-        Restore(machine, file, m);
+        Restore(machine, companions, m);
         LastUsed = AutoReload.Alive(m) ? load.Place : null;
         Loads++;
         Tell("Load state", $"{Name(load.Place)} loaded.");
     }
 
-    static void Restore(MachineState.Parsed machine, StateFile file, IMemory m)
+    /// <summary>A companion's bytes as its present version reads them, or null.</summary>
+    static byte[]? BlockOf(IStateCompanion c, StateFile file)
+    {
+        if (!file.Blocks.TryGetValue(c.Name, out var block)) return null;
+        int version = BitConverter.ToInt32(block);
+        var data = block[sizeof(int)..];
+        if (version == c.Version) return data;
+        return version < c.Version ? c.Upgrade(data, version) : null;
+    }
+
+    static void Restore(MachineState.Parsed machine, (IStateCompanion Owner, byte[]? Data)[] companions, IMemory m)
     {
         var from = Stopwatch.GetTimestamp();
         MachineState.Restore(machine);   // raises StateRestoredEvent, where the port forgets
         FramePacing.RestartOnTick();
-        foreach (var c in Companions()) c.Restore(file.Blocks.GetValueOrDefault(c.Name));
+        foreach (var (owner, data) in companions) owner.Restore(data);
         GuestEdits.Apply(m);
         RestoreMs = Stopwatch.GetElapsedTime(from).TotalMilliseconds;
     }
 
-    static IStateCompanion[] Companions()
+    internal static IStateCompanion[] Companions()
     {
         lock (_companions) return [.. _companions];
     }

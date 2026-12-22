@@ -4,7 +4,7 @@
 
 ### Added
 
-- Save states: F2 saves and F4 loads, ten slots, and the last few saves kept by themselves (Settings ▸ Gameplay ▸ Save states). A state is the whole machine, so a load continues exactly where the save was, on the minecart or in the middle of a fall. Auto reload goes back to the newer of your last card save and your last state. An update that changes the emulated hardware may retire old states; the game's own saves are not affected. Measured, not judged by eye.
+- Save states: F2 saves and F4 loads, ten slots, and the last few saves kept by themselves (Settings ▸ Gameplay ▸ Save states). A state is the whole machine, so a load continues exactly where the save was, on the minecart or in the middle of a fall. Auto reload goes back to the newer of your last card save and your last state. States carry over to later versions of the port, but not to a different disc image. Measured, not judged by eye.
 
 ### Changed
 

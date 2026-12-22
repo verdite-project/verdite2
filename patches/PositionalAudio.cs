@@ -97,6 +97,7 @@ public static class PositionalAudio
     sealed class SourcesInStates : IStateCompanion
     {
         public string Name => "audio.sources";
+        public int Version => 1;
 
         public byte[] Capture() => ByteBlock.Write(w =>
         {

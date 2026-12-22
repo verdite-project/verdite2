@@ -10,6 +10,7 @@ namespace Kf2.Remaster;
 sealed class IdentityState : IStateCompanion
 {
     public string Name => "remaster.identity";
+    public int Version => 1;
 
     public byte[] Capture()
     {

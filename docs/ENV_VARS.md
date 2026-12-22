@@ -324,7 +324,7 @@ KF2_SETTINGSPAGE_PROBE=1                 # PORT SETTINGS in the in-game menu: a 
 VERDITE2_SETUP=1                         # the launcher shows the first-run setup even when it is not due (a player with settings is never due); "Onboarding" in docs/SETTINGS.md; it also asks the launcher's language step again
 KF2_STATES=0                             # no save states: no keys, no page, no hook (docs/SAVE_STATES.md, as all of these)
 KF2_STATES_DIR=PATH                      # where they are kept (states/ in the data folder)
-KF2_STATE_AUDIT=1                        # check that every static field is accounted for after a load, then exit (0 or 1); =list prints the ones that are not
+KF2_STATE_AUDIT=1                        # check that every static field is accounted for after a load and that older states still load, then exit (0 or 1), from the repository's root; =list prints the fields that are not, =layout what a state holds
 KF2_STATE_LOAD=0                         # load this slot from the title at boot
 KF2_STATE_TRACE=FILE KF2_STATE_WATCH=801994EC,801994F0   # a line of hashes of the whole machine each world tick, and these words as they are
 KF2_STATE_SCRIPT="0:hold:Up 90:savenow:1 200:end"        # steps at given ticks, for scripts/state_check.py: save load savenow loadnow hold pulse spell warp goto kill poke ram freeze end

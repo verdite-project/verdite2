@@ -309,8 +309,10 @@ RecompOne.Runtime.SincKernel: Bands Cutoffs
 RecompOne.Runtime.SpuReverb: DiffuserL DiffuserR Spread
 # rides in the state
 RecompOne.Runtime.State.GuestClock: Virtual VirtualFrameMs _baseMs _host _virtualMs
-RecompOne.Runtime.State.MachineState: _parts
+RecompOne.Runtime.State.MachineState: Whole _parts
 RecompOne.Runtime.State.StateCodec: _fields
+RecompOne.Runtime.State.StateShape: _scalars
+RecompOne.Runtime.State.StateUpgrades: Steps
 RecompOne.Runtime.State.VirtualAudio: FrameHash _mix
 RecompOne.Runtime.SurfaceMaterial: AnyEmissive AnyOcclusion AnyRoughness AnySpecular Blended ByMaterial Emissive EmissiveAdditive EmissiveUnfogged F0 FromPacket FromRect Generation Metalness Occlusion Overlays PreHudCopies RectN Rects Reflectivity RefusedByBlend RefusedByPalette RefusedByPort Roughness Specular TexturedVeils Uploads Veils
 RecompOne.Runtime.WaterMurk: B Distance G MaxTilt R UpX UpY UpZ _on
