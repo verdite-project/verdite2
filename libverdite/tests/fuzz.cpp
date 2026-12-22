@@ -218,3 +218,33 @@ TEST_CASE("a recording that is not one is refused") {
     CHECK_FALSE(fuzz_active());
     fs::remove(path);
 }
+
+TEST_CASE("a replay goes on from a loaded update as the recorded run did") {
+    const auto recording = temp_path("resumed.log");
+    Game first;
+    REQUIRE(fuzz_start(first.config(42, recording)));
+    const auto played = play(4000);
+
+    Game later;
+    auto config = later.config(1, temp_path("unused.log"));
+    config.replay = recording.string();
+    config.ticks = 1500;
+    REQUIRE(fuzz_start(config));
+    play(8); // somewhere else first
+    constexpr std::uint64_t resumed_tick = 2400;
+    fuzz_resume(resumed_tick / 4, resumed_tick);
+    bool ended = false;
+    try {
+        for (std::uint64_t tick = resumed_tick + 1; tick <= 4000; ++tick) {
+            fuzz_poll(tick);
+            CHECK(fuzz_buttons(tick) == played[tick - 1]);
+            if (tick % 4 == 0)
+                fuzz_between_updates(tick);
+        }
+    } catch (const Finished &finished) {
+        ended = finished.code == 0; // 1500 ticks after the load, not after the start
+    }
+    CHECK(ended);
+    REQUIRE(!later.macro_runs.empty());
+    CHECK(std::ranges::search(first.macro_runs, later.macro_runs).begin() != first.macro_runs.end());
+}

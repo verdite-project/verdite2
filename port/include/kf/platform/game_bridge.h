@@ -16,6 +16,7 @@ struct KfGamePlayer {
     int yaw, pitch; // the camera's target angles, 4096 a turn
 };
 struct KfGamePlayer kf_game_player(void);
+int kf_game_player_level(void);
 // Whether the player holds a bow or the arbalest drawn (an arrow nocked, not
 // yet loosed): the gyro aims then. Game thread.
 int kf_game_bow_drawn(void);
@@ -90,9 +91,11 @@ void kf_game_stop_music(void);
 // Only from kf_hook_game_between_updates. Returns NULL, or why it could not.
 const char *kf_game_kill_player(void);
 
+// Whether nothing in the game will revive a dead player (the full-restore item).
+int kf_game_death_is_final(void);
+
 // The memory card slot (1 to 3) a dead player's save can be reloaded from: the
-// one last saved to or loaded this session. 0 when there is none, or when the
-// game will revive the player itself (the full-restore item).
+// one last saved to or loaded this session, or 0.
 int kf_game_death_reload_slot(void);
 
 // Reloads slot as the in-game menu's load does, out of the death sequence.

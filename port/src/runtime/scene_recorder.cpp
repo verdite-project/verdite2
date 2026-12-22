@@ -372,6 +372,11 @@ Scene SceneRecorder::finish() {
     return out;
 }
 
+void SceneRecorder::start_afresh() {
+    static_cast<void>(finish());
+    carry_ = {};
+}
+
 namespace {
 void set_corner(Vertex &corner, const ScenePoint &point, const std::array<float, 3> &back, DrawnSpace space,
                 SceneDetail detail) {

@@ -1,3 +1,4 @@
+#include <kf/platform/console_clock.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_trace.h>
@@ -268,16 +269,22 @@ void fuzz_start() {
 
 void fuzz_poll() {
     if (fuzz.active)
-        verdite::fuzz_poll(host_clock_tick());
+        verdite::fuzz_poll(console_clock_tick());
 }
 
-u32 fuzz_buttons() { return fuzz.active ? verdite::fuzz_buttons(host_clock_tick()) : 0; }
+u32 fuzz_buttons() { return fuzz.active ? verdite::fuzz_buttons(console_clock_tick()) : 0; }
 
 void fuzz_between_updates() {
     ++fuzz.updates;
     if (fuzz.trace)
-        fuzz.trace->record(fuzz.updates, host_clock_tick());
+        fuzz.trace->record(fuzz.updates, console_clock_tick());
     if (fuzz.active)
-        verdite::fuzz_between_updates(host_clock_tick());
+        verdite::fuzz_between_updates(console_clock_tick());
+}
+
+void fuzz_resume(std::uint64_t updates) {
+    fuzz.updates = updates;
+    if (fuzz.active)
+        verdite::fuzz_resume(updates, console_clock_tick());
 }
 } // namespace kf

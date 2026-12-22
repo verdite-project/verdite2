@@ -18,6 +18,14 @@ struct LinkedSection {
     std::size_t size() const { return static_cast<std::size_t>(stop - start); }
 };
 
+// A program's globals: what its executable's data and BSS were.
+struct LinkedGlobals {
+    LinkedSection data, bss;
+};
+
+// The host program as loaded, whole: its code, constants and globals.
+LinkedSection linked_program();
+
 #ifdef _WIN32
 // The section holding end, up to it. PE has no symbols for a section's bounds,
 // but "$z" sorts end after everything else in the section, and the image's own

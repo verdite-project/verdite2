@@ -59,6 +59,8 @@ std::optional<s32> analog_velocity(AnalogAxis axis, s32 velocity, AnalogRates ra
 // time since the last update.
 void analog_look_update(RawSticks sticks, float elapsed_s);
 const AnalogOptions &analog_options();
+// Drops the fractions carried from the update before: a save state was loaded.
+void analog_forget();
 }
 
 #endif // KF_PLATFORM_ANALOG_H

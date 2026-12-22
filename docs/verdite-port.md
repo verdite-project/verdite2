@@ -324,6 +324,53 @@ also under ASan and UBSan: saved in region 2, died in region 4, back at the save
 region 2 after 2 s (the note `{"deathReload":"reloaded slot 1 after a death"}`); without a save the
 game's own new game in region 0.
 
+With save states on, a death goes back to the state made or loaded this session when that is newer than
+the memory card's last use (`kf_hook_card_used`).
+
+## Save states
+
+F2 saves the whole running game to the chosen slot (`gameplay.state_slot`, 0 to 9), F4 loads it, as on
+`main` (its `docs/SAVE_STATES.md`). Files are `states/slot0.state` to `slot9.state` and `states/history/`
+in the user folder; `verdite/quick_history.h` thins the history. A save is refused after a second in a
+menu, sign or conversation; a load waits for it to close; on the title or in the ending a load starts
+GAME itself. `KF_STATES=0` turns them off. The switches and the calls are in
+`kf/platform/save_states.h`; the agent has `savestate`, `loadstate` and `states`.
+
+- **The whole machine, at one place.** `kf/platform/machine_state.h`: GAME's sections, its eight region
+  modules', the heap, and every part of the runtime that keeps something for the game
+  (`port/src/runtime/machine_part.h` lists them). Made and put back only at the top of GAME's main loop,
+  first of all in `kf_hook_game_between_updates`, where nothing of the game is on the stack.
+- **Pointers** (`port/src/runtime/state_memory.h`): every aligned word whose value lies in the program or
+  the heap is saved as what it points at: a region and offset, something the linker already pointed a
+  variable at, or a routine by name (`port/game/state_routines.cpp`). A pointer into the program that is
+  none of these refuses the save and names the place: add the routine to the list. 64-bit builds only.
+- **Which builds a state loads in**: those with the same layout of GAME's variables. The build hashes
+  their names, places and sizes (`cmake/state_layout.cmake`); a patch that adds a variable to GAME makes
+  older states refused. Raise `blocks_version` in `machine_state.cpp` when a block's content changes.
+- **The console clock** (`kf/platform/console_clock.h`) is what the vertical blanks, the drive and the
+  mixer run on. A load moves it. What belongs to the window or the player stays on the host clock.
+- **Pictures.** The two display buffers' lists, what frame smoothing carries over and the pictures kept for
+  menus are not in a state. A load holds what is on the screen (`renderer_keep_picture`) for the one update
+  until the loaded game has drawn its first world picture, which is whole and blends with nothing before it.
+  No state is made in a menu, so none needs a picture kept for one.
+- **Sound.** Voices, scores and what is heard from a place go on to the sample. Echoes start from silence and
+  a movie's sound stops.
+- **New state of the port's own**: something kept for the game in the runtime goes into its
+  `MachinePart`; something remembered from one update to the next is dropped in
+  `forget_the_update_before`; the player's own data is a `StateCompanion`, a block of its own.
+- **Bad files**: a hash covers the file, and every count, index, address and number the runtime uses is
+  checked before anything changes. GAME's own memory is not checked for sense: a file made on purpose,
+  with its hash right, can still hold values the game cannot play with.
+
+`scripts/state_check.py` saves a fuzzer's run, loads it in a fresh process with the same inputs, and
+compares the traces and a later save byte for byte, but for a list of bytes the original copies unset
+from its stack (`UNSET_PADS`); `--damaged` offers cut, changed and crafted files.
+Windows finds the regions through its own section table (`linked_section.h`) and its object files give no sizes, so
+the layout there is the variables' names and places. Checked under Wine: a load in the same game, and from the
+title in a new process, put the player on the same spot, and what followed was the same.
+Two places where the original passes an unset direction to an effect now pass zero: they made two runs
+of a seed differ.
+
 ## Renderer
 
 Verdite1's Vulkan renderer (`kf/renderer/frontend.h`), since 2026-12-22, in place of the first OpenGL ES one.

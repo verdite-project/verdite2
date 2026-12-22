@@ -9,10 +9,6 @@
 
 namespace kf {
 namespace {
-struct PlacedVoice {
-    SoundVoice voice;
-    SoundSource source;
-};
 struct State {
     PositionalMode mode = SoundOptions{}.positional;
     Listener listener;
@@ -20,6 +16,13 @@ struct State {
     std::vector<PlacedVoice> playing;
 };
 State state;
+
+bool place(const PlacedVoice &placed) {
+    if (!sound_voice_place(placed.voice, spatial_target(state.mode, placed.source, state.listener), placed.asked_volume))
+        return false;
+    state.playing.push_back(placed);
+    return true;
+}
 
 // KF_POSAUDIO_PROBE=1: each placed sound's direction beside the game's own pan.
 void report(const PlacedVoice &placed, int left, int right) {
@@ -45,11 +48,20 @@ void positional_set_mode(PositionalMode mode) {
 void positional_voice_keyed(SoundVoice voice, int left, int right) {
     if (!state.placing || state.mode == PositionalMode::original)
         return;
-    const PlacedVoice placed{voice, *state.placing};
-    if (!sound_voice_place(voice, spatial_target(state.mode, placed.source, state.listener), left + right))
+    const PlacedVoice placed{voice, *state.placing, left + right};
+    if (place(placed))
+        report(placed, left, right);
+}
+
+PlacedSounds positional_sounds() { return {state.listener, state.playing}; }
+
+void positional_put_back(const PlacedSounds &sounds) {
+    state.listener = sounds.listener;
+    state.playing.clear();
+    if (state.mode == PositionalMode::original)
         return;
-    state.playing.push_back(placed);
-    report(placed, left, right);
+    for (const PlacedVoice &placed : sounds.voices)
+        place(placed);
 }
 } // namespace kf
 

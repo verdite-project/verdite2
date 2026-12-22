@@ -11,13 +11,26 @@
 #include <span>
 #include <string>
 
+#include "linked_section.h"
+
 namespace kf::psx {
 enum class Program : u8 { Psx, Open, Game, End, Count };
 
 // Captures each program's initialized data before any program runs.
 void programs_capture_initial_state();
+// Where the program's globals are linked.
+LinkedGlobals program_globals(Program program);
+// Those of GAME's region code modules, by region.
+constexpr std::size_t area_module_count = 8;
+LinkedGlobals area_module_globals(std::size_t region);
+// The heap of the program running now, headers and all; empty before InitHeap.
+std::span<unsigned char> heap_bytes();
 // Runs PSX.EXE's main; it loads and executes the other programs through Exec.
 void programs_run_boot();
+// Leaves the running program where it stands, from inside a VSync of its own,
+// and runs next: for a save state loaded on the title. Nothing of the port's
+// with a destructor may be on the stack.
+[[noreturn]] void program_abandon_for(Program next);
 
 // Opens the player's image (.cue, .bin or .iso) and checks that it is King's
 // Field, SLUS-00158, and whole. Returns why it cannot be used, in words for the
@@ -53,6 +66,8 @@ std::span<const u8> cd_stream_frame(const void *start);
 // light, 4096 as 1: moved share_q12 of the way to toward, until next set.
 using LightColors = std::array<std::array<s16, 3>, 3>;
 void geometry_blend_light_colors(const LightColors &toward, s32 share_q12);
+// Stops a movie's stream, for a program started over the one playing it.
+void cd_stop_stream();
 
 // Called from VSync: presents the display area and advances the frame clock.
 void gpu_present();

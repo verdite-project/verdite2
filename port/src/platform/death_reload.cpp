@@ -2,6 +2,7 @@
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
+#include <kf/platform/save_states.h>
 
 #include <verdite/agent.h>
 
@@ -31,6 +32,10 @@ void death_reload_set_options(const DeathReloadOptions &options) { death.options
 void death_reload_between_updates() {
     if (!death.holding || host_clock_ns() - death.died_ns < death_hold_ms * ns_per_ms)
         return;
+    if (save_states_newest()) {
+        save_states_reload_newest(); // before the next update; one that cannot load is no longer the newest
+        return;
+    }
     death.holding = false;
     const int slot = kf_game_death_reload_slot();
     const char *why = slot ? kf_game_reload_save(slot) : "no save to reload";
@@ -40,6 +45,10 @@ void death_reload_between_updates() {
         return;
     }
     report("reloaded slot " + std::to_string(slot) + " after a death");
+}
+void death_reload_forget() {
+    death.holding = false;
+    death.gave_up = false;
 }
 } // namespace kf
 
@@ -53,7 +62,8 @@ extern "C" int kf_hook_player_death_hold(void) {
     }
     if (death.holding)
         return 1;
-    if (!death.options.enabled || kf_game_death_reload_slot() == 0)
+    if (!death.options.enabled || !kf_game_death_is_final() ||
+        (!save_states_newest() && kf_game_death_reload_slot() == 0))
         return 0;
     death.holding = true;
     death.died_ns = host_clock_ns();

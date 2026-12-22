@@ -10,6 +10,7 @@
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
+#include <kf/platform/save_states.h>
 #include <kf/platform/settings.h>
 
 #include <verdite/agent.h>
@@ -545,6 +546,49 @@ std::string do_option(verdite::AgentArgs args) {
     return verdite::json_ok("option", ",\"key\":" + verdite::json_quote(args[0]));
 }
 
+// A state's place as the agent names it: "3" is a slot, "h12" a history entry.
+std::optional<verdite::StatePlace> state_place(const std::string &name) {
+    const bool history = !name.empty() && name[0] == 'h';
+    const std::string digits = history ? name.substr(1) : name;
+    char *end = nullptr;
+    const long number = std::strtol(digits.c_str(), &end, 10);
+    const long most = history ? 999999 : verdite::state_slot_count - 1;
+    if (digits.empty() || *end || number < 0 || number > most)
+        return std::nullopt;
+    using Kind = verdite::StatePlace::Kind;
+    return verdite::StatePlace{history ? Kind::history : Kind::slot, static_cast<int>(number)};
+}
+
+std::string do_save_state(verdite::AgentArgs args) {
+    const auto place = args.size() == 1 ? state_place(args[0]) : std::nullopt;
+    if (!place || place->kind != verdite::StatePlace::Kind::slot)
+        return verdite::json_error("savestate <slot 0..9>");
+    save_states_request_save(place->number);
+    return verdite::json_ok("savestate");
+}
+
+std::string do_load_state(verdite::AgentArgs args) {
+    const auto place = args.size() == 1 ? state_place(args[0]) : std::nullopt;
+    if (!place)
+        return verdite::json_error("loadstate <slot 0..9 | h<number>>");
+    save_states_request_load(*place);
+    return verdite::json_ok("loadstate");
+}
+
+std::string do_states(verdite::AgentArgs) {
+    std::string list;
+    const auto add = [&list](const std::string &name, verdite::StatePlace place) {
+        if (const auto holds = save_states_describe(place))
+            list += (list.empty() ? "" : ",") + verdite::json_quote(name) + ":" + verdite::json_quote(*holds);
+    };
+    for (int slot = 0; slot < verdite::state_slot_count; ++slot)
+        add(std::to_string(slot), {verdite::StatePlace::Kind::slot, slot});
+    for (const verdite::StatePlace &place : save_states_history())
+        add("h" + std::to_string(place.number), place);
+    return verdite::json_ok("states", ",\"message\":" + verdite::json_quote(save_states_last_message()) +
+                                          ",\"states\":{" + list + "}");
+}
+
 std::string do_quit(verdite::AgentArgs) {
     quit_requested = true;
     return verdite::json_ok("quit");
@@ -588,6 +632,9 @@ void agent_start() {
         {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
         {"hold", "hold <item id> - hold an item up as a pickup does, before the next update; cross takes it (testing)", do_hold},
+        {"savestate", "savestate <slot 0..9> - make a save state between updates, as F2 does", do_save_state},
+        {"loadstate", "loadstate <slot 0..9 | h<number>> - load a slot, or an entry of the history, as F4 does", do_load_state},
+        {"states", "states - the last save state message, and what each slot and history entry holds", do_states},
         {"kill", "kill - the player dies before the next update, as a hit taking the last HP kills", do_kill},
         {"snap", "snap <path.ppm> - write the picture on display, as drawn, with no spaces in the path", do_snap},
         {"window", "window - the window's size in pixels and whether it covers the screen", do_window},
@@ -643,6 +690,8 @@ std::optional<RawSticks> agent_sticks() {
 } // namespace kf
 
 extern "C" void kf_hook_game_between_updates(void) {
+    // First: a load replaces the game, and what follows must see the loaded one.
+    kf::save_states_between_updates();
     kf::game_updating = true;
     kf::crash_report_note_player(kf_game_player());
     // Creatures that ignore the player do not keep turning at them either.

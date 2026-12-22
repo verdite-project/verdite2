@@ -18,6 +18,7 @@ s32 model_red_q12 = 0; // of the creature about to be drawn
 } // namespace
 
 void hit_flash_set_options(const HitFlashOptions &changed) { options = changed; }
+void hit_flash_forget() { flash.forget(); }
 } // namespace kf
 
 // Game thread: render_scene_and_update_resources, for each creature slot.
@@ -39,4 +40,4 @@ extern "C" void kf_hook_world_model_lit(void) {
 }
 
 // Game thread: actor_load_records.
-extern "C" void kf_hook_creatures_loaded(void) { kf::flash.forget(); }
+extern "C" void kf_hook_creatures_loaded(void) { kf::hit_flash_forget(); }

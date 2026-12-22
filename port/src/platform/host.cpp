@@ -4,6 +4,7 @@
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/mouse_look.h>
+#include <kf/platform/save_states.h>
 #include <kf/platform/settings.h>
 #include <kf/platform/far_cells.h>
 #include <kf/platform/frame_schedule.h>
@@ -173,6 +174,14 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
         const bool shift = host_key_down(SDLK_LSHIFT) || host_key_down(SDLK_RSHIFT);
         if (pressed_key != SDLK_UNKNOWN && debug_tools_key_down({pressed_key, shift}))
             return;
+        if (pressed_key == SDLK_F2 && !shift) {
+            save_states_save_key();
+            return;
+        }
+        if (pressed_key == SDLK_F4 && !shift) {
+            save_states_load_key();
+            return;
+        }
         if (pressed_key != SDLK_UNKNOWN && pressed_key == host.map_key)
             map_key_pressed();
         if (pressed_key != SDLK_UNKNOWN)
@@ -673,6 +682,7 @@ void host_poll() {
         sound_poll();
         agent_poll();
         fuzz_poll();
+        save_states_poll();
         update_mouse_capture();
         update_menu_wheel();
         // Under turbo nothing waits for focus: the run is not a person's.
@@ -720,6 +730,10 @@ MouseTurn host_take_mouse_turn() {
     // The look's signs are the game's buttons': left and up.
     return {static_cast<float>(-host.mouse_look.velocity(AnalogAxis::turn).value_or(0)),
             static_cast<float>(-host.mouse_look.velocity(AnalogAxis::pitch).value_or(0))};
+}
+void host_drop_mouse_motion() {
+    host.mouse_look.clear();
+    host.look_lead.clear();
 }
 
 void host_wait_frame() {

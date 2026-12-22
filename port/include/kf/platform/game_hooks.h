@@ -157,6 +157,18 @@ int kf_hook_enemy_turn_speed(int max_speed);
 
 // Vertical blanks a world update takes: 4, 15 updates a second (docs/verdite-port.md, "Frame rate").
 int kf_hook_update_vblanks(void);
+// GAME's start: nonzero skips its NEW and LOAD menu, as if NEW were chosen,
+// because a save state is about to be loaded (kf/platform/save_states.h).
+int kf_hook_skip_start_menu(void);
+// The memory card's save was written or read, by the player's choice.
+void kf_hook_card_used(void);
+// The port's own message, drawn into a frame about to be shown, GAME's side
+// (port/game/screen_message.cpp).
+enum KfMessagePlace {
+    KF_MESSAGE_IN_PLAY, // under the HP panel
+    KF_MESSAGE_IN_MENU  // under the menu's boxes
+};
+void kf_game_draw_screen_message(enum KfMessagePlace place);
 
 // A program's final idle spin (END.EXE after the ending movies): waits for
 // a frame, so the last picture stays presented and the window answers.

@@ -71,6 +71,8 @@ void analog_look_update(RawSticks sticks, float elapsed_s) {
 
 const AnalogOptions &analog_options() { return options; }
 
+void analog_forget() { carries = {}; }
+
 std::optional<s32> analog_velocity(AnalogAxis axis, s32 velocity, AnalogRates rates, RawSticks sticks) {
     auto &carry = carries[static_cast<std::size_t>(axis)];
     const float amount = options.enabled ? deflection(axis, sticks) : 0.0f;

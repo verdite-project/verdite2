@@ -100,6 +100,10 @@ std::uint32_t fuzz_buttons(std::uint64_t tick);
 // Between two of the game's updates, where its state is whole: runs a due macro (the policy's
 // or the recording's), then the invariants unless settling.
 void fuzz_between_updates(std::uint64_t tick);
+// The game is at another update and tick than it was (a save state was loaded): the run goes on
+// from there. A replay skips what it recorded before, and its config.ticks count from this tick;
+// the policy's go on being counted, so a run that loads now and then still ends.
+void fuzz_resume(std::uint64_t updates, std::uint64_t tick);
 // Runs a macro now with these arguments and records it (a start position, an unstick). Ignored
 // while replaying, since the recording already holds it.
 void fuzz_trigger(std::string_view macro, std::string_view args);

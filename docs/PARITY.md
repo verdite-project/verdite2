@@ -67,7 +67,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Gold picked up without a press | off | in |
 | Pause in the background | on | in |
 | Message fade length | x1 | to do |
-| Save states: F2, F4, ten slots, history | on | to do |
+| Save states: F2, F4, ten slots, history | on | in; `main`'s page waits for the settings window, so the slot is a STATE SLOT row on GAMEPLAY; files are not compressed; a state of an older layout is refused, not upgraded |
 | Shortcuts: hands, hotkeys, the cross on the HUD | off | to do |
 | Menus and messages draw the world live | on | to do |
 
@@ -133,6 +133,5 @@ On local branches only, none pushed or reviewed:
 | branch | worktree | state |
 |---|---|---|
 | `parity/wip-water` | none | first pieces of water; not in the build |
-| `parity/wip-state` | `v2d-state` | save states done and checked before a rebase onto #128's branch, which is resolved but not continued; shortcuts to do |
 | `parity/wip-text` | `v2d-text` | fonts and the Retranslation done; Japanese in part, with uncommitted changes; `.chd` images to do |
 | `parity/wip-interface` | `v2d-ui` | RmlUi vendored; the window, debug panel, setup and map are to do, with uncommitted changes |

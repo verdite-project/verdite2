@@ -17,6 +17,8 @@ struct HitFlashOptions {
     bool enabled = false; // gameplay.hit_flash
 };
 void hit_flash_set_options(const HitFlashOptions &options);
+// The creatures are another game's now: none was hurt since the last frame.
+void hit_flash_forget();
 
 struct CreatureSighting {
     bool live; // awake: moving, fighting or dying, so drawn if in view

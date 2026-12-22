@@ -374,6 +374,21 @@ void fuzz_between_updates(std::uint64_t tick) {
     check_invariants();
 }
 
+void fuzz_resume(std::uint64_t updates, std::uint64_t tick) {
+    if (!fuzz.active)
+        return;
+    const std::uint64_t played_before = fuzz.replaying ? 0 : played(fuzz.last_update_tick);
+    fuzz.started = true;
+    fuzz.updates = updates;
+    fuzz.first_tick = tick - played_before; // modulo 2^64, as played() undoes it
+    fuzz.decided_tick = fuzz.hold_until = fuzz.last_update_tick = tick;
+    fuzz.next_status_tick = tick + static_cast<std::uint64_t>(fuzz.config.status_every_ticks);
+    // Pressed again from the first line up to this tick, which leaves what was held then.
+    fuzz.replay_at = 0;
+    fuzz.buttons = 0;
+    std::erase_if(fuzz.replay_macros, [updates](const RecordedMacro &macro) { return macro.update <= updates; });
+}
+
 void fuzz_trigger(std::string_view macro, std::string_view args) {
     if (!fuzz.active || fuzz.replaying)
         return;

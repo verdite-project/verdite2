@@ -3,6 +3,7 @@
 #include <kf/platform/debug_tools.h>
 #include <kf/platform/disc_choice.h>
 #include <kf/platform/fuzz.h>
+#include <kf/platform/save_states.h>
 #include <kf/platform/settings.h>
 #include <kf/platform/settings_apply.h>
 #include <kf/platform/host.h>
@@ -146,6 +147,7 @@ int main(int argc, char **argv) {
     const std::string card_folder = options.card_folder.empty() ? folder.path + "card" : options.card_folder;
     const std::string settings_file = options.settings_file.empty() ? folder.path + "settings.json" : options.settings_file;
     kf::crash_report_install(folder.path, version);
+    kf::save_states_start(folder.path);
     for (const std::string &problem : kf::settings_load(settings_file))
         std::fprintf(stderr, "kf2: %s\n", problem.c_str());
     if (!open_disc(options.disc))

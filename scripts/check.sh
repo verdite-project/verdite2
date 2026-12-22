@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Before a push: build plain and under ASan and UBSan, then, side by side, the tests, the smoke run
 # (scripts/smoke.py: boot, walk, warp, quit) of each build, and the lint of our code.
-#   scripts/check.sh [--quick] [--base REF] [--disc IMAGE.cue]
+#   scripts/check.sh [--quick] [--base REF] [--disc IMAGE.cue] [--port N]
 #   --quick     skip the sanitizer build
 #   --base REF  lint port/ and tests/ on the lines changed since REF (default HEAD: the uncommitted ones)
 #   --disc      the game's disc for the smoke runs (default KF_DISC); without one they are skipped
+#   --port N    the smoke runs' agent ports, N and N + 1 (default KF_CHECK_PORT, else 27911)
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -15,12 +16,14 @@ fi
 quick=0
 base=HEAD
 disc="${KF_DISC:-}"
+port="${KF_CHECK_PORT:-27911}"
 while [ $# -gt 0 ]; do
     case "$1" in
         --quick) quick=1 ;;
         --base) base="$2"; shift ;;
         --disc) disc="$2"; shift ;;
-        *) echo "usage: scripts/check.sh [--quick] [--base REF] [--disc IMAGE.cue]" >&2; exit 2 ;;
+        --port) port="$2"; shift ;;
+        *) echo "usage: scripts/check.sh [--quick] [--base REF] [--disc IMAGE.cue] [--port N]" >&2; exit 2 ;;
     esac
     shift
 done
@@ -47,7 +50,6 @@ start() { # NAME COMMAND...
     names+=("$name")
     pids+=($!)
 }
-port="${KF_CHECK_PORT:-27911}" # and the next, for the sanitizer build's run
 for preset in "${presets[@]}"; do
     start "tests-$preset" ctest --test-dir "build/$preset" --output-on-failure
     if [ -n "$disc" ]; then

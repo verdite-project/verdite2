@@ -19,7 +19,7 @@ index 804062a9543bc349ffb654a49e826e7d9b199f65..36fa32c5262ebeda54394d0f4a123375
          actor->slot_state = records->slot_state;
          if (actor->slot_state != ACTOR_SLOT_FREE) {
 diff --git a/src/game/actor_runtime.cpp b/src/game/actor_runtime.cpp
-index 996314dae7abd716ac6464c71f3f494ca7fb6683..d61e99d2590adf046645f7c74ff769157047fc80 100644
+index 996314dae7abd716ac6464c71f3f494ca7fb6683..efae42fb2322f8e076d524d62c20dc6c8b684e70 100644
 --- a/src/game/actor_runtime.cpp
 +++ b/src/game/actor_runtime.cpp
 @@ -11,6 +11,8 @@
@@ -112,6 +112,15 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..d61e99d2590adf046645f7c74ff76915
      Actor *current = actor_status.current;
      const VECTOR *player = &cur_avatar_status.camera_position;
      s32 first;
+@@ -1675,7 +1719,7 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
+     VECTOR offset;
+     VECTOR target;
+     VECTOR predicted;
+-    SVECTOR direction;
++    SVECTOR direction = {0, 0, 0, 0}; /* Port: retail passes it unset for the expanding ring, which never moves. */
+     union {
+         SVECTOR motion;
+         struct EulerAngles angles;
 @@ -1722,7 +1766,7 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
      switch (kind) {
      case EFFECT_KIND_ACTOR_GROUND_GROWTH_LARGE:
@@ -187,6 +196,26 @@ index 6e6b04c0ef979d2f2a003d42d3b256057e1d6368..73bbb40c899bbb2a7a20d19f1d5ccf80
              ExitCriticalSection();
              VSync(0);
          } else {
+diff --git a/src/game/display.cpp b/src/game/display.cpp
+index d56a9387dd13764291954f30323a0d91ad997311..ff16f6d6c55f36813a560eac52ee2c9231f38404 100644
+--- a/src/game/display.cpp
++++ b/src/game/display.cpp
+@@ -23,6 +23,7 @@
+ #include <kf/game/render_mask.h>
+ #include <kf/game/resources.h>
+ #include <stdarg.h>
++#include <kf/platform/game_hooks.h>
+ #include <kf/game/menu.h>
+ #include <kf/game/notification_quad.h>
+ #include <kf/game/notify.h>
+@@ -656,6 +657,7 @@ void display_present_frame(void)
+     VSync(0);
+     PutDrawEnv(&GRAPHICS.display_draw_environments[enum_encode<u8>(DISPLAY.buffer_index)]);
+     PutDispEnv(&GRAPHICS.display_disp_environments[enum_encode<u8>(DISPLAY.buffer_index)]);
++    kf_game_draw_screen_message(KF_MESSAGE_IN_PLAY); /* PC extension: the port's messages */
+     DrawOTag(DISPLAY.ordering_table + (GAME_ORDERING_TABLE_LENGTH - 1));
+ }
+ 
 diff --git a/src/game/display_pool_fade.cpp b/src/game/display_pool_fade.cpp
 index a5b367da760ec2a9eba31345235cc59ec8c9f21c..8cc2589a82f50befce4bc6efc83a881cc7e5f4cc 100644
 --- a/src/game/display_pool_fade.cpp
@@ -223,7 +252,7 @@ index 1c6cd596b43cf89dabca79f7f3815b6de8d57c17..1b15e7dd949ac7bf12e36979bd346e75
          record->cooldown--;
          return COLLISION_HIT_NONE;
 diff --git a/src/game/effect_runtime.cpp b/src/game/effect_runtime.cpp
-index 1c5bf452c220695cece4c46b952f62e9be0860fa..626549e588fed1808a05816a9045588d2b6e82a6 100644
+index 1c5bf452c220695cece4c46b952f62e9be0860fa..70c461e05d1f74c1eece94d8919f9e204c9ae3e1 100644
 --- a/src/game/effect_runtime.cpp
 +++ b/src/game/effect_runtime.cpp
 @@ -8,6 +8,7 @@
@@ -689,7 +718,15 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..626549e588fed1808a05816a9045588d
              s32 magnitude;
  
              position.vx = origin->vx + offset_x;
-@@ -2092,7 +2103,7 @@ kind103_spawn:
+@@ -2061,6 +2072,7 @@ kind_one_update:
+                 SVECTOR spawn_direction;
+ 
+ kind103_spawn:
++                setVector(&spawn_direction, 0, 0, 0); /* Port: retail passes it unset; the column and the ring never move. */
+                 record->phase = EFFECT_KIND103_PHASE_SHRINK;
+                 spawn_position.vx = record->position.vx;
+                 spawn_position.vz = record->position.vz;
+@@ -2092,7 +2104,7 @@ kind103_spawn:
      case EFFECT_KIND_PULSE_COLUMN:
      case EFFECT_KIND_PULSE_COLUMN_ALT_MODEL:
          if (initial_phase < 3) {
@@ -935,7 +972,7 @@ index 5cbe9ebc3fc5ff7c0902fbbe0204adaf2653bc39..54af3aa9a4dbf866eaa6b68c7fa5e958
              item->rect.h = height;
              item->pixels = (u_long *)memory_allocate(
 diff --git a/src/game/main.cpp b/src/game/main.cpp
-index d133eab01e801028b7c097d046b59f50116a6c4c..8e8aa3bb4a992df1f9477c5208befc68248156a5 100644
+index d133eab01e801028b7c097d046b59f50116a6c4c..d6fb7e4aaede6bcca704561313fe24e64d1c43c7 100644
 --- a/src/game/main.cpp
 +++ b/src/game/main.cpp
 @@ -18,6 +18,7 @@
@@ -955,7 +992,17 @@ index d133eab01e801028b7c097d046b59f50116a6c4c..8e8aa3bb4a992df1f9477c5208befc68
      CdInit();
      PadInit(0);
      InitCARD(1);
-@@ -138,6 +139,8 @@ void game_main_loop(void)
+@@ -120,7 +121,8 @@ void game_main_loop(void)
+     setRECT(&clear_rect, 0, 0, MAIN_CLEAR_RECT_WIDTH, MAIN_CLEAR_RECT_HEIGHT);
+     ClearImage(&clear_rect, 0, 0, 0);
+     SsSetMVol(GAME_INITIAL_MASTER_VOLUME, GAME_INITIAL_MASTER_VOLUME);
+-    if (menu_card_browser() != -1) {
++    /* PC extension: no menu before a save state is loaded */
++    if (!kf_hook_skip_start_menu() && menu_card_browser() != -1) {
+         player_restore_equipment_effects();
+     }
+     resource_run_initial_transition();
+@@ -138,6 +140,8 @@ void game_main_loop(void)
                                       FIXED12_ONE, 0, -128);
      main_end_flag = GAME_MAIN_RUNNING;
      do {
@@ -1115,10 +1162,18 @@ index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..6731af4bf617370e0532292807a77901
      }
      return block;
 diff --git a/src/game/memory_card_events.cpp b/src/game/memory_card_events.cpp
-index 2b67d897cbd5d19ac84df3c41915d52e6138971b..34eb05aec5fc3d25022bc902e86198d679cb6183 100644
+index 2b67d897cbd5d19ac84df3c41915d52e6138971b..9ebc4de6fe1f7303358f0584e65666b080e233b5 100644
 --- a/src/game/memory_card_events.cpp
 +++ b/src/game/memory_card_events.cpp
-@@ -73,18 +73,21 @@ CardAssets memory_card_assets = {
+@@ -8,6 +8,7 @@
+ #include <psyq/pad.h>
+ #include <psyq/sdk.h>
+ #include <sys/fcntl.h>
++#include <kf/platform/game_hooks.h>
+ 
+ char memory_card_file_prefix[16] = "BASLUS-00158";
+ 
+@@ -73,18 +74,21 @@ CardAssets memory_card_assets = {
  
  u8 memory_card_loaded_slot = 0;
  
@@ -1126,16 +1181,15 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..34eb05aec5fc3d25022bc902e86198d6
 -static long memory_card_timeout_event;
 -static long memory_card_new_device_event;
 -static long memory_card_error_event;
--
--static long memory_card_unreferenced_word_0;
--static long memory_card_unreferenced_word_1;
--static long memory_card_unreferenced_word_2;
--static long memory_card_unreferenced_word_3;
 +static int memory_card_io_end_event;
 +static int memory_card_timeout_event;
 +static int memory_card_new_device_event;
 +static int memory_card_error_event;
-+
+ 
+-static long memory_card_unreferenced_word_0;
+-static long memory_card_unreferenced_word_1;
+-static long memory_card_unreferenced_word_2;
+-static long memory_card_unreferenced_word_3;
 +static int memory_card_unreferenced_word_0;
 +static int memory_card_unreferenced_word_1;
 +static int memory_card_unreferenced_word_2;
@@ -1150,7 +1204,15 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..34eb05aec5fc3d25022bc902e86198d6
  #define CARD_EVENT_CLASS 0xf4000001
  enum {
      CARD_EVENT_SPEC_IO_END = 0x0004,
-@@ -305,6 +308,8 @@ s32 memory_card_write_slot(s32 slot)
+@@ -276,6 +280,7 @@ retry:
+         if (((CardHeader *)buffer)->payload_checksum == checksum) {
+             card_payload_restore_game_state(memory_card_buffer + CARD_HEADER_BYTES);
+             memory_card_loaded_slot = slot;
++            kf_hook_card_used(); /* PC extension: reload on death */
+             return CARD_READ_OK;
+         }
+         status = CARD_READ_CHECKSUM_FAILURE;
+@@ -305,6 +310,8 @@ s32 memory_card_write_slot(s32 slot)
      s32 attempt = 0;
      s32 transferred;
  
@@ -1159,6 +1221,14 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..34eb05aec5fc3d25022bc902e86198d6
      memset((void *)occupied, 0, sizeof(occupied));
      memset((void *)entries, 0, sizeof(entries));
      card_full = memory_card_scan_save_entries(entries, &matching_count);
+@@ -384,6 +391,7 @@ retry:
+                     if (checksum == memory_card_payload_byte_sum(
+                             memory_card_buffer + CARD_HEADER_BYTES)) {
+                         memory_card_loaded_slot = slot;
++                        kf_hook_card_used(); /* PC extension: reload on death */
+                         return CARD_WRITE_OK;
+                     }
+                 }
 diff --git a/src/game/menu_input_helpers.cpp b/src/game/menu_input_helpers.cpp
 index 900bea7af02a799640702607b9ae29f06dae511c..b073ca8812c7e29b5894baece490bfcc660578f9 100644
 --- a/src/game/menu_input_helpers.cpp
@@ -1177,7 +1247,7 @@ index 900bea7af02a799640702607b9ae29f06dae511c..b073ca8812c7e29b5894baece490bfcc
  }
  
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b1fdd8c63bdbda820b5b49c395d8649359d975be 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..ec6d6c15ec4f4cf749e2f2bf6c6a9c4026f400f4 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
 @@ -23,6 +23,9 @@
@@ -1547,8 +1617,11 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b1fdd8c63bdbda820b5b49c395d86493
      scene_display_sys.display_state.buffer_index =
          display_next_buffer(scene_display_sys.display_state.buffer_index);
      scene_display_sys.display_state.primitive_buffer =
-@@ -5035,6 +5159,7 @@ void menu_present_frame(void)
+@@ -5033,8 +5157,10 @@ void menu_present_frame(void)
+     PutDispEnv(&scene_display_sys.display_disp_environments[
+                    enum_encode<u8>(scene_display_sys.display_state.buffer_index)]);
      LoadImage(&menu_frame_upload_rect, menu_frame_upload_pixels);
++    kf_game_draw_screen_message(KF_MESSAGE_IN_MENU); /* PC extension: the port's messages */
      DrawOTag(scene_display_sys.display_state.ordering_table
               + (GAME_ORDERING_TABLE_LENGTH - 1));
 +    kf_hook_menu_frame_shown(); /* PC extension: the menu pointer */

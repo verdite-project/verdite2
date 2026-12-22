@@ -139,6 +139,8 @@ public:
     [[nodiscard]] const SceneLight *light_of(const void *color) const;
     // The scene of the packets recorded since begin; a new picture starts.
     [[nodiscard]] Scene finish();
+    // The picture before was of another game: nothing is carried on from it.
+    void start_afresh();
 
 private:
     u16 light_set_for(const GeometryState &state);

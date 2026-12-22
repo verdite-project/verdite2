@@ -46,6 +46,8 @@ bool host_turbo();
 // Mouse look motion in pixels, right and down positive, as if the captured
 // mouse had moved: for the agent. Ignored while mouse look is off.
 void host_mouse_motion(float dx, float dy);
+// Drops the motion the game has not taken yet: a save state was loaded.
+void host_drop_mouse_motion();
 // The mouse on the game's menus (menu_pointer.h): moved and pressed by the
 // window's events, and told what the menus draw by GAME.
 MenuPointer &host_menu_pointer();

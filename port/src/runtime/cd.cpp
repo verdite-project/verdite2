@@ -1,8 +1,10 @@
+#include "machine_part.h"
 #include "runtime.h"
+#include "state_memory.h"
 
 #include <kf/audio/sound.h>
 #include <kf/audio/xa.h>
-#include <kf/platform/host.h>
+#include <kf/platform/console_clock.h>
 #include <kf/psx/sdk.h>
 
 #include <array>
@@ -36,7 +38,7 @@ struct CdState {
     bool frame_locked;
     kf::XaDecoder xa;
     // When the stream's first sector arrived, and how many have arrived since.
-    std::uint64_t stream_start_ns; // host clock
+    std::uint64_t stream_start_ns; // console clock
     u32 stream_sectors;
 };
 CdState cd;
@@ -68,14 +70,14 @@ void wait_for_stream_sector() {
     // A stall longer than this is not made up afterwards.
     constexpr std::uint64_t catch_up_limit_ns = 250'000'000;
     const std::uint64_t rate = single_speed_sectors_per_second * ((cd.mode & CdlModeSpeed) ? 2 : 1);
-    const std::uint64_t now = kf::host_clock_ns();
+    const std::uint64_t now = kf::console_clock_ns();
     std::uint64_t due = cd.stream_start_ns + std::uint64_t(cd.stream_sectors) * ns_per_second / rate;
     if (due + catch_up_limit_ns < now) {
         cd.stream_start_ns = now;
         cd.stream_sectors = 0;
         due = now;
     }
-    kf::host_wait_until_ns(due);
+    kf::console_wait_until_ns(due);
     ++cd.stream_sectors;
 }
 
@@ -118,6 +120,58 @@ bool cd_service_stream() {
     interrupt_raise(event_class_cdrom, event_spec_cd_data_ready);
     return true;
 }
+
+void cd_stop_stream() {
+    if (cd.streaming)
+        kf::sound_cd_clear();
+    cd.reading = cd.streaming = cd.frame_locked = false;
+}
+
+// The drive between two sectors. A movie's stream is not part of a state: none
+// plays between updates.
+namespace {
+struct SavedDrive {
+    u32 location, mode, sector_offset;
+    u8 reading;
+    std::array<u8, 3> unused;
+    SavedAddress ready_callback, data_callback;
+    std::array<u8, sector_bytes> sector;
+};
+static_assert(sizeof(SavedDrive) == 32 + sector_bytes);
+
+std::string capture_drive(verdite::ByteWriter &out) {
+    if (cd.streaming)
+        return "a movie is playing";
+    const auto ready = address_save(reinterpret_cast<const void *>(cd.ready_callback));
+    const auto data = address_save(reinterpret_cast<const void *>(cd.data_callback));
+    if (!ready || !data)
+        return "the drive's callback has no name in a state";
+    out.value(SavedDrive{cd.location, cd.mode, cd.sector_offset, cd.reading, {}, *ready, *data, cd.sector});
+    return "";
+}
+
+std::function<void()> read_drive(verdite::ByteReader &in) {
+    const auto saved = in.value<SavedDrive>();
+    if (!saved || saved->sector_offset > sector_bytes || saved->ready_callback.kind == AddressKind::memory ||
+        saved->data_callback.kind == AddressKind::memory)
+        return nullptr;
+    const auto ready = address_load(saved->ready_callback, 0), data = address_load(saved->data_callback, 0);
+    if (!ready || !data)
+        return nullptr;
+    return [drive = *saved, ready = reinterpret_cast<void (*)()>(*ready), data = reinterpret_cast<void (*)()>(*data)] {
+        cd_stop_stream();
+        cd.location = drive.location;
+        cd.mode = drive.mode;
+        cd.reading = drive.reading != 0;
+        cd.sector = drive.sector;
+        cd.sector_offset = drive.sector_offset;
+        cd.ready_callback = ready;
+        cd.data_callback = data;
+    };
+}
+}
+
+const MachinePart drive_part = {"drive", capture_drive, read_drive};
 }
 
 using namespace kf::psx;
@@ -229,7 +283,7 @@ int CdReadSync(int, u_char *result) {
 int CdRead2(int mode) {
     cd.mode = static_cast<kf::u32>(mode);
     cd.xa = {};
-    cd.stream_start_ns = kf::host_clock_ns();
+    cd.stream_start_ns = kf::console_clock_ns();
     cd.stream_sectors = 0;
     cd.reading = true;
     cd.streaming = true;

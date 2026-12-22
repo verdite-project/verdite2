@@ -20,6 +20,7 @@ void apply_settings(const Settings &settings) {
     gold_pickup_set_options(settings.gold_pickup);
     sound_set_options(settings.sound);
     positional_set_mode(settings.sound.positional);
+    save_states_set_options(settings.save_states);
     host_apply_settings(settings);
 }
 } // namespace kf

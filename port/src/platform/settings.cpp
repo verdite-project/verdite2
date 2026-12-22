@@ -59,9 +59,10 @@ struct WholeOption {
     int &(*field)(Settings &);
     int lowest, highest;
 };
-constexpr std::array<WholeOption, 3> wholes = {{
+constexpr std::array<WholeOption, 4> wholes = {{
     {"display.frame_rate", [](Settings &s) -> int & { return s.display.frame_rate; }, 0, 1000},
     {"graphics.anisotropy", [](Settings &s) -> int & { return s.graphics.anisotropy; }, 1, 16},
+    {"gameplay.state_slot", [](Settings &s) -> int & { return s.save_states.slot; }, 0, verdite::state_slot_count - 1},
     {"display.resolution_scale", [](Settings &s) -> int & { return s.display.resolution_scale; }, 1, 8},
 }};
 

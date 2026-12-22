@@ -1,12 +1,7 @@
-#include <kf/audio/sound.h>
+#include "mixer.h"
 
-#include <kf/audio/cd_input.h>
-#include <kf/audio/codec.h>
-#include <kf/audio/note.h>
-#include <kf/audio/wav_file.h>
+#include <kf/platform/console_clock.h>
 #include <kf/platform/host.h>
-
-#include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <array>
@@ -24,8 +19,6 @@
 
 namespace kf {
 constexpr unsigned sample_rate = mixer_rate_hz;
-constexpr unsigned voice_count = 24;
-constexpr unsigned channel_count = 16;
 constexpr unsigned buffered_frames = 4096;
 constexpr unsigned mixer_batch_frames = 256;
 constexpr int midi_value_max = 127;
@@ -40,86 +33,14 @@ constexpr s32 envelope_rising_step_base = 7;
 constexpr s32 envelope_falling_step_base = -8;
 constexpr s32 envelope_exponential_attack_threshold = 0x6000;
 constexpr unsigned envelope_fraction_bits = 15;
-constexpr u32 envelope_counter_period = 32768;
-constexpr s32 envelope_level_max = 32767;
 constexpr float envelope_level_scale = 32768.0f;
 constexpr float pcm16_scale = 32768.0f;
 // A volume register counts in 16384ths.
 constexpr float volume_register_scale = 16384.0f;
-constexpr unsigned pitch_fraction_bits = 12;
 constexpr u32 pitch_fraction_mask = (1u << pitch_fraction_bits) - 1;
 constexpr unsigned phase_shift = 4; // from a pitch fraction to interpolation_phases
-// The block being played, after the samples the interpolation still needs of the last one.
-constexpr std::size_t history_frames = interpolation_taps - 1;
-constexpr std::size_t decoded_frames = history_frames + KF_AUDIO_ADPCM_BLOCK_FRAMES;
 
-struct SoundBank {
-    KfAudioBankData data;
-    std::array<KfAudioSampleInfo, KF_AUDIO_SAMPLE_COUNT> samples;
-    std::vector<u8> body;
-    unsigned references;
-    SoundBank *next;
-};
-struct MusicChannel { u8 program, volume; };
-struct MusicSequence {
-    KfMusicInfo info;
-    std::vector<KfMusicEvent> events;
-    SoundBank *bank;
-    MusicSequence *next;
-    std::array<MusicChannel, channel_count> channels;
-    std::size_t cursor;
-    double frames_until_event;
-    u32 tempo;
-    int left, right; // 0 to 127, for the notes from now on
-    unsigned plays_remaining;
-    bool playing;
-    bool paused;
-};
-enum class EnvelopePhase : u8 { Off, Attack, Decay, Sustain, Release };
-struct Envelope {
-    EnvelopePhase phase;
-    s32 level;
-    u32 counter;
-};
-struct Voice {
-    SoundVoice id;
-    SoundBank *bank;
-    MusicSequence *sequence;
-    const KfAudioTone *tone;
-    Envelope envelope;
-    KfAudioPredictor predictor;
-    std::array<s16, decoded_frames> decoded;
-    unsigned block_offset;
-    u32 position; // in the decoded block, in pitch units
-    u32 pitch;
-    VolumeRegisters volume;
-    u8 program, note, priority;
-    std::uint64_t age;
-    // Set while the voice is heard from a place; the scale takes its levels to the mix's.
-    std::optional<SpatialVoice> spatial;
-    float spatial_scale;
-};
-struct SoundState {
-    SDL_AudioStream *stream;
-    SoundBank *banks;
-    MusicSequence *sequences;
-    std::array<Voice, voice_count> voices;
-    SoundVoice next_voice;
-    std::uint64_t age;
-    std::uint64_t rendered_frame;
-    Reverb reverb;
-    float reverb_left, reverb_right;
-    Interpolation interpolation = SoundOptions{}.interpolation;
-    float host_volume = SoundOptions{}.volume;
-    float master_left, master_right;
-    bool failed, paused;
-    CdInput cd;
-    float cd_left, cd_right;
-    bool cd_mixed;
-    // The mix and the reverb's return, for KF_CAPTURE_AUDIO.
-    std::unique_ptr<WavFile> mix_capture, wet_capture;
-};
-static SoundState sound;
+SoundState sound;
 
 static float volume(s16 value) { return std::clamp<int>(value, 0, midi_value_max) / midi_value_scale; }
 static void bank_unref(SoundBank *bank) {
@@ -397,7 +318,7 @@ static MixedFrame mix_frame() {
 }
 
 static std::uint64_t clock_frame() {
-    const auto ns = host_clock_ns();
+    const auto ns = console_clock_ns();
     return ns / nanoseconds_per_second * sample_rate + ns % nanoseconds_per_second * sample_rate / nanoseconds_per_second;
 }
 
@@ -442,12 +363,16 @@ static void render_elapsed() {
     }
 }
 
-static bool prime_stream() {
+bool mixer_queue_lead() {
     // Device consumption trails the shared clock; never mix future game state.
     // Normal host waits service the stream at most eight milliseconds apart.
     static const std::array<float, buffered_frames * 2> silence{};
-    sound.rendered_frame = clock_frame();
     return SDL_PutAudioStreamData(sound.stream, silence.data(), silence.size() * sizeof(float));
+}
+
+static bool prime_stream() {
+    sound.rendered_frame = clock_frame();
+    return mixer_queue_lead();
 }
 
 static void configure_reverb(ReverbPreset preset, s16 left, s16 right) {
@@ -538,7 +463,7 @@ static void sequence_release(MusicSequence *sequence) {
     delete sequence;
 }
 
-static void clear() {
+void mixer_clear() {
     sound.voices = {};
     while (sound.sequences)
         sequence_release(sound.sequences);
@@ -550,7 +475,7 @@ static void clear() {
 void sound_shutdown() {
     if (!sound.stream)
         return;
-    clear();
+    mixer_clear();
     sound.mix_capture.reset();
     sound.wet_capture.reset();
     SDL_DestroyAudioStream(sound.stream);
@@ -576,7 +501,7 @@ void sound_set_paused(bool paused) {
 
 void sound_reset(ReverbPreset preset, s16 depth_left, s16 depth_right) {
     sound_poll();
-    clear();
+    mixer_clear();
     configure_reverb(preset, depth_left, depth_right);
     sound.master_left = sound.master_right = 1;
     if (!prime_stream())
@@ -624,6 +549,7 @@ SoundBank *sound_bank_load(const u8 *header, std::size_t header_size, const u8 *
     }
     if (body_size > bank->body.max_size())
         return nullptr;
+    bank->header.assign(header, header + header_size);
     bank->body.assign(body, body + body_size);
     bank->references = 1;
     sound_poll();

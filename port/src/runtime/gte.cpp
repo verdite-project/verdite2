@@ -1,3 +1,4 @@
+#include "machine_part.h"
 #include "runtime.h"
 #include "scene_recorder.h"
 
@@ -452,6 +453,22 @@ void geometry_blend_light_colors(const LightColors &toward, s32 share_q12) {
             gte.color.m[channel][light] = static_cast<s16>(from + (((toward[channel][light] - from) * share_q12) >> 12));
         }
 }
+
+namespace {
+std::string capture_geometry(verdite::ByteWriter &out) {
+    out.value(gte);
+    return "";
+}
+
+std::function<void()> read_geometry(verdite::ByteReader &in) {
+    const auto saved = in.value<GeometryState>();
+    if (!saved)
+        return nullptr;
+    return [geometry = *saved] { gte = geometry; };
+}
+}
+
+const MachinePart geometry_part = {"geometry", capture_geometry, read_geometry};
 }
 
 using namespace kf;

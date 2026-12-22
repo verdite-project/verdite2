@@ -171,6 +171,29 @@ void hardware_reverb_filters_what_legacy_folds() {
     expect(std::abs(decibels(level_at(clean, 4000) / level_at(imaged, 4000))) < 1, "at the same level");
 }
 
+void a_cleared_reverb_has_no_tail() {
+    for (const ReverbMode mode : {ReverbMode::hardware, ReverbMode::enhanced, ReverbMode::legacy}) {
+        Reverb reverb;
+        reverb.set_mode(mode);
+        reverb.set_preset(ReverbPreset::hall);
+        const auto loudest = [&reverb](float send) {
+            float most = 0;
+            for (int frame = 0; frame < 22050; ++frame) {
+                const StereoFrame out = reverb.process({send, send});
+                most = std::max({most, std::abs(out.left), std::abs(out.right)});
+            }
+            return most;
+        };
+        loudest(0.5f);
+        expect(loudest(0) > 0.001f, "a tail rings on");
+        loudest(0.5f);
+        reverb.clear();
+        expect(loudest(0) == 0, "cleared: silence");
+        expect(reverb.preset() == ReverbPreset::hall, "in the same room");
+        expect(loudest(0.5f) > 0.001f, "and it echoes again");
+    }
+}
+
 void tanks_are_sized_from_the_room() {
     const auto studio = EnhancedReverb::tank_for(reverb_room(ReverbPreset::studio_large));
     // The mean of the room's two loops: (0xdfb - 0xb59 + 0x8d9 - 0x31d) / 2 words of 8 frames.
@@ -281,6 +304,7 @@ int main() {
     interpolation_starts_on_a_sample();
     sinc_leaves_the_least_image();
     hardware_reverb_filters_what_legacy_folds();
+    a_cleared_reverb_has_no_tail();
     tanks_are_sized_from_the_room();
     enhanced_reverb_rings_and_dies();
     reverb_changes_mode_without_an_old_tail();

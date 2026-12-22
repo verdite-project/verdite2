@@ -268,3 +268,23 @@ TEST_CASE("scene: the HUD's models keep their fractions and are carried from the
     CHECK(face.vertices[1].cz == 0);
     CHECK(face.light_set == 0);
 }
+
+TEST_CASE("scene: a model is carried on from the picture before, but not across a fresh start") {
+    SceneRecorder recorder = recording();
+    const auto drawn_part = [&recorder] {
+        Drawn drawn;
+        recorder.drawing(DrawnSpace::world, {1, 7});
+        drawn.draw(recorder);
+        const SceneFace *face = recorder.face_of(&drawn.packet);
+        const u16 part = face ? face->part : u16{0};
+        static_cast<void>(recorder.finish());
+        recorder.begin(at_origin());
+        return part;
+    };
+    static_cast<void>(drawn_part());
+    CHECK(drawn_part() != 0);
+    recorder.start_afresh();
+    recorder.begin(at_origin());
+    CHECK(drawn_part() == 0);
+    CHECK(drawn_part() != 0);
+}

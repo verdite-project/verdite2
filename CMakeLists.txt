@@ -155,7 +155,7 @@ file(CHMOD_RECURSE ${KF_SRC}
 if(NOT EMSCRIPTEN)
   find_package(SDL3 CONFIG REQUIRED)
 endif()
-set(KF_SYSTEM_SOURCES port/src/platform/crash_handler_posix.cpp)
+set(KF_SYSTEM_SOURCES port/src/platform/crash_handler_posix.cpp port/src/runtime/linked_section_elf.cpp)
 if(WIN32)
   set(KF_SYSTEM_SOURCES port/src/platform/crash_handler_windows.cpp port/src/runtime/linked_section_windows.cpp)
 endif()
@@ -167,8 +167,11 @@ endif()
 add_library(cjson STATIC third_party/cjson/cJSON.c)
 target_include_directories(cjson SYSTEM PUBLIC third_party/cjson)
 
-add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp)
+add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp
+  libverdite/src/quick_history.cpp libverdite/src/state_file.cpp libverdite/src/state_store.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
+find_package(Threads REQUIRED) # the save states' writer
+target_link_libraries(verdite PUBLIC Threads::Threads)
 target_compile_options(verdite PRIVATE -Wall -Wextra -Werror)
 if(WIN32)
   target_link_libraries(verdite PUBLIC ws2_32)
@@ -176,7 +179,6 @@ endif()
 
 # The renderer's parts that know no graphics API: batching (on its own thread), video memory and its
 # texture layers, smoothing. Tested on their own.
-find_package(Threads REQUIRED)
 add_library(kf_frontend STATIC
   port/src/renderer/batch_thread.cpp
   port/src/renderer/frame_batch.cpp
@@ -251,6 +253,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/audio/reverb.cpp
   port/src/audio/spatial_aim.cpp
   port/src/audio/spatial_voice.cpp
+  port/src/audio/sound_state.cpp
   port/src/platform/controls.cpp
   port/src/platform/agent.cpp
   port/src/platform/analog.cpp
@@ -292,6 +295,9 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/user_folder.cpp
   port/src/platform/user_folder_sdl.cpp
   port/src/platform/fuzz.cpp
+  port/src/platform/console_clock.cpp
+  port/src/platform/save_states.cpp
+  port/src/platform/screen_message.cpp
   port/src/platform/host.cpp
   port/src/renderer/frontend.cpp
   port/src/renderer/null_backend.cpp
@@ -303,6 +309,8 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/runtime/gpu.cpp
   port/src/runtime/gte.cpp
   port/src/runtime/kernel.cpp
+  port/src/runtime/machine_state.cpp
+  port/src/runtime/state_memory.cpp
   port/src/runtime/mdec.cpp
   port/src/runtime/press.cpp
   port/src/runtime/scene_recorder.cpp
@@ -367,6 +375,8 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/settings_page.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/menu_pointer.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/state_routines.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/screen_message.cpp")
   endif()
   add_library(kf_program_${program} OBJECT ${program_wrappers})
   target_include_directories(kf_program_${program} PRIVATE
@@ -377,6 +387,18 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     -Wno-deprecated-anon-enum-enum-conversion -Wno-c++23-extensions -Wno-writable-strings)
   list(APPEND KF_PROGRAM_OBJECTS $<TARGET_OBJECTS:kf_program_${program}>)
 endforeach()
+
+# Save states hold GAME's memory as it lies: its layout's fingerprint says which builds they load in.
+set(KF_STATE_OBJECTS "${CMAKE_BINARY_DIR}/state_layout.objects")
+set(KF_STATE_PROGRAMS game fdat02 fdat05 fdat08 fdat11 fdat14 fdat17 fdat20 fdat23)
+list(TRANSFORM KF_STATE_PROGRAMS REPLACE "(.+)" "$<TARGET_OBJECTS:kf_program_\\1>" OUTPUT_VARIABLE KF_STATE_OBJECT_LISTS)
+file(GENERATE OUTPUT "${KF_STATE_OBJECTS}" CONTENT "$<JOIN:${KF_STATE_OBJECT_LISTS},\n>\n")
+add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/generated/state_layout.h"
+  COMMAND ${CMAKE_COMMAND} -DNM=${CMAKE_NM} -DOUT=${CMAKE_BINARY_DIR}/generated/state_layout.h
+    -DOBJECTS_FILE=${KF_STATE_OBJECTS} -P "${CMAKE_SOURCE_DIR}/cmake/state_layout.cmake"
+  DEPENDS ${KF_STATE_OBJECT_LISTS} "${CMAKE_SOURCE_DIR}/cmake/state_layout.cmake" "${KF_STATE_OBJECTS}" VERBATIM)
+target_sources(kf_port PRIVATE "${CMAKE_BINARY_DIR}/generated/state_layout.h")
+target_include_directories(kf_port PRIVATE "${CMAKE_BINARY_DIR}/generated")
 
 # ---- The executable ---------------------------------------------------------------------------------
 add_executable(verdite2 port/src/platform/entry.cpp ${KF_PROGRAM_OBJECTS})
@@ -528,7 +550,8 @@ set_tests_properties(memory_arena PROPERTIES TIMEOUT 30) # the unpatched compact
 find_package(doctest CONFIG QUIET)
 if(doctest_FOUND)
   add_executable(verdite_tests libverdite/tests/main.cpp libverdite/tests/agent.cpp
-    libverdite/tests/fuzz.cpp libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp)
+    libverdite/tests/fuzz.cpp libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp
+    libverdite/tests/quick_history.cpp libverdite/tests/state_file.cpp)
   target_link_libraries(verdite_tests PRIVATE verdite doctest::doctest)
   add_test(NAME libverdite COMMAND verdite_tests)
 

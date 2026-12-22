@@ -134,6 +134,9 @@ public:
     // enhanced reverb fades between rooms. The same again changes nothing.
     void set_mode(ReverbMode mode);
     void set_preset(ReverbPreset preset);
+    [[nodiscard]] ReverbPreset preset() const { return preset_; }
+    // The same room, silent: no tail.
+    void clear();
     // One frame at the mixer's rate: what the wet voices sent, for its return.
     StereoFrame process(StereoFrame send);
 

@@ -1,4 +1,6 @@
+#include "machine_part.h"
 #include "runtime.h"
+#include "state_memory.h"
 
 #include "display_picture.h"
 
@@ -16,6 +18,7 @@
 #include <cstring>
 #include <optional>
 #include <span>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -393,6 +396,110 @@ void gpu_present() {
         present_shown();
     gpu.display_changed = false;
 }
+
+// The drawing state. The packets are in GAME's memory, linked by handles into
+// a table of their addresses, so the table is part of it. Handles of an older
+// program's packets are kept as places that point nowhere.
+namespace {
+struct SavedDrawing {
+    DRAWENV draw;
+    DISPENV display;
+    u16 draw_mode_tpage;
+    u8 display_changed, unused;
+};
+static_assert(std::is_trivially_copyable_v<SavedDrawing>);
+
+bool inside_frame_buffer(const RECT &rect) {
+    return rect.x >= 0 && rect.y >= 0 && rect.w > 0 && rect.h > 0 && rect.x + rect.w <= texture_store_width &&
+           rect.y + rect.h <= texture_store_height;
+}
+
+std::string capture_graphics(verdite::ByteWriter &out) {
+    SavedDrawing drawing;
+    std::memset(&drawing, 0, sizeof drawing); // its padding too: states of one moment compare
+    drawing.draw = gpu.draw;
+    drawing.display = gpu.display;
+    drawing.draw_mode_tpage = gpu.draw_mode_tpage;
+    drawing.display_changed = gpu.display_changed;
+    out.value(drawing);
+    std::vector<SavedAddress> handles;
+    handles.reserve(gpu.handles.size());
+    for (const void *packet : gpu.handles)
+        handles.push_back(address_save(packet).value_or(SavedAddress{}));
+    out.list(std::span<const SavedAddress>(handles));
+    return "";
+}
+
+// Both buffers show what was on the screen until the program draws its own: a
+// picture is never of two games, and frame smoothing starts from the loaded one.
+void start_pictures_afresh() {
+    const std::optional<u8> on_screen = keep(*gpu.shown);
+    for (DisplayPicture &buffer : gpu.buffers) {
+        const int width = buffer.width();
+        buffer = DisplayPicture(buffer.area().x, buffer.area().y);
+        buffer.set_width(width);
+        if (on_screen)
+            buffer.put_kept(*on_screen);
+    }
+    gpu.copies.clear(); // the loaded game's own words of one still draw it, a texture now
+    scene_recorder().start_afresh();
+}
+
+std::function<void()> read_graphics(verdite::ByteReader &in) {
+    const auto drawing = in.value<SavedDrawing>();
+    const auto saved = in.list<SavedAddress>(tag_terminator);
+    if (!drawing || !saved || !inside_frame_buffer(drawing->draw.clip) || !inside_frame_buffer(drawing->display.disp))
+        return nullptr;
+    std::vector<void *> handles;
+    handles.reserve(saved->size());
+    for (const SavedAddress &packet : *saved) {
+        const auto address = address_load(packet, packet.kind == AddressKind::null ? 0 : sizeof(u32));
+        if (!address || (packet.kind != AddressKind::null && packet.kind != AddressKind::memory) ||
+            reinterpret_cast<std::uintptr_t>(*address) % alignof(u32) != 0)
+            return nullptr;
+        handles.push_back(*address);
+    }
+    return [drawing = *drawing, handles = std::move(handles)] {
+        start_pictures_afresh();
+        gpu.draw = drawing.draw;
+        gpu.display = drawing.display;
+        gpu.draw_mode_tpage = drawing.draw_mode_tpage;
+        gpu.display_changed = drawing.display_changed != 0;
+        gpu.drawn = buffer_at(gpu.draw.clip);
+        if (DisplayPicture *shown = buffer_at(gpu.display.disp))
+            gpu.shown = shown;
+        gpu.ahead = nullptr;
+        gpu.submitted = {};
+        gpu.tim_cursor = nullptr;
+        gpu.handles = handles;
+        gpu.handle_of.clear();
+        for (std::size_t i = 0; i < handles.size(); ++i)
+            if (handles[i])
+                gpu.handle_of.emplace(handles[i], static_cast<u32>(i));
+    };
+}
+
+constexpr TextureArea video_memory = {0, 0, texture_store_width, texture_store_height};
+constexpr std::size_t video_words = std::size_t{texture_store_width} * texture_store_height;
+
+std::string capture_video(verdite::ByteWriter &out) {
+    const std::vector<u16> words = renderer_textures().read(video_memory);
+    out.bytes(std::as_bytes(std::span(words)));
+    return "";
+}
+
+std::function<void()> read_video(verdite::ByteReader &in) {
+    const auto bytes = in.bytes(video_words * sizeof(u16));
+    if (!bytes)
+        return nullptr;
+    std::vector<u16> words(video_words);
+    std::memcpy(words.data(), bytes->data(), bytes->size());
+    return [words = std::move(words)] { renderer_textures().write(video_memory, words); };
+}
+} // namespace
+
+const MachinePart graphics_part = {"graphics", capture_graphics, read_graphics};
+const MachinePart video_part = {"video", capture_video, read_video};
 } // namespace kf::psx
 
 using namespace kf;

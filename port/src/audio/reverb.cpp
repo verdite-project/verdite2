@@ -350,6 +350,11 @@ void Reverb::set_preset(ReverbPreset preset) {
     apply_room();
 }
 
+void Reverb::clear() {
+    enhanced_.stop();
+    apply_room();
+}
+
 void Reverb::apply_room() {
     const ReverbRoom &room = reverb_room(preset_);
     switch (mode_) {

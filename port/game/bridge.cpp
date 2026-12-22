@@ -321,12 +321,16 @@ extern "C" const char *kf_game_play_sound_at(int sound, int x, int z) {
 
 extern "C" void kf_game_stop_music(void) { audio_stop_sequence(); }
 
-extern "C" int kf_game_death_reload_slot(void) {
+extern "C" int kf_game_death_is_final(void) {
     // The game's own revival (player_update_frame's death arm) comes first.
     const bool revives = event_item_counters_table[enum_encode<u8>(ITEM_FULL_RESTORE)] != 0 &&
                          (cur_evt_state.control.fields.post_death_reload_flags & EVENT_POST_DEATH_RELOAD_ENABLED) != 0;
-    return revives ? 0 : memory_card_loaded_slot;
+    return !revives;
 }
+
+extern "C" int kf_game_death_reload_slot(void) { return memory_card_loaded_slot; }
+
+extern "C" int kf_game_player_level(void) { return cur_avatar_status.level; }
 
 extern "C" const char *kf_game_reload_save(int slot) {
     if (cur_avatar_status.death_state != PLAYER_REACTION_DEATH)

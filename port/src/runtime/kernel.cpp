@@ -1,14 +1,18 @@
 #include "linked_section.h"
+#include "machine_part.h"
 #include "runtime.h"
+#include "state_memory.h"
 
 #include <kf/platform/host.h>
 #include <kf/platform/agent.h>
 #include <kf/platform/crash_report.h>
+#include <kf/platform/save_states.h>
 #include <kf/psx/sdk.h>
 
 #include <algorithm>
 #include <array>
 #include <cstdarg>
+#include <csetjmp>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -43,6 +47,7 @@ u_char kf_psx_overlay_mailbox_flag;
 
 namespace kf::psx {
 namespace {
+std::jmp_buf program_left; // Exec, waiting for the running program
 struct ProgramImage {
     const char *disc_name;
     void (*main)();
@@ -126,7 +131,13 @@ __attribute__((no_sanitize("address"))) void clear_section(char *destination, st
         destination[i] = 0;
 }
 
+LinkedGlobals program_globals(Program program) {
+    const ProgramImage &image = programs.at(static_cast<std::size_t>(program));
+    return {image.data, image.bss};
+}
+
 void programs_capture_initial_state() {
+    state_memory_start();
     for (auto &program : programs) {
         program.initial_data.resize(program.data.size());
         copy_section(program.initial_data.data(), program.data.start, program.initial_data.size());
@@ -136,6 +147,8 @@ void programs_capture_initial_state() {
 void programs_run_boot() {
     programs[static_cast<std::size_t>(Program::Psx)].main();
 }
+
+std::span<unsigned char> heap_bytes() { return heap_storage; }
 
 void set_saves_directory(const char *directory) { saves_directory = directory; }
 
@@ -191,6 +204,73 @@ void interrupts_dispatch() {
 void event_deliver(unsigned int descriptor, int spec) {
     interrupt_raise(descriptor, spec);
 }
+
+// The events, the interrupts waiting for them, and the C library's rand. An
+// open memory card file is never part of a state: none is open between updates.
+namespace {
+constexpr std::size_t most_pending_interrupts = 1u << 16;
+struct SavedEvent {
+    unsigned int descriptor;
+    int spec, mode;
+    u8 open, enabled, delivered, unused;
+    SavedAddress handler;
+};
+static_assert(sizeof(SavedEvent) == 24);
+
+std::string capture_kernel(verdite::ByteWriter &out) {
+    if (dispatching)
+        return "an interrupt is running";
+    for (const Event &event : events) {
+        const auto handler = address_save(reinterpret_cast<const void *>(event.handler));
+        if (!handler)
+            return "an event's handler has no name in a state";
+        out.value(SavedEvent{event.descriptor, event.spec, event.mode, event.open, event.enabled, event.delivered, 0,
+                             *handler});
+    }
+    out.list(std::span<const PendingInterrupt>(pending_interrupts));
+    out.value(static_cast<u8>(in_critical_section));
+    out.value(random_state);
+    return "";
+}
+
+std::function<void()> read_kernel(verdite::ByteReader &in) {
+    std::array<Event, 32> read_events{};
+    for (Event &event : read_events) {
+        const auto saved = in.value<SavedEvent>();
+        const auto handler = saved ? address_load(saved->handler, 0) : std::nullopt;
+        // A handler is a function or nothing, never a place in memory.
+        if (!handler || saved->handler.kind == AddressKind::memory)
+            return nullptr;
+        event = {saved->descriptor, saved->spec, saved->mode, reinterpret_cast<void (*)()>(*handler),
+                 saved->open != 0, saved->enabled != 0, saved->delivered != 0};
+    }
+    const auto pending = in.list<PendingInterrupt>(most_pending_interrupts);
+    const auto critical = in.value<u8>();
+    const auto random = in.value<u32>();
+    if (!pending || !critical || !random)
+        return nullptr;
+    return [read_events, pending = *pending, critical = *critical != 0, random = *random] {
+        events = read_events;
+        pending_interrupts = pending;
+        in_critical_section = critical;
+        random_state = random;
+    };
+}
+} // namespace
+
+[[noreturn]] void program_abandon_for(Program next) {
+    // What a program's own ending gives back: its events and the drive.
+    events = {};
+    pending_interrupts.clear();
+    in_critical_section = false;
+    cd_stop_stream();
+    CdReadyCallback(nullptr);
+    CdDataCallback(nullptr);
+    kf_psx_overlay_request = static_cast<u_char>(static_cast<int>(next) - static_cast<int>(Program::Open));
+    std::longjmp(program_left, 1);
+}
+
+const MachinePart kernel_part = {"kernel", capture_kernel, read_kernel};
 
 [[noreturn]] void unimplemented(const char *function) {
     std::string message = "Unimplemented PlayStation library call: ";
@@ -249,8 +329,11 @@ int Exec(struct EXEC *header, int, char **) {
     std::printf("kf2: running %s\n", program.disc_name);
     kf::crash_report_note_program(program.disc_name);
     kf::agent_note_program();
+    kf::save_states_program_started();
     std::fflush(stdout);
-    program.main();
+    // Back here when the program ends, or when program_abandon_for leaves it.
+    if (setjmp(program_left) == 0)
+        program.main();
     return 1;
 }
 

@@ -1,11 +1,16 @@
+#include "machine_part.h"
 #include "runtime.h"
 
 #include <kf/audio/positional.h>
 #include <kf/audio/sound.h>
+#include <kf/audio/sound_state.h>
 #include <kf/psx/sdk.h>
 
 #include <array>
 #include <cstring>
+#include <memory>
+#include <span>
+#include <utility>
 #include <vector>
 
 // Sound library calls on the software mixer from the King's Field port. Bank
@@ -97,7 +102,108 @@ void reset_library() {
     sound_reset(reverb_preset, 0, 0);
     reverb_on = false;
 }
+
+struct SavedBank {
+    std::uint64_t body_size;
+    s32 loaded; // its place in the mixer's state
+    u8 open;
+    std::array<u8, 3> unused;
+};
+constexpr std::size_t most_header_bytes =
+    vab_header_fixed_bytes + 128 * vab_tone_block_bytes + vab_sample_table_bytes;
+constexpr std::size_t most_body_bytes = std::size_t{255} * 0xffff * 8;
+
+std::string capture_sound(verdite::ByteWriter &out) {
+    sound_state_write(out);
+    for (const Bank &bank : banks) {
+        out.value(SavedBank{bank.body_size, sound_bank_place(bank.loaded), bank.open, {}});
+        out.list(std::span<const u8>(bank.header));
+        out.list(std::span<const u8>(bank.body));
+    }
+    for (const Sequence &sequence : sequences)
+        out.value(static_cast<s32>(sound_sequence_place(sequence.score)));
+    out.value(static_cast<u8>(reverb_preset));
+    out.value(static_cast<u8>(reverb_on));
+    out.value(reverb_depth_left);
+    out.value(reverb_depth_right);
+    return "";
 }
+
+struct ReadSound {
+    std::array<Bank, bank_capacity> banks{};
+    std::array<Sequence, sequence_capacity> sequences{};
+    ReverbPreset preset = ReverbPreset::studio_large;
+    bool on = false;
+    s16 depth_left = 0, depth_right = 0;
+    std::function<void()> put_mixer_back;
+};
+
+// The thing at a place, which no other handle may have: it is released once.
+template <typename T>
+bool take_place(s32 place, std::vector<T *> &list, T *&taken) {
+    taken = nullptr;
+    if (place == no_sound_place)
+        return true;
+    if (place < 0 || static_cast<std::size_t>(place) >= list.size())
+        return false;
+    taken = std::exchange(list[static_cast<std::size_t>(place)], nullptr);
+    return taken != nullptr;
+}
+
+bool read_bank(verdite::ByteReader &in, std::vector<SoundBank *> &owned, Bank &bank) {
+    const auto saved = in.value<SavedBank>();
+    auto header = in.list<u8>(most_header_bytes);
+    auto body = in.list<u8>(most_body_bytes);
+    if (!saved || !header || !body || saved->body_size > most_body_bytes || body->size() > saved->body_size ||
+        !take_place(saved->loaded, owned, bank.loaded) || (bank.loaded && !saved->open))
+        return false;
+    bank.open = saved->open != 0;
+    bank.header = std::move(*header);
+    bank.body = std::move(*body);
+    bank.body_size = static_cast<std::size_t>(saved->body_size);
+    return true;
+}
+
+std::function<void()> read_sound(verdite::ByteReader &in) {
+    auto mixer = sound_state_read(in);
+    if (!mixer)
+        return nullptr;
+    const auto read = std::make_shared<ReadSound>();
+    std::vector<SoundBank *> owned; // null where a handle may not have the bank
+    for (const SoundStateRead::Bank &bank : mixer->banks)
+        owned.push_back(bank.owned ? bank.bank : nullptr);
+    for (Bank &bank : read->banks)
+        if (!read_bank(in, owned, bank))
+            return nullptr;
+    for (Sequence &sequence : read->sequences) {
+        const auto place = in.value<s32>();
+        if (!place || !take_place(*place, mixer->sequences, sequence.score))
+            return nullptr;
+    }
+    const auto preset = in.value<u8>(), on = in.value<u8>();
+    const auto left = in.value<s16>(), right = in.value<s16>();
+    if (!preset || !on || !left || !right || *preset > static_cast<u8>(ReverbPreset::hall))
+        return nullptr;
+    read->preset = static_cast<ReverbPreset>(*preset);
+    read->on = *on != 0;
+    read->depth_left = *left;
+    read->depth_right = *right;
+    read->put_mixer_back = std::move(mixer->put_back);
+    return [read] {
+        read->put_mixer_back(); // drops the banks and scores the handles had
+        banks = read->banks;
+        sequences = read->sequences;
+        reverb_preset = read->preset;
+        reverb_on = read->on;
+        reverb_depth_left = read->depth_left;
+        reverb_depth_right = read->depth_right;
+        for (std::size_t i = 0; i < banks.size(); ++i)
+            mark_bank_open(i, banks[i].open);
+    };
+}
+}
+
+const MachinePart sound_part = {"sound", capture_sound, read_sound};
 
 void sound_update() { sound_poll(); }
 }

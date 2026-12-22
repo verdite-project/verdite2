@@ -7,7 +7,7 @@
 // "Fuzzing" in docs/verdite-port.md.
 //
 //     KF_FUZZ=<seed>              on, with this seed (the game's rand too, unless KF_FUZZ_GAME_SEED)
-//     KF_FUZZ_TICKS=72000         game-clock ticks (60 a second) of play before a clean exit
+//     KF_FUZZ_TICKS=72000         console-clock ticks (60 a second) of play before a clean exit
 //     KF_FUZZ_REPLAY=<file>       press a recording back instead of the policy
 //     KF_FUZZ_OUT=fuzz-input.log  where the recording goes
 //     KF_FUZZ_STOP=1              exit 3 at the first violation
@@ -22,6 +22,8 @@
 
 #include <kf/platform/types.h>
 
+#include <cstdint>
+
 namespace kf {
 // Before host_start: reads the switches, turns turbo on for a run.
 void fuzz_configure();
@@ -33,6 +35,10 @@ void fuzz_poll();
 u32 fuzz_buttons();
 // Between two of GAME's updates (kf_hook_game_between_updates): macros, invariants, the trace.
 void fuzz_between_updates();
+// A save state was loaded: the run goes on from that update, at the console
+// clock's time now. A replay skips what it recorded before, and counts its
+// KF_FUZZ_TICKS from here.
+void fuzz_resume(std::uint64_t updates);
 }
 
 #endif // KF_PLATFORM_FUZZ_H

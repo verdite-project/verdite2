@@ -24,6 +24,7 @@
 #include <kf/platform/item_turn.h>
 #include <kf/platform/key_bindings.h>
 #include <kf/platform/mouse_look.h>
+#include <kf/platform/save_states.h>
 
 #include <functional>
 #include <optional>
@@ -92,6 +93,7 @@ struct Settings {
     HitFlashOptions hit_flash;
     GoldPickupOptions gold_pickup;
     bool pause_in_background = true; // gameplay.pause_in_background: still and silent without the focus
+    SaveStateOptions save_states;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
     KeyLists buttons; // controls.buttons: the player's gamepad buttons, likewise
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none
