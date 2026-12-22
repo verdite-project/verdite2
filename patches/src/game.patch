@@ -1,5 +1,5 @@
 diff --git a/src/game/actor_runtime.cpp b/src/game/actor_runtime.cpp
-index 996314dae7abd716ac6464c71f3f494ca7fb6683..facd5e133696b068d094486cf42a0aa790f56665 100644
+index 996314dae7abd716ac6464c71f3f494ca7fb6683..d61e99d2590adf046645f7c74ff769157047fc80 100644
 --- a/src/game/actor_runtime.cpp
 +++ b/src/game/actor_runtime.cpp
 @@ -11,6 +11,8 @@
@@ -11,7 +11,16 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..facd5e133696b068d094486cf42a0aa7
  
  ActorStateGame actor_status;
  
-@@ -287,6 +289,15 @@ TargetCandidate *actor_find_target_of_type(const TargetGroup *group, ActorTarget
+@@ -229,6 +231,8 @@ void actor_select_best_target(s32 player_distance)
+     s32 score;
+     s32 remaining;
+ 
++    /* PC extension: far away while creatures ignore the player (kf/platform/debug_tools.h). */
++    player_distance = kf_hook_enemy_player_distance(player_distance);
+     if (actor->target_action_state == ACTOR_TARGET_ACTION_RETARGET_BLOCKED ||
+         actor->target_action_state == ACTOR_TARGET_ACTION_ENTRY) {
+         return;
+@@ -287,6 +291,15 @@ TargetCandidate *actor_find_target_of_type(const TargetGroup *group, ActorTarget
  
  void actor_select_target_type_in_own_group(Actor *actor, ActorTargetType type)
  {
@@ -27,7 +36,7 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..facd5e133696b068d094486cf42a0aa7
      TargetGroup *group = &actor_status.target_groups[actor->group_index];
      TargetCandidate *target = actor_find_target_of_type(group, type);
  
-@@ -1350,6 +1361,18 @@ CollisionHitFlags actor_move_along_heading(s16 angle, s32 speed, s32 step,
+@@ -1350,6 +1363,18 @@ CollisionHitFlags actor_move_along_heading(s16 angle, s32 speed, s32 step,
  void actor_turn_toward_angle(Actor *actor, s32 target_angle, s32 max_speed,
                               s32 acceleration)
  {
@@ -46,7 +55,7 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..facd5e133696b068d094486cf42a0aa7
      if (angle_shortest_delta(target_angle, actor->rotation.y) != 0) {
          s32 old_angle;
  
-@@ -1504,7 +1527,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
+@@ -1504,7 +1529,8 @@ VECTOR *actor_resolve_group_position(Actor *actor, VECTOR *output)
      default:
          break;
      }
@@ -56,7 +65,7 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..facd5e133696b068d094486cf42a0aa7
  }
  
  void actor_update_motion_animation(AnimationClip first,
-@@ -1665,7 +1689,25 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
+@@ -1665,7 +1691,25 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
                                   s32 position_mode, ...)
  {
  
@@ -83,7 +92,7 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..facd5e133696b068d094486cf42a0aa7
      Actor *current = actor_status.current;
      const VECTOR *player = &cur_avatar_status.camera_position;
      s32 first;
-@@ -1722,7 +1764,7 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
+@@ -1722,7 +1766,7 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
      switch (kind) {
      case EFFECT_KIND_ACTOR_GROUND_GROWTH_LARGE:
          kind = EFFECT_KIND_GROUND_GROWTH_LARGE;
@@ -1398,11 +1407,47 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..66d54d6a303259bead8dad49aeb77753
  }
  
  void menu_enter_display_state(s32 mode)
+diff --git a/src/game/player_combat_stats.cpp b/src/game/player_combat_stats.cpp
+index 8ffe8a2e2a39f02dedb71e13f6c30798d63ef508..103b3f694e407c21b70951307a26a7a94de3273a 100644
+--- a/src/game/player_combat_stats.cpp
++++ b/src/game/player_combat_stats.cpp
+@@ -2,6 +2,7 @@
+ #include <kf/lib/types.h>
+ #include <kf/game/item.h>
+ #include <kf/lib/enum.h>
++#include <kf/platform/game_hooks.h>
+ 
+ enum {
+     PLAYER_VALUE_SCALE_BITS = 6
+@@ -196,4 +197,5 @@ void player_recalculate_combat_stats(void)
+     if (cur_avatar_status.combat_components[8] > PLAYER_BONUS_OVERFLOW_LIMIT) {
+         cur_avatar_status.combat_components[8] = 0;
+     }
++    kf_hook_combat_stats_reworked(); /* PC extension: ratings held by the debug tools. */
+ }
 diff --git a/src/game/player_damage.cpp b/src/game/player_damage.cpp
-index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb4a4a8167 100644
+index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..adfb6d35771cc3e1510a7ba0d10bc136472a6d73 100644
 --- a/src/game/player_damage.cpp
 +++ b/src/game/player_damage.cpp
-@@ -70,6 +70,19 @@ enum {
+@@ -5,6 +5,7 @@
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
+ #include <kf/lib/null.h>
++#include <kf/platform/game_hooks.h>
+ 
+ enum {
+     DAMAGE_SUBUNITS_PER_HP = 16,
+@@ -40,7 +41,8 @@ s32 player_calculate_damage_component(s32 base_power, s32 defense, s32 attack)
+ 
+ void player_adjust_hp_unclamped(s32 delta)
+ {
+-    s32 hp = cur_avatar_status.vitals.current_hp + delta;
++    /* PC extension: no loss while invincible (kf/platform/debug_tools.h). */
++    s32 hp = cur_avatar_status.vitals.current_hp + kf_hook_player_hp_change(delta);
+ 
+     if (hp <= 0) {
+         hp = 0;
+@@ -70,6 +72,19 @@ enum {
      PLAYER_DAMAGE_SECTOR_TILT_NEG_X_NEG_Z
  };
  
@@ -1422,7 +1467,15 @@ index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb
  void player_apply_damage_reaction(const VECTOR *origin, s32 damage, s32 reaction_flags)
  {
      struct EulerAngles angles;
-@@ -155,7 +168,11 @@ void player_apply_damage_reaction(const VECTOR *origin, s32 damage, s32 reaction
+@@ -81,6 +96,7 @@ void player_apply_damage_reaction(const VECTOR *origin, s32 damage, s32 reaction
+     s32 direction_index;
+     s32 origin_height;
+ 
++    damage = -kf_hook_player_hp_change(-damage); /* PC extension: no loss while invincible. */
+     if (cur_avatar_status.death_state == PLAYER_REACTION_DEATH || damage == 0) {
+         return;
+     }
+@@ -155,7 +171,11 @@ void player_apply_damage_reaction(const VECTOR *origin, s32 damage, s32 reaction
              angles.z = -intensity;
          }
          angles.y = 0;
@@ -1435,7 +1488,7 @@ index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb
          return;
      }
  
-@@ -197,7 +214,11 @@ void player_apply_damage_reaction(const VECTOR *origin, s32 damage, s32 reaction
+@@ -197,7 +217,11 @@ void player_apply_damage_reaction(const VECTOR *origin, s32 damage, s32 reaction
          break;
      }
      angles.y = 0;
@@ -1449,7 +1502,7 @@ index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb
  
  enum {
 diff --git a/src/game/player_runtime.cpp b/src/game/player_runtime.cpp
-index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..2d422f571424dc810d3c0cca1f7a56fb323bd772 100644
+index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..340e7cbff78eae866d24446c57cadbdc474c226f 100644
 --- a/src/game/player_runtime.cpp
 +++ b/src/game/player_runtime.cpp
 @@ -23,6 +23,8 @@
@@ -1509,13 +1562,16 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..2d422f571424dc810d3c0cca1f7a56fb
  }
  
  void player_sample_weapon_world_vertex(s32 vertex_index, VECTOR *output)
-@@ -1853,7 +1857,13 @@ enum {
+@@ -1853,7 +1857,16 @@ enum {
  
  void player_update_camera_rotation(void)
  {
 -    if (cur_avatar_status.pad_buttons.current & pad_turn_left_mask) {
 +    int analog; /* Port: the analog sticks, ahead of the D-pad (kf/platform/analog.h). */
 +
++    /* PC extension: the debug tools' speed, on this update's turn and walk. */
++    cur_avatar_status.turn_step_limit = kf_hook_player_step_limit(cur_avatar_status.turn_step_limit);
++    cur_avatar_status.movement_step_limit = kf_hook_player_step_limit(cur_avatar_status.movement_step_limit);
 +    analog = cur_avatar_status.yaw_step;
 +    if (kf_hook_player_axis(KF_PLAYER_AXIS_TURN, cur_avatar_status.turn_step_limit,
 +            cur_avatar_status.turn_step_limit >> PLAYER_YAW_ACCEL_SHIFT, &analog)) {
@@ -1524,7 +1580,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..2d422f571424dc810d3c0cca1f7a56fb
          cur_avatar_status.yaw_step += cur_avatar_status.turn_step_limit >> PLAYER_YAW_ACCEL_SHIFT;
          if (cur_avatar_status.yaw_step > cur_avatar_status.turn_step_limit) {
              cur_avatar_status.yaw_step = cur_avatar_status.turn_step_limit;
-@@ -1879,7 +1889,10 @@ void player_update_camera_rotation(void)
+@@ -1879,7 +1892,10 @@ void player_update_camera_rotation(void)
          (cur_avatar_status.camera_rotation_target.angles[1] + cur_avatar_status.yaw_step)
          & ANGLE_WRAP_MASK;
  
@@ -1536,7 +1592,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..2d422f571424dc810d3c0cca1f7a56fb
          cur_avatar_status.pitch_step += PLAYER_PITCH_STEP;
          if (cur_avatar_status.pitch_step > PLAYER_PITCH_STEP_LIMIT) {
              cur_avatar_status.pitch_step = PLAYER_PITCH_STEP_LIMIT;
-@@ -1927,8 +1940,13 @@ void player_update_horizontal_motion(void)
+@@ -1927,8 +1943,13 @@ void player_update_horizontal_motion(void)
      s32 forward_square;
      s32 strafe_square;
      s16 magnitude;
@@ -1551,7 +1607,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..2d422f571424dc810d3c0cca1f7a56fb
          forward = cur_avatar_status.forward_velocity + (cur_avatar_status.movement_step_limit >> 2);
          if (forward > cur_avatar_status.movement_step_limit) {
              cur_avatar_status.forward_velocity = cur_avatar_status.movement_step_limit;
-@@ -1954,7 +1972,11 @@ void player_update_horizontal_motion(void)
+@@ -1954,7 +1975,11 @@ void player_update_horizontal_motion(void)
          }
      }
  
@@ -1564,7 +1620,27 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..2d422f571424dc810d3c0cca1f7a56fb
          strafe = cur_avatar_status.strafe_velocity + (cur_avatar_status.movement_step_limit >> 2);
          if (strafe > cur_avatar_status.movement_step_limit) {
              cur_avatar_status.strafe_velocity = cur_avatar_status.movement_step_limit;
-@@ -2676,6 +2698,10 @@ void player_update_frame(void)
+@@ -2334,6 +2359,10 @@ enum {
+ 
+ void player_death_begin(const SVECTOR *rotation)
+ {
++    /* PC extension: not while invincible or in noclip flight (kf/platform/debug_tools.h). */
++    if (!kf_hook_player_may_die()) {
++        return;
++    }
+     if (cur_avatar_status.death_state != PLAYER_REACTION_DEATH) {
+         cur_avatar_status.death_state = PLAYER_REACTION_DEATH;
+         audio_play_sound(PLAYER_DEATH_SOUND, PLAYER_DEATH_VOLUME);
+@@ -2387,7 +2416,7 @@ void player_adjust_hp(s32 delta)
+ {
+     s32 value = cur_avatar_status.vitals.current_hp;
+ 
+-    value += delta;
++    value += kf_hook_player_hp_change(delta); /* PC extension: no loss while invincible. */
+ 
+     if (value <= 0) {
+         cur_avatar_status.vitals.current_hp = 0;
+@@ -2676,6 +2705,10 @@ void player_update_frame(void)
              player_reset_status();
              render_frames_with_color_overlay(COLOR_OVERLAY_ADD, FIXED12_ONE, 0, -512);
          }
@@ -1575,6 +1651,14 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..2d422f571424dc810d3c0cca1f7a56fb
          if (cur_avatar_status.death_transition_frame > 31) {
              if (cur_avatar_status.death_transition_frame < 65) {
                  s32 shade = fixed_lerp_q12(0, 255,
+@@ -2783,6 +2816,7 @@ void player_update_frame(void)
+         cur_avatar_status.camera_rotation_target.angles[2]
+         + cur_avatar_status.reaction_rotation_offset[2] + cur_avatar_status.view_rotation_offset.components[2]
+         + cur_avatar_status.camera_yaw_roll_offsets[1];
++    kf_hook_player_updated(); /* PC extension: noclip flight and the other debug tools. */
+     map_cell_add_layer_occupancy(cur_avatar_status.camera_position.vx,
+                    cur_avatar_status.camera_position.vz, PLAYER_COLLISION_RADIUS, 1);
+     actor_status.actor_overlap_exclusion_flags = ACTOR_FLAGS_NONE;
 diff --git a/src/game/render_color_overlay.cpp b/src/game/render_color_overlay.cpp
 index cb0d8d529f2d3a29c29e6bc6cde56b13d2d4a868..a0da2877b0e052da1446994a2da2268635ba5d4c 100644
 --- a/src/game/render_color_overlay.cpp

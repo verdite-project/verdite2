@@ -1,5 +1,6 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/analog.h>
+#include <kf/platform/debug_tools.h>
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/mouse_look.h>
@@ -154,6 +155,9 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
             host_toggle_fullscreen();
             return;
         }
+        const bool shift = host_key_down(SDLK_LSHIFT) || host_key_down(SDLK_RSHIFT);
+        if (pressed_key != SDLK_UNKNOWN && debug_tools_key_down({pressed_key, shift}))
+            return;
         if (pressed_key != SDLK_UNKNOWN && pressed_key == host.map_key)
             map_key_pressed();
         if (pressed_key != SDLK_UNKNOWN)
@@ -292,6 +296,8 @@ void process_event(const SDL_Event &event) {
         if (host.focused && host.gamepad && event.gbutton.which == SDL_GetGamepadID(host.gamepad) &&
             event.gbutton.down && event.gbutton.button == SDL_GAMEPAD_BUTTON_TOUCHPAD)
             map_key_pressed();
+        if (host.focused && host.gamepad && event.gbutton.which == SDL_GetGamepadID(host.gamepad) && event.gbutton.down)
+            debug_tools_pad_button_down(event.gbutton.button);
         if (host.focused && host.gamepad && event.gbutton.which == SDL_GetGamepadID(host.gamepad))
             input_button(&host.input, {InputDevice::gamepad, event.gbutton.button}, event.gbutton.down);
         break;
@@ -585,6 +591,14 @@ u32 left_stick_as_dpad() {
 } // namespace
 
 RawSticks host_read_sticks() { return read_sticks(); }
+
+bool host_key_down(u32 key) {
+    return key != SDLK_UNKNOWN && std::find(host.pressed_keys.begin(), host.pressed_keys.end(), key) != host.pressed_keys.end();
+}
+
+bool host_pad_button_down(int button) {
+    return host.gamepad && host.focused && SDL_GetGamepadButton(host.gamepad, static_cast<SDL_GamepadButton>(button));
+}
 
 GyroTurn host_take_gyro() { return host.gyro.take(host_clock_ns()); }
 

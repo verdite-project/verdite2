@@ -33,8 +33,11 @@ struct NumberOption {
     float &(*field)(Settings &);
     float lowest, highest;
 };
-constexpr std::array<NumberOption, 11> numbers = {{
+constexpr auto numbers = std::to_array<NumberOption>({
     {"sound.volume", [](Settings &s) -> float & { return s.sound.volume; }, 0.0f, 1.0f},
+    {"debug.noclip_speed", [](Settings &s) -> float & { return s.debug.flight.speed_per_s; }, 20.0f, 8000.0f},
+    {"debug.noclip_fast", [](Settings &s) -> float & { return s.debug.flight.fast_multiplier; }, 1.0f, 10.0f},
+    {"debug.speed_multiplier", [](Settings &s) -> float & { return s.debug.speed_multiplier; }, 0.25f, 8.0f},
     {"gameplay.enemy_turn", [](Settings &s) -> float & { return s.enemy_turn.multiplier; }, 1.0f, 8.0f},
     {"controls.analog.turn_sensitivity", [](Settings &s) -> float & { return s.analog.turn_sensitivity; }, 0.1f, 4.0f},
     {"controls.analog.pitch_sensitivity", [](Settings &s) -> float & { return s.analog.pitch_sensitivity; }, 0.1f, 4.0f},
@@ -45,7 +48,7 @@ constexpr std::array<NumberOption, 11> numbers = {{
     {"controls.analog.move_curve", [](Settings &s) -> float & { return s.analog.move_curve; }, 0.5f, 4.0f},
     {"controls.mouse.turn_per_pixel", [](Settings &s) -> float & { return s.mouse.turn_per_pixel; }, 0.05f, 20.0f},
     {"controls.mouse.pitch_per_pixel", [](Settings &s) -> float & { return s.mouse.pitch_per_pixel; }, 0.05f, 20.0f},
-}};
+});
 
 struct WholeOption {
     const char *key;
@@ -60,7 +63,11 @@ struct ToggleOption {
     const char *key;
     bool &(*field)(Settings &);
 };
-constexpr std::array<ToggleOption, 18> toggles = {{
+constexpr auto toggles = std::to_array<ToggleOption>({
+    {"debug.enabled", [](Settings &s) -> bool & { return s.debug.enabled; }},
+    {"debug.hotkeys", [](Settings &s) -> bool & { return s.debug.hotkeys; }},
+    {"debug.noclip_invert_vertical", [](Settings &s) -> bool & { return s.debug.flight.invert_rise; }},
+    {"debug.noclip_invert_strafe", [](Settings &s) -> bool & { return s.debug.flight.invert_strafe; }},
     {"controls.rumble", [](Settings &s) -> bool & { return s.bow_rumble.enabled; }},
     {"controls.gyro_aim", [](Settings &s) -> bool & { return s.mouse.gyro_aim; }},
     {"gameplay.enemy_track", [](Settings &s) -> bool & { return s.enemy_turn.track; }},
@@ -79,7 +86,7 @@ constexpr std::array<ToggleOption, 18> toggles = {{
     {"controls.analog.invert_pitch", [](Settings &s) -> bool & { return s.analog.invert_pitch; }},
     {"controls.mouse.look", [](Settings &s) -> bool & { return s.mouse.enabled; }},
     {"controls.mouse.invert_pitch", [](Settings &s) -> bool & { return s.mouse.invert_pitch; }},
-}};
+});
 
 // One of a few named choices. The first name of a value is the one written.
 struct Choice {

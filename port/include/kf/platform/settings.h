@@ -16,6 +16,7 @@
 #include <kf/platform/conversation.h>
 #include <kf/platform/cursor_memory.h>
 #include <kf/platform/death_reload.h>
+#include <kf/platform/debug_tools.h>
 #include <kf/platform/enemy_turn.h>
 #include <kf/platform/gear_compare.h>
 #include <kf/platform/item_turn.h>
@@ -57,6 +58,7 @@ struct Settings {
     BowRumbleOptions bow_rumble;
     GearCompareOptions gear_compare;
     SoundOptions sound;
+    DebugOptions debug;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
     KeyLists buttons; // controls.buttons: the player's gamepad buttons, likewise
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none

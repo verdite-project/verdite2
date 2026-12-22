@@ -31,6 +31,20 @@ int kf_hook_player_axis(enum KfPlayerAxis axis, int limit, int step, int *veloci
 // the game go on to its own revival or new game.
 int kf_hook_player_death_hold(void);
 
+// The debug tools (kf/platform/debug_tools.h). A change to the player's HP: what
+// it becomes (a loss is nothing while invincible). Whether the player may die.
+long kf_hook_player_hp_change(long delta);
+int kf_hook_player_may_die(void);
+// The distance to the player that a creature chooses its behaviour by.
+long kf_hook_enemy_player_distance(long distance);
+// This update's walk or turn limit.
+long kf_hook_player_step_limit(long limit);
+// The player's ratings were just worked out again.
+void kf_hook_combat_stats_reworked(void);
+// The player has moved and their view is composed; the map has not yet noted
+// where they stand.
+void kf_hook_player_updated(void);
+
 // Widescreen: the console columns the picture adds each side of the original
 // 320 (0 at 4:3). Full-screen overlays reach -margin .. 320 + margin.
 int kf_hook_picture_margin(void);

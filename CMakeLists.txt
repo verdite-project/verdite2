@@ -168,6 +168,11 @@ add_library(kf_port STATIC
   port/src/platform/analog.cpp
   port/src/platform/mouse_look.cpp
   port/src/platform/death_reload.cpp
+  port/src/platform/bookmarks.cpp
+  port/src/platform/debug_commands.cpp
+  port/src/platform/debug_tools.cpp
+  port/src/platform/item_names.cpp
+  port/src/platform/noclip.cpp
   port/src/platform/enemy_turn.cpp
   port/src/platform/key_bindings.cpp
   port/src/platform/map_key.cpp
@@ -256,6 +261,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/bridge.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/gear_compare.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/enemy_track.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/debug_tools.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/settings_page.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/menu_pointer.cpp")
@@ -372,6 +378,15 @@ add_executable(gear_compare_test tests/gear_compare_test.cpp port/src/platform/g
 target_include_directories(gear_compare_test PRIVATE port/include)
 target_compile_options(gear_compare_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME gear_compare COMMAND gear_compare_test)
+add_executable(noclip_test tests/noclip_test.cpp port/src/platform/noclip.cpp)
+target_include_directories(noclip_test PRIVATE port/include)
+target_compile_options(noclip_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME noclip COMMAND noclip_test)
+add_executable(debug_data_test tests/debug_data_test.cpp port/src/platform/bookmarks.cpp port/src/platform/item_names.cpp)
+target_include_directories(debug_data_test PRIVATE port/include)
+target_link_libraries(debug_data_test PRIVATE cjson)
+target_compile_options(debug_data_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME debug_data COMMAND debug_data_test)
 # GAME's model heap, compiled as GAME compiles it (the patched decomp source).
 add_executable(memory_arena_test tests/memory_arena_test.cpp)
 target_include_directories(memory_arena_test PRIVATE

@@ -2,6 +2,8 @@
 #include <kf/platform/death_reload.h>
 #include <kf/platform/crash_report.h>
 #include <kf/platform/bow_rumble.h>
+#include <kf/platform/debug_commands.h>
+#include <kf/platform/debug_tools.h>
 #include <kf/platform/enemy_turn.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/map_key.h>
@@ -22,6 +24,8 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace kf {
 namespace {
@@ -41,6 +45,7 @@ struct StickHold {
 StickHold stick_hold;
 struct KeyHold {
     SDL_Keycode key = SDLK_UNKNOWN;
+    bool shift = false; // held with Left Shift
     std::uint64_t until_ns = 0;
 };
 KeyHold key_hold; // released by agent_poll when its time is up
@@ -180,10 +185,20 @@ void push_key(SDL_Keycode key, bool down) {
     SDL_PushEvent(&event);
 }
 
+void release_key_hold() {
+    if (key_hold.key != SDLK_UNKNOWN)
+        push_key(key_hold.key, false);
+    if (key_hold.shift)
+        push_key(SDLK_LSHIFT, false);
+    key_hold = {};
+}
+
 std::string do_key(verdite::AgentArgs args) {
     if (args.empty() || args.size() > 2)
-        return verdite::json_error("key <SDL key name> [holdMs=150]");
-    const SDL_Keycode key = SDL_GetKeyFromName(args[0].c_str());
+        return verdite::json_error("key [shift+]<SDL key name> [holdMs=150]");
+    constexpr std::string_view shift_prefix = "shift+";
+    const bool shift = args[0].starts_with(shift_prefix);
+    const SDL_Keycode key = SDL_GetKeyFromName(args[0].c_str() + (shift ? shift_prefix.size() : 0));
     if (key == SDLK_UNKNOWN)
         return verdite::json_error("no key named '" + args[0] + "'");
     long hold = default_hold_ms;
@@ -193,10 +208,11 @@ std::string do_key(verdite::AgentArgs args) {
         if (*end || hold < 1 || hold > max_hold_ms)
             return verdite::json_error("holdMs must be 1..600000");
     }
-    if (key_hold.key != SDLK_UNKNOWN)
-        push_key(key_hold.key, false);
+    release_key_hold();
+    if (shift)
+        push_key(SDLK_LSHIFT, true);
     push_key(key, true);
-    key_hold = {key, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
+    key_hold = {key, shift, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
     return verdite::json_ok("key", ",\"key\":" + verdite::json_quote(args[0]));
 }
 
@@ -490,11 +506,11 @@ void agent_start() {
     std::string buttons;
     for (const auto &entry : button_names)
         buttons += (buttons.empty() ? "" : " ") + std::string(entry.name);
-    verdite::agent_start(config, {
+    std::vector<verdite::AgentCommand> commands = {
         {"state", "state - the player and region as JSON", do_state},
         {"press", "press <button>[+<button>...] [holdMs=150] - hold pad buttons, replacing the last press: " + buttons, do_press},
         {"stick", "stick <leftX> <leftY> <rightX> <rightY> [holdMs=150] - hold the analog sticks, -1..1, right and down positive", do_stick},
-        {"key", "key <SDL key name> [holdMs=150] - press a keyboard key through the window's events, as a person would", do_key},
+        {"key", "key [shift+]<SDL key name> [holdMs=150] - press a keyboard key through the window's events, as a person would", do_key},
         {"padbutton", "padbutton <SDL gamepad button name> [holdMs=150] - press a button of a virtual gamepad, as a person would", do_pad_button},
         {"padgyro", "padgyro <pitch rad/s> <yaw rad/s> <ms> - turn the virtual gamepad's gyroscope", do_pad_gyro},
         {"equip", "equip <weapon id> - equip a weapon the player holds (testing)", do_equip},
@@ -517,7 +533,10 @@ void agent_start() {
         {"window", "window - the window's size in pixels and whether it covers the screen", do_window},
         {"option", "option <key> <JSON value> - change an option as settings.json has it (display.aspect \"16:9\"), live and saved", do_option},
         {"quit", "quit - exit the game", do_quit},
-    });
+    };
+    for (verdite::AgentCommand &command : debug_commands())
+        commands.push_back(std::move(command));
+    verdite::agent_start(config, std::move(commands));
 }
 
 void agent_poll() {
@@ -540,10 +559,8 @@ void agent_poll() {
         SDL_SetJoystickVirtualButton(virtual_pad, pad_button_hold.button, false);
         pad_button_hold = {};
     }
-    if (key_hold.key != SDLK_UNKNOWN && host_clock_ns() >= key_hold.until_ns) {
-        push_key(key_hold.key, false);
-        key_hold = {};
-    }
+    if (key_hold.key != SDLK_UNKNOWN && host_clock_ns() >= key_hold.until_ns)
+        release_key_hold();
     if (quit_requested) {
         // Let the client thread send the reply first.
         SDL_Delay(100);
@@ -565,7 +582,8 @@ std::optional<RawSticks> agent_sticks() {
 
 extern "C" void kf_hook_game_between_updates(void) {
     kf::crash_report_note_player(kf_game_player());
-    kf_game_enemy_track(kf::enemy_track_speed());
+    // Creatures that ignore the player do not keep turning at them either.
+    kf_game_enemy_track(kf::debug_switch_on(kf::DebugSwitch::peaceful) ? 0 : kf::enemy_track_speed());
     kf::bow_rumble_between_updates();
     kf::fuzz_between_updates();
     kf::death_reload_between_updates();

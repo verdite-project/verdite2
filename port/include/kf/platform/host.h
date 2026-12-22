@@ -52,6 +52,10 @@ void host_point(float x, float y);
 u32 host_read_pad();
 // The gamepad's sticks (or the agent's), -1 to 1, right and down positive.
 RawSticks host_read_sticks();
+// Whether a keyboard key (an SDL keycode) or a gamepad button (an
+// SDL_GamepadButton) is held, whatever it is bound to.
+bool host_key_down(u32 key);
+bool host_pad_button_down(int button);
 // The pad's gyroscope turn since the last call (gyro.h); empty without one.
 GyroTurn host_take_gyro();
 // Sets the pad's two motors (0..0xFFFF) for a little longer than a world

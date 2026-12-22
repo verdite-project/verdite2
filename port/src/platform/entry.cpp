@@ -1,5 +1,6 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/crash_report.h>
+#include <kf/platform/debug_tools.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/settings.h>
 #include <kf/platform/settings_apply.h>
@@ -90,18 +91,17 @@ int main(int argc, char **argv) {
         }
         settings_path = user_settings.c_str();
     }
-    {
-        // Crash reports go beside the user's settings.
-        std::string folder;
-        if (char *preference = SDL_GetPrefPath("KingsField2", "SLUS00158")) {
-            folder = preference;
-            SDL_free(preference);
-        }
-        kf::crash_report_install(folder);
+    // Crash reports and the debug tools' bookmarks go beside the user's settings.
+    std::string user_folder;
+    if (char *preference = SDL_GetPrefPath("KingsField2", "SLUS00158")) {
+        user_folder = preference;
+        SDL_free(preference);
     }
+    kf::crash_report_install(user_folder);
     for (const std::string &problem : kf::settings_load(settings_path))
         std::fprintf(stderr, "kf2: %s\n", problem.c_str());
     kf::settings_on_change(kf::apply_settings);
+    kf::debug_tools_start(kf::settings().debug, user_folder);
     kf::psx::set_saves_directory(saves);
     std::printf("kf2: memory card directory %s\n", saves);
     kf::fuzz_configure();

@@ -696,6 +696,38 @@ side agreed with the game's on all 126 that had one. Those seeds' traces are ide
 off, and in the build before the audio work.
 `tests/spatial_sound_test.cpp` covers the aim and the rendering. **Nobody has listened**, on headphones
 or speakers. Not checked: more than a few placed voices at once, by measurement.
+## Debug tools
+
+`main`'s kf2debug mod, built in 2026-12-22, off unless `debug.enabled` (`kf/platform/debug_tools.h`: the
+one interface for the hotkeys, the agent and, later, the panel). Switches: `invincible`, `infinite_mp`,
+`peaceful`, `speed`, `noclip`, `cinematic`, `lock_ratings`. Actions: four bookmarks (kept in
+`debug-bookmarks.json` in the user folder), move to a place, snap to the floor, back to where the flight
+began, heal, cure, level up by the game's own routine, every field of the character, and the items by the
+game's own names and categories. The keys are `main`'s: F3 noclip, Shift+F4 invincible, F5 and F6 keep and
+restore bookmark 1, F7 snap, F8 back, V (or the pad's mute button) film mode; in flight Space, Left Ctrl
+and Left Shift are up, down and fast (R1, L1, L3 on a pad).
+
+- **One place to act.** `kf_hook_player_updated` runs in `player_update_frame` once the player has moved
+  and the view is composed, and before the map counts them into the cells they stand in, so a flight or a
+  bookmark leaves those counts balanced. Everything that moves the player or runs a game routine is queued
+  for it; `port/game/debug_tools.cpp` is GAME's side (`kf/platform/debug_bridge.h`).
+- **Invincible** is a hook on the three HP routines and one on `player_death_begin`, the only way into the
+  death, plus HP refilled each update for whatever else lowers it. Flight refuses the death as well.
+- **Peaceful** tells `actor_select_best_target` the player is 0x20000 away, past every 16-bit range, so a
+  creature picks what it does when nobody is near. Tracking while standing stops too.
+- **Flight** (`kf/platform/noclip.h`) keeps its own position, in units a second. It is held a tile inside the
+  80x80 map: on `main` flying out of the map crashed. If something else moves the player (a load, a warp)
+  the flight goes on from there.
+- **Ratings** (STR and MAG POWER, offense, defense) are the game's to work out, so holding them is a hook at
+  the end of `player_recalculate_combat_stats`.
+
+The agent: `debug`, `debugset <switch> <on|off>`, `debugdo <action>`, `stats`, `setstat`, `items`; `key`
+takes `shift+`. Checked 2026-12-22, plain and under the sanitizers, driven by keys and commands: a flight
+of 7,000 units in a second, up with Space, F5 to F8, film mode's glide and trailing view; poison and
+`kill` with and without invincibility; level 1 to 4 with the game's gains; a held rating against a
+recalculation; items given by the game's routine; the turn doubled by `speed`. In region 3 a level-1 player
+stood 30 s at full HP with `peaceful` and died without it. `tests/noclip_test.cpp`,
+`tests/debug_data_test.cpp`. Not checked: a real pad's buttons, and how the cinematic camera looks.
 
 ## Settings
 
@@ -716,7 +748,9 @@ has it. The options so far:
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
  "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
  "keys": {"cross": ["K", "Space"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true, "rumble": true,
-  "item_turn": true}}
+  "item_turn": true},
+ "debug": {"enabled": false, "hotkeys": true, "noclip_speed": 7000, "noclip_fast": 4,
+  "noclip_invert_vertical": false, "noclip_invert_strafe": false, "speed_multiplier": 2}}
 ```
 
 **Saving**, 2026-12-22 (`main`'s rules, `docs/SETTINGS.md` there). `settings.h` holds what the game runs

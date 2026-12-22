@@ -108,7 +108,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | feature | default | status |
 |---|---|---|
 | Map: full map, minimap, fog of war, markers | off | to do |
-| Debug: character, items, warp, noclip, invincibility | off | to do |
+| Debug: character, items, warp, noclip, invincibility | off | in, by hotkeys and the agent; to do: the panel (Shift+F2), on-screen notices, and the warp by region, which only the agent has |
 
 ## Around the game
 
