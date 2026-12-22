@@ -100,6 +100,7 @@ struct Scene {
     std::vector<LightSet> light_sets;
     WaterTime water;
     std::optional<float> mirror_height; // GameFrame's
+    std::vector<PointLight> point_lights;
 };
 
 // Who a thing GAME draws is, by its kind and its slot among them; and the kind again.

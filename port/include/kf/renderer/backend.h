@@ -73,6 +73,13 @@ struct ShownLightSet {
     std::array<u16, 9> around;   // as LightSet's
 };
 
+// A PointLight as this displayed frame shows it.
+struct ShownPointLight {
+    std::array<float, 3> place;   // in the shown camera's space
+    float radius;
+    std::array<float, 3> color;
+};
+
 // Fog drawn per pixel, for one update: each light set's (Fog) at the pixel's
 // depth or distance. A 2D update (a menu's item model) has none: its faces keep
 // the colours the game fogged at their corners.
@@ -122,6 +129,7 @@ struct FrameView {
     std::span<const ShownLightSet> light_sets;   // [n - 1]: GpuVertex::light_set n
     float water_seconds = 0;                 // how far the water's waves have run
     std::optional<float> mirror_height = std::nullopt;   // GameFrame's
+    std::span<const ShownPointLight> point_lights{};     // at most most_point_lights
 };
 
 // Pictures kept at once (RenderBackend::keep): a menu's, one opened over it, and to spare.

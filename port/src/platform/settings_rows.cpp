@@ -201,6 +201,11 @@ constexpr std::array rows = {
                 },
                 water_look, set_water_look},
 
+    SettingsRow{SettingsTopic::world, "GLOWING SPELLS", off_on, off_on_text,
+                [](const Settings &s) -> double { return s.graphics.glowing_spells; },
+                [](Settings &s, double value) { s.graphics.glowing_spells = value != 0; },
+                [](const Settings &s) { return s.graphics.pixel_lighting; }},
+
     SettingsRow{SettingsTopic::gameplay, "RELOAD ON DEATH", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.death_reload.enabled; },
                 [](Settings &s, double value) { s.death_reload.enabled = value != 0; }},

@@ -315,6 +315,18 @@ std::string do_equip(verdite::AgentArgs args) {
     return verdite::json_ok("equip", ",\"bowDrawn\":" + std::to_string(kf_game_bow_drawn()));
 }
 
+std::string do_spell(verdite::AgentArgs args) {
+    if (args.size() != 1)
+        return verdite::json_error("spell <spell id>");
+    char *end = nullptr;
+    const long spell = std::strtol(args[0].c_str(), &end, 10);
+    if (*end)
+        return verdite::json_error("spell <spell id>");
+    if (const char *why = kf_game_ready_spell(static_cast<int>(spell)))
+        return verdite::json_error(why);
+    return verdite::json_ok("spell");
+}
+
 std::string do_bow(verdite::AgentArgs) {
     return verdite::json_ok("bow", ",\"drawn\":" + std::to_string(kf_game_bow_drawn()));
 }
@@ -614,6 +626,7 @@ void agent_start() {
         {"padbutton", "padbutton <SDL gamepad button name> [holdMs=150] - press a button of a virtual gamepad, as a person would", do_pad_button},
         {"padgyro", "padgyro <pitch rad/s> <yaw rad/s> <ms> - turn the virtual gamepad's gyroscope", do_pad_gyro},
         {"equip", "equip <weapon id> - equip a weapon the player holds (testing)", do_equip},
+        {"spell", "spell <spell id> - put a spell on the cast button, with the magic and the charge for it (testing)", do_spell},
         {"bow", "bow - whether a bow is drawn (testing)", do_bow},
         {"rumble", "rumble - the virtual gamepad's rumble: the last asked, the strongest since the last rumble", do_rumble},
         {"click", "click <left|right|wheelup|wheeldown> - a mouse click or a wheel notch, as SDL events", do_click},

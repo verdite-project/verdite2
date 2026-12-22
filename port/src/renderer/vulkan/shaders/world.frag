@@ -17,6 +17,15 @@ layout(set = 1, binding = 0) uniform sampler2D occlusion;
 layout(set = 0, binding = 3) readonly buffer LightSets {
     vec4 rows[];
 } light_sets;
+// The lights GAME's effects cast (PointLightRows in vulkan_backend.cpp), in the shown camera's space.
+struct PointLight {
+    vec4 place;   // and its radius
+    vec4 color;
+};
+layout(set = 0, binding = 4) readonly buffer PointLights {
+    uvec4 count;
+    PointLight lights[];
+} point_lights;
 
 layout(location = 0) in vec2 in_uv;
 layout(location = 1) in vec3 in_shade;
@@ -358,6 +367,37 @@ float fog_reach() {
     return max(in_camera.z, dot(across, ahead) / max(length(ahead), 1e-3));
 }
 
+// This pixel's face's normal in the camera's space, towards the eye; 0 where it has none. Taken before
+// any fragment discards.
+vec3 face_normal = vec3(0.0);
+vec3 face_normal_here() {
+    vec3 normal = cross(dFdx(in_camera), dFdy(in_camera));
+    float size = length(normal);
+    if (in_camera.z <= 0.0 || size <= 0.0)
+        return vec3(0.0);
+    return normal * ((dot(normal, in_camera) > 0.0 ? -1.0 : 1.0) / size);
+}
+
+// What the point lights add here, in shares of the face's tint. In the mirror they stand where
+// their images do. The sky is out of their reach, though its dome is not.
+vec3 point_light() {
+    vec3 sum = vec3(0.0);
+    if (in_water == water_none)
+        return sum;
+    for (uint i = 0u; i < point_lights.count.x; ++i) {
+        vec4 light = point_lights.lights[i].place;
+        if ((draw.flags & draw_mirror) != 0u)
+            light.xyz += 2.0 * (draw.mirror_height - dot(draw.world_y, vec4(light.xyz, 1.0))) * draw.world_y.xyz;
+        vec3 way = light.xyz - in_camera;
+        float near = 1.0 - dot(way, way) / (light.w * light.w);
+        if (near <= 0.0)
+            continue;
+        float facing = max(dot(face_normal, way) / max(length(way), 1e-3), 0.0);
+        sum += point_lights.lights[i].color.rgb * (facing * near * near);
+    }
+    return sum;
+}
+
 // The game's colour bytes at this fragment. Fog is black, and drawn per pixel
 // takes its share of the clear colour at this pixel's depth or distance. Lit per
 // pixel, the clear colour is this pixel's own, and fog at the corners moves it
@@ -365,7 +405,7 @@ float fog_reach() {
 vec3 shade() {
     bool lit = lit_per_pixel();
     Blend blend = in_light.x != 0u ? blend_here() : Blend(uvec4(1u), vec4(0.0));
-    vec3 clear = lit ? lit_clear(blend) : in_clear;
+    vec3 clear = lit ? min(lit_clear(blend) + vec3(in_light.yzw) * point_light(), rgb8_max) : in_clear;
     if (fogged_here())
         return clear * (1.0 - fog_at(blend, fog_reach()));
     if (!lit)
@@ -499,11 +539,9 @@ float fog_here() {
 // mirrors over both.
 vec4 over_water(vec4 drawn, vec2 slope) {
     bool averaged = draw.blend == blend_average || draw.blend == blend_opaque;
-    vec3 normal = cross(dFdx(in_camera), dFdy(in_camera));
-    float size = length(normal);
-    if (size <= 0.0 || draw.blend == blend_subtract)
+    vec3 normal = face_normal;
+    if (normal == vec3(0.0) || draw.blend == blend_subtract)
         return drawn;
-    normal /= size;
     float murky = abs(dot(normal, draw.world_y.xyz)) >= level_cosine ? murk() : 0.0;
     vec4 image = mirrored(normal, slope);
     // What the face adds, and how much of what is behind it stays.
@@ -519,6 +557,7 @@ void main() {
     // Taken before any fragment discards.
     vec2 uv_dx = dFdx(in_uv), uv_dy = dFdy(in_uv);
     Ripple ripple = ripple_here(uv_dx, uv_dy);
+    face_normal = face_normal_here();
     // The game's front faces are clockwise on the screen, the pipeline's counter-clockwise.
     // In the mirror they go round the other way, and nothing shows its back.
     bool in_mirror = (draw.flags & draw_mirror) != 0u;

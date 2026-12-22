@@ -190,7 +190,7 @@ VkPipelineLayout create_face_pipeline_layout(VkDevice device, std::span<const Vk
 }
 
 VkDescriptorSetLayout create_world_set_layout(VkDevice device) {
-    std::array<VkDescriptorSetLayoutBinding, 4> bindings{};
+    std::array<VkDescriptorSetLayoutBinding, 5> bindings{};
     bindings[0].binding = world_binding_pages;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     bindings[0].descriptorCount = 1;
@@ -207,6 +207,8 @@ VkDescriptorSetLayout create_world_set_layout(VkDevice device) {
     bindings[3].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
     bindings[3].descriptorCount = 1;
     bindings[3].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    bindings[4] = bindings[3];
+    bindings[4].binding = world_binding_point_lights;
     VkDescriptorSetLayoutCreateInfo info{};
     info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     info.bindingCount = static_cast<uint32_t>(bindings.size());

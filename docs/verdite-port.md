@@ -515,6 +515,15 @@ waves and the murk, FULL adds the reflections; the defaults are none of its look
 2026-12-22, resolution 720p: 6 to 19% fewer pictures a second uncapped (3,300 or more either way); the packet buffer at
 most 48% full at render distance 15, from 45%.
 
+**Glowing spells** (`graphics.glowing_spells`, GLOWING SPELLS, on by default; `main`'s projectile lights, its judged sizes):
+
+- *What glows* is what GAME itself draws as light: an effect whose model is mostly added to the picture
+  (`runtime/effect_glow.h`). Its light has the mean colour of the texels added. Arrows, smoke and darkenings give none.
+- *A light* stands for all effects of one colour within a tile, a bolt and its trail (`runtime/effect_lights.h`). There are
+  six at most. It moves with its effect between updates, flickers by a fifth, and goes out over 0.35 s once that is gone.
+- *At each pixel* it adds to what the game lit, before the fog, over 5,120 units (`world.frag`). It casts no shadow, and
+  passes over the sky. In the water, it stands where its image does. It needs light per pixel.
+
 **Even fog** (`graphics.even_fog`, on by default): GAME lights and fogs each map tile by its own record, so
 neighbours differed at their edge, most plainly on water. A tile's `LightSet` names the sets of the eight around it, and
 the pixel shader blends light and fog from tile centre to tile centre. Light only blends with light per pixel on.

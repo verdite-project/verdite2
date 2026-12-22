@@ -30,6 +30,9 @@ struct KfBow kf_game_bow(void);
 // For testing: equips a weapon the player holds, as the Equipment page does;
 // null on success, else why not.
 const char *kf_game_equip_weapon(int weapon_id);
+// For testing: puts a spell (EffectKind) on the cast button with the magic and the charge it takes;
+// null on success, else why not.
+const char *kf_game_ready_spell(int spell);
 
 // The regions with a code module (FDAT.T entries 2, 5, ... 23).
 enum { KF_GAME_REGION_COUNT = 8 };

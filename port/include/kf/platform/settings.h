@@ -74,6 +74,7 @@ struct GraphicsOptions {
     bool even_fog = true;         // a map tile's light and fog blend into its neighbours'
     bool waves = true;            // the water's swell and ripples
     bool reflections = true;      // level water mirrors the world
+    bool glowing_spells = true;   // spells and fires in the air light the world; needs pixel_lighting
     bool murk = false;            // the deeper the water, the less is seen through it
     bool subpixel = true;         // corners keep their fractions
     bool depth_buffer = true;     // needs perspective

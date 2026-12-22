@@ -524,6 +524,7 @@ DrawingOptions drawing_options(const Settings &settings) {
     out.waves = graphics.waves;
     out.reflections = graphics.reflections;
     out.tell_water = graphics.waves || graphics.reflections || graphics.murk;
+    out.effect_lights = graphics.glowing_spells && graphics.pixel_lighting;
     out.subpixel = graphics.subpixel;
     out.between_updates = draws_between_updates();
     out.in_world = out.between_updates || graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps || out.tell_water ||

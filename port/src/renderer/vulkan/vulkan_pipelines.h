@@ -69,10 +69,10 @@ VkPipeline create_fullscreen_pipeline(const VulkanDevice &device, VkPipelineLayo
                                       std::span<const uint32_t> fragment, const RenderPass &pass);
 
 // Set 0 of every pipeline that draws faces: the texture pages through a
-// nearest sampler, the motions, the pages again through a trilinear one, and
-// the light sets (LightSetRows). The caller owns it and keeps it past every pipeline.
+// nearest sampler, the motions, the pages again through a trilinear one, the
+// light sets (LightSetRows) and the point lights (PointLightRows in vulkan_backend.cpp). The caller owns it and keeps it past every pipeline.
 constexpr uint32_t world_binding_pages = 0, world_binding_motions = 1, world_binding_smooth_pages = 2,
-                   world_binding_light_sets = 3;
+                   world_binding_light_sets = 3, world_binding_point_lights = 4;
 // A ShownLightSet as world.frag reads it: rows of dots_from_model with the fog's
 // curve and slope in the first two's w, then of the
 // colour matrix with the ambient in w, then of normal_to_camera, then the sets around a map

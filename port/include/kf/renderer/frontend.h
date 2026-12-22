@@ -167,6 +167,16 @@ struct LightSet {
 };
 inline constexpr float map_tile_side = 2048; // world units
 
+// A light in the world besides the game's own, fading to nothing at its radius. It adds to what the
+// game lit, per pixel only: 1 adds a face's own tint once.
+struct PointLight {
+    std::array<float, 3> place;   // world units
+    std::array<float, 3> back;    // the way back to where it was at the update before
+    float radius;
+    std::array<float, 3> color, color_before; // at this update, and the one before
+};
+inline constexpr std::size_t most_point_lights = 6;
+
 // The time the water's waves run by.
 struct WaterTime {
     float seconds = 0;
@@ -188,6 +198,7 @@ struct GameFrame {
     WaterTime water;
     // The height at rest, in the world (down is more), of the water that mirrors; none: none does.
     std::optional<float> mirror_height;
+    std::span<const PointLight> point_lights; // at most most_point_lights
 };
 
 // Run every few milliseconds while a backend waits for the GPU or the display, so work that must

@@ -995,3 +995,58 @@ TEST_CASE("vulkan: a face with no light set is drawn from its corners") {
     const std::vector<int> off = lit_row(lit_face(1), false);
     CHECK(unlit == off);
 }
+
+namespace {
+// A wall across the view, 1000 ahead, lit by the game to a quarter of its tint, with these lights.
+Image draw_lit_wall(std::span<const ShownPointLight> lights, WaterRole role = WaterRole::reflected) {
+    PictureOptions options = depth_only();
+    options.pixel_lighting = true;
+    backend->set_options(options);
+    std::vector<GpuVertex> vertices;
+    add_world_quad(vertices, {{{-900, -700, 1000}, {900, -700, 1000}, {-900, 700, 1000}, {900, 700, 1000}}}, white, role);
+    for (GpuVertex &vertex : vertices) {
+        vertex.light_set = 1;
+        vertex.tint = {128, 128, 128};
+        vertex.clear_color = {255, 255, 255}; // as given, not fogged
+        vertex.nz = -4096;
+    }
+    const std::vector<DrawRun> runs = {{{BlendMode::opaque, true, true}, 0, static_cast<u32>(vertices.size())}};
+    backend->upload_frame(vertices, runs, cleared_to({0, 0, 0}), {});
+    const std::vector<Motion> motions(1, Motion{{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}});
+    FrameView view = unmoved_view(motions);
+    ShownLightSet set{};
+    set.ambient = {64, 64, 64}; // 256 is the whole tint
+    const std::array sets = {set};
+    view.light_sets = sets;
+    view.point_lights = lights;
+    backend->present(view, 0, 0, nullptr);
+    std::optional<Image> picture = backend->capture();
+    backend->set_options({});
+    if (!picture) {
+        FAIL("nothing captured");
+        return {};
+    }
+    return std::move(*picture);
+}
+} // namespace
+
+TEST_CASE("vulkan: a point light adds to what the game lit, by its distance and the face's turn") {
+    const auto at = [](const Image &image, int column, std::size_t channel) {
+        return int{image.rgba[(std::size_t{image.width} * 120 + static_cast<unsigned>(column)) * 4 + channel]};
+    };
+    const Image unlit = draw_lit_wall({});
+    CHECK(at(unlit, 160, 0) == doctest::Approx(32).epsilon(0.05));
+    // 500 in front of the wall's middle, reaching 1000: straight on it leaves (1 - 1/4)^2.
+    const std::array lights = {ShownPointLight{{0, 0, 500}, 1000, {1, 0.5f, 0}}};
+    const Image lit = draw_lit_wall(lights);
+    CHECK(at(lit, 160, 0) == doctest::Approx(32 + 128 * 0.5625).epsilon(0.03));
+    CHECK(at(lit, 160, 1) == doctest::Approx(32 + 64 * 0.5625).epsilon(0.03));
+    CHECK(at(lit, 160, 2) == at(unlit, 160, 2));
+    // 500 along the wall, column 260: half way out at 45 degrees.
+    CHECK(at(lit, 260, 0) == doctest::Approx(32 + 128 * 0.25 * 0.7071).epsilon(0.05));
+    // The sky it leaves as it is.
+    CHECK(at(draw_lit_wall(lights, WaterRole::none), 160, 0) == at(unlit, 160, 0));
+    // Behind the wall it lights nothing we see.
+    const std::array behind = {ShownPointLight{{0, 0, 1500}, 1000, {1, 1, 1}}};
+    CHECK(at(draw_lit_wall(behind), 160, 0) == at(unlit, 160, 0));
+}

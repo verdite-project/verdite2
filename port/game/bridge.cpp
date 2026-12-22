@@ -248,6 +248,18 @@ extern "C" const char *kf_game_equip_weapon(int weapon_id) {
     return nullptr;
 }
 
+extern "C" const char *kf_game_ready_spell(int spell) {
+    if (spell < 0 || spell > enum_value(EFFECT_KIND_HEAL_AND_CURE))
+        return "not a spell the player can cast";
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    constexpr u16 enough_magic = 999;
+    cur_avatar_status.primary_magic_shortcut_id = static_cast<decltype(cur_avatar_status.primary_magic_shortcut_id)>(spell);
+    cur_avatar_status.vitals.maximum_mp = cur_avatar_status.vitals.current_mp = enough_magic;
+    cur_avatar_status.magic_charge = PLAYER_CHARGE_FULL;
+    return nullptr;
+}
+
 extern "C" int kf_game_find_pickups(KfTalker *pickups, int capacity) {
     int found = 0;
     int index = 0;

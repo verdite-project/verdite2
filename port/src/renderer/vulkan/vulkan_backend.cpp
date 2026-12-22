@@ -74,6 +74,7 @@ struct FrameSlot {
     VkDescriptorSet descriptors = VK_NULL_HANDLE;
     GpuBuffer motions;
     GpuBuffer light_sets;
+    GpuBuffer point_lights;
 };
 
 LightSetRows light_set_rows(const ShownLightSet &set) {
@@ -91,6 +92,17 @@ LightSetRows light_set_rows(const ShownLightSet &set) {
     }
     return out;
 }
+
+// The frame's ShownPointLights as world.frag reads them.
+struct PointLightRows {
+    std::array<uint32_t, 4> count;       // in the first
+    struct Light {
+        std::array<float, 4> place;      // and the radius
+        std::array<float, 4> color;
+    };
+    std::array<Light, most_point_lights> lights;
+};
+static_assert(sizeof(PointLightRows) == 16 + 32 * most_point_lights);
 
 class VulkanBackend final : public RenderBackend {
 public:
@@ -135,6 +147,7 @@ private:
                        std::span<const std::byte> contents, VkDeviceSize least_bytes);
     bool write_motions(FrameSlot &slot, std::span<const Motion> motions);
     bool write_light_sets(FrameSlot &slot, std::span<const ShownLightSet> sets);
+    bool write_point_lights(FrameSlot &slot, std::span<const ShownPointLight> lights);
     FrameSlot *begin_frame(const FrameView &view);
     bool end_frame(FrameSlot &slot, const SwapchainImage *image);
     void draw_kept(VkCommandBuffer commands, const GpuImage &kept);
@@ -479,7 +492,7 @@ void VulkanBackend::bind_pages(const FrameSlot &slot) {
 bool VulkanBackend::make_frame_slots() {
     const std::array<VkDescriptorPoolSize, 2> sizes = {{
         {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 2 * frames_in_flight},
-        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2 * frames_in_flight},
+        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 3 * frames_in_flight},
     }};
     VkDescriptorPoolCreateInfo pool{};
     pool.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -514,7 +527,7 @@ bool VulkanBackend::make_frame_slots() {
             vkAllocateDescriptorSets(device, &set, &slot.descriptors) != VK_SUCCESS)
             return false;
         bind_pages(slot);
-        if (!write_motions(slot, {}) || !write_light_sets(slot, {}))
+        if (!write_motions(slot, {}) || !write_light_sets(slot, {}) || !write_point_lights(slot, {}))
             return false;
     }
     return true;
@@ -673,6 +686,19 @@ bool VulkanBackend::write_light_sets(FrameSlot &slot, std::span<const ShownLight
         rows.push_back(light_set_rows(set));
     return write_storage(slot.descriptors, world_binding_light_sets, slot.light_sets,
                          std::as_bytes(std::span<const LightSetRows>{rows}), light_set_bytes);
+}
+
+bool VulkanBackend::write_point_lights(FrameSlot &slot, std::span<const ShownPointLight> lights) {
+    PointLightRows rows{};
+    const std::size_t count = std::min(lights.size(), rows.lights.size());
+    rows.count[0] = static_cast<uint32_t>(count);
+    for (std::size_t i = 0; i < count; ++i) {
+        const ShownPointLight &light = lights[i];
+        rows.lights[i] = {{light.place[0], light.place[1], light.place[2], light.radius},
+                          {light.color[0], light.color[1], light.color[2], 0}};
+    }
+    return write_storage(slot.descriptors, world_binding_point_lights, slot.point_lights,
+                         std::as_bytes(std::span(&rows, 1)), sizeof rows);
 }
 
 // Fog drawn per pixel, for a world update; a 2D one keeps its corners' colours.
@@ -945,6 +971,7 @@ FrameSlot *VulkanBackend::begin_frame(const FrameView &view) {
     FrameSlot &slot = slots_[frame_number_ % frames_in_flight];
     if (!wait_for_fences(device_->device(), std::span(&slot.done, 1), wait_tick_) ||
         !write_motions(slot, view.motions) || !write_light_sets(slot, view.light_sets) ||
+        !write_point_lights(slot, view.point_lights) ||
         vkResetCommandBuffer(slot.commands, 0) != VK_SUCCESS)
         return nullptr;
     VkCommandBufferBeginInfo begin{};

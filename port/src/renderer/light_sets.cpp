@@ -100,4 +100,22 @@ std::vector<ShownLightSet> shown_light_sets(std::span<const LightSet> sets, std:
     }
     return out;
 }
+
+std::vector<ShownPointLight> shown_point_lights(std::span<const PointLight> lights, float carry,
+                                                const std::array<float, 9> &camera_to_world,
+                                                const std::array<float, 3> &camera_world) {
+    std::vector<ShownPointLight> out;
+    out.reserve(lights.size());
+    for (const PointLight &light : lights) {
+        ShownPointLight shown{{}, light.radius, {}};
+        for (std::size_t row = 0; row < 3; ++row) {
+            const float from_camera = light.place[row] + light.back[row] * carry - camera_world[row];
+            for (std::size_t axis = 0; axis < 3; ++axis)
+                shown.place[axis] += camera_to_world[row * 3 + axis] * from_camera;
+            shown.color[row] = std::lerp(light.color[row], light.color_before[row], carry);
+        }
+        out.push_back(shown);
+    }
+    return out;
+}
 } // namespace kf

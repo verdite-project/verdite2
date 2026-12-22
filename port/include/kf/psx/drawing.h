@@ -20,6 +20,7 @@ struct DrawingOptions {
     bool tell_water = false;  // the water is told apart from the rest (DrawFace::water); in_world's
     // What the water mirrors is drawn too, where the view itself does not show it; in_world's.
     bool reflections = false;
+    bool effect_lights = false; // glowing effects light the world (effect_lights.h); in_world's
     bool dither = true;       // the console's, where the picture has 15-bit colour
 };
 // From the next packet drawn.

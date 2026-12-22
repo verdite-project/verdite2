@@ -306,7 +306,10 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/runtime/cd.cpp
   port/src/runtime/display_picture.cpp
   port/src/runtime/disc.cpp
+  port/src/runtime/effect_glow.cpp
+  port/src/runtime/effect_lights.cpp
   port/src/runtime/etc.cpp
+  port/src/runtime/glowing_effects.cpp
   port/src/runtime/gpu.cpp
   port/src/runtime/gte.cpp
   port/src/runtime/kernel.cpp
@@ -377,6 +380,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/gold_pickup.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/far_cells.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/map_faces.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/effect_faces.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/held_item.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/settings_page.cpp")
@@ -584,6 +588,14 @@ if(doctest_FOUND)
   target_link_libraries(mirror_plane_test PRIVATE doctest::doctest)
   target_compile_options(mirror_plane_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME mirror_plane COMMAND mirror_plane_test)
+
+  add_executable(effect_lights_test tests/effect_lights_test.cpp port/src/runtime/effect_glow.cpp
+                 port/src/runtime/effect_lights.cpp)
+  target_include_directories(effect_lights_test PRIVATE port/src/runtime)
+  target_link_libraries(effect_lights_test PRIVATE kf_frontend doctest::doctest)
+  target_compile_options(effect_lights_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME effect_lights COMMAND effect_lights_test)
+
   add_executable(water_field_test tests/water_field_test.cpp port/src/runtime/water_field.cpp)
   target_include_directories(water_field_test PRIVATE port/src/runtime port/include)
   target_link_libraries(water_field_test PRIVATE doctest::doctest)

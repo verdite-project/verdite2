@@ -173,6 +173,23 @@ struct KfMapFace {
 unsigned long long kf_game_map_stamp(void);
 void kf_game_each_map_face(void (*visit)(const struct KfMapFace *face, void *context), void *context);
 
+// An effect's looks: its model, the part of it shown and how it is drawn, as its record has them.
+struct KfEffectLooks {
+    unsigned char model, clip, render_mode;
+};
+// An effect is about to be drawn here in the world: a spell, an arrow, smoke.
+void kf_hook_effect_seen(struct KfEffectLooks looks, int x, int y, int z);
+// A textured face of an effect's model.
+struct KfEffectFace {
+    unsigned char uv[4][2];
+    unsigned short tpage, clut; // the page's blending is what it is drawn with
+    unsigned char count;        // 3 or 4
+    unsigned char see_through;
+};
+// Each given to visit with context (port/game/effect_faces.cpp). Zero: the model is not loaded.
+int kf_game_each_effect_face(struct KfEffectLooks looks, void (*visit)(const struct KfEffectFace *face, void *context),
+                             void *context);
+
 // Vertical blanks a world update takes: 4, 15 updates a second (docs/verdite-port.md, "Frame rate").
 int kf_hook_update_vblanks(void);
 // GAME's start: nonzero skips its NEW and LOAD menu, as if NEW were chosen,

@@ -1,3 +1,4 @@
+#include "glowing_effects.h"
 #include "machine_part.h"
 #include "mirror_plane.h"
 #include "scrolling_textures.h"
@@ -111,6 +112,7 @@ void submit(const DisplayPicture &picture) {
     frame.light_sets = scene.light_sets;
     frame.water = scene.water;
     frame.mirror_height = scene.mirror_height;
+    frame.point_lights = scene.point_lights;
     host_submit(frame);
 }
 
@@ -490,6 +492,7 @@ void start_pictures_afresh() {
     scrolling_textures().picture_done(); // what the game before had moved
     gpu.mirror = {};
     scene_recorder().mirror_at(std::nullopt);
+    glowing_effects().forget();
 }
 
 std::function<void()> read_graphics(verdite::ByteReader &in) {
@@ -555,6 +558,7 @@ using namespace kf::psx;
 void kf::drawing_set_options(const DrawingOptions &options) {
     scene_recorder().set_enabled(options.in_world);
     scene_recorder().judge_faces({options.subpixel, options.between_updates});
+    glowing_effects().set_enabled(options.in_world && options.effect_lights);
     gpu.options = options;
 }
 
@@ -649,6 +653,7 @@ void DrawOTag(u_int *p) {
     Scene scene = scene_recorder().finish();
     scene.water = water().time();
     if (of_world) {
+        scene.point_lights = glowing_effects().finish_picture();
         scene.mirror_height = gpu.mirror.choose();
         scene_recorder().mirror_at(scene.mirror_height);
     }

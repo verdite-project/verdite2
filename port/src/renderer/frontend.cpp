@@ -6,6 +6,7 @@
 #include "light_sets.h"
 #include "view_smoothing.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <span>
 #include <utility>
@@ -25,6 +26,7 @@ struct UpdateExtras {
     TextureWords textures;
     WaterTime water;
     std::optional<float> mirror_height;
+    std::vector<PointLight> point_lights;
 };
 
 struct Frontend {
@@ -40,6 +42,7 @@ struct Frontend {
     std::vector<LightSet> light_sets;
     WaterTime water;
     std::optional<float> mirror_height;
+    std::vector<PointLight> point_lights;
     std::vector<u16> light_set_parts;   // light_set_parts of the last update
     int logical_width = render_width;
     int scale = 1;
@@ -92,6 +95,7 @@ void show_update(const BatchResult &result, std::uint64_t at_ns) {
     frontend.light_set_parts = result.light_set_parts;
     frontend.water = extras.water;
     frontend.mirror_height = extras.mirror_height;
+    frontend.point_lights = extras.point_lights;
 }
 
 // Shows the batched update once it is ready: received now, as the frames shown keep their rhythm.
@@ -190,6 +194,8 @@ void renderer_submit(const GameFrame &frame, std::uint64_t at_ns) {
     extras.textures = frame.textures;
     extras.water = frame.water;
     extras.mirror_height = frame.mirror_height;
+    const auto lights = frame.point_lights.first(std::min(frame.point_lights.size(), most_point_lights));
+    extras.point_lights.assign(lights.begin(), lights.end());
     extras.light_sets.assign(frame.light_sets.begin(), frame.light_sets.end());
     extras.parts.assign(frame.parts.begin(), frame.parts.end());
     frontend.batching.start({frame.faces, frame.parts, rules, std::move(texture_changes)});
@@ -204,9 +210,12 @@ namespace {
 template <typename Draw> void with_view(const PictureOptions &options, const ShownView &shown, Draw draw) {
     const std::span<const u16> parts = shown.reproject ? std::span<const u16>{frontend.light_set_parts} : std::span<const u16>{};
     const std::vector<ShownLightSet> light_sets = shown_light_sets(frontend.light_sets, parts, shown.motions);
+    const std::vector<ShownPointLight> point_lights =
+        shown_point_lights(frontend.point_lights, shown.carry, shown.camera_to_world, shown.camera_world);
     draw(FrameView{shown.motions, shown.carry, shown.reproject, !options.subpixel, shown.projection_distance,
                    shown.center_x, shown.center_y, shown.camera_to_world, shown.camera_world, light_sets,
-                   frontend.water.seconds - shown.carry * frontend.water.since_update, frontend.mirror_height});
+                   frontend.water.seconds - shown.carry * frontend.water.since_update, frontend.mirror_height,
+                   point_lights});
 }
 } // namespace
 

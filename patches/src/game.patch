@@ -2234,7 +2234,7 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..f98a6407601ad060ae4f5b93c1987c8f
      model.t[1] = 0;
      model.t[0] = 0;
 diff --git a/src/game/render_scene.cpp b/src/game/render_scene.cpp
-index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..f6579091f8b3e96c8a71176989b0edd1992be4d8 100644
+index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..122b8d043cfd1f1bc79f2dabd79db5ce988f1c54 100644
 --- a/src/game/render_scene.cpp
 +++ b/src/game/render_scene.cpp
 @@ -22,6 +22,7 @@
@@ -2384,7 +2384,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..f6579091f8b3e96c8a71176989b0edd1
              break;
          }
          }
-@@ -269,9 +317,12 @@ map_radius_check:
+@@ -269,9 +317,18 @@ map_radius_check:
              continue;
          }
          if ((effect->render_flags & EFFECT_RENDER_VISIBILITY_MASK) != EFFECT_RENDER_ALWAYS_VISIBLE &&
@@ -2395,10 +2395,16 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..f6579091f8b3e96c8a71176989b0edd1
          }
 +        kf_hook_drawing(KF_DRAWN_EFFECT, effect - effect_status.records,
 +                        enum_encode<u8>(effect->render_id)); /* Port */
++        /* PC extension: one that glows lights the world. */
++        if ((effect->render_flags & EFFECT_RENDER_TRANSFORM_MASK) != EFFECT_RENDER_SCREEN_SPACE) {
++            const KfEffectLooks looks = {enum_encode<u8>(effect->render_id), enum_encode<u8>(effect->animation_clip),
++                                         enum_encode<u8>(effect->render_queue_mode)};
++            kf_hook_effect_seen(looks, effect->position.vx, effect->position.vy, effect->position.vz);
++        }
          switch (effect->render_flags & EFFECT_RENDER_TRANSFORM_MASK) {
          case EFFECT_RENDER_WORLD_TRANSFORM:
              rotation.x = effect->rotation.vx;
-@@ -327,7 +378,10 @@ map_radius_check:
+@@ -327,7 +384,10 @@ map_radius_check:
          EnumStorage<MapLayerMask, u32> visibility;
          if (placed->model_index != MAP_PLACED_NONE) {
              visibility = map_cell_layer_mask(&placed->position);

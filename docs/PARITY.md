@@ -53,7 +53,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Fog: corners, pixel depth, distance; even fog | distance | in; with light per pixel off, colours at the corners are not blended between tiles |
 | Water waves (swell and ripples) | on | in, ripples on level water only |
 | Murky water, planar reflections | off, on | in; both at `main`'s judged strengths, without its sliders; with the waves off the reflection is not bent |
-| Projectile lights | on | to do |
+| Projectile lights | on | in, as GLOWING SPELLS; needs light per pixel, as on `main`; also seen in the water; the weapon in the hand is not lit |
 
 ## Gameplay
 
