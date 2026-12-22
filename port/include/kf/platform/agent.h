@@ -15,6 +15,8 @@ namespace kf {
 void agent_start();
 // Each host poll: runs queued commands and emits the beacon.
 void agent_poll();
+// A program (OPEN.EXE, GAME.EXE...) starts: no area until GAME updates again. Game thread.
+void agent_note_program();
 // The pad buttons an agent's press holds now (PlayStation pad bits).
 u32 agent_buttons();
 // The stick deflection an agent's stick command holds now; empty when none.

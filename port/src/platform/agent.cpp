@@ -76,6 +76,7 @@ void push_mouse_button(Uint8 button, bool down) {
     SDL_PushEvent(&event);
 }
 bool quit_requested;
+bool game_updating; // GAME has reached its update loop since its program started
 std::optional<int> warp_request; // a region, loaded between updates
 bool save_menu_request;          // the save point's menu, opened between updates
 std::optional<int> hold_request; // an item held up as a pickup holds it, between updates
@@ -91,14 +92,19 @@ constexpr std::array<ButtonName, 14> button_names = {{
     {"triangle", 0x0010}, {"circle", 0x0020}, {"cross", 0x0040}, {"square", 0x0080},
     {"start", 0x0800}, {"select", 0x0100}}};
 
+// The player has HP and a place before GAME's load screen and its first area
+// load: a warp or a walk asked for then would wait, or be over, before it began.
+bool in_area() { return game_updating && kf_game_player().in_area; }
+
 std::string snapshot() {
     const KfGamePlayer player = kf_game_player();
+    const bool playing = in_area();
     char text[384];
     int n = std::snprintf(text, sizeof text, "{\"inArea\":%s,\"clockMs\":%llu,\"picturesShown\":%llu",
-                          player.in_area ? "true" : "false",
+                          playing ? "true" : "false",
                           static_cast<unsigned long long>(host_clock_ns() / ns_per_ms),
                           static_cast<unsigned long long>(host_pictures_shown()));
-    if (player.in_area)
+    if (playing)
         n += std::snprintf(text + n, sizeof text - static_cast<std::size_t>(n),
                            ",\"region\":%d,\"hp\":%d,\"maxHp\":%d,\"mp\":%d,\"maxMp\":%d,\"pos\":[%d,%d,%d],"
                            "\"yaw\":%d,\"pitch\":%d",
@@ -375,7 +381,7 @@ std::string do_warp(verdite::AgentArgs args) {
     const long region = args.size() == 1 ? std::strtol(args[0].c_str(), &end, 10) : -1;
     if (args.size() != 1 || *end || region < 0 || region >= KF_GAME_REGION_COUNT)
         return verdite::json_error("warp <region 0..7>");
-    if (!kf_game_player().in_area)
+    if (!in_area())
         return verdite::json_error("no area is loaded");
     warp_request = static_cast<int>(region);
     return verdite::json_ok("warp", ",\"region\":" + std::to_string(region));
@@ -499,7 +505,7 @@ std::string do_give(verdite::AgentArgs args) {
 }
 
 std::string do_save_menu(verdite::AgentArgs) {
-    if (!kf_game_player().in_area)
+    if (!in_area())
         return verdite::json_error("no area is loaded");
     save_menu_request = true;
     return verdite::json_ok("savemenu");
@@ -517,7 +523,7 @@ std::string do_hold(verdite::AgentArgs args) {
 }
 
 std::string do_kill(verdite::AgentArgs) {
-    if (!kf_game_player().in_area)
+    if (!in_area())
         return verdite::json_error("no area is loaded");
     kill_request = true;
     return verdite::json_ok("kill");
@@ -593,6 +599,8 @@ void agent_start() {
     verdite::agent_start(config, std::move(commands));
 }
 
+void agent_note_program() { game_updating = false; }
+
 void agent_poll() {
     if (!verdite::agent_active())
         return;
@@ -635,6 +643,7 @@ std::optional<RawSticks> agent_sticks() {
 } // namespace kf
 
 extern "C" void kf_hook_game_between_updates(void) {
+    kf::game_updating = true;
     kf::crash_report_note_player(kf_game_player());
     // Creatures that ignore the player do not keep turning at them either.
     kf_game_enemy_track(kf::debug_switch_on(kf::DebugSwitch::peaceful) ? 0 : kf::enemy_track_speed());

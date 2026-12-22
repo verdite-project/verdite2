@@ -2,6 +2,7 @@
 #include "runtime.h"
 
 #include <kf/platform/host.h>
+#include <kf/platform/agent.h>
 #include <kf/platform/crash_report.h>
 #include <kf/psx/sdk.h>
 
@@ -247,6 +248,7 @@ int Exec(struct EXEC *header, int, char **) {
     clear_section(program.bss.start, program.bss.size());
     std::printf("kf2: running %s\n", program.disc_name);
     kf::crash_report_note_program(program.disc_name);
+    kf::agent_note_program();
     std::fflush(stdout);
     program.main();
     return 1;
