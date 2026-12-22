@@ -34,7 +34,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Aspect 4/3, 16/10, 16/9, 21/9 | 16/9 | in |
 | HUD at edges | off | in |
 | Frame rate: original, 30 to 360, uncapped | 60 | in; to do: scrolling textures (water, fire) between updates |
-| Smooth motion (view, objects, animation, fluids, menus, loading figure, flames, compass, gauges) | on | to do |
+| Smooth motion (view, objects, animation, fluids, menus, loading figure, flames, compass, gauges) | on | in, but for the fluids (the row above). Flames, menus and the loading figure keep the game's own clock at every rate |
 | UI scale | | to do |
 
 ## Graphics

@@ -400,6 +400,7 @@ using namespace kf::psx;
 
 void kf::drawing_set_options(const DrawingOptions &options) {
     scene_recorder().set_enabled(options.in_world);
+    scene_recorder().judge_faces({options.subpixel, options.between_updates});
     gpu.options = options;
 }
 

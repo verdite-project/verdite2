@@ -31,6 +31,8 @@ layout(location = 9) flat in uint in_keep;         // its share over what is beh
 
 layout(location = 10) in vec2 in_tile;             // x and z in model space, in map tiles from the middle
 
+layout(location = 11) flat in uint in_one_sided;   // 1: not drawn seen from behind
+
 layout(location = 0) out vec4 out_color;
 
 const uint light_set_rows = 12u;
@@ -339,6 +341,9 @@ vec4 blend_output(vec3 color, bool stp) {
 void main() {
     // Taken before any fragment discards.
     vec2 uv_dx = dFdx(in_uv), uv_dy = dFdy(in_uv);
+    // The game's front faces are clockwise on the screen, the pipeline's counter-clockwise.
+    if (in_one_sided != 0u && gl_FrontFacing)
+        discard;
     uint texturing = in_flags.y;
     vec4 texel_color = vec4(1.0);
     if (texturing != texturing_solid) {

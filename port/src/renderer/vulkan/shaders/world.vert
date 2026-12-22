@@ -9,7 +9,7 @@ layout(location = 1) in vec3 in_camera;     // cx, cy, cz; cz = 0: stays put
 layout(location = 2) in vec2 in_uv;
 layout(location = 3) in uvec4 in_uv_bounds;
 layout(location = 4) in uvec4 in_color;
-layout(location = 5) in uvec4 in_flags;     // layer, texturing, dither, nothing
+layout(location = 5) in uvec4 in_flags;     // layer, texturing, dither, one-sided
 layout(location = 6) in uvec2 in_part;      // GameFrame::parts index + 1, 0: none
 layout(location = 7) in vec3 in_local;      // a model part's vertex, model space
 layout(location = 8) in vec3 in_back;       // way back: model space, or screen x, y when camera-fixed
@@ -32,6 +32,7 @@ layout(location = 6) flat out uint out_fogged;
 layout(location = 7) out vec4 out_normal;        // model space, and its length
 layout(location = 8) flat out uvec4 out_light;   // light set, tint
 layout(location = 9) flat out uint out_keep;     // DrawFace::keep, 255: all drawn
+layout(location = 11) flat out uint out_one_sided;   // DrawFace::one_sided
 layout(location = 10) out vec2 out_tile;         // x and z in model space, in map tiles from the middle
 
 const float map_tile_side = 2048.0; // frontend.h
@@ -112,6 +113,7 @@ void main() {
     out_normal = vec4(in_normal, length(in_normal));
     out_light = uvec4(in_light_set.x, in_tint.rgb);
     out_keep = in_tint.a;
+    out_one_sided = in_flags.w;
     out_tile = in_local.xz / map_tile_side;
     // Only world surfaces (perspective) are filtered.
     out_flags = uvec4(in_flags.xyz, in_screen.z > 0.0 && !fixed_to_camera ? 1u : 0u);

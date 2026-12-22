@@ -66,6 +66,8 @@ struct DrawFace {
     // Hidden by nearer world faces, and hiding farther ones, with the depth buffer on. Off for
     // what the game draws behind everything (the sky), which stands nearer than it looks.
     bool depth_tested = true;
+    // Drawn only where its corners go round as the game's front faces do on the screen.
+    bool one_sided = false;
     // The part it was drawn as (GameFrame::parts index + 1, 0: none).
     u16 part = 0;
     // The game fogged this face's colours by its light set's fog. Off: they are drawn as given.

@@ -24,6 +24,8 @@ struct ViewCone {
 struct FarView {
     float widening = 1;   // of the cone, by the picture's extra width
     float far_cells = 0;  // looking level, the furthest cell drawn; the game's own if less
+    // The view may turn any way before the cells are found again: those it can turn to are found too.
+    bool turns = false;
 };
 
 // What stands in a cell, a bit a layer (1 and 2).
@@ -37,9 +39,27 @@ struct FarCell {
     u8 mask; // layers, and the near bits of the game's window
 };
 
+// Map cells and their masks, no cell twice.
+class CellSet {
+public:
+    static constexpr int map_side = 80;
+    static constexpr std::size_t map_cells = std::size_t{map_side} * map_side;
+    void clear();
+    void add(FarCell cell);
+    std::span<const FarCell> cells() const { return cells_; }
+    // The cell's mask, 0 for one that is not here.
+    u8 mask_at(int x, int z) const;
+    // The masks of the cells within radius, as the game's own query adds them.
+    u8 mask_around(int x, int z, int radius) const;
+
+private:
+    std::vector<FarCell> cells_;
+    std::array<u8, map_cells> found_{};
+};
+
 class FarCells {
 public:
-    static constexpr int map_side = 80, window_side = 24;
+    static constexpr int map_side = CellSet::map_side, window_side = 24;
     static constexpr float game_far_cells = 10.5f;
     // The model's place from the eye is 16-bit: further cells would wrap.
     static constexpr int reach = 15;
@@ -53,15 +73,13 @@ public:
     // Finds the cells for this view. eye_layer: the layer bit the eye is in.
     void find(const ViewCone &cone, const FarView &view, const Window &window, u8 eye_layer,
               const std::function<CellLayers(int x, int z)> &layers);
-    std::span<const FarCell> cells() const { return cells_; }
-    // The found cell's mask, 0 for one the game has or none has.
-    u8 mask_at(int x, int z) const;
-    // The masks of the cells within radius, as the game's own query adds them.
-    u8 mask_around(int x, int z, int radius) const;
+    // What the view shows beside the game's window.
+    const CellSet &shown() const { return shown_; }
+    // What it does not, but can turn to.
+    const CellSet &turned() const { return turned_; }
 
 private:
-    std::vector<FarCell> cells_;
-    std::array<u8, map_side * map_side> found_{};
+    CellSet shown_, turned_;
 };
 } // namespace kf
 

@@ -26,41 +26,41 @@ struct GameWindow {
 TEST_CASE("far cells: none for the game's own view") {
     FarCells far;
     far.find(cone, {}, GameWindow{}.view(), eye_layer, open);
-    CHECK(far.cells().empty());
+    CHECK(far.shown().cells().empty());
 }
 
 TEST_CASE("far cells: a longer view adds cells past the game's, to the reach") {
     FarCells far;
     far.find(cone, {1, 15}, GameWindow{}.view(), eye_layer, open);
-    CHECK(far.mask_at(40, 50) == 0); // the game has it
-    CHECK(far.mask_at(40, 52) == eye_layer);
-    CHECK(far.mask_at(40, 55) == eye_layer);
-    CHECK(far.mask_at(40, 56) == 0);
-    CHECK(far.mask_at(40, 30) == 0); // behind
-    CHECK(far.mask_around(40, 58, 3) == eye_layer);
-    CHECK(far.mask_around(40, 60, 3) == 0);
+    CHECK(far.shown().mask_at(40, 50) == 0); // the game has it
+    CHECK(far.shown().mask_at(40, 52) == eye_layer);
+    CHECK(far.shown().mask_at(40, 55) == eye_layer);
+    CHECK(far.shown().mask_at(40, 56) == 0);
+    CHECK(far.shown().mask_at(40, 30) == 0); // behind
+    CHECK(far.shown().mask_around(40, 58, 3) == eye_layer);
+    CHECK(far.shown().mask_around(40, 60, 3) == 0);
     far.find(cone, {}, GameWindow{}.view(), eye_layer, open);
-    CHECK(far.mask_at(40, 52) == 0); // the last view's are gone
+    CHECK(far.shown().mask_at(40, 52) == 0); // the last view's are gone
 }
 
 TEST_CASE("far cells: a wall stops them, and the game's dark cells stay dark") {
     FarCells far;
     far.find(cone, {1, 15}, GameWindow{}.view(), eye_layer,
              [](int, int z) { return CellLayers{z >= 52 ? u8{0} : eye_layer, false}; });
-    CHECK(far.mask_at(40, 54) == 0);
+    CHECK(far.shown().mask_at(40, 54) == 0);
     GameWindow walled;
     for (u8 &mask : walled.masks)
         mask &= FarCells::in_view;
     far.find(cone, {1.5f, 15}, walled.view(), eye_layer, open);
-    CHECK(far.cells().empty());
+    CHECK(far.shown().cells().empty());
 }
 
 TEST_CASE("far cells: an opening shows the other layer") {
     FarCells far;
     far.find(cone, {1, 15}, GameWindow{}.view(), eye_layer,
              [](int, int z) { return CellLayers{z >= 53 ? u8{3} : eye_layer, z == 52}; });
-    CHECK(far.mask_at(40, 52) == 3);
-    CHECK(far.mask_at(40, 54) == 3);
+    CHECK(far.shown().mask_at(40, 52) == 3);
+    CHECK(far.shown().mask_at(40, 54) == 3);
 }
 
 TEST_CASE("far cells: at the map's edge") {
@@ -70,7 +70,31 @@ TEST_CASE("far cells: at the map's edge") {
     masks.fill(eye_layer);
     FarCells far;
     far.find(edge, {1.5f, 15}, {masks, 70, 70}, eye_layer, open);
-    for (const FarCell &cell : far.cells())
+    for (const FarCell &cell : far.shown().cells())
         CHECK((cell.x < FarCells::map_side && cell.z < FarCells::map_side));
-    CHECK(far.mask_at(80, 80) == 0);
+    CHECK(far.shown().mask_at(80, 80) == 0);
+}
+
+TEST_CASE("far cells: a view that turns has what is around it, apart from what it shows") {
+    FarCells far;
+    FarView view;
+    view.turns = true;
+    far.find(cone, view, GameWindow{}.view(), eye_layer, open);
+    CHECK(far.shown().cells().empty());
+    CHECK(far.turned().mask_at(40, 30) == eye_layer); // behind
+    CHECK(far.turned().mask_at(40, 39) == (eye_layer | FarCells::near_clipped | FarCells::near_prepare));
+    CHECK(far.turned().mask_at(40, 45) == 0); // the game has it
+    CHECK(far.turned().mask_at(40, 28) == 0); // past the game's reach
+    far.find(cone, {}, GameWindow{}.view(), eye_layer, open);
+    CHECK(far.turned().cells().empty());
+}
+
+TEST_CASE("far cells: a wall hides what the view can turn to") {
+    FarCells far;
+    FarView view;
+    view.turns = true;
+    far.find(cone, view, GameWindow{}.view(), eye_layer,
+             [](int, int z) { return CellLayers{z <= 38 ? u8{0} : eye_layer, false}; });
+    CHECK(far.turned().mask_at(40, 39) != 0);
+    CHECK(far.turned().mask_at(40, 36) == 0);
 }

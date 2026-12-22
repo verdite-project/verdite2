@@ -80,12 +80,17 @@ void kf_hook_find_far_cells(const struct KfFarView *view);
 // The found cells by index, their mask 0 past the last; the masks at a cell or within radius of it.
 int kf_hook_far_cell(int index, int *x, int *z);
 unsigned char kf_hook_far_cell_mask(int x, int z, int radius);
+// The same for the cells the view can turn to before the next update (none unless pictures are
+// drawn between updates). They are for the picture alone: nothing they show may change the game.
+int kf_hook_turned_cell(int index, int *x, int *z);
+unsigned char kf_hook_turned_cell_mask(int x, int z, int radius);
 // The game's side, in port/game/far_cells.cpp: found once the
 // game has made its window, from the cone it made it with; drawn after the window's; and
-// their layers at a cell or within radius of it.
+// their layers at a cell or within radius of it, and those of the cells the view can turn to.
 void kf_game_find_far_cells(const short *shape, int sine, int cosine);
 void kf_game_draw_far_cells(void);
 unsigned char kf_game_far_cell_mask(int x, int z, int radius);
+unsigned char kf_game_turned_cell_mask(int x, int z, int radius);
 
 // Widescreen, with the HUD at the edges: how far a HUD model at screen column
 // x moves out, away from the centre column, to keep its place against the
@@ -126,11 +131,19 @@ struct KfTileLight {
 int kf_hook_blends_tiles(void);
 void kf_hook_tile(const struct KfTileLight *around, int near_tile);
 // A model's count vertices (SVECTOR), about to be projected, and how the
-// library's depth cue is bent into its fog; or about to be placed on the screen
-// without a projection.
+// library's depth cue is bent into its fog; or placed on the screen without a
+// projection, each at its place in projected, stride bytes apart.
 enum KfFogCurve { KF_FOG_NONE, KF_FOG_BENT, KF_FOG_SHIFTED };
 void kf_hook_vertices(const void *vertices, int count, enum KfFogCurve fog);
-void kf_hook_vertices_on_screen(void);
+void kf_hook_vertices_on_screen(const void *vertices, int count, const void *projected, int stride);
+// Whether the face with these projected corners (ScreenVertex; d null: a triangle), or the polygon the
+// library last cut, turns its back to the eye. The game's own test takes the first three corners
+// (xy0..2) on whole pixels, which loses the faces that are thin there.
+int kf_hook_face_away(const void *a, const void *b, const void *c, const void *d);
+int kf_hook_clipped_face_away(int xy0, int xy1, int xy2);
+// A model face's place in the ordering table, below 0: not drawn. The game leaves out what is
+// at the camera or behind it, which the view may turn to before the next update.
+int kf_hook_model_depth(int depth, int bias);
 // A packet was queued, its corners the vertices projected to these places (d
 // null: a triangle).
 void kf_hook_face(const void *packet, const void *a, const void *b, const void *c, const void *d);

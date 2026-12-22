@@ -335,9 +335,13 @@ filtering, per-pixel light, ambient occlusion and fog per pixel. All are on by d
 - A PlayStation packet holds whole pixels and finished colours. `port/src/runtime/scene_recorder.h` keeps what it
   leaves out: the geometry library reports each point and colour by the address it writes it to, GAME reports by
   hooks what it is drawing and which points each packet took, and the runtime joins them as it draws the packet.
-- A packet nobody told of (the HUD, menus, OPEN, END) is drawn as it is. With every option off nothing is recorded.
-- A polygon the library cuts at the view's edges is drawn whole, for the GPU to cut. The window it is kept
-  or dropped by is 1.5 times as wide then, for the frames drawn between updates.
+- A packet nobody told of (menus, OPEN, END) is drawn as it is. The HUD's models are placed without a projection;
+  they keep their fractions and are carried between updates, and are lit at their corners as before. With every option off nothing is recorded.
+- A polygon the library cuts at the view's edges is drawn whole, for the GPU to cut.
+- Which way a face looks is judged by its true corners (`kf_hook_face_away`), as on `main`: on whole pixels, the game's
+  way, about one face in twelve that faces the eye was dropped, the thin ones, and small parts of models went missing.
+  A face near the eye's own plane is judged by the plane, and a face that faces the eye at only one of the last two
+  updates is kept for its front side (`DrawFace::one_sided`).
 - The sky is a `Backdrop`: it turns with the view and is not depth tested, as it is a small box round the camera.
   The weapon stays put on the screen and is drawn in the game's order.
 - Fog belongs to each light set (`Fog`): the library's cue, bent as `tmd_project_vertices_with_fog` bends it. Its colour is black.
@@ -360,6 +364,10 @@ Since 2026-12-22 (`display.frame_rate`, FRAME RATE on the DISPLAY page; 60, as o
   faces again from a camera, and with models, between the last two updates (`ViewSmoothing`, `VertexCarry`). Every
   loop of the game's that draws the world waits there, so none needs its own patch, as `main`'s do.
 - A world picture goes to the renderer as soon as it is drawn (`ahead` in `gpu.cpp`), not when the game flips to it an update later.
+- **The view can turn to anything before the next update**, so while pictures are drawn between updates GAME draws all
+  that stands around the eye, not only what its own view takes in (`FarCells::turned`, `kf_hook_model_depth`). It is for
+  the picture alone: what the game loads, and what it counts as seen, still goes by its own view. A thing whose
+  model is not loaded yet appears when the game has loaded it.
 - The mouse's turn shows at once (`kf/platform/look_lead.h`); sticks and walking are an update behind, as on `main`.
 - The weapon, the compass and the gauges go from place to place on the screen.
 - A turbo run shows the updates' pictures alone; `KF_BETWEEN_FRAMES=1` draws and captures the rest too.
@@ -367,7 +375,14 @@ Since 2026-12-22 (`display.frame_rate`, FRAME RATE on the DISPLAY page; 60, as o
 `scripts/frame_rate_check.py` plays the same input in real time at several rates. 2026-12-22: 15, 30, 60, 144,
 355 (of 360) and 1,105 (uncapped) pictures a second, all four ticks an update. In a turbo run of 1,680 updates the state trace
 is the same with and without the frames between. The motion from picture to picture is even across an update.
-Not checked: a real window and display, and the feel of the mouse.
+Not checked: the feel of the mouse.
+
+The spin, 2026-12-22, 60 pictures a second in region 1: before, up to 97% of the picture's right sixth was black in a fast
+mouse turn; after, 0.1%. The compass moved in 99 of 103 pictures of it, where it had moved in 25 of 104. The state trace of seeds 7
+and 11 is the same as before. The game's packet buffer was at most 42% full over seven
+regions, and 53% over four at render distance 15.
+In frame_rate_check a run now and then matches none of the first run's updates; it was seen with other heavy work
+running beside it, and not alone. The speed was right in those too.
 
 ## Resolution scale
 

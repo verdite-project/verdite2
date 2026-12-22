@@ -416,7 +416,7 @@ std::uint64_t frame_period_ns() {
 }
 
 SVECTOR pending_look() {
-    if (!player_steering() || !host.mouse_captured)
+    if (!player_steering())
         return {};
     return host.look_lead.pending({host.mouse_look.waiting(AnalogAxis::pitch), host.mouse_look.waiting(AnalogAxis::turn)});
 }
@@ -509,7 +509,8 @@ DrawingOptions drawing_options(const Settings &settings) {
     out.perspective = graphics.perspective;
     out.blend_tiles = graphics.even_fog;
     out.subpixel = graphics.subpixel;
-    out.in_world = draws_between_updates() || graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps ||
+    out.between_updates = draws_between_updates();
+    out.in_world = out.between_updates || graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps ||
                    graphics.fog != FogMeasure::corners || graphics.ambient_occlusion != AmbientOcclusion::off;
     out.dither = settings.display.dither;
     return out;
@@ -869,7 +870,7 @@ extern "C" void kf_hook_find_far_cells(const KfFarView *view) {
     static_assert(FarCells::window_side == KF_VIEW_WINDOW_SIDE);
     const ViewCone cone{view->eye_x,      view->eye_z,     view->forward_x, view->forward_z,
                         view->near_depth, view->far_depth, view->near_half, view->far_half};
-    const FarView wanted{(half_width + static_cast<float>(renderer_extra_columns())) / half_width, host.render_distance};
+    const FarView wanted{(half_width + static_cast<float>(renderer_extra_columns())) / half_width, host.render_distance, draws_between_updates()};
     using Masks = std::span<const u8, FarCells::window_side * FarCells::window_side>;
     host.far_cells.find(cone, wanted, {Masks(view->window, Masks::extent), view->window_x, view->window_z}, view->eye_layer,
                         [view](int x, int z) {
@@ -878,8 +879,8 @@ extern "C" void kf_hook_find_far_cells(const KfFarView *view) {
                         });
 }
 
-extern "C" int kf_hook_far_cell(int index, int *x, int *z) {
-    const auto cells = host.far_cells.cells();
+static int cell_of(const CellSet &set, int index, int *x, int *z) {
+    const auto cells = set.cells();
     if (index < 0 || static_cast<std::size_t>(index) >= cells.size())
         return 0;
     const FarCell &cell = cells[static_cast<std::size_t>(index)];
@@ -888,8 +889,12 @@ extern "C" int kf_hook_far_cell(int index, int *x, int *z) {
     return cell.mask;
 }
 
-extern "C" unsigned char kf_hook_far_cell_mask(int x, int z, int radius) {
-    return radius ? host.far_cells.mask_around(x, z, radius) : host.far_cells.mask_at(x, z);
+extern "C" int kf_hook_far_cell(int index, int *x, int *z) { return cell_of(host.far_cells.shown(), index, x, z); }
+extern "C" int kf_hook_turned_cell(int index, int *x, int *z) { return cell_of(host.far_cells.turned(), index, x, z); }
+
+extern "C" unsigned char kf_hook_far_cell_mask(int x, int z, int radius) { return host.far_cells.shown().mask_around(x, z, radius); }
+extern "C" unsigned char kf_hook_turned_cell_mask(int x, int z, int radius) {
+    return host.far_cells.turned().mask_around(x, z, radius);
 }
 
 extern "C" int kf_hook_far_depth(int depth) {

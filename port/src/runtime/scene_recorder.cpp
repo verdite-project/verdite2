@@ -11,18 +11,34 @@ namespace kf::psx {
 namespace {
 constexpr float cue_unity = 4096;
 
-// Where the vertex is on the screen; none too near the camera to say.
-std::optional<std::array<float, 2>> on_screen(const SVECTOR &vertex, const GeometryState &state) {
-    constexpr double rotation_unity = 4096, q16 = 65536;
-    std::array<double, 3> camera{};
-    for (std::size_t row = 0; row < camera.size(); ++row) {
+std::array<double, 3> in_camera(const SVECTOR &vertex, const GeometryState &state) {
+    constexpr double rotation_unity = 4096;
+    std::array<double, 3> out{};
+    for (std::size_t row = 0; row < out.size(); ++row) {
         const auto &m = state.rotation.m[row];
-        camera[row] = (m[0] * vertex.vx + m[1] * vertex.vy + m[2] * vertex.vz) / rotation_unity + state.translation[row];
+        out[row] = (m[0] * vertex.vx + m[1] * vertex.vy + m[2] * vertex.vz) / rotation_unity + state.translation[row];
     }
-    if (camera[2] * 2 <= state.screen)
-        return std::nullopt;
-    return std::array{static_cast<float>(camera[0] * state.screen / camera[2] + state.offset_x / q16),
-                      static_cast<float>(camera[1] * state.screen / camera[2] + state.offset_y / q16)};
+    return out;
+}
+
+// Where the vertex is on the screen. Nearer than half the screen's distance the library enlarges no further.
+std::array<float, 2> on_screen(const SVECTOR &vertex, const GeometryState &state) {
+    constexpr double q16 = 65536, greatest_scale = 2;
+    const std::array<double, 3> camera = in_camera(vertex, state);
+    const double scale = camera[2] * greatest_scale > state.screen ? state.screen / camera[2] : greatest_scale;
+    return {static_cast<float>(camera[0] * scale + state.offset_x / q16),
+            static_cast<float>(camera[1] * scale + state.offset_y / q16)};
+}
+
+// Twice the area of the screen's triangle, above 0 when it faces the eye: the library's NormalClip.
+double area(const ScenePoint &a, const ScenePoint &b, const ScenePoint &c) {
+    const double ax = a.x, ay = a.y;
+    return (b.x - ax) * (c.y - ay) - (c.x - ax) * (b.y - ay);
+}
+
+// Above 0 when the triangle, seen from the origin, faces it. Unlike the area it holds behind the eye.
+double facing(const std::array<double, 3> &a, const std::array<double, 3> &b, const std::array<double, 3> &c) {
+    return a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
 }
 
 bool same(const MATRIX &a, const MATRIX &b) { return std::memcmp(a.m, b.m, sizeof a.m) == 0; }
@@ -64,23 +80,50 @@ void SceneRecorder::tile(const std::array<TileLight, 9> &around) {
 
 void SceneRecorder::tile_alone() { tile_.reset(); }
 
-void SceneRecorder::vertices_on_screen() {
+void SceneRecorder::forget_vertices() {
     points_.clear(); // the game writes every model's points to the same place
     posed_ = {};
     back_ = {};
     part_ = 0;
+    flat_ = false;
+    one_sided_ = false;
+}
+
+void SceneRecorder::vertices_on_screen(std::span<const SVECTOR> posed, Projected projected, const GeometryState &state) {
+    if (!enabled_)
+        return;
+    forget_vertices();
+    curve_ = FogCurve::none;
+    flat_ = true;
+    posed_ = posed;
+    std::vector<std::array<float, 2>> places;
+    places.reserve(posed.size());
+    std::vector<ScenePoint> points(posed.size());
+    for (std::size_t i = 0; i < posed.size(); ++i) {
+        const std::array<double, 3> at = in_camera(posed[i], state);
+        points[i].x = static_cast<float>(at[0]);
+        points[i].y = static_cast<float>(at[1]);
+        places.push_back({points[i].x, points[i].y});
+    }
+    carry_on_screen(places);
+    for (std::size_t i = 0; i < posed.size(); ++i)
+        points_.insert_or_assign(static_cast<const std::byte *>(projected.first) + i * projected.stride,
+                                 Corner{points[i], way_back(posed[i])});
 }
 
 void SceneRecorder::vertices(std::span<const SVECTOR> posed, FogCurve curve, const GeometryState &state) {
     if (!enabled_)
         return;
-    vertices_on_screen();
+    forget_vertices();
     curve_ = curve;
     posed_ = posed;
     if (space_ == DrawnSpace::backdrop)
         part_ = carry_.add_backdrop();
-    if (space_ == DrawnSpace::view)
-        carry_on_screen(state);
+    if (space_ == DrawnSpace::view && owner_.tag != 0) {
+        std::vector<std::array<float, 2>> places(posed.size());
+        std::ranges::transform(posed, places.begin(), [&](const SVECTOR &vertex) { return on_screen(vertex, state); });
+        carry_on_screen(places);
+    }
     if (space_ != DrawnSpace::world)
         return;
     const CarriedModel carried = carry_.carry_model(owner_, state.rotation, state.translation, posed);
@@ -89,17 +132,7 @@ void SceneRecorder::vertices(std::span<const SVECTOR> posed, FogCurve curve, con
 }
 
 // What moves with the view goes from its place on the screen to the next.
-void SceneRecorder::carry_on_screen(const GeometryState &state) {
-    if (owner_.tag == 0)
-        return;
-    std::vector<std::array<float, 2>> points;
-    points.reserve(posed_.size());
-    for (const SVECTOR &vertex : posed_) {
-        const std::optional<std::array<float, 2>> point = on_screen(vertex, state);
-        if (!point)
-            return;
-        points.push_back(*point);
-    }
+void SceneRecorder::carry_on_screen(std::span<const std::array<float, 2>> points) {
     screen_back_.clear();
     for (const std::array<float, 2> &back : carry_.carry_screen(owner_, points))
         screen_back_.push_back({back[0], back[1], 0});
@@ -116,7 +149,7 @@ std::array<float, 3> SceneRecorder::way_back(const SVECTOR &vertex) const {
 void SceneRecorder::projected(const void *out, const SVECTOR &vertex, const ScenePoint &point) {
     if (!enabled_)
         return;
-    points_.insert_or_assign(out, Point{point, way_back(vertex)});
+    points_.insert_or_assign(out, Corner{point, way_back(vertex)});
 }
 
 void SceneRecorder::clipped(std::span<const SVECTOR *const> vertices, std::span<const ScenePoint> points,
@@ -180,6 +213,79 @@ u16 SceneRecorder::light_set_for(const GeometryState &state) {
     return static_cast<u16>(light_sets_.size());
 }
 
+std::array<double, 3> SceneRecorder::from_last_eye(const Corner &corner, const CameraPose &last,
+                                                   const CameraPose &now) const {
+    const auto place = [](const VECTOR &v) {
+        return std::array{static_cast<double>(v.vx), static_cast<double>(v.vy), static_cast<double>(v.vz)};
+    };
+    const std::array<double, 3> eye = place(last.position), eye_now = place(now.position);
+    std::array<double, 3> out{};
+    if (part_ != 0) {
+        // Where the model stood, and how it was posed.
+        const std::array<float, 12> &stood = std::get<ModelMove>(carry_.parts()[part_ - 1U]).before;
+        for (std::size_t row = 0; row < out.size(); ++row) {
+            out[row] = stood[row * 4 + 3] - eye[row];
+            for (std::size_t axis = 0; axis < 3; ++axis)
+                out[row] += static_cast<double>(stood[row * 4 + axis]) * (corner.point.local[axis] + corner.back[axis]);
+        }
+        return out;
+    }
+    constexpr double rotation_unity = 4096;
+    for (std::size_t row = 0; row < out.size(); ++row) {
+        out[row] = corner.point.camera[row];
+        for (std::size_t axis = 0; axis < 3; ++axis)
+            out[row] += now.view.m[row][axis] / rotation_unity * (eye_now[axis] - eye[axis]);
+    }
+    return out;
+}
+
+std::optional<bool> SceneRecorder::judge(std::span<const Corner> corners) {
+    // A quad's halves: 0 1 2 and 1 3 2.
+    const auto both = [&](const auto &half) {
+        return half(corners[0], corners[1], corners[2]) + (corners.size() > 3 ? half(corners[1], corners[3], corners[2]) : 0);
+    };
+    const auto near = [](const Corner &corner) { return corner.point.camera[2] < render_near_depth; };
+    const auto exact = [](const Corner &corner) {
+        return std::array<double, 3>{corner.point.camera[0], corner.point.camera[1], corner.point.camera[2]};
+    };
+    const bool on_the_screen = flat_ || std::ranges::none_of(corners, near);
+    const double now = on_the_screen
+                           ? both([](const Corner &a, const Corner &b, const Corner &c) { return area(a.point, b.point, c.point); })
+                           : both([&](const Corner &a, const Corner &b, const Corner &c) { return facing(exact(a), exact(b), exact(c)); });
+    one_sided_ = false;
+    const std::optional<CameraPose> &last = carry_.last_camera();
+    if (judging_.between_updates && !flat_ && space_ == DrawnSpace::world && camera_ && last) {
+        const auto seen = [&](const Corner &corner) { return from_last_eye(corner, *last, *camera_); };
+        const double before = both([&](const Corner &a, const Corner &b, const Corner &c) {
+            return facing(seen(a), seen(b), seen(c));
+        });
+        one_sided_ = (now > 0) != (before > 0);
+    }
+    return now <= 0 && !one_sided_;
+}
+
+std::optional<bool> SceneRecorder::turned_away(std::span<const void *const> corners) {
+    std::array<Corner, 4> known;
+    if (!enabled_ || !judging_.fractions || corners.size() < 3 || corners.size() > known.size())
+        return std::nullopt;
+    for (std::size_t i = 0; i < corners.size(); ++i) {
+        const auto found = points_.find(corners[i]);
+        if (found == points_.end())
+            return std::nullopt;
+        known[i] = found->second;
+    }
+    return judge(std::span{known}.first(corners.size()));
+}
+
+std::optional<bool> SceneRecorder::clipped_turned_away() {
+    if (!enabled_ || !judging_.fractions || clipped_.corners < 3)
+        return std::nullopt;
+    std::array<Corner, 4> known;
+    for (unsigned i = 0; i < clipped_.corners; ++i)
+        known[i] = {clipped_.points[i], clipped_.back[i]};
+    return judge(std::span{known}.first(clipped_.corners));
+}
+
 void SceneRecorder::face(const void *packet, std::span<const void *const> corners, const GeometryState &state) {
     if (!enabled_)
         return;
@@ -194,8 +300,14 @@ void SceneRecorder::face(const void *packet, std::span<const void *const> corner
     }
     out.space = space_;
     out.part = part_;
-    out.light_set = light_set_for(state);
-    out.fogged = curve_ != FogCurve::none;
+    out.one_sided = one_sided_;
+    if (flat_) {
+        out.space = DrawnSpace::view;
+        out.flat = true;
+    } else {
+        out.light_set = light_set_for(state);
+        out.fogged = curve_ != FogCurve::none;
+    }
     faces_.insert_or_assign(packet, out);
 }
 
@@ -211,6 +323,7 @@ void SceneRecorder::clipped_face(const void *packet, const void *shade, const Ge
     out.part = part_;
     out.light_set = light_set_for(state);
     out.fogged = curve_ != FogCurve::none;
+    out.one_sided = one_sided_;
     SceneFace::Whole &whole = out.whole.emplace(SceneFace::Whole{clipped_.uvs, {}, *light});
     for (unsigned i = 0; i < out.corners; ++i) {
         const float kept = 1 - static_cast<float>(fog_cue(curve_, out.points[i].depth_cue)) / cue_unity;
@@ -253,7 +366,7 @@ Scene SceneRecorder::finish() {
     camera_.reset();
     faces_.clear();
     lights_.clear();
-    vertices_on_screen();
+    forget_vertices();
     clipped_ = {};
     drawing(DrawnSpace::view, {});
     return out;
@@ -318,6 +431,8 @@ DrawFace placed_face(DrawFace face, const SceneFace &scene, std::span<const Scen
         return face;
     // The view's own near faces are drawn as they were: nothing cuts them at the camera.
     const auto near = [](const ScenePoint &point) { return point.camera[2] < render_near_depth; };
+    if (scene.flat)
+        detail.perspective = false;
     if (scene.space == DrawnSpace::view && std::any_of(scene.points.begin(), scene.points.begin() + scene.corners, near))
         detail.perspective = false;
     bool lit = scene.light_set != 0;
@@ -331,6 +446,7 @@ DrawFace placed_face(DrawFace face, const SceneFace &scene, std::span<const Scen
             face.tint = light->tint;
     }
     face.part = scene.part;
+    face.one_sided = scene.one_sided;
     face.depth_tested = scene.space != DrawnSpace::backdrop;
     if (lit) {
         face.light_set = scene.light_set;

@@ -59,16 +59,35 @@ extern "C" void kf_game_find_far_cells(const short *shape, int sine, int cosine)
     kf_hook_find_far_cells(&view);
 }
 
-extern "C" void kf_game_draw_far_cells(void) {
-    int x, z;
-    for (int i = 0; const int mask = kf_hook_far_cell(i, &x, &z); ++i)
+namespace {
+void draw_cells(int (*cell)(int index, int *x, int *z)) {
+    int x = 0, z = 0;
+    for (int i = 0;; ++i) {
+        const int mask = cell(i, &x, &z);
+        if (mask == 0)
+            return;
         render_map_cell_layers(x, z, static_cast<MapLayerMask>(mask));
+    }
+}
+} // namespace
+
+extern "C" void kf_game_draw_far_cells(void) {
+    draw_cells(kf_hook_far_cell);
+    draw_cells(kf_hook_turned_cell);
 }
 
-extern "C" unsigned char kf_game_far_cell_mask(int x, int z, int radius) {
+namespace {
+bool in_reach(int x, int z) {
     const auto &render = scene_display_sys.render_state;
-    const auto out_of_reach = [](int offset) { return offset < -reach_cells || offset > reach_cells; };
-    if (out_of_reach(x - render.view_cell_x) || out_of_reach(z - render.view_cell_z))
-        return 0;
-    return kf_hook_far_cell_mask(x, z, radius);
+    const auto near = [](int offset) { return offset >= -reach_cells && offset <= reach_cells; };
+    return near(x - render.view_cell_x) && near(z - render.view_cell_z);
+}
+} // namespace
+
+extern "C" unsigned char kf_game_far_cell_mask(int x, int z, int radius) {
+    return in_reach(x, z) ? kf_hook_far_cell_mask(x, z, radius) : 0;
+}
+
+extern "C" unsigned char kf_game_turned_cell_mask(int x, int z, int radius) {
+    return in_reach(x, z) ? kf_hook_turned_cell_mask(x, z, radius) : 0;
 }

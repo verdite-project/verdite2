@@ -182,7 +182,7 @@ TEST_CASE("scene: points on the screen, and a recorder that is off, leave packet
     SceneRecorder recorder = recording();
     Drawn drawn;
     drawn.draw(recorder);
-    recorder.vertices_on_screen(); // the same places, written without a projection
+    recorder.vertices_on_screen({}, {}, state()); // the same places, written without a projection
     const int hud = 0;
     recorder.face(&hud, drawn.corners, state());
     CHECK_FALSE(recorder.face_of(&hud));
@@ -190,4 +190,81 @@ TEST_CASE("scene: points on the screen, and a recorder that is off, leave packet
     CHECK_FALSE(recorder.face_of(&drawn.packet));
     drawn.draw(recorder);
     CHECK_FALSE(recorder.face_of(&drawn.packet));
+}
+
+namespace {
+// Three corners in camera space, projected; whole pixels are left to the game.
+struct Corners {
+    std::array<SVECTOR, 3> posed{};
+    std::array<int, 3> out{};
+    std::array<const void *, 3> at = {&out[0], &out[1], &out[2]};
+
+    std::optional<bool> turned_away(SceneRecorder &recorder, const std::array<ScenePoint, 3> &points) {
+        recorder.vertices(posed, FogCurve::bent, state());
+        for (std::size_t i = 0; i < out.size(); ++i)
+            recorder.projected(&out[i], posed[i], points[i]);
+        return recorder.turned_away(at);
+    }
+};
+} // namespace
+
+TEST_CASE("scene: a face thinner than a pixel is judged by its true corners") {
+    SceneRecorder recorder = recording();
+    recorder.drawing(DrawnSpace::world, {});
+    Corners corners;
+    const std::array thin = {point(0, 0, 1000), point(1, 0, 1000), point(0, 100, 1000)};
+    CHECK_FALSE(corners.turned_away(recorder, thin).has_value()); // whole pixels are to say
+    recorder.judge_faces({true, false});
+    CHECK(corners.turned_away(recorder, thin) == false);
+    CHECK(corners.turned_away(recorder, {thin[0], thin[2], thin[1]}) == true);
+    // One corner behind the eye: the wall beside it still faces it.
+    CHECK(corners.turned_away(recorder, {point(-100, -50, 500), point(-100, -50, -500), point(-100, 50, 500)}) !=
+          corners.turned_away(recorder, {point(100, -50, 500), point(100, -50, -500), point(100, 50, 500)}));
+}
+
+TEST_CASE("scene: a face seen from only one of two updates' places is kept, for one side") {
+    SceneRecorder recorder = recording();
+    recorder.judge_faces({true, true});
+    static_cast<void>(recorder.finish());
+    CameraPose moved = at_origin();
+    moved.position.vx = 200;
+    recorder.begin(moved);
+    recorder.drawing(DrawnSpace::world, {});
+    // A wall along the view, 100 to the left now: 100 to the right of where the eye was.
+    Corners corners;
+    const std::array wall = {point(-100, -50, 500), point(-100, -50, 900), point(-100, 50, 500)};
+    CHECK(corners.turned_away(recorder, wall) == false);
+    CHECK(corners.turned_away(recorder, {wall[0], wall[2], wall[1]}) == false);
+    int packet = 0;
+    recorder.face(&packet, corners.at, state());
+    REQUIRE(recorder.face_of(&packet));
+    CHECK(recorder.face_of(&packet)->one_sided);
+}
+
+TEST_CASE("scene: the HUD's models keep their fractions and are carried from the last update") {
+    SceneRecorder recorder = recording();
+    std::array<SVECTOR, 3> posed{};
+    posed[1].vx = 10;
+    std::array<int, 3> out{};
+    int packet = 0;
+    const auto draw = [&](double x) {
+        GeometryState at = state();
+        at.translation = {x, 20, 0};
+        recorder.drawing(DrawnSpace::view, {7, 1});
+        recorder.vertices_on_screen(posed, {out.data(), sizeof out[0]}, at);
+        const std::array<const void *, 3> corners = {&out[0], &out[1], &out[2]};
+        recorder.face(&packet, corners, at);
+    };
+    draw(30);
+    static_cast<void>(recorder.finish());
+    recorder.begin(at_origin());
+    draw(34.5);
+    const SceneFace *scene = recorder.face_of(&packet);
+    REQUIRE(scene);
+    const DrawFace face = placed_face(packet_face(), *scene, {}, {true, true});
+    CHECK(face.vertices[1].x == doctest::Approx(44.5));
+    CHECK(face.vertices[1].bx == doctest::Approx(-4.5));
+    CHECK(face.vertices[1].w == 0);
+    CHECK(face.vertices[1].cz == 0);
+    CHECK(face.light_set == 0);
 }

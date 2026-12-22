@@ -168,6 +168,7 @@ struct FaceAttributes {
     u16 light_set;
     std::array<u8, 3> tint;
     u8 keep;
+    u8 one_sided;
 };
 
 FaceAttributes face_attributes(const DrawFace &face, u8 layer, const BatchRules &rules) {
@@ -192,6 +193,7 @@ FaceAttributes face_attributes(const DrawFace &face, u8 layer, const BatchRules 
     out.fogged = face.fogged && out.light_set != 0 ? 1 : 0;
     out.tint = face.tint;
     out.keep = face.keep;
+    out.one_sided = face.one_sided ? 1 : 0;
     return out;
 }
 
@@ -227,6 +229,7 @@ GpuVertex gpu_vertex(const Vertex &vertex, const FaceAttributes &face) {
     out.light_set = face.light_set;
     out.tint = face.tint;
     out.keep = face.keep;
+    out.one_sided = face.one_sided;
     return out;
 }
 

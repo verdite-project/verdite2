@@ -10,6 +10,9 @@ struct DrawingOptions {
     bool in_world = false;
     bool perspective = false; // in_world's textures in perspective; the depth buffer needs it
     bool subpixel = false;    // in_world's corners keep their fractions
+    // Pictures are drawn between updates, from where the view has turned to since: what it can turn
+    // to is drawn too, and a face seen from only one of two updates' places.
+    bool between_updates = false;
     bool blend_tiles = true;  // the light and fog of a map tile blend into those around it
     bool dither = true;       // the console's, where the picture has 15-bit colour
 };

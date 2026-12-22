@@ -366,18 +366,16 @@ int clip_polygon(const SVECTOR *const *vertices, const short *const *uvs, int co
     // Widescreen: the window takes in the picture's margins, which can change in play.
     slope_x = double(clip_setup.half_width + kf::renderer_extra_columns()) / clip_setup.distance;
     slope_y = double(clip_setup.half_height) / clip_setup.distance;
-    // A frame between updates can look past the update's edges: what is a little outside is there too.
-    if (scene_recorder().enabled()) {
-        constexpr double beyond = 1.5;
-        slope_x *= beyond;
-        slope_y *= beyond;
-    }
+    const std::vector<ClipVertex> whole = polygon;
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z - near_z; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return far_z - p.z; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z * slope_x - p.x; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z * slope_x + p.x; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z * slope_y - p.y; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z * slope_y + p.y; });
+    // The view may turn to what is outside before the next update. The recorder draws it whole.
+    if (polygon.size() < 3 && scene_recorder().judging().between_updates)
+        polygon = whole;
     const std::size_t output_count = std::min<std::size_t>(polygon.size(), 16);
     for (std::size_t i = 0; i < output_count; ++i) {
         const auto &point = polygon[i];
@@ -696,7 +694,32 @@ void kf_hook_vertices(const void *vertices, int count, enum KfFogCurve fog) {
     scene_recorder().vertices(posed, curve, gte);
 }
 
-void kf_hook_vertices_on_screen(void) { scene_recorder().vertices_on_screen(); }
+void kf_hook_vertices_on_screen(const void *vertices, int count, const void *projected, int stride) {
+    scene_recorder().vertices_on_screen({static_cast<const SVECTOR *>(vertices), static_cast<std::size_t>(std::max(count, 0))},
+                                        {projected, static_cast<std::size_t>(stride)}, gte);
+}
+
+int kf_hook_face_away(const void *a, const void *b, const void *c, const void *d) {
+    const std::array<const void *, 4> corners = {a, b, c, d};
+    if (const std::optional<bool> away = scene_recorder().turned_away(std::span{corners}.first(d ? 4 : 3)))
+        return *away;
+    const auto word = [](const void *corner) { // a ScreenVertex starts with its x and y
+        int xy;
+        std::memcpy(&xy, corner, sizeof xy);
+        return xy;
+    };
+    return NormalClip(word(a), word(b), word(c)) <= 0;
+}
+
+int kf_hook_clipped_face_away(int xy0, int xy1, int xy2) {
+    return scene_recorder().clipped_turned_away().value_or(NormalClip(xy0, xy1, xy2) <= 0);
+}
+
+int kf_hook_model_depth(int depth, int bias) {
+    if (depth > 0)
+        return depth + bias;
+    return scene_recorder().judging().between_updates ? std::max(bias, 0) : -1;
+}
 
 void kf_hook_face(const void *packet, const void *a, const void *b, const void *c, const void *d) {
     const std::array<const void *, 4> corners = {a, b, c, d};

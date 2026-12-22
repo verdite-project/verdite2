@@ -2024,7 +2024,7 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..0e716eb57683e9a13ea371ad09bc0f75
              object = tmd_get_object(0);
              if (animation_prepare_asset_vertices(&model_row->animation_state, model_row->asset_id,
 diff --git a/src/game/render_map_enqueue.cpp b/src/game/render_map_enqueue.cpp
-index dfdd0a5be9327bf689f076241fd45c6178f21581..59cb459222acb64c65553e446c7650fc22fda514 100644
+index dfdd0a5be9327bf689f076241fd45c6178f21581..49efd9ecac96bf538e056335ed71e0f390d5b0c4 100644
 --- a/src/game/render_map_enqueue.cpp
 +++ b/src/game/render_map_enqueue.cpp
 @@ -3,6 +3,8 @@
@@ -2036,6 +2036,20 @@ index dfdd0a5be9327bf689f076241fd45c6178f21581..59cb459222acb64c65553e446c7650fc
  
  enum {
      POLY_GT4_WORDS = 12,
+@@ -42,11 +44,11 @@ void render_enqueue_map(u16 object_index)
+             va = TMD_VERTEX(vertices, face->vertex0);
+             vb = TMD_VERTEX(vertices, face->vertex1);
+             vc = TMD_VERTEX(vertices, face->vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            vd = TMD_VERTEX(vertices, face->vertex3);
++            if (kf_hook_face_away(va, vb, vc, vd)) { /* Port: by its true corners. */
+                 break;
+             }
+             prim = (GpuGT4 *)scene_display_sys.display_state.primitive_buffer->cursor;
+-            vd = TMD_VERTEX(vertices, face->vertex3);
+             scene_display_sys.display_state.primitive_buffer->cursor += sizeof(POLY_GT4);
+             if (scene_display_sys.display_state.primitive_buffer->cursor >
+                 scene_display_sys.display_state.primitive_buffer->end) {
 @@ -72,9 +74,11 @@ void render_enqueue_map(u16 object_index)
              prim->sdk.code = header.bytes.mode | TMD_MODE_GT4;
              depth = ((va->sz + vb->sz + vc->sz + vd->sz) >> 2) +
@@ -2048,6 +2062,15 @@ index dfdd0a5be9327bf689f076241fd45c6178f21581..59cb459222acb64c65553e446c7650fc
              }
              break;
          }
+@@ -87,7 +91,7 @@ void render_enqueue_map(u16 object_index)
+             va = TMD_VERTEX(vertices, face->vertex0);
+             vb = TMD_VERTEX(vertices, face->vertex1);
+             vc = TMD_VERTEX(vertices, face->vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            if (kf_hook_face_away(va, vb, vc, NULL)) { /* Port: by its true corners. */
+                 break;
+             }
+             prim = (GpuGT3 *)scene_display_sys.display_state.primitive_buffer->cursor;
 @@ -112,9 +116,11 @@ void render_enqueue_map(u16 object_index)
              setlen(&prim->sdk, POLY_GT3_WORDS);
              prim->sdk.code = header.bytes.mode | TMD_MODE_GT3;
@@ -2119,7 +2142,7 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..f98a6407601ad060ae4f5b93c1987c8f
      model.t[1] = 0;
      model.t[0] = 0;
 diff --git a/src/game/render_scene.cpp b/src/game/render_scene.cpp
-index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..815a57f7a86b80458a1d10c624bcc73e98c9eff9 100644
+index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..f6579091f8b3e96c8a71176989b0edd1992be4d8 100644
 --- a/src/game/render_scene.cpp
 +++ b/src/game/render_scene.cpp
 @@ -22,6 +22,7 @@
@@ -2130,16 +2153,43 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..815a57f7a86b80458a1d10c624bcc73e
  
  enum {
      ACTOR_MODEL_COUNT = 128,
-@@ -64,6 +65,8 @@ void render_scene_and_update_resources(void)
+@@ -40,6 +41,15 @@ enum {
+     ORDERING_TABLE_LAST_INDEX = MAP_OT_DEPTH_LIMIT - 1
+ };
+ 
++/* Port: whether the view can turn to a thing before the next update. It is drawn if its model is at hand;
++   the game's own upkeep (what is loaded, what counts as seen) goes by its own view. */
++static b32 view_can_turn_to(const VECTOR *position, s32 radius, MapLayerMask layer)
++{
++    return (enum_decode<MapLayerMask>(kf_game_turned_cell_mask(position->vx >> MAP_CELL_POSITION_SHIFT,
++                                                               position->vz >> MAP_CELL_POSITION_SHIFT, radius)) &
++            layer) != MAP_LAYER_NONE;
++}
++
+ void render_scene_and_update_resources(void)
+ {
+     struct EulerAngles rotation;
+@@ -63,7 +73,10 @@ void render_scene_and_update_resources(void)
+         EnumStorage<MapLayerMask, u32> layer;
          TargetGroup *group;
          const VECTOR *position;
++        b32 only_turned = FALSE;
  
 +        /* PC extension: a hurt creature flashes red. */
 +        kf_hook_creature_seen(actor - actor_status.actors, actor->lifecycle == ACTOR_LIFECYCLE_ACTIVE, actor->health);
          if (actor->lifecycle != ACTOR_LIFECYCLE_ACTIVE) {
              continue;
          }
-@@ -81,6 +84,7 @@ void render_scene_and_update_resources(void)
+@@ -76,11 +89,15 @@ void render_scene_and_update_resources(void)
+             goto actor_radius_check;
+         }
+         if ((map_cell_layer_mask(&actor->position) & layer) == MAP_LAYER_NONE) {
+-            continue;
++            only_turned = view_can_turn_to(&actor->position, 0, actor->current_map_layer);
++            if (!only_turned) {
++                continue;
++            }
+         }
  actor_visible:
          if (resource_registry_get(actor->definition_id + ACTOR_MODEL_REGISTRY_BASE) != NULL) {
              position = actor_resolve_group_position(actor, &actor_position);
@@ -2147,23 +2197,58 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..815a57f7a86b80458a1d10c624bcc73e
              if ((actor->flags & ACTOR_FLAG_RENDER_WITH_IDENTITY_MATRIX) != ACTOR_FLAGS_NONE) {
                  rotation.z = 0;
                  rotation.y = 0;
-@@ -115,6 +119,7 @@ actor_radius_check:
+@@ -104,6 +121,9 @@ actor_visible:
+                                actor->render_mode, (s8)actor->render_depth);
+             }
+         }
++        if (only_turned) {
++            continue;
++        }
+         group = &actor_status.target_groups[actor->group_index];
+         vab_flags[group->vab_resource_indices[0]] = TRUE;
+         vab_flags[group->vab_resource_indices[1]] = TRUE;
+@@ -114,7 +134,12 @@ actor_radius_check:
+              actor->current_map_layer) != MAP_LAYER_NONE) {
              goto actor_visible;
          }
++        only_turned = view_can_turn_to(&actor->position, 3, actor->current_map_layer);
++        if (only_turned) {
++            goto actor_visible;
++        }
      }
 +    kf_hook_creatures_drawn(); /* PC extension: what follows is not a creature. */
      resource_tmd_update_range(RESOURCE_ARCHIVE_MO, 0, ACTOR_MODEL_REGISTRY_BASE, ACTOR_MODEL_COUNT, tmd_flags);
      resource_vab_update_range(RESOURCE_ARCHIVE_VAB, ACTOR_VAB_ENTRY, 2, ACTOR_VAB_COUNT, vab_flags);
  
-@@ -216,6 +221,7 @@ actor_radius_check:
+@@ -216,36 +241,54 @@ actor_radius_check:
              RenderQueueMode render_mode;
              MapObjectTemplate *object_template;
              SVECTOR *scale;
 +            const VECTOR *drawn_position = &object->position;
++            b32 only_turned = FALSE;
              if ((object->collision_flags & MAP_OBJECT_FLAG_RADIUS_VISIBLE) != MAP_OBJECT_FLAGS_NONE) {
                  goto map_radius_check;
              }
-@@ -232,13 +238,20 @@ map_ordinary_visible:
+             visibility = map_cell_layer_mask(&object->position);
+             if ((visibility & object->layer_mask) == MAP_LAYER_NONE) {
+-                continue;
++                only_turned = view_can_turn_to(&object->position, 0, object->layer_mask);
++                if (!only_turned) {
++                    continue;
++                }
++                visibility = enum_decode<MapLayerMask>(kf_game_turned_cell_mask(
++                    object->position.vx >> MAP_CELL_POSITION_SHIFT, object->position.vz >> MAP_CELL_POSITION_SHIFT, 0));
+             }
+             object_template = &map_objects_slots.templates[enum_encode<u16>(object->object_id)];
+ map_ordinary_visible:
+-            tmd_flags[enum_encode<u16>(object->object_id)] = TRUE;
+-            vab_flags[object_template->vab_resource_index] = TRUE;
++            if (!only_turned) {
++                tmd_flags[enum_encode<u16>(object->object_id)] = TRUE;
++                vab_flags[object_template->vab_resource_index] = TRUE;
++            }
+             scale = &object->scale;
+             if (resource_registry_get(enum_encode<u16>(object->object_id) + MAP_OBJECT_MODEL_REGISTRY_BASE) != NULL) {
                  rotation.x = object->rotation.vx;
                  rotation.y = object->rotation.vy + ANGLE_HALF_TURN;
                  rotation.z = object->rotation.vz;
@@ -2185,8 +2270,35 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..815a57f7a86b80458a1d10c624bcc73e
                                 &object->tail.animation_cache,
                                 &scene_display_sys.render_state.view_matrix,
                                 object->asset_clip_selector, object->phase_q12,
-@@ -272,6 +285,8 @@ map_radius_check:
-             (map_cell_layer_mask(&effect->position) & effect->map_layer_mask) == MAP_LAYER_NONE) {
+                                object->lighting_override_index, object->lighting_blend_q12,
+                                render_mode,
+                                object->render_depth_offset);
+-                object->collision_flags |= MAP_OBJECT_FLAG_RENDERED;
++                if (!only_turned) {
++                    object->collision_flags |= MAP_OBJECT_FLAG_RENDERED;
++                }
+             }
+             continue;
+ map_radius_check:
+@@ -255,6 +298,11 @@ map_radius_check:
+             if ((visibility & object->layer_mask) != MAP_LAYER_NONE) {
+                 goto map_ordinary_visible;
+             }
++            only_turned = view_can_turn_to(&object->position,
++                object_template->params.marker.action_05_cell_marker, object->layer_mask);
++            if (only_turned) {
++                goto map_ordinary_visible;
++            }
+             break;
+         }
+         }
+@@ -269,9 +317,12 @@ map_radius_check:
+             continue;
+         }
+         if ((effect->render_flags & EFFECT_RENDER_VISIBILITY_MASK) != EFFECT_RENDER_ALWAYS_VISIBLE &&
+-            (map_cell_layer_mask(&effect->position) & effect->map_layer_mask) == MAP_LAYER_NONE) {
++            (map_cell_layer_mask(&effect->position) & effect->map_layer_mask) == MAP_LAYER_NONE &&
++            !view_can_turn_to(&effect->position, 0, effect->map_layer_mask)) {
              continue;
          }
 +        kf_hook_drawing(KF_DRAWN_EFFECT, effect - effect_status.records,
@@ -2194,17 +2306,20 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..815a57f7a86b80458a1d10c624bcc73e
          switch (effect->render_flags & EFFECT_RENDER_TRANSFORM_MASK) {
          case EFFECT_RENDER_WORLD_TRANSFORM:
              rotation.x = effect->rotation.vx;
-@@ -328,6 +343,8 @@ map_radius_check:
+@@ -327,7 +378,10 @@ map_radius_check:
+         EnumStorage<MapLayerMask, u32> visibility;
          if (placed->model_index != MAP_PLACED_NONE) {
              visibility = map_cell_layer_mask(&placed->position);
-             if ((visibility & placed->layer_mask) != MAP_LAYER_NONE) {
+-            if ((visibility & placed->layer_mask) != MAP_LAYER_NONE) {
++            if ((visibility & placed->layer_mask) != MAP_LAYER_NONE ||
++                view_can_turn_to(&placed->position, 0, placed->layer_mask)) {
 +                kf_hook_drawing(KF_DRAWN_PLACED, placed - scene_display_sys.map_placed_entries,
 +                                placed->model_index); /* Port */
                  render_world_model(placed->layer_mask,
                                 placed->model_index + MAP_PLACED_ASSET_BASE,
                                 &placed->position, &rotation, NULL, NULL,
 diff --git a/src/game/render_tmd_clipping.cpp b/src/game/render_tmd_clipping.cpp
-index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..6a847d288831c04e622d7db514091526fa922ffd 100644
+index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..e36acc0267d4e4f95b82dac3a966a74164fe382d 100644
 --- a/src/game/render_tmd_clipping.cpp
 +++ b/src/game/render_tmd_clipping.cpp
 @@ -3,6 +3,7 @@
@@ -2224,7 +2339,21 @@ index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..6a847d288831c04e622d7db514091526
  
  void render_enqueue_clipped_tmd_polygon(s32 vertex_count, SVECTOR *normal, u16 clut, u16 tpage,
                                          u32 mode, s32 depth_bias)
-@@ -72,6 +73,8 @@ void render_enqueue_clipped_tmd_polygon(s32 vertex_count, SVECTOR *normal, u16 c
+@@ -25,9 +26,10 @@ void render_enqueue_clipped_tmd_polygon(s32 vertex_count, SVECTOR *normal, u16 c
+     u32 packet_code;
+     EVECTOR **next;
+ 
+-    if (NormalClip(CLIPPED_MAP_XY(CLIPPED_MAP_VERTEX(0)),
+-                   CLIPPED_MAP_XY(CLIPPED_MAP_VERTEX(1)),
+-                   CLIPPED_MAP_XY(CLIPPED_MAP_VERTEX(2))) <= 0) {
++    /* Port: by its true corners. */
++    if (kf_hook_clipped_face_away(CLIPPED_MAP_XY(CLIPPED_MAP_VERTEX(0)),
++                                  CLIPPED_MAP_XY(CLIPPED_MAP_VERTEX(1)),
++                                  CLIPPED_MAP_XY(CLIPPED_MAP_VERTEX(2)))) {
+         return;
+     }
+     NormalColorCol(normal, &map_textured_primitive_color, &shade);
+@@ -72,6 +74,8 @@ void render_enqueue_clipped_tmd_polygon(s32 vertex_count, SVECTOR *normal, u16 c
          }
          AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth & ORDERING_TABLE_INDEX_MASK],
                  (void *)&packet->sdk);
@@ -2233,7 +2362,16 @@ index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..6a847d288831c04e622d7db514091526
  
          second = third;
      }
-@@ -185,6 +188,7 @@ void render_enqueue_tmd_with_clipping(u16 object_index, s32 depth_bias,
+@@ -152,7 +156,7 @@ void render_enqueue_tmd_with_clipping(u16 object_index, s32 depth_bias,
+                   MAP_OUTSIDE_Y(dy4) || MAP_OUTSIDE_X(dx0) ||
+                   MAP_OUTSIDE_X(dx1) || MAP_OUTSIDE_X(dx2) ||
+                   MAP_OUTSIDE_X(dx3) || MAP_OUTSIDE_X(dx4))) {
+-                if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++                if (kf_hook_face_away(va, vb, vc, vd)) { /* Port: by its true corners. */
+                     break;
+                 }
+                 prim = (GpuGT4 *)scene_display_sys.display_state.primitive_buffer->cursor;
+@@ -185,6 +189,7 @@ void render_enqueue_tmd_with_clipping(u16 object_index, s32 depth_bias,
                  }
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth & 0x1fff],
                          (void *)&prim->sdk);
@@ -2241,7 +2379,16 @@ index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..6a847d288831c04e622d7db514091526
              } else {
                  clipped_count = Clip4FTP(TMD_VECTOR(original_vertices, FT4_FACE->vertex0),
                                           TMD_VECTOR(original_vertices, FT4_FACE->vertex1),
-@@ -253,6 +257,7 @@ void render_enqueue_tmd_with_clipping(u16 object_index, s32 depth_bias,
+@@ -223,7 +228,7 @@ void render_enqueue_tmd_with_clipping(u16 object_index, s32 depth_bias,
+                   MAP_OUTSIDE_Y(dy0) || MAP_OUTSIDE_Y(dy1) ||
+                   MAP_OUTSIDE_Y(dy2) || MAP_OUTSIDE_X(dx0) ||
+                   MAP_OUTSIDE_X(dx1) || MAP_OUTSIDE_X(dx2))) {
+-                if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++                if (kf_hook_face_away(va, vb, vc, NULL)) { /* Port: by its true corners. */
+                     break;
+                 }
+                 prim = (GpuGT3 *)scene_display_sys.display_state.primitive_buffer->cursor;
+@@ -253,6 +258,7 @@ void render_enqueue_tmd_with_clipping(u16 object_index, s32 depth_bias,
                  }
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth & 0x1fff],
                          (void *)&prim->sdk);
@@ -2250,7 +2397,7 @@ index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..6a847d288831c04e622d7db514091526
                  clipped_count = Clip3FTP(TMD_VECTOR(original_vertices, FT3_FACE->vertex0),
                                           TMD_VECTOR(original_vertices, FT3_FACE->vertex1),
 diff --git a/src/game/render_tmd_enqueue.cpp b/src/game/render_tmd_enqueue.cpp
-index a74917b65ff46c7312aada0be67f2059c84292c5..18997d3f35a2c7ac1e3a8f41ef64ae047d8220bc 100644
+index a74917b65ff46c7312aada0be67f2059c84292c5..19cad5a4dbf0d14f3e72975cb6beaf77df89c35c 100644
 --- a/src/game/render_tmd_enqueue.cpp
 +++ b/src/game/render_tmd_enqueue.cpp
 @@ -4,6 +4,8 @@
@@ -2262,6 +2409,15 @@ index a74917b65ff46c7312aada0be67f2059c84292c5..18997d3f35a2c7ac1e3a8f41ef64ae04
  
  void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
                                  RenderQueueMode render_mode)
+@@ -42,7 +44,7 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             va = TMD_VERTEX(vertices, face->ft3.vertex0);
+             vb = TMD_VERTEX(vertices, face->ft3.vertex1);
+             vc = TMD_VERTEX(vertices, face->ft3.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            if (kf_hook_face_away(va, vb, vc, NULL)) { /* Port: by its true corners. */
+                 break;
+             }
+             prim = (POLY_FT3 *)scene_display_sys.display_state.primitive_buffer->cursor;
 @@ -53,9 +55,9 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
              }
              prim->clut = face->ft3.clut;
@@ -2275,30 +2431,89 @@ index a74917b65ff46c7312aada0be67f2059c84292c5..18997d3f35a2c7ac1e3a8f41ef64ae04
              *(u16 *) &prim->u0 = face->ft3.uv0;
              *(u16 *) &prim->u1 = face->ft3.uv1;
              *(u16 *) &prim->u2 = face->ft3.uv2;
-@@ -72,6 +74,7 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
-             depth += depth_bias;
+@@ -66,12 +68,13 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             setlen(prim, 7);
+             prim->code = TMD_MODE_FT3 | TMD_MODE_SEMI_TRANSPARENT;
+             depth = (va->sz + vb->sz + vc->sz) / 3;
+-            if (depth <= 0) {
++            depth = kf_hook_model_depth(depth, depth_bias); /* Port: what the view may turn to. */
++            if (depth < 0) {
+                 break;
+             }
+-            depth += depth_bias;
              if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)prim);
 +                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
              }
              break;
          }
-@@ -114,6 +117,7 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
-             depth += depth_bias;
+@@ -82,7 +85,7 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             va = TMD_VERTEX(vertices, face->gt3.vertex0);
+             vb = TMD_VERTEX(vertices, face->gt3.vertex1);
+             vc = TMD_VERTEX(vertices, face->gt3.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            if (kf_hook_face_away(va, vb, vc, NULL)) { /* Port: by its true corners. */
+                 break;
+             }
+             prim = (GpuGT3 *)scene_display_sys.display_state.primitive_buffer->cursor;
+@@ -108,12 +111,13 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             setlen(&prim->sdk, 9);
+             prim->sdk.code = TMD_MODE_GT3 | TMD_MODE_SEMI_TRANSPARENT;
+             depth = (va->sz + vb->sz + vc->sz) / 3;
+-            if (depth <= 0) {
++            depth = kf_hook_model_depth(depth, depth_bias); /* Port: what the view may turn to. */
++            if (depth < 0) {
+                 break;
+             }
+-            depth += depth_bias;
              if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)&prim->sdk);
 +                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
              }
              break;
          }
-@@ -162,6 +166,7 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
-             depth = average + depth_bias;
+@@ -124,10 +128,10 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             va = TMD_VERTEX(vertices, face->gt4.vertex0);
+             vb = TMD_VERTEX(vertices, face->gt4.vertex1);
+             vc = TMD_VERTEX(vertices, face->gt4.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            vd = TMD_VERTEX(vertices, face->gt4.vertex3);
++            if (kf_hook_face_away(va, vb, vc, vd)) { /* Port: by its true corners. */
+                 break;
+             }
+-            vd = TMD_VERTEX(vertices, face->gt4.vertex3);
+             prim = (GpuGT4 *)scene_display_sys.display_state.primitive_buffer->cursor;
+             scene_display_sys.display_state.primitive_buffer->cursor += sizeof(POLY_GT4);
+             if (scene_display_sys.display_state.primitive_buffer->cursor >
+@@ -156,12 +160,13 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             setlen(&prim->sdk, 12);
+             prim->sdk.code = TMD_MODE_GT4 | TMD_MODE_SEMI_TRANSPARENT;
+             average = (va->sz + vb->sz + vc->sz + vd->sz) >> 2;
+-            if (average <= 0) {
++            depth = kf_hook_model_depth(average, depth_bias); /* Port: what the view may turn to. */
++            if (depth < 0) {
+                 break;
+             }
+-            depth = average + depth_bias;
              if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)&prim->sdk);
 +                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
              }
              break;
          }
+@@ -172,10 +177,10 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             va = TMD_VERTEX(vertices, face->ft4.vertex0);
+             vb = TMD_VERTEX(vertices, face->ft4.vertex1);
+             vc = TMD_VERTEX(vertices, face->ft4.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            vd = TMD_VERTEX(vertices, face->ft4.vertex3);
++            if (kf_hook_face_away(va, vb, vc, vd)) { /* Port: by its true corners. */
+                 break;
+             }
+-            vd = TMD_VERTEX(vertices, face->ft4.vertex3);
+             prim = (POLY_FT4 *)scene_display_sys.display_state.primitive_buffer->cursor;
+             scene_display_sys.display_state.primitive_buffer->cursor += sizeof(POLY_FT4);
+             if (scene_display_sys.display_state.primitive_buffer->cursor >
 @@ -184,10 +189,10 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
              }
              prim->clut = face->ft4.clut;
@@ -2314,8 +2529,16 @@ index a74917b65ff46c7312aada0be67f2059c84292c5..18997d3f35a2c7ac1e3a8f41ef64ae04
              *(u16 *) &prim->u0 = face->ft4.uv0;
              *(u16 *) &prim->u1 = face->ft4.uv1;
              *(u16 *) &prim->u2 = face->ft4.uv2;
-@@ -205,6 +210,7 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
-             depth = average + depth_bias;
+@@ -199,12 +204,13 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             setlen(prim, 9);
+             prim->code = TMD_MODE_FT4 | TMD_MODE_SEMI_TRANSPARENT;
+             average = (va->sz + vb->sz + vc->sz + vd->sz) >> 2;
+-            if (average <= 0) {
++            depth = kf_hook_model_depth(average, depth_bias); /* Port: what the view may turn to. */
++            if (depth < 0) {
+                 break;
+             }
+-            depth = average + depth_bias;
              if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)prim);
 +                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
@@ -2323,7 +2546,7 @@ index a74917b65ff46c7312aada0be67f2059c84292c5..18997d3f35a2c7ac1e3a8f41ef64ae04
              break;
          }
 diff --git a/src/game/render_tmd_fixed_depth.cpp b/src/game/render_tmd_fixed_depth.cpp
-index 06b481de9b696e7d4258a6955956ca22339afacb..5a1271b3d26828694ae1a4830825cf5e7046e4b6 100644
+index 06b481de9b696e7d4258a6955956ca22339afacb..28a00bc9b853f2f6842213741b9733851e5d7383 100644
 --- a/src/game/render_tmd_fixed_depth.cpp
 +++ b/src/game/render_tmd_fixed_depth.cpp
 @@ -3,6 +3,8 @@
@@ -2335,6 +2558,15 @@ index 06b481de9b696e7d4258a6955956ca22339afacb..5a1271b3d26828694ae1a4830825cf5e
  
  void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_depth)
  {
+@@ -39,7 +41,7 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+             va = TMD_VERTEX(vertices, face->gt3.vertex0);
+             vb = TMD_VERTEX(vertices, face->gt3.vertex1);
+             vc = TMD_VERTEX(vertices, face->gt3.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            if (kf_hook_face_away(va, vb, vc, NULL)) { /* Port: by its true corners. */
+                 break;
+             }
+             prim = (GpuGT3 *)scene_display_sys.display_state.primitive_buffer->cursor;
 @@ -68,6 +70,7 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
              if (depth_index > 0 && (u32)depth_index < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth_index],
@@ -2343,6 +2575,19 @@ index 06b481de9b696e7d4258a6955956ca22339afacb..5a1271b3d26828694ae1a4830825cf5e
              }
              break;
          }
+@@ -78,10 +81,10 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+             va = TMD_VERTEX(vertices, face->gt4.vertex0);
+             vb = TMD_VERTEX(vertices, face->gt4.vertex1);
+             vc = TMD_VERTEX(vertices, face->gt4.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            vd = TMD_VERTEX(vertices, face->gt4.vertex3);
++            if (kf_hook_face_away(va, vb, vc, vd)) { /* Port: by its true corners. */
+                 break;
+             }
+-            vd = TMD_VERTEX(vertices, face->gt4.vertex3);
+             prim = (GpuGT4 *)scene_display_sys.display_state.primitive_buffer->cursor;
+             scene_display_sys.display_state.primitive_buffer->cursor += sizeof(POLY_GT4);
+             if (scene_display_sys.display_state.primitive_buffer->cursor >
 @@ -113,6 +116,7 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
              if (depth_index > 0 && (u32)depth_index < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth_index],
@@ -2351,6 +2596,15 @@ index 06b481de9b696e7d4258a6955956ca22339afacb..5a1271b3d26828694ae1a4830825cf5e
              }
              break;
          }
+@@ -123,7 +127,7 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+             va = TMD_VERTEX(vertices, face->g3.vertex0);
+             vb = TMD_VERTEX(vertices, face->g3.vertex1);
+             vc = TMD_VERTEX(vertices, face->g3.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            if (kf_hook_face_away(va, vb, vc, NULL)) { /* Port: by its true corners. */
+                 break;
+             }
+             prim = (POLY_G3 *)scene_display_sys.display_state.primitive_buffer->cursor;
 @@ -132,9 +136,9 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
                  scene_display_sys.display_state.primitive_buffer->end) {
                  return;
@@ -2372,7 +2626,19 @@ index 06b481de9b696e7d4258a6955956ca22339afacb..5a1271b3d26828694ae1a4830825cf5e
              }
              break;
          }
-@@ -167,10 +172,10 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+@@ -157,20 +162,20 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+             va = TMD_VERTEX(vertices, face->g4.vertex0);
+             vb = TMD_VERTEX(vertices, face->g4.vertex1);
+             vc = TMD_VERTEX(vertices, face->g4.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            vd = TMD_VERTEX(vertices, face->g4.vertex3);
++            if (kf_hook_face_away(va, vb, vc, vd)) { /* Port: by its true corners. */
+                 break;
+             }
+-            vd = TMD_VERTEX(vertices, face->g4.vertex3);
+             prim = (POLY_G4 *)scene_display_sys.display_state.primitive_buffer->cursor;
+             scene_display_sys.display_state.primitive_buffer->cursor += sizeof(POLY_G4);
+             if (scene_display_sys.display_state.primitive_buffer->cursor >
                  scene_display_sys.display_state.primitive_buffer->end) {
                  return;
              }
@@ -2396,7 +2662,7 @@ index 06b481de9b696e7d4258a6955956ca22339afacb..5a1271b3d26828694ae1a4830825cf5e
              break;
          }
 diff --git a/src/game/render_tmd_textured.cpp b/src/game/render_tmd_textured.cpp
-index 06119897b3e97bebe83d7ed7adcbc49369d0281c..8580343ea37a9fbf3ea4649d6c15f8233868d9aa 100644
+index 06119897b3e97bebe83d7ed7adcbc49369d0281c..aba775ed70a4889645a6f05a98b6a5a3dfd80438 100644
 --- a/src/game/render_tmd_textured.cpp
 +++ b/src/game/render_tmd_textured.cpp
 @@ -3,6 +3,8 @@
@@ -2408,6 +2674,15 @@ index 06119897b3e97bebe83d7ed7adcbc49369d0281c..8580343ea37a9fbf3ea4649d6c15f823
  
  void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
  {
+@@ -39,7 +41,7 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             va = TMD_VERTEX(vertices, face->ft3.vertex0);
+             vb = TMD_VERTEX(vertices, face->ft3.vertex1);
+             vc = TMD_VERTEX(vertices, face->ft3.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            if (kf_hook_face_away(va, vb, vc, NULL)) { /* Port: by its true corners. */
+                 break;
+             }
+             prim = (POLY_FT3 *)scene_display_sys.display_state.primitive_buffer->cursor;
 @@ -50,9 +52,9 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
              }
              prim->clut = face->ft3.clut;
@@ -2421,30 +2696,89 @@ index 06119897b3e97bebe83d7ed7adcbc49369d0281c..8580343ea37a9fbf3ea4649d6c15f823
              *(u16 *) &prim->u0 = face->ft3.uv0;
              *(u16 *) &prim->u1 = face->ft3.uv1;
              *(u16 *) &prim->u2 = face->ft3.uv2;
-@@ -69,6 +71,7 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
-             depth += depth_bias;
+@@ -63,12 +65,13 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             setlen(prim, 7);
+             prim->code = mode;
+             depth = (va->sz + vb->sz + vc->sz) / 3;
+-            if (depth <= 0) {
++            depth = kf_hook_model_depth(depth, depth_bias); /* Port: what the view may turn to. */
++            if (depth < 0) {
+                 break;
+             }
+-            depth += depth_bias;
              if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)prim);
 +                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
              }
              break;
          }
-@@ -111,6 +114,7 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
-             depth += depth_bias;
+@@ -79,7 +82,7 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             va = TMD_VERTEX(vertices, face->gt3.vertex0);
+             vb = TMD_VERTEX(vertices, face->gt3.vertex1);
+             vc = TMD_VERTEX(vertices, face->gt3.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            if (kf_hook_face_away(va, vb, vc, NULL)) { /* Port: by its true corners. */
+                 break;
+             }
+             prim = (GpuGT3 *)scene_display_sys.display_state.primitive_buffer->cursor;
+@@ -105,12 +108,13 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             setlen(&prim->sdk, 9);
+             prim->sdk.code = mode;
+             depth = (va->sz + vb->sz + vc->sz) / 3;
+-            if (depth <= 0) {
++            depth = kf_hook_model_depth(depth, depth_bias); /* Port: what the view may turn to. */
++            if (depth < 0) {
+                 break;
+             }
+-            depth += depth_bias;
              if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)&prim->sdk);
 +                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
              }
              break;
          }
-@@ -159,6 +163,7 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
-             depth = average + depth_bias;
+@@ -121,10 +125,10 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             va = TMD_VERTEX(vertices, face->gt4.vertex0);
+             vb = TMD_VERTEX(vertices, face->gt4.vertex1);
+             vc = TMD_VERTEX(vertices, face->gt4.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            vd = TMD_VERTEX(vertices, face->gt4.vertex3);
++            if (kf_hook_face_away(va, vb, vc, vd)) { /* Port: by its true corners. */
+                 break;
+             }
+-            vd = TMD_VERTEX(vertices, face->gt4.vertex3);
+             prim = (GpuGT4 *)scene_display_sys.display_state.primitive_buffer->cursor;
+             scene_display_sys.display_state.primitive_buffer->cursor += sizeof(POLY_GT4);
+             if (scene_display_sys.display_state.primitive_buffer->cursor >
+@@ -153,12 +157,13 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             setlen(&prim->sdk, 12);
+             prim->sdk.code = mode;
+             average = (va->sz + vb->sz + vc->sz + vd->sz) >> 2;
+-            if (average <= 0) {
++            depth = kf_hook_model_depth(average, depth_bias); /* Port: what the view may turn to. */
++            if (depth < 0) {
+                 break;
+             }
+-            depth = average + depth_bias;
              if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)&prim->sdk);
 +                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
              }
              break;
          }
+@@ -169,10 +174,10 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             va = TMD_VERTEX(vertices, face->ft4.vertex0);
+             vb = TMD_VERTEX(vertices, face->ft4.vertex1);
+             vc = TMD_VERTEX(vertices, face->ft4.vertex2);
+-            if (NormalClip(TMD_XY(va), TMD_XY(vb), TMD_XY(vc)) <= 0) {
++            vd = TMD_VERTEX(vertices, face->ft4.vertex3);
++            if (kf_hook_face_away(va, vb, vc, vd)) { /* Port: by its true corners. */
+                 break;
+             }
+-            vd = TMD_VERTEX(vertices, face->ft4.vertex3);
+             prim = (POLY_FT4 *)scene_display_sys.display_state.primitive_buffer->cursor;
+             scene_display_sys.display_state.primitive_buffer->cursor += sizeof(POLY_FT4);
+             if (scene_display_sys.display_state.primitive_buffer->cursor >
 @@ -181,10 +186,10 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
              }
              prim->clut = face->ft4.clut;
@@ -2460,8 +2794,16 @@ index 06119897b3e97bebe83d7ed7adcbc49369d0281c..8580343ea37a9fbf3ea4649d6c15f823
              *(u16 *) &prim->u0 = face->ft4.uv0;
              *(u16 *) &prim->u1 = face->ft4.uv1;
              *(u16 *) &prim->u2 = face->ft4.uv2;
-@@ -202,6 +207,7 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
-             depth = average + depth_bias;
+@@ -196,12 +201,13 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             setlen(prim, 9);
+             prim->code = mode;
+             average = (va->sz + vb->sz + vc->sz + vd->sz) >> 2;
+-            if (average <= 0) {
++            depth = kf_hook_model_depth(average, depth_bias); /* Port: what the view may turn to. */
++            if (depth < 0) {
+                 break;
+             }
+-            depth = average + depth_bias;
              if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)prim);
 +                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
@@ -2501,7 +2843,7 @@ index e99e520b7b15155e62075a5c6ed36b989bcd9660..a53b0dd30437df1c41590f23b4d86e38
  
      case RESOURCE_TRANSITION_LOAD_MAP_ACTORS:
 diff --git a/src/game/tmd_vertices.cpp b/src/game/tmd_vertices.cpp
-index 125f68b6de1f970f1a76a6a238e1c0d3d9fd2f1a..f5eecb4ae2d499e18079c220282d95aba85b186c 100644
+index 125f68b6de1f970f1a76a6a238e1c0d3d9fd2f1a..cbe13181d26dca8a1b4d67e594ffa01070b8dd83 100644
 --- a/src/game/tmd_vertices.cpp
 +++ b/src/game/tmd_vertices.cpp
 @@ -3,6 +3,7 @@
@@ -2594,7 +2936,7 @@ index 125f68b6de1f970f1a76a6a238e1c0d3d9fd2f1a..f5eecb4ae2d499e18079c220282d95ab
  
      projected = scene_display_sys.tmd_projected_vertices;
      vertex = scene_display_sys.current_tmd_vertices;
-+    kf_hook_vertices_on_screen(); /* Port: not projected. */
++    kf_hook_vertices_on_screen(vertex, count, projected, sizeof(*projected)); /* Port: not projected. */
      for (remaining = count - 1; remaining != -1; remaining--) {
          RotTrans(vertex, &transformed, &gte_flags);
          projected->x = transformed.vx;
@@ -2608,7 +2950,7 @@ index 125f68b6de1f970f1a76a6a238e1c0d3d9fd2f1a..f5eecb4ae2d499e18079c220282d95ab
  
      projected = scene_display_sys.tmd_projected_vertices;
      vertex = scene_display_sys.current_tmd_vertices;
-+    kf_hook_vertices_on_screen(); /* Port: not projected. */
++    kf_hook_vertices_on_screen(vertex, count, projected, sizeof(*projected)); /* Port: not projected. */
      for (remaining = count - 1; remaining != -1; remaining--) {
          RotTrans(vertex, &transformed, &gte_flags);
          projected->x = transformed.vx;

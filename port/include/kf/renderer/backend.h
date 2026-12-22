@@ -40,7 +40,7 @@ struct GpuVertex {
     u8 layer;
     VertexTexturing texturing;
     u8 dither;                      // 1: the PS1 dithered this face
-    u8 padding = 0;
+    u8 one_sided = 0;               // DrawFace::one_sided
     u16 part;                       // GameFrame::parts index + 1, 0: none (FrameView::motions)
     u16 more_padding = 0;
     float lx, ly, lz;               // a model part's vertex in model space

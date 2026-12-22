@@ -43,6 +43,8 @@ public:
     // The camera the update is drawn from. Until it is given (a 2D update),
     // nothing is carried.
     void seen_from(const CameraPose &camera);
+    // The camera of the update parts are carried from.
+    [[nodiscard]] const std::optional<CameraPose> &last_camera() const { return previous_.camera; }
 
     // A model drawn in the world. model: its model-to-camera transform, as the
     // game projects it, and its translation with its fraction; vertices: its posed

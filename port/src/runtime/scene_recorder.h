@@ -74,6 +74,13 @@ struct SceneFace {
     };
     std::optional<Whole> whole;
     bool hidden = false;
+    bool flat = false;      // placed on the screen without a projection
+    bool one_sided = false; // it turns its back to the eye in some pictures between updates
+};
+// By what the recorder says a face turns its back to the eye.
+struct FaceJudging {
+    bool fractions = false;       // its corners' true places; else the game's whole pixels
+    bool between_updates = false; // it is kept while it faces the last update's eye or this one's
 };
 // What a finished picture's faces refer to.
 struct Scene {
@@ -87,6 +94,8 @@ public:
     // Off, nothing is recorded and packets are drawn as they are.
     void set_enabled(bool enabled);
     [[nodiscard]] bool enabled() const { return enabled_; }
+    void judge_faces(FaceJudging judging) { judging_ = judging; }
+    [[nodiscard]] FaceJudging judging() const { return judging_; }
 
     // GAME's side. A picture of the world begins, seen from camera.
     void begin(const CameraPose &camera);
@@ -98,8 +107,18 @@ public:
     void tile_alone();
     // The vertices about to be projected, all of one model.
     void vertices(std::span<const SVECTOR> posed, FogCurve curve, const GeometryState &state);
-    // The next are placed on the screen without a projection: their packets are drawn as they are.
-    void vertices_on_screen();
+    // The vertices about to be placed on the screen without a projection, each written to its place in
+    // projected.
+    struct Projected {
+        const void *first;
+        std::size_t stride;
+    };
+    void vertices_on_screen(std::span<const SVECTOR> posed, Projected projected, const GeometryState &state);
+    // Whether the face of these projected corners, or the polygon last given to clipped, turns its back
+    // to the eye. None when a corner is not known, or whole pixels are to say. Asked before face or
+    // clipped_face.
+    [[nodiscard]] std::optional<bool> turned_away(std::span<const void *const> corners);
+    [[nodiscard]] std::optional<bool> clipped_turned_away();
     // packet's corners are the points written to these addresses.
     void face(const void *packet, std::span<const void *const> corners, const GeometryState &state);
     // The first packet of the polygon last given to clipped, lit as the colour written to
@@ -125,7 +144,15 @@ private:
     u16 light_set_for(const GeometryState &state);
     u16 tile_light_set(const TileLight &light);
 
-    void carry_on_screen(const GeometryState &state);
+    void forget_vertices();
+    void carry_on_screen(std::span<const std::array<float, 2>> points);
+    struct Corner {
+        ScenePoint point;
+        std::array<float, 3> back;
+    };
+    // The corner from the last update's eye, along this one's camera's axes or the world's: all of a face's alike.
+    [[nodiscard]] std::array<double, 3> from_last_eye(const Corner &corner, const CameraPose &last, const CameraPose &now) const;
+    [[nodiscard]] std::optional<bool> judge(std::span<const Corner> corners);
     [[nodiscard]] std::array<float, 3> way_back(const SVECTOR &vertex) const;
 
     struct Clipped {
@@ -136,6 +163,9 @@ private:
         bool shown = false; // its first packet stands for all of it
     };
     bool enabled_ = false;
+    FaceJudging judging_;
+    bool flat_ = false;      // the vertices were placed without a projection
+    bool one_sided_ = false; // the face last judged
     std::optional<CameraPose> camera_;
     DrawnSpace space_ = DrawnSpace::view;
     PartOwner owner_{};
@@ -154,11 +184,7 @@ private:
         u16 light_set;
     };
     std::vector<TileLightSet> tile_light_sets_; // of this picture
-    struct Point {
-        ScenePoint point;
-        std::array<float, 3> back;
-    };
-    std::unordered_map<const void *, Point> points_;
+    std::unordered_map<const void *, Corner> points_;
     std::unordered_map<const void *, SceneLight> lights_;
     std::unordered_map<const void *, SceneFace> faces_;
 };

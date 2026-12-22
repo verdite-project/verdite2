@@ -10,6 +10,7 @@ layout(location = 0) in vec2 in_uv;
 layout(location = 3) flat in uvec4 in_flags;   // layer, texturing, dither, world
 layout(location = 4) in vec3 in_camera;        // z = 0: not world
 layout(location = 9) flat in uint in_keep;     // the share of the face drawn, 255: all
+layout(location = 11) flat in uint in_one_sided;   // as world.frag's
 
 layout(location = 0) out vec4 out_surface;     // normal xyz, camera depth
 
@@ -17,7 +18,7 @@ void main() {
     // Taken before any fragment discards. A face is flat, so the derivatives
     // of its camera position span its own plane.
     vec3 normal = cross(dFdx(in_camera), dFdy(in_camera));
-    if (in_camera.z <= 0.0)
+    if (in_camera.z <= 0.0 || (in_one_sided != 0u && gl_FrontFacing))
         discard;
     // A fading body stops shading what is behind it once it is half gone.
     if (in_keep < 128u)
