@@ -68,6 +68,7 @@ struct GraphicsOptions {
     AmbientOcclusion ambient_occlusion = AmbientOcclusion::medium;
     FogMeasure fog = FogMeasure::distance;
     bool perspective = true;      // textures
+    bool even_fog = true;    // a map tile's light and fog blend into its neighbours'
     bool subpixel = true;         // corners keep their fractions
     bool depth_buffer = true;     // needs perspective
 };

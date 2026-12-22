@@ -69,11 +69,12 @@ constexpr uint32_t world_binding_pages = 0, world_binding_motions = 1, world_bin
                    world_binding_light_sets = 3;
 // A ShownLightSet as world.frag reads it: rows of dots_from_model with the fog's
 // curve and slope in the first two's w, then of the
-// colour matrix with the ambient in w, then of normal_to_camera.
+// colour matrix with the ambient in w, then of normal_to_camera, then the sets around a map
+// tile, whose w is 1 in the first if there are any.
 struct LightSetRows {
-    std::array<std::array<float, 4>, 9> rows;
+    std::array<std::array<float, 4>, 12> rows;
 };
-static_assert(sizeof(LightSetRows) == 144);
+static_assert(sizeof(LightSetRows) == 192);
 VkDescriptorSetLayout create_world_set_layout(VkDevice device);
 // A pipeline layout over these sets with DrawConstants pushed to both stages.
 VkPipelineLayout create_face_pipeline_layout(VkDevice device, std::span<const VkDescriptorSetLayout> sets);

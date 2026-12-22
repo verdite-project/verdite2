@@ -30,7 +30,7 @@ bool same(const MATRIX &a, const MATRIX &b) { return std::memcmp(a.m, b.m, sizeo
 bool same(const LightSet &a, const LightSet &b) {
     return same(a.lights, b.lights) && same(a.color_matrix, b.color_matrix) && same(a.model, b.model) &&
            a.ambient.r == b.ambient.r && a.ambient.g == b.ambient.g && a.ambient.b == b.ambient.b &&
-           a.fog.curve == b.fog.curve && a.fog.slope == b.fog.slope;
+           a.fog.curve == b.fog.curve && a.fog.slope == b.fog.slope && a.around == b.around;
 }
 } // namespace
 
@@ -51,7 +51,18 @@ void SceneRecorder::begin(const CameraPose &camera) {
 void SceneRecorder::drawing(DrawnSpace space, PartOwner owner) {
     space_ = space;
     owner_ = owner;
+    tile_.reset();
 }
+
+void SceneRecorder::tile(const std::array<TileLight, 9> &around) {
+    tile_alone();
+    const TileLight &own = around[4];
+    const auto differs = [&](const TileLight &light) { return light.record && light.record != own.record; };
+    if (enabled_ && own.record && std::ranges::any_of(around, differs))
+        tile_ = around;
+}
+
+void SceneRecorder::tile_alone() { tile_.reset(); }
 
 void SceneRecorder::vertices_on_screen() {
     points_.clear(); // the game writes every model's points to the same place
@@ -132,6 +143,26 @@ void SceneRecorder::fogged(const void *in, const void *out) {
     }
 }
 
+// The light set of a tile's record, for the tiles beside it.
+u16 SceneRecorder::tile_light_set(const TileLight &light) {
+    if (!light.record)
+        return 0;
+    const auto known = std::ranges::find_if(tile_light_sets_, [&](const TileLightSet &set) {
+        return set.record == light.record && set.curve == light.fog.curve;
+    });
+    if (known != tile_light_sets_.end())
+        return known->light_set;
+    if (light_sets_.size() >= 0xffff)
+        return 0;
+    LightSet set{};
+    set.color_matrix = light.color;
+    set.ambient = light.ambient;
+    set.fog = light.fog;
+    light_sets_.push_back(set);
+    tile_light_sets_.push_back({light.record, light.fog.curve, static_cast<u16>(light_sets_.size())});
+    return tile_light_sets_.back().light_set;
+}
+
 u16 SceneRecorder::light_set_for(const GeometryState &state) {
     LightSet set{};
     set.lights = state.light;
@@ -139,6 +170,8 @@ u16 SceneRecorder::light_set_for(const GeometryState &state) {
     set.ambient = {state.back[0], state.back[1], state.back[2]};
     set.model = state.rotation;
     set.fog = {curve_, static_cast<float>(state.depth_a)};
+    if (tile_)
+        std::ranges::transform(*tile_, set.around.begin(), [this](const TileLight &light) { return tile_light_set(light); });
     if (light_sets_.empty() || !same(light_sets_.back(), set)) {
         if (light_sets_.size() >= 0xffff)
             return 0;
@@ -216,6 +249,7 @@ Scene SceneRecorder::finish() {
     }
     out.light_sets = std::move(light_sets_);
     light_sets_.clear();
+    tile_light_sets_.clear();
     camera_.reset();
     faces_.clear();
     lights_.clear();

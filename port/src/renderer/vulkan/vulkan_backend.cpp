@@ -82,6 +82,8 @@ LightSetRows light_set_rows(const ShownLightSet &set) {
                            set.ambient[r]};
         out.rows[r + 6] = {set.normal_to_camera[r * 3], set.normal_to_camera[r * 3 + 1],
                            set.normal_to_camera[r * 3 + 2], 0};
+        out.rows[r + 9] = {static_cast<float>(set.around[r * 3]), static_cast<float>(set.around[r * 3 + 1]),
+                           static_cast<float>(set.around[r * 3 + 2]), r == 0 && set.around[4] != 0 ? 1.0f : 0.0f};
     }
     return out;
 }

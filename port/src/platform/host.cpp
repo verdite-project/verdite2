@@ -503,6 +503,7 @@ DrawingOptions drawing_options(const Settings &settings) {
     const GraphicsOptions &graphics = settings.graphics;
     DrawingOptions out;
     out.perspective = graphics.perspective;
+    out.blend_tiles = graphics.even_fog;
     out.subpixel = graphics.subpixel;
     out.in_world = draws_between_updates() || graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps ||
                    graphics.fog != FogMeasure::corners || graphics.ambient_occlusion != AmbientOcclusion::off;

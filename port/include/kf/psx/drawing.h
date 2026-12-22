@@ -10,6 +10,7 @@ struct DrawingOptions {
     bool in_world = false;
     bool perspective = false; // in_world's textures in perspective; the depth buffer needs it
     bool subpixel = false;    // in_world's corners keep their fractions
+    bool blend_tiles = true;  // the light and fog of a map tile blend into those around it
     bool dither = true;       // the console's, where the picture has 15-bit colour
 };
 // From the next packet drawn.

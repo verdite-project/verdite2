@@ -70,6 +70,7 @@ struct ToggleOption {
 constexpr auto toggles = std::to_array<ToggleOption>({
     {"graphics.mipmaps", [](Settings &s) -> bool & { return s.graphics.mipmaps; }},
     {"graphics.pixel_lighting", [](Settings &s) -> bool & { return s.graphics.pixel_lighting; }},
+    {"graphics.even_fog", [](Settings &s) -> bool & { return s.graphics.even_fog; }},
     {"graphics.perspective", [](Settings &s) -> bool & { return s.graphics.perspective; }},
     {"graphics.subpixel", [](Settings &s) -> bool & { return s.graphics.subpixel; }},
     {"graphics.depth_buffer", [](Settings &s) -> bool & { return s.graphics.depth_buffer; }},

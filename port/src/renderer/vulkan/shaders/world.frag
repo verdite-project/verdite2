@@ -13,7 +13,7 @@ layout(set = 0, binding = 2) uniform sampler2DArray smooth_pages;
 // Light left by ambient occlusion and the camera depth it was measured at
 // (vulkan_ambient_occlusion.h).
 layout(set = 1, binding = 0) uniform sampler2D occlusion;
-// The light sets (LightSetRows in vulkan_pipelines.h), nine rows each.
+// The light sets (LightSetRows in vulkan_pipelines.h), light_set_rows each.
 layout(set = 0, binding = 3) readonly buffer LightSets {
     vec4 rows[];
 } light_sets;
@@ -29,7 +29,11 @@ layout(location = 7) in vec4 in_normal;            // model space, and its lengt
 layout(location = 8) flat in uvec4 in_light;       // light set (0: none), tint
 layout(location = 9) flat in uint in_keep;         // its share over what is behind it, 255: all
 
+layout(location = 10) in vec2 in_tile;             // x and z in model space, in map tiles from the middle
+
 layout(location = 0) out vec4 out_color;
+
+const uint light_set_rows = 12u;
 
 const float rgb8_max = 255.0;
 // The GTE's IR registers saturate here.
@@ -182,16 +186,42 @@ bool lit_per_pixel() {
     return (draw.flags & draw_pixel_lighting) != 0u && in_light.x != 0u && !plain();
 }
 
+// The light sets this pixel takes its colour and fog from, and their shares: its own, or for
+// a map tile's those of the four tiles whose centres are around it.
+struct Blend {
+    uvec4 sets; // index + 1
+    vec4 shares;
+};
+Blend blend_here() {
+    uint row = (in_light.x - 1u) * light_set_rows + 9u;
+    if (light_sets.rows[row].w == 0.0)
+        return Blend(uvec4(in_light.x), vec4(1.0, 0.0, 0.0, 0.0));
+    vec2 across = min(abs(in_tile), vec2(0.5)); // a tile's mesh reaches a little past it
+    ivec2 beside = ivec2(in_tile.x < 0.0 ? 0 : 2, in_tile.y < 0.0 ? 0 : 2);
+    uvec4 sets = uvec4(light_sets.rows[row + 1u][1], light_sets.rows[row + 1u][beside.x],
+                       light_sets.rows[row + uint(beside.y)][1], light_sets.rows[row + uint(beside.y)][beside.x]);
+    vec4 shares = vec4((1.0 - across.x) * (1.0 - across.y), across.x * (1.0 - across.y), (1.0 - across.x) * across.y,
+                       across.x * across.y);
+    shares *= vec4(notEqual(sets, uvec4(0u)));
+    return Blend(max(sets, uvec4(1u)), shares / dot(shares, vec4(1.0)));
+}
+
 // The colour the game lights this pixel's normal with, before its depth cue
 // (render_light_normal, without its rounding). The blended normal is held to
 // the length blended from its corners, so at a corner it is the game's own.
-vec3 lit_clear() {
-    uint row = (in_light.x - 1u) * 9u;
+vec3 lit_clear(Blend blend) {
+    uint row = (in_light.x - 1u) * light_set_rows;
     float blended = length(in_normal.xyz);
     vec3 normal = blended > 0.0 ? in_normal.xyz * (in_normal.w / blended) : in_normal.xyz;
     vec3 dots = clamp(vec3(dot(light_sets.rows[row].xyz, normal), dot(light_sets.rows[row + 1u].xyz, normal),
                            dot(light_sets.rows[row + 2u].xyz, normal)), 0.0, ir_max);
-    vec4 r = light_sets.rows[row + 3u], g = light_sets.rows[row + 4u], b = light_sets.rows[row + 5u];
+    vec4 r = vec4(0.0), g = vec4(0.0), b = vec4(0.0);
+    for (int i = 0; i < 4; ++i) {
+        uint from = (blend.sets[i] - 1u) * light_set_rows;
+        r += light_sets.rows[from + 3u] * blend.shares[i];
+        g += light_sets.rows[from + 4u] * blend.shares[i];
+        b += light_sets.rows[from + 5u] * blend.shares[i];
+    }
     vec3 intensity = vec3(r.w, g.w, b.w) * 16.0 + vec3(dot(r.xyz, dots), dot(g.xyz, dots), dot(b.xyz, dots));
     return min(vec3(in_light.yzw) * clamp(intensity, 0.0, ir_max) / game_unity, rgb8_max);
 }
@@ -203,11 +233,11 @@ float corner_cue() {
     return reach < 1.0 ? 0.0 : clamp(1.0 - dot(in_shade, in_clear) / reach, 0.0, 1.0);
 }
 
-// How far the game fogs a point at this depth or distance, 0..1: the geometry
+// How far the game fogs a point of this light set at this depth or distance, 0..1: the geometry
 // library's cue (in floats, without its rounding), bent as the game bends it
 // (fog_cue in frontend.h).
-float fog_at(float measured) {
-    uint row = (in_light.x - 1u) * 9u;
+float set_fog_at(uint set, float measured) {
+    uint row = (set - 1u) * light_set_rows;
     uint curve = uint(light_sets.rows[row].w);
     float slope = light_sets.rows[row + 1u].w;
     float cue = clamp(16.0 * draw.cue_projection_distance * slope / measured + 5120.0, 0.0, game_unity);
@@ -220,18 +250,27 @@ float fog_at(float measured) {
     return min(cue / game_unity, 1.0);
 }
 
+float fog_at(Blend blend, float measured) {
+    float fog = 0.0;
+    for (int i = 0; i < 4; ++i)
+        if (blend.shares[i] > 0.0)
+            fog += set_fog_at(blend.sets[i], measured) * blend.shares[i];
+    return fog;
+}
+
 // The game's colour bytes at this fragment. Fog is black, and drawn per pixel
 // takes its share of the clear colour at this pixel's depth or distance. Lit per
 // pixel, the clear colour is this pixel's own, and fog at the corners moves it
 // as far as the corners' cue moved theirs.
 vec3 shade() {
     bool lit = lit_per_pixel();
-    vec3 clear = lit ? lit_clear() : in_clear;
+    Blend blend = in_light.x != 0u ? blend_here() : Blend(uvec4(1u), vec4(0.0));
+    vec3 clear = lit ? lit_clear(blend) : in_clear;
     bool fog_per_pixel = (draw.flags & (draw_fog_depth | draw_fog_distance)) != 0u && in_fogged != 0u &&
                          in_camera.z > 0.0 && !plain();
     if (fog_per_pixel) {
         float measured = (draw.flags & draw_fog_distance) != 0u ? length(in_camera) : in_camera.z;
-        return clear * (1.0 - fog_at(measured));
+        return clear * (1.0 - fog_at(blend, measured));
     }
     if (!lit)
         return in_shade;

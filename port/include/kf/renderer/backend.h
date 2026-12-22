@@ -68,6 +68,7 @@ struct ShownLightSet {
     std::array<float, 3> ambient;            // 0..255
     std::array<float, 9> normal_to_camera;   // to the shown camera, for point lights
     Fog fog;
+    std::array<u16, 9> around;   // as LightSet's
 };
 
 // Fog drawn per pixel, for one update: each light set's (Fog) at the pixel's

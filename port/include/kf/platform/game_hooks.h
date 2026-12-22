@@ -88,6 +88,19 @@ enum KfDrawn {
     KF_DRAWN_HUD
 };
 void kf_hook_drawing(enum KfDrawn what, int slot, int model);
+// A map tile's light record, or none (record null): the record, its colour matrix (a MATRIX's m),
+// back colour and fog (what fog_set_near takes).
+struct KfTileLight {
+    const void *record;
+    const void *color_matrix;
+    unsigned char ambient[3];
+    unsigned short fog_near;
+};
+// Whether tiles blend their light and fog with those around them (graphics.even_fog); then
+// the tile about to be drawn: the nine lights around it, its own in the middle, x along a row and z
+// down in its model space, and whether it is one of the near tiles, whose fog has one curve.
+int kf_hook_blends_tiles(void);
+void kf_hook_tile(const struct KfTileLight *around, int near_tile);
 // A model's count vertices (SVECTOR), about to be projected, and how the
 // library's depth cue is bent into its fog; or about to be placed on the screen
 // without a projection.

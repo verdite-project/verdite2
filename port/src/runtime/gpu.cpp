@@ -403,6 +403,8 @@ void kf::drawing_set_options(const DrawingOptions &options) {
     gpu.options = options;
 }
 
+extern "C" int kf_hook_blends_tiles(void) { return gpu.options.in_world && gpu.options.blend_tiles; }
+
 extern "C" {
 int ResetGraph(int) {
     return 0;

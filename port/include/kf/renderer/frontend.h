@@ -157,7 +157,12 @@ struct LightSet {
     LightColor ambient;           // the game's back colour, 0..255
     MATRIX model;                 // model to the update's camera
     Fog fog;                      // toward black
+    // A map tile's: the sets of the tiles around it, this one's own index + 1 in the middle, 0
+    // where there is none; x along a row and z down, both in the tile's model space. Colour,
+    // ambient and fog blend from tile centre to tile centre. All 0: not blended.
+    std::array<u16, 9> around{};
 };
+inline constexpr float map_tile_side = 2048; // world units
 
 // One game update's picture, as the game built it: faces in the order they are
 // drawn, the farthest first.

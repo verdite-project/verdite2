@@ -11,6 +11,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstring>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -232,6 +233,23 @@ std::array<s32, 3> transform(const SVECTOR &vector, u32 &flags) {
             flags |= ir_flags[row];
     }
     return result;
+}
+
+// Wrapped numerator, signed division and a 16-bit coefficient, as retail.
+s16 fog_slope(int near, int projection) {
+    const s32 numerator = static_cast<s32>(static_cast<u32>(near) * (0u - 320u));
+    return static_cast<s16>(projection ? numerator / projection : 0);
+}
+
+// As tmd_project_vertices_with_fog and fog_set_near read a light record's word.
+Fog tile_fog(u16 word, bool near_tile) {
+    constexpr int clear_from = 32000, distance_mask = 0x7fff, projection = 200;
+    constexpr u16 shifted = 0x8000;
+    // Signed there: a word with the top bit set is below clear_from.
+    const FogCurve curve = static_cast<s16>(word) >= clear_from ? FogCurve::none
+                           : (word & shifted) && !near_tile     ? FogCurve::shifted
+                                                                : FogCurve::bent;
+    return {curve, static_cast<float>(fog_slope((word & distance_mask) >> 1, projection))};
 }
 
 struct Projected {
@@ -477,9 +495,7 @@ void SetFarColor(int r, int g, int b) {
     gte.far[2] = static_cast<s32>(b);
 }
 void SetFogNear(int a, int h) {
-    // Wrapped numerator, signed division and a 16-bit coefficient, as retail.
-    const s32 numerator = static_cast<s32>(static_cast<u32>(a) * (0u - 320u));
-    gte.depth_a = static_cast<s16>(h ? numerator / static_cast<s32>(h) : 0);
+    gte.depth_a = fog_slope(a, h);
     gte.depth_b = 0x01400000;
 }
 
@@ -658,6 +674,20 @@ void kf_hook_drawing(enum KfDrawn what, int slot, int model) {
     case KF_DRAWN_EFFECT:
     case KF_DRAWN_PLACED: scene_recorder().drawing(DrawnSpace::world, owner); return;
     }
+}
+
+void kf_hook_tile(const struct KfTileLight *around, int near_tile) {
+    std::array<TileLight, 9> lights{};
+    for (std::size_t i = 0; i < lights.size(); ++i) {
+        const KfTileLight &light = around[i];
+        if (!light.record)
+            continue;
+        MATRIX color{};
+        std::memcpy(color.m, light.color_matrix, sizeof color.m); // the record has no translation
+        lights[i] = {light.record, color,
+                     {light.ambient[0], light.ambient[1], light.ambient[2]}, tile_fog(light.fog_near, near_tile != 0)};
+    }
+    scene_recorder().tile(lights);
 }
 
 void kf_hook_vertices(const void *vertices, int count, enum KfFogCurve fog) {

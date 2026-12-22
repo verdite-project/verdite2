@@ -39,6 +39,14 @@ enum class DrawnSpace : u8 {
     backdrop, // the sky: turns with the view, is never nearer to it
 };
 
+// How the game lights and fogs a map tile, from its light record.
+struct TileLight {
+    const void *record; // null: no tile there
+    MATRIX color;
+    LightColor ambient;
+    Fog fog;
+};
+
 // A point the library projected, before it was rounded.
 struct ScenePoint {
     std::array<float, 3> camera, local; // camera space, model space
@@ -84,6 +92,10 @@ public:
     void begin(const CameraPose &camera);
     // What is drawn from here on. owner: who a model is (VertexCarry); tag 0 for the rest.
     void drawing(DrawnSpace space, PartOwner owner);
+    // A map tile is drawn from here on: its light in the middle, those around it as LightSet::around
+    // has them. Until drawing or the next tile; alone draws it by its own light.
+    void tile(const std::array<TileLight, 9> &around);
+    void tile_alone();
     // The vertices about to be projected, all of one model.
     void vertices(std::span<const SVECTOR> posed, FogCurve curve, const GeometryState &state);
     // The next are placed on the screen without a projection: their packets are drawn as they are.
@@ -111,6 +123,7 @@ public:
 
 private:
     u16 light_set_for(const GeometryState &state);
+    u16 tile_light_set(const TileLight &light);
 
     void carry_on_screen(const GeometryState &state);
     [[nodiscard]] std::array<float, 3> way_back(const SVECTOR &vertex) const;
@@ -134,6 +147,13 @@ private:
     Clipped clipped_;
     VertexCarry carry_;
     std::vector<LightSet> light_sets_;
+    std::optional<std::array<TileLight, 9>> tile_;
+    struct TileLightSet {
+        const void *record;
+        FogCurve curve;
+        u16 light_set;
+    };
+    std::vector<TileLightSet> tile_light_sets_; // of this picture
     struct Point {
         ScenePoint point;
         std::array<float, 3> back;

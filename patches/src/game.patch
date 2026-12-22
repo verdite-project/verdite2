@@ -1843,7 +1843,7 @@ index 2120b667795df4b9bfe348a2247fad9dca93c471..d93e973312457095fca186bad3cc07ea
      render_scene_and_update_resources();
      render_sliding_panel_primary();
 diff --git a/src/game/render_map_cells.cpp b/src/game/render_map_cells.cpp
-index 1d148b05329b7b61064a914347d4594bd84baf57..7bdfe39ff211f46941301a84e18aeb7a34c165e5 100644
+index 1d148b05329b7b61064a914347d4594bd84baf57..70b59680f066cd16584c255f4df837993c22bc2c 100644
 --- a/src/game/render_map_cells.cpp
 +++ b/src/game/render_map_cells.cpp
 @@ -8,6 +8,7 @@
@@ -1863,7 +1863,77 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..7bdfe39ff211f46941301a84e18aeb7a
      CollisionRow *lighting;
      u16 object_index;
      EnumStorage<QuarterTurn, s32> orientation;
-@@ -171,7 +172,8 @@ void render_active_model_rows(void)
+@@ -79,6 +80,45 @@ enum {
+     MAP_GRID_ELEVATION_LENGTH = 1 << MAP_CELL_ELEVATION_SHIFT
+ };
+ 
++/* PC extension: the light records around the tile about to be drawn, for its light and fog to blend into. */
++static void report_tile_lights(s32 x, s32 z, s32 layer, MapLayerMask flags)
++{
++    struct KfTileLight around[9] = {};
++    s32 local_x;
++    s32 local_z;
++    s32 turns = pl_ext_7540.map_cells[z][x].layer[layer].quarter_turns & MAP_CELL_QUARTER_TURN_MASK;
++
++    if (!kf_hook_blends_tiles()) {
++        return;
++    }
++    for (local_z = -1; local_z <= 1; local_z++) {
++        for (local_x = -1; local_x <= 1; local_x++) {
++            /* As matrix_rotate_quarter_turns turns the tile's model. */
++            s32 at_x = x + (turns == 0 ? local_x : turns == 1 ? local_z : turns == 2 ? -local_x : -local_z);
++            s32 at_z = z + (turns == 0 ? local_z : turns == 1 ? -local_x : turns == 2 ? -local_z : local_x);
++            const MapCellShape *shape;
++            const CollisionRow *lighting;
++            struct KfTileLight *light = &around[(local_z + 1) * 3 + local_x + 1];
++
++            if ((u32)at_x >= MAP_WORLD_GRID_SIDE || (u32)at_z >= MAP_WORLD_GRID_SIDE) {
++                continue;
++            }
++            shape = &pl_ext_7540.map_cells[at_z][at_x].layer[layer];
++            if (shape->object_index >= MAP_GRID_EMPTY_OBJECT) {
++                continue;
++            }
++            lighting = &scene_display_sys.collision_rows[shape->lighting_index & MAP_CELL_LIGHTING_MASK];
++            light->record = lighting;
++            light->color_matrix = &lighting->motion;
++            light->ambient[0] = lighting->filter.kinds.types[0];
++            light->ambient[1] = lighting->filter.kinds.types[1];
++            light->ambient[2] = lighting->filter.kinds.types[2];
++            light->fog_near = lighting->filter.angle;
++        }
++    }
++    kf_hook_tile(around, (flags & MAP_LAYER_NEAR_CLIPPED) != MAP_LAYER_NONE);
++}
++
+ void render_map_cell_layers(s32 x, s32 z, MapLayerMask flags)
+ {
+     MapOccupancyCell *cell = &pl_ext_7540.map_cells[z][x];
+@@ -95,6 +135,7 @@ void render_map_cell_layers(s32 x, s32 z, MapLayerMask flags)
+         position.vz = z * MAP_GRID_CELL_LENGTH -
+             scene_display_sys.render_state.view_position.vz +
+             MAP_GRID_CELL_MIDPOINT;
++        report_tile_lights(x, z, 0, flags);
+         render_map_cell_object(&cell->layer[0], &position, flags);
+ 
+         object_index = cell->layer[1].object_index;
+@@ -102,6 +143,7 @@ void render_map_cell_layers(s32 x, s32 z, MapLayerMask flags)
+             object_index < MAP_GRID_EMPTY_OBJECT) {
+             position.vy = -cell->layer[1].elevation * MAP_GRID_ELEVATION_LENGTH -
+                 scene_display_sys.render_state.view_position.vy;
++            report_tile_lights(x, z, 1, flags);
+             render_map_cell_object(&cell->layer[1], &position, flags);
+         }
+     } else {
+@@ -116,6 +158,7 @@ void render_map_cell_layers(s32 x, s32 z, MapLayerMask flags)
+             position.vz = z * MAP_GRID_CELL_LENGTH -
+                 scene_display_sys.render_state.view_position.vz +
+                 MAP_GRID_CELL_MIDPOINT;
++            report_tile_lights(x, z, 1, flags);
+             render_map_cell_object(&cell->layer[1], &position, flags);
+         }
+     }
+@@ -171,7 +214,8 @@ void render_active_model_rows(void)
      do {
          if (model_row->state == SPRITE_VISIBLE) {
              lighting = &scene_display_sys.collision_rows[enum_encode<u8>(model_row->lighting_index)];
@@ -1873,7 +1943,7 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..7bdfe39ff211f46941301a84e18aeb7a
              model.t[1] = model_row->translation.vy;
              model.t[2] = model_row->translation.vz;
              RotMatrix(&model_row->rotation, &model);
-@@ -186,6 +188,7 @@ void render_active_model_rows(void)
+@@ -186,6 +230,7 @@ void render_active_model_rows(void)
              ScaleMatrix(&model, &scale);
              SetRotMatrix(&model);
              SetTransMatrix(&model);
