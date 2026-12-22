@@ -63,6 +63,21 @@ void aspects() {
     expect(odd.problems.size() == 1 && odd.settings.display.margin_columns == 0, "unknown aspect: 4:3");
 }
 
+void sound_choices() {
+    const Settings defaults = settings_parse("{}").settings;
+    expect(defaults.sound.interpolation == Interpolation::sinc && defaults.sound.reverb == ReverbMode::enhanced,
+           "sound: sinc and enhanced by default, as main");
+    const SettingsRead read = settings_parse(R"({"sound": {"interpolation": "gaussian", "reverb": "original"}})");
+    expect(read.problems.empty() && read.settings.sound.interpolation == Interpolation::gaussian &&
+               read.settings.sound.reverb == ReverbMode::legacy,
+           "sound: main's originals");
+    expect(settings_parse(R"({"sound": {"reverb": "hardware", "volume": 0.25}})").settings.sound.volume == 0.25f,
+           "sound: the volume");
+    const SettingsRead odd = settings_parse(R"({"sound": {"interpolation": "best", "reverb": 1}})");
+    expect(odd.problems.size() == 2 && odd.settings.sound.reverb == ReverbMode::enhanced,
+           "sound: unknown choices are problems");
+}
+
 void keys() {
     const SettingsRead read = settings_parse(R"({"controls": {"keys": {"cross": ["F", "Space"], "jump": ["J"],
         "circle": "Escape"}}})");
@@ -232,6 +247,7 @@ int main() {
     bad_values_keep_defaults();
     whole_numbers();
     aspects();
+    sound_choices();
     keys();
     not_json();
     edits_touch_only_their_keys();

@@ -38,7 +38,7 @@ struct Sequence {
 };
 std::array<Bank, bank_capacity> banks;
 std::array<Sequence, sequence_capacity> sequences;
-ReverbPreset reverb_preset = ReverbPreset::Studio;
+ReverbPreset reverb_preset = ReverbPreset::studio_large;
 s16 reverb_depth_left, reverb_depth_right;
 bool reverb_on;
 
@@ -112,7 +112,7 @@ void SsStart2(void) {}
 void SsEnd(void) {}
 
 short SsUtSetReverbType(short type) {
-    reverb_preset = type == SS_REV_TYPE_HALL ? ReverbPreset::Hall : ReverbPreset::Studio;
+    reverb_preset = type == SS_REV_TYPE_HALL ? ReverbPreset::hall : ReverbPreset::studio_large;
     apply_reverb();
     return type;
 }

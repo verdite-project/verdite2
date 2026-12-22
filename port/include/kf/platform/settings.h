@@ -10,6 +10,7 @@
 // Only what the player changed is ever written, an option at its default has no
 // key, and keys this build does not know stay. Game thread.
 
+#include <kf/audio/sound_options.h>
 #include <kf/platform/analog.h>
 #include <kf/platform/bow_rumble.h>
 #include <kf/platform/conversation.h>
@@ -55,12 +56,14 @@ struct Settings {
     ItemTurnOptions item_turn;
     BowRumbleOptions bow_rumble;
     GearCompareOptions gear_compare;
+    SoundOptions sound;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
     KeyLists buttons; // controls.buttons: the player's gamepad buttons, likewise
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none
 };
 
-// Before host_start: reads path, the file later changes are saved to. Returns
+// Before host_start: reads path, the file later changes are saved to, then the
+// environment variables that override it for this run (KF_SPU_INTERP, KF_REVERB). Returns
 // what it could not use, one line each ("settings.json: not JSON"), for the log.
 std::vector<std::string> settings_load(const std::string &path);
 struct SettingsRead {

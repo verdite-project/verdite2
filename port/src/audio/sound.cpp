@@ -1,5 +1,9 @@
-#include <kf/audio/codec.h>
 #include <kf/audio/sound.h>
+
+#include <kf/audio/cd_input.h>
+#include <kf/audio/codec.h>
+#include <kf/audio/note.h>
+#include <kf/audio/wav_file.h>
 #include <kf/platform/host.h>
 
 #include <SDL3/SDL.h>
@@ -9,38 +13,23 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
+#include <filesystem>
 #include <limits>
 #include <memory>
 #include <new>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace kf {
-constexpr unsigned sample_rate = 44100;
+constexpr unsigned sample_rate = mixer_rate_hz;
 constexpr unsigned voice_count = 24;
 constexpr unsigned channel_count = 16;
 constexpr unsigned buffered_frames = 4096;
 constexpr unsigned mixer_batch_frames = 256;
-constexpr unsigned reverb_comb_capacity = 2048;
-constexpr unsigned reverb_diffuser_capacity = 600;
-constexpr unsigned reverb_stereo_spread_frames = 23;
-constexpr unsigned reverb_first_diffuser_frames = 225;
-constexpr unsigned reverb_second_diffuser_frames = 556;
-constexpr float reverb_comb_mix_gain = 0.25f;
-constexpr float reverb_diffuser_feedback = 0.5f;
-constexpr float reverb_hall_feedback = 0.82f;
-constexpr float reverb_studio_feedback = 0.7f;
-constexpr float reverb_damping = 0.3f;
 constexpr int midi_value_max = 127;
 constexpr float midi_value_scale = 127.0f;
-constexpr int pan_center = 64;
-constexpr float pan_half_range = 64.0f;
 constexpr int pitch_bend_center = 64;
-constexpr double pitch_bend_half_range = 64.0;
-constexpr double pitch_shift_units_per_semitone = 128.0;
-constexpr double semitones_per_octave = 12.0;
-constexpr double maximum_playback_rate = 4.0;
 constexpr double microseconds_per_second = 1000000.0;
 constexpr std::uint64_t nanoseconds_per_second = 1000000000;
 constexpr unsigned envelope_infinite_shift = 31;
@@ -54,6 +43,14 @@ constexpr u32 envelope_counter_period = 32768;
 constexpr s32 envelope_level_max = 32767;
 constexpr float envelope_level_scale = 32768.0f;
 constexpr float pcm16_scale = 32768.0f;
+// A volume register counts in 16384ths.
+constexpr float volume_register_scale = 16384.0f;
+constexpr unsigned pitch_fraction_bits = 12;
+constexpr u32 pitch_fraction_mask = (1u << pitch_fraction_bits) - 1;
+constexpr unsigned phase_shift = 4; // from a pitch fraction to interpolation_phases
+// The block being played, after the samples the interpolation still needs of the last one.
+constexpr std::size_t history_frames = interpolation_taps - 1;
+constexpr std::size_t decoded_frames = history_frames + KF_AUDIO_ADPCM_BLOCK_FRAMES;
 
 struct SoundBank {
     KfAudioBankData data;
@@ -72,7 +69,7 @@ struct MusicSequence {
     std::size_t cursor;
     double frames_until_event;
     u32 tempo;
-    float left, right;
+    int left, right; // 0 to 127, for the notes from now on
     unsigned plays_remaining;
     bool playing;
     bool paused;
@@ -90,28 +87,13 @@ struct Voice {
     const KfAudioTone *tone;
     Envelope envelope;
     KfAudioPredictor predictor;
-    std::array<s16, KF_AUDIO_ADPCM_BLOCK_FRAMES> decoded;
-    unsigned decoded_cursor, block_offset;
-    float current_sample, next_sample;
-    double fraction, rate;
-    float left, right;
-    u8 program, note, velocity, priority;
-    bool current_valid, next_valid;
+    std::array<s16, decoded_frames> decoded;
+    unsigned block_offset;
+    u32 position; // in the decoded block, in pitch units
+    u32 pitch;
+    VolumeRegisters volume;
+    u8 program, note, priority;
     std::uint64_t age;
-};
-struct Comb {
-    std::array<float, reverb_comb_capacity> values;
-    unsigned cursor, length;
-    float filtered;
-};
-struct Diffuser {
-    std::array<float, reverb_diffuser_capacity> values;
-    unsigned cursor, length;
-};
-struct Reverb {
-    std::array<std::array<Comb, 4>, 2> combs;
-    std::array<std::array<Diffuser, 2>, 2> diffusers;
-    float feedback, damping, left, right;
 };
 struct SoundState {
     SDL_AudioStream *stream;
@@ -122,24 +104,20 @@ struct SoundState {
     std::uint64_t age;
     std::uint64_t rendered_frame;
     Reverb reverb;
+    float reverb_left, reverb_right;
+    Interpolation interpolation = SoundOptions{}.interpolation;
+    float host_volume = SoundOptions{}.volume;
     float master_left, master_right;
     bool failed, paused;
-    // The CD input: its own logical playback device, which SDL resamples and
-    // mixes with the voices' device.
-    SDL_AudioStream *cd_stream;
-    SDL_AudioSpec cd_spec;
+    CdInput cd;
     float cd_left, cd_right;
-    bool cd_mixed, cd_failed;
+    bool cd_mixed;
+    // The mix and the reverb's return, for KF_CAPTURE_AUDIO.
+    std::unique_ptr<WavFile> mix_capture, wet_capture;
 };
 static SoundState sound;
 
 static float volume(s16 value) { return std::clamp<int>(value, 0, midi_value_max) / midi_value_scale; }
-static void pan_levels(float &left, float &right, u8 pan) {
-    if (pan < pan_center)
-        right *= pan / pan_half_range;
-    else
-        left *= (midi_value_max - pan) / pan_half_range;
-}
 static void bank_unref(SoundBank *bank) {
     if (--bank->references != 0)
         return;
@@ -223,57 +201,49 @@ static float envelope_frame(Voice &voice) {
     return state.level / envelope_level_scale;
 }
 
-static bool read_sample(Voice &voice, float &sample) {
+// Decodes the voice's next block after the last one's end. False past the end
+// of a sound that does not loop.
+static bool decode_block(Voice &voice) {
     const auto index = voice.tone->sample_index;
     const auto &info = voice.bank->samples[index];
     const auto &range = voice.bank->data.samples[index];
-    if (voice.decoded_cursor == KF_AUDIO_ADPCM_BLOCK_FRAMES) {
-        if (voice.block_offset == info.frames / KF_AUDIO_ADPCM_BLOCK_FRAMES * KF_AUDIO_ADPCM_BLOCK_BYTES) {
-            if (!info.loop_end)
-                return false;
-            voice.block_offset = info.loop_begin / KF_AUDIO_ADPCM_BLOCK_FRAMES * KF_AUDIO_ADPCM_BLOCK_BYTES;
-        }
-        // The validated, immutable block remains owned by the bank. Only the
-        // voice's position jumps at a repeat; its two-sample history continues.
-        if (kf_audio_decode_block({voice.bank->body.data() + range.offset + voice.block_offset,
-                KF_AUDIO_ADPCM_BLOCK_BYTES},
-                voice.predictor, voice.decoded) != KF_CODEC_OK) {
-            sound.failed = true;
+    if (voice.block_offset == info.frames / KF_AUDIO_ADPCM_BLOCK_FRAMES * KF_AUDIO_ADPCM_BLOCK_BYTES) {
+        if (!info.loop_end)
             return false;
-        }
-        voice.block_offset += KF_AUDIO_ADPCM_BLOCK_BYTES;
-        voice.decoded_cursor = 0;
+        voice.block_offset = info.loop_begin / KF_AUDIO_ADPCM_BLOCK_FRAMES * KF_AUDIO_ADPCM_BLOCK_BYTES;
     }
-    sample = voice.decoded[voice.decoded_cursor++] / pcm16_scale;
+    std::copy_n(voice.decoded.end() - history_frames, history_frames, voice.decoded.begin());
+    // The validated, immutable block remains owned by the bank. Only the
+    // voice's position jumps at a repeat; its two-sample history continues.
+    if (kf_audio_decode_block({voice.bank->body.data() + range.offset + voice.block_offset, KF_AUDIO_ADPCM_BLOCK_BYTES},
+                              voice.predictor, std::span(voice.decoded).subspan(history_frames)) != KF_CODEC_OK) {
+        sound.failed = true;
+        return false;
+    }
+    voice.block_offset += KF_AUDIO_ADPCM_BLOCK_BYTES;
     return true;
 }
 
-static void voice_pitch(Voice &voice, int bend = pitch_bend_center) {
-    double semitones = static_cast<int>(voice.note) - voice.tone->center_note
-        + voice.tone->center_shift / pitch_shift_units_per_semitone;
-    bend -= pitch_bend_center;
-    semitones += bend * (bend < 0 ? voice.tone->bend_down : voice.tone->bend_up) / pitch_bend_half_range;
-    voice.rate = std::clamp(std::exp2(semitones / semitones_per_octave), 0.0, maximum_playback_rate);
+static Voice &voice_to_take() {
+    Voice *chosen = &sound.voices.front();
+    for (auto &voice : sound.voices) {
+        if (voice.envelope.phase == EnvelopePhase::Off)
+            return voice;
+        if (voice.priority < chosen->priority
+                || (voice.priority == chosen->priority && voice.age < chosen->age))
+            chosen = &voice;
+    }
+    return *chosen;
 }
 
 static SoundVoice play_tone(SoundBank *bank, unsigned program, unsigned tone_index, unsigned note,
-    float left, float right, MusicSequence *sequence = nullptr, u8 velocity = midi_value_max) {
+    const NoteLevel &level, MusicSequence *sequence = nullptr) {
     if (!bank || program >= KF_AUDIO_PROGRAM_COUNT || note > midi_value_max
             || tone_index >= bank->data.programs[program].tone_count)
         return no_sound_voice;
     const auto &program_data = bank->data.programs[program];
     const auto &tone = program_data.tones[tone_index];
-    Voice *chosen = nullptr;
-    for (auto &voice : sound.voices) {
-        if (voice.envelope.phase == EnvelopePhase::Off) {
-            chosen = &voice;
-            break;
-        }
-        if (!chosen || voice.priority < chosen->priority
-                || (voice.priority == chosen->priority && voice.age < chosen->age))
-            chosen = &voice;
-    }
-    auto &voice = *chosen;
+    auto &voice = voice_to_take();
     voice = {};
     do { ++sound.next_voice; } while (!sound.next_voice);
     voice.id = sound.next_voice;
@@ -282,35 +252,23 @@ static SoundVoice play_tone(SoundBank *bank, unsigned program, unsigned tone_ind
     voice.tone = &tone;
     voice.program = program;
     voice.note = note;
-    voice.velocity = velocity;
     voice.priority = std::max(tone.priority, program_data.priority);
     voice.age = ++sound.age;
-    voice.envelope.phase = EnvelopePhase::Attack;
-    voice.decoded_cursor = KF_AUDIO_ADPCM_BLOCK_FRAMES;
-    voice.current_valid = read_sample(voice, voice.current_sample);
-    voice.next_valid = read_sample(voice, voice.next_sample);
-    voice_pitch(voice);
-    const float gain = bank->data.volume / midi_value_scale * program_data.volume / midi_value_scale * tone.volume / midi_value_scale;
-    voice.left = left * gain;
-    voice.right = right * gain;
-    // Authored tone and program pans attenuate in series; opposing pans do
-    // not cancel into a centered, full-volume voice. The VAB header pan is unused.
-    pan_levels(voice.left, voice.right, tone.pan);
-    pan_levels(voice.left, voice.right, program_data.pan);
-    if (sequence)
-        pan_levels(voice.left, voice.right, pan_center);
+    voice.envelope.phase = decode_block(voice) ? EnvelopePhase::Attack : EnvelopePhase::Off;
+    voice.pitch = note_pitch(static_cast<int>(note), 0, tone);
+    voice.volume = note_volume(level, bank->data.volume, program_data, tone);
     return voice.id;
 }
 
-static void play_note(SoundBank *bank, unsigned program, unsigned note, float left, float right,
-    MusicSequence *sequence = nullptr, u8 velocity = midi_value_max) {
+static void play_note(SoundBank *bank, unsigned program, unsigned note, const NoteLevel &level,
+    MusicSequence *sequence = nullptr) {
     if (!bank || program >= KF_AUDIO_PROGRAM_COUNT || note > midi_value_max)
         return;
     const auto &program_data = bank->data.programs[program];
     for (std::size_t i = 0; i < program_data.tone_count; ++i) {
         const auto &tone = program_data.tones[i];
         if (note >= tone.minimum_note && note <= tone.maximum_note)
-            play_tone(bank, program, i, note, left, right, sequence, velocity);
+            play_tone(bank, program, i, note, level, sequence);
     }
 }
 
@@ -344,15 +302,16 @@ static void sequence_frame(MusicSequence &sequence) {
                     release(voice);
             break;
         case KfMusicEventKind::NoteOn:
-            play_note(sequence.bank, channel.program, event.note, 1, 1, &sequence,
-                event.velocity * channel.volume / midi_value_max);
+            play_note(sequence.bank, channel.program, event.note,
+                {.volume = event.velocity * channel.volume / midi_value_max,
+                    .sequence_left = sequence.left, .sequence_right = sequence.right}, &sequence);
             break;
         case KfMusicEventKind::Volume: channel.volume = event.value; break;
         case KfMusicEventKind::Program: channel.program = event.value; break;
         case KfMusicEventKind::PitchBend:
             for (auto &voice : sound.voices)
                 if (voice.sequence == &sequence && voice.program == channel.program)
-                    voice_pitch(voice, event.value >> 7);
+                    voice.pitch = bent_pitch(voice.note, static_cast<int>(event.value >> 7) - pitch_bend_center, *voice.tone);
             break;
         case KfMusicEventKind::Tempo: sequence.tempo = event.value; break;
         case KfMusicEventKind::End:
@@ -374,68 +333,61 @@ static void sequence_frame(MusicSequence &sequence) {
     sequence.frames_until_event -= 1;
 }
 
-static float reverb_channel(unsigned channel, float input) {
-    auto &effect = sound.reverb;
-    float sum = 0;
-    for (auto &comb : effect.combs[channel]) {
-        const float delayed = comb.values[comb.cursor];
-        comb.filtered = delayed * (1 - effect.damping) + comb.filtered * effect.damping;
-        comb.values[comb.cursor] = input + comb.filtered * effect.feedback;
-        comb.cursor = (comb.cursor + 1) % comb.length;
-        sum += delayed * reverb_comb_mix_gain;
+// The voice's next sample, and its position after it.
+static float voice_sample(Voice &voice) {
+    const u32 index = voice.position >> pitch_fraction_bits;
+    const unsigned phase = (voice.position & pitch_fraction_mask) >> phase_shift;
+    const auto window = std::span(voice.decoded).subspan(index).first<interpolation_taps>();
+    const s32 source = interpolate(sound.interpolation, window, phase, voice.pitch);
+    const float sample = static_cast<float>(source) / pcm16_scale * envelope_frame(voice);
+
+    voice.position += voice.pitch;
+    constexpr u32 block_end = u32{KF_AUDIO_ADPCM_BLOCK_FRAMES} << pitch_fraction_bits;
+    if (voice.position >= block_end) {
+        voice.position -= block_end;
+        if (!decode_block(voice))
+            voice.envelope.phase = EnvelopePhase::Off;
     }
-    for (auto &diffuser : effect.diffusers[channel]) {
-        const float delayed = diffuser.values[diffuser.cursor];
-        diffuser.values[diffuser.cursor] = sum + delayed * reverb_diffuser_feedback;
-        sum = delayed - sum;
-        diffuser.cursor = (diffuser.cursor + 1) % diffuser.length;
-    }
-    return sum;
+    return sample;
 }
 
-static void mix_frame(float &left, float &right) {
-    left = right = 0;
+static StereoFrame voice_frame(Voice &voice) {
+    const float sample = voice_sample(voice);
+    return {sample * static_cast<float>(voice.volume.left) / volume_register_scale,
+        sample * static_cast<float>(voice.volume.right) / volume_register_scale};
+}
+
+struct MixedFrame {
+    StereoFrame mix;
+    StereoFrame wet; // the reverb's part of it, before the master volume
+};
+
+static MixedFrame mix_frame() {
     if (sound.paused || sound.failed)
-        return;
+        return {};
     for (auto *sequence = sound.sequences; sequence; sequence = sequence->next)
         sequence_frame(*sequence);
-    float send_left = 0, send_right = 0;
+    StereoFrame dry, send;
     for (auto &voice : sound.voices) {
         if (voice.envelope.phase == EnvelopePhase::Off)
             continue;
-        if (!voice.current_valid) {
-            voice.envelope.phase = EnvelopePhase::Off;
-            continue;
-        }
-        const float source = voice.current_sample + (voice.next_sample - voice.current_sample) * voice.fraction;
-        const float gain = envelope_frame(voice);
-        float voice_left = voice.left, voice_right = voice.right;
-        if (voice.sequence) {
-            voice_left *= voice.sequence->left * (voice.velocity / midi_value_scale);
-            voice_right *= voice.sequence->right * (voice.velocity / midi_value_scale);
-        }
-        // The authored volume scale is quadratic, with full voice level 0x3fff.
-        // Master volume remains a separate linear gain after the voice mix.
-        constexpr float voice_level = 16383.0f / 32768.0f;
-        const float out_left = source * gain * voice_left * voice_left * voice_level;
-        const float out_right = source * gain * voice_right * voice_right * voice_level;
-        left += out_left;
-        right += out_right;
+        const StereoFrame out = voice_frame(voice);
+        dry.left += out.left;
+        dry.right += out.right;
         if (voice.tone->reverb) {
-            send_left += out_left;
-            send_right += out_right;
-        }
-        voice.fraction += voice.rate;
-        while (voice.fraction >= 1) {
-            voice.fraction -= 1;
-            voice.current_sample = voice.next_sample;
-            voice.current_valid = voice.next_valid;
-            voice.next_sample = 0;
-            voice.next_valid = read_sample(voice, voice.next_sample);
+            send.left += out.left;
+            send.right += out.right;
         }
     }
-    left = std::clamp((left + reverb_channel(0, send_left) * sound.reverb.left) * sound.master_left, -1.0f, 1.0f);
-    right = std::clamp((right + reverb_channel(1, send_right) * sound.reverb.right) * sound.master_right, -1.0f, 1.0f);
+    const StereoFrame cd = sound.cd.next(sound.interpolation);
+    if (sound.cd_mixed) {
+        dry.left += cd.left * sound.cd_left;
+        dry.right += cd.right * sound.cd_right;
+    }
+    StereoFrame wet = sound.reverb.process(send);
+    wet = {wet.left * sound.reverb_left, wet.right * sound.reverb_right};
+    return {{std::clamp((dry.left + wet.left) * sound.master_left, -1.0f, 1.0f),
+        std::clamp((dry.right + wet.right) * sound.master_right, -1.0f, 1.0f)}, wet};
 }
 
 static std::uint64_t clock_frame() {
@@ -461,15 +413,22 @@ static void render_elapsed() {
             return;
         }
     }
-    std::array<float, mixer_batch_frames * 2> frames;
+    std::array<StereoFrame, mixer_batch_frames> frames, wet;
     while (sound.rendered_frame < target) {
         const unsigned count = std::min<std::uint64_t>(target - sound.rendered_frame, mixer_batch_frames);
-        for (std::size_t i = 0; i < count; ++i)
-            mix_frame(frames[i * 2], frames[i * 2 + 1]);
+        for (std::size_t i = 0; i < count; ++i) {
+            const MixedFrame mixed = mix_frame();
+            frames[i] = mixed.mix;
+            wet[i] = mixed.wet;
+        }
+        if (sound.mix_capture)
+            sound.mix_capture->write(std::span(frames).first(count));
+        if (sound.wet_capture)
+            sound.wet_capture->write(std::span(wet).first(count));
         const auto skip = sound.rendered_frame < keep_from
             ? std::min<std::uint64_t>(keep_from - sound.rendered_frame, count) : 0;
-        const int bytes = (count - skip) * sizeof(float) * 2;
-        if (bytes && !SDL_PutAudioStreamData(sound.stream, frames.data() + skip * 2, bytes)) {
+        const int bytes = (count - skip) * sizeof(StereoFrame);
+        if (bytes && !SDL_PutAudioStreamData(sound.stream, frames.data() + skip, bytes)) {
             sound.failed = true;
             return;
         }
@@ -486,89 +445,71 @@ static bool prime_stream() {
 }
 
 static void configure_reverb(ReverbPreset preset, s16 left, s16 right) {
-    sound.reverb = {};
-    constexpr std::array<unsigned, 4> studio = {970, 1116, 1277, 1356};
-    constexpr std::array<unsigned, 4> hall = {1557, 1617, 1491, 1422};
-    for (std::size_t side = 0; side < sound.reverb.combs.size(); ++side) {
-        for (std::size_t i = 0; i < sound.reverb.combs[side].size(); ++i)
-            sound.reverb.combs[side][i].length = (preset == ReverbPreset::Hall ? hall[i] : studio[i]) + side * reverb_stereo_spread_frames;
-        sound.reverb.diffusers[side][0].length = reverb_first_diffuser_frames + side * reverb_stereo_spread_frames;
-        sound.reverb.diffusers[side][1].length = reverb_second_diffuser_frames + side * reverb_stereo_spread_frames;
-    }
-    sound.reverb.feedback = preset == ReverbPreset::Hall ? reverb_hall_feedback : reverb_studio_feedback;
-    sound.reverb.damping = reverb_damping;
-    sound.reverb.left = volume(left);
-    sound.reverb.right = volume(right);
+    sound.reverb.set_preset(preset);
+    sound.reverb_left = volume(left);
+    sound.reverb_right = volume(right);
 }
 
-static void cd_apply_gain() {
-    if (!sound.cd_stream)
-        return;
-    // One gain per stream: the average of the sides is close enough for the movies.
-    const float gain = sound.cd_mixed ? (sound.master_left * sound.cd_left + sound.master_right * sound.cd_right) / 2 : 0;
-    if (!SDL_SetAudioStreamGain(sound.cd_stream, gain))
+void sound_set_options(const SoundOptions &options) {
+    sound_poll();
+    sound.interpolation = options.interpolation;
+    sound.reverb.set_mode(options.reverb);
+    sound.host_volume = options.volume;
+    if (sound.stream && !SDL_SetAudioStreamGain(sound.stream, sound.host_volume))
         std::fprintf(stderr, "Audio: %s\n", SDL_GetError());
 }
 
-static bool cd_open(const SDL_AudioSpec &spec) {
-    if (sound.cd_stream && sound.cd_spec.channels == spec.channels && sound.cd_spec.freq == spec.freq)
-        return true;
-    if (sound.cd_failed)
-        return false;
-    if (!sound.cd_stream) {
-        sound.cd_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-        if (!sound.cd_stream || (!sound.paused && !SDL_ResumeAudioStreamDevice(sound.cd_stream))) {
-            std::fprintf(stderr, "Audio: CD input: %s\n", SDL_GetError());
-            if (sound.cd_stream)
-                SDL_DestroyAudioStream(sound.cd_stream);
-            sound.cd_stream = nullptr;
-            sound.cd_failed = true;
-            return false;
-        }
-    } else if (!SDL_SetAudioStreamFormat(sound.cd_stream, &spec, nullptr)) {
-        std::fprintf(stderr, "Audio: CD input: %s\n", SDL_GetError());
-        return false;
-    }
-    sound.cd_spec = spec;
-    cd_apply_gain();
-    return true;
-}
-
 void sound_cd_queue(std::span<const s16> samples, unsigned channels, unsigned rate_hz) {
-    if (!sound.stream || samples.empty() || channels == 0 || channels > 2)
-        return;
-    const SDL_AudioSpec spec{SDL_AUDIO_S16, static_cast<int>(channels), static_cast<int>(rate_hz)};
-    if (!cd_open(spec))
-        return;
-    if (!SDL_PutAudioStreamData(sound.cd_stream, samples.data(), static_cast<int>(samples.size_bytes())))
-        std::fprintf(stderr, "Audio: CD input: %s\n", SDL_GetError());
+    sound_poll();
+    sound.cd.queue(samples, channels, rate_hz);
 }
 
 void sound_cd_volume(s16 left, s16 right) {
+    sound_poll();
     sound.cd_left = volume(left);
     sound.cd_right = volume(right);
-    cd_apply_gain();
 }
 
 void sound_cd_mix(bool mixed) {
+    sound_poll();
     sound.cd_mixed = mixed;
-    cd_apply_gain();
 }
 
 void sound_cd_clear() {
-    if (sound.cd_stream)
-        SDL_ClearAudioStream(sound.cd_stream);
+    sound_poll();
+    sound.cd.clear();
+}
+
+static std::unique_ptr<WavFile> open_capture(const std::string &path) {
+    auto file = std::make_unique<WavFile>(path);
+    if (file->good())
+        return file;
+    std::fprintf(stderr, "Audio: cannot write %s\n", path.c_str());
+    return nullptr;
+}
+
+// KF_CAPTURE_AUDIO=mix.wav writes the mix there, and the reverb's return
+// beside it as mix-wet.wav.
+static void start_capture() {
+    const char *path = std::getenv("KF_CAPTURE_AUDIO");
+    if (!path || !*path)
+        return;
+    std::filesystem::path wet = path;
+    wet.replace_filename(wet.stem().string() + "-wet" + wet.extension().string());
+    sound.mix_capture = open_capture(path);
+    sound.wet_capture = open_capture(wet.string());
 }
 
 bool sound_start() {
     const SDL_AudioSpec spec{SDL_AUDIO_F32, 2, sample_rate};
-    configure_reverb(ReverbPreset::Studio, 0, 0);
+    configure_reverb(ReverbPreset::studio_large, 0, 0);
     sound.master_left = sound.master_right = 1;
     sound.failed = sound.paused = false;
+    start_capture();
     // The main thread renders elapsed samples before applying each command.
     // Device-sized demand callbacks can otherwise swallow a one-frame note gate.
     sound.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-    if (!sound.stream || !prime_stream() || !SDL_ResumeAudioStreamDevice(sound.stream)) {
+    if (!sound.stream || !SDL_SetAudioStreamGain(sound.stream, sound.host_volume) || !prime_stream() || !SDL_ResumeAudioStreamDevice(sound.stream)) {
         std::fprintf(stderr, "Audio: %s\n", SDL_GetError());
         if (sound.stream)
             SDL_DestroyAudioStream(sound.stream);
@@ -604,9 +545,8 @@ void sound_shutdown() {
     if (!sound.stream)
         return;
     clear();
-    if (sound.cd_stream)
-        SDL_DestroyAudioStream(sound.cd_stream);
-    sound.cd_stream = nullptr;
+    sound.mix_capture.reset();
+    sound.wet_capture.reset();
     SDL_DestroyAudioStream(sound.stream);
     sound.stream = nullptr;
 }
@@ -626,8 +566,6 @@ void sound_set_paused(bool paused) {
     sound.paused = paused;
     if (!(paused ? SDL_PauseAudioStreamDevice(sound.stream) : SDL_ResumeAudioStreamDevice(sound.stream)))
         host_fail("Cannot pause or resume audio playback");
-    if (sound.cd_stream && !(paused ? SDL_PauseAudioStreamDevice(sound.cd_stream) : SDL_ResumeAudioStreamDevice(sound.cd_stream)))
-        host_fail("Cannot pause or resume CD audio playback");
 }
 
 void sound_reset(ReverbPreset preset, s16 depth_left, s16 depth_right) {
@@ -667,7 +605,6 @@ void sound_master_volume(s16 left, s16 right) {
     sound_poll();
     sound.master_left = volume(left);
     sound.master_right = volume(right);
-    cd_apply_gain();
 }
 
 SoundBank *sound_bank_load(const u8 *header, std::size_t header_size, const u8 *body, std::size_t body_size) try {
@@ -706,7 +643,7 @@ void sound_bank_release(SoundBank *bank) {
 
 SoundVoice sound_voice_play(SoundBank *bank, s16 program, s16 tone, s16 note, s16 left, s16 right) {
     sound_poll();
-    const auto id = play_tone(bank, program, tone, note, volume(left), volume(right));
+    const auto id = play_tone(bank, program, tone, note, note_level(left, right));
     return id;
 }
 
@@ -721,7 +658,7 @@ void sound_voice_release(SoundVoice id) {
 
 void sound_note_play(SoundBank *bank, s16 program, s16 note, s16 left, s16 right) {
     sound_poll();
-    play_note(bank, program, note, volume(left), volume(right));
+    play_note(bank, program, note, note_level(left, right));
 }
 
 void sound_note_release(SoundBank *bank, s16 program, s16 note) {
@@ -738,7 +675,7 @@ MusicSequence *sound_sequence_load(const u8 *data, std::size_t size, SoundBank *
     if (kf_music_decode({data, size}, sequence->events, sequence->info) != KF_CODEC_OK)
         return nullptr;
     sequence->bank = bank;
-    sequence->left = sequence->right = 1;
+    sequence->left = sequence->right = midi_value_max;
     sound_poll();
     ++bank->references;
     sequence->next = sound.sequences;
@@ -796,8 +733,8 @@ void sound_sequence_volume(MusicSequence *sequence, s16 left, s16 right) {
     if (!sequence)
         return;
     sound_poll();
-    sequence->left = volume(left);
-    sequence->right = volume(right);
+    sequence->left = std::clamp<int>(left, 0, midi_value_max);
+    sequence->right = std::clamp<int>(right, 0, midi_value_max);
 }
 
 void sound_sequence_release(MusicSequence *sequence) {

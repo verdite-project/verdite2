@@ -3,13 +3,17 @@
 
 #include <cJSON.h>
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
 #include <fstream>
 #include <map>
 #include <memory>
+#include <span>
 #include <sstream>
+#include <string_view>
 
 namespace kf {
 namespace {
@@ -29,7 +33,8 @@ struct NumberOption {
     float &(*field)(Settings &);
     float lowest, highest;
 };
-constexpr std::array<NumberOption, 10> numbers = {{
+constexpr std::array<NumberOption, 11> numbers = {{
+    {"sound.volume", [](Settings &s) -> float & { return s.sound.volume; }, 0.0f, 1.0f},
     {"gameplay.enemy_turn", [](Settings &s) -> float & { return s.enemy_turn.multiplier; }, 1.0f, 8.0f},
     {"controls.analog.turn_sensitivity", [](Settings &s) -> float & { return s.analog.turn_sensitivity; }, 0.1f, 4.0f},
     {"controls.analog.pitch_sensitivity", [](Settings &s) -> float & { return s.analog.pitch_sensitivity; }, 0.1f, 4.0f},
@@ -74,6 +79,39 @@ constexpr std::array<ToggleOption, 18> toggles = {{
     {"controls.analog.invert_pitch", [](Settings &s) -> bool & { return s.analog.invert_pitch; }},
     {"controls.mouse.look", [](Settings &s) -> bool & { return s.mouse.enabled; }},
     {"controls.mouse.invert_pitch", [](Settings &s) -> bool & { return s.mouse.invert_pitch; }},
+}};
+
+// One of a few named choices. The first name of a value is the one written.
+struct Choice {
+    std::string_view name;
+    int value;
+};
+constexpr int choice(auto value) { return static_cast<int>(value); }
+constexpr std::array<Choice, 4> interpolation_choices = {{
+    {"gaussian", choice(Interpolation::gaussian)},
+    {"gauss", choice(Interpolation::gaussian)},
+    {"cubic", choice(Interpolation::cubic)},
+    {"sinc", choice(Interpolation::sinc)},
+}};
+constexpr std::array<Choice, 4> reverb_choices = {{
+    {"original", choice(ReverbMode::legacy)},
+    {"hardware", choice(ReverbMode::hardware)},
+    {"enhanced", choice(ReverbMode::enhanced)},
+    {"legacy", choice(ReverbMode::legacy)},
+}};
+struct ChoiceOption {
+    const char *key;
+    const char *environment; // overrides the file for a run
+    std::span<const Choice> choices;
+    int (*get)(const Settings &);
+    void (*set)(Settings &, int);
+};
+constexpr std::array<ChoiceOption, 2> choice_options = {{
+    {"sound.interpolation", "KF_SPU_INTERP", interpolation_choices,
+     [](const Settings &s) { return choice(s.sound.interpolation); },
+     [](Settings &s, int value) { s.sound.interpolation = static_cast<Interpolation>(value); }},
+    {"sound.reverb", "KF_REVERB", reverb_choices, [](const Settings &s) { return choice(s.sound.reverb); },
+     [](Settings &s, int value) { s.sound.reverb = static_cast<ReverbMode>(value); }},
 }};
 
 constexpr const char *stick_mode_key = "controls.analog.sticks";
@@ -141,6 +179,32 @@ void read_toggles(const cJSON *root, Settings &settings, std::vector<std::string
         }
         option.field(settings) = cJSON_IsTrue(item);
     }
+}
+
+// Makes the choice called name, or says what the choices are.
+void choose(const ChoiceOption &option, const char *source, std::string_view name, Settings &settings,
+            std::vector<std::string> &problems) {
+    std::string names;
+    for (const Choice &choice : option.choices) {
+        if (choice.name == name) {
+            option.set(settings, choice.value);
+            return;
+        }
+        names += (names.empty() ? "" : ", ") + std::string(choice.name);
+    }
+    problems.push_back(std::string(source) + ": not one of " + names);
+}
+
+void read_choices(const cJSON *root, Settings &settings, std::vector<std::string> &problems) {
+    for (const auto &option : choice_options)
+        if (const cJSON *item = find(root, option.key))
+            choose(option, option.key, cJSON_IsString(item) ? item->valuestring : "", settings, problems);
+}
+
+void read_environment(Settings &settings, std::vector<std::string> &problems) {
+    for (const auto &option : choice_options)
+        if (const char *name = std::getenv(option.environment); name && *name)
+            choose(option, option.environment, name, settings, problems);
 }
 
 void read_stick_mode(const cJSON *root, AnalogOptions &options, std::vector<std::string> &problems) {
@@ -214,6 +278,7 @@ void read_options(const cJSON *root, Settings &settings, std::vector<std::string
     read_numbers(root, settings, problems);
     read_wholes(root, settings, problems);
     read_toggles(root, settings, problems);
+    read_choices(root, settings, problems);
     read_stick_mode(root, settings.analog, problems);
     read_aspect(root, settings, problems);
     read_input_lists(root, keys_path, settings.keys, problems);
@@ -259,6 +324,11 @@ StoredTexts stored_texts(Settings settings) {
         texts[option.key] = std::to_string(option.field(settings));
     for (const auto &option : toggles)
         texts[option.key] = option.field(settings) ? "true" : "false";
+    for (const auto &option : choice_options) {
+        const auto named = std::ranges::find(option.choices, option.get(settings), &Choice::value);
+        if (named != option.choices.end())
+            texts[option.key] = json_string(std::string(named->name));
+    }
     texts[stick_mode_key] = settings.analog.mode == StickMode::tank ? "\"tank\"" : "\"twin\"";
     for (const auto &aspect : aspects)
         if (aspect.margin_columns == settings.display.margin_columns)
@@ -313,15 +383,17 @@ SettingsRead settings_parse(const std::string &text) {
 std::vector<std::string> settings_load(const std::string &path) {
     file_path = path;
     current = kept = {};
-    std::ifstream file(path, std::ios::binary);
-    if (!file)
-        return {}; // no file: the defaults
-    std::ostringstream text;
-    text << file.rdbuf();
-    SettingsRead read = settings_parse(text.str());
+    SettingsRead read;
+    if (std::ifstream file(path, std::ios::binary); file) { // no file: the defaults
+        std::ostringstream text;
+        text << file.rdbuf();
+        read = settings_parse(text.str());
+        for (auto &problem : read.problems)
+            problem.insert(0, path + ": ");
+    }
+    // Kept too, so a variable set for one run is never written to the file.
+    read_environment(read.settings, read.problems);
     current = kept = read.settings;
-    for (auto &problem : read.problems)
-        problem = path + ": " + problem;
     return read.problems;
 }
 

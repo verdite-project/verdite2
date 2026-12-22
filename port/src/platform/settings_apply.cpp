@@ -1,5 +1,6 @@
 #include <kf/platform/settings_apply.h>
 
+#include <kf/audio/sound.h>
 #include <kf/platform/host.h>
 
 namespace kf {
@@ -12,6 +13,7 @@ void apply_settings(const Settings &settings) {
     item_turn_set_options(settings.item_turn);
     bow_rumble_set_options(settings.bow_rumble);
     gear_compare_set_options(settings.gear_compare);
+    sound_set_options(settings.sound);
     host_apply_settings(settings);
 }
 } // namespace kf

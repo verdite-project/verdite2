@@ -155,6 +155,11 @@ add_library(kf_port STATIC
   port/src/audio/codec.cpp
   port/src/audio/xa.cpp
   port/src/audio/sound.cpp
+  port/src/audio/wav_file.cpp
+  port/src/audio/cd_input.cpp
+  port/src/audio/interpolation.cpp
+  port/src/audio/note.cpp
+  port/src/audio/reverb.cpp
   port/src/platform/controls.cpp
   port/src/platform/agent.cpp
   port/src/platform/analog.cpp
@@ -278,6 +283,11 @@ add_executable(xa_test tests/xa_test.cpp port/src/audio/xa.cpp)
 target_include_directories(xa_test PRIVATE port/include)
 target_compile_options(xa_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME xa COMMAND xa_test)
+add_executable(sound_dsp_test tests/sound_dsp_test.cpp port/src/audio/cd_input.cpp port/src/audio/interpolation.cpp
+  port/src/audio/note.cpp port/src/audio/reverb.cpp port/src/audio/wav_file.cpp)
+target_include_directories(sound_dsp_test PRIVATE port/include)
+target_compile_options(sound_dsp_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME sound_dsp COMMAND sound_dsp_test)
 add_executable(analog_test tests/analog_test.cpp port/src/platform/analog.cpp)
 target_include_directories(analog_test PRIVATE port/include)
 target_link_libraries(analog_test PRIVATE verdite)

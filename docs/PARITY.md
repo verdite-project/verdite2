@@ -88,7 +88,10 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | main's setting | default | status |
 |---|---|---|
 | Positional audio: original, speakers, headphones | headphones | to do |
-| Enhanced reverb, voice interpolation, XA resampling | | to do |
+| Reverb: original, enhanced | enhanced | in; nobody has listened |
+| Voice interpolation: gaussian, cubic, sinc; the movies' sound resampled the same way | sinc | in; nobody has listened |
+| Master volume | 0.5 | in, from `settings.json` |
+| Mute; separate volumes for the game and the movies | off; 1 | to do |
 
 ## Menus, text, language
 

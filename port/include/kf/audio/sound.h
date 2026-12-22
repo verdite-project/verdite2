@@ -1,6 +1,7 @@
 #ifndef KF_AUDIO_SOUND_H
 #define KF_AUDIO_SOUND_H
 
+#include <kf/audio/sound_options.h>
 #include <kf/platform/types.h>
 
 #include <cstddef>
@@ -11,11 +12,12 @@ struct SoundBank;
 struct MusicSequence;
 using SoundVoice = u32;
 inline constexpr SoundVoice no_sound_voice = 0;
-enum class ReverbPreset : u8 { Studio, Hall };
 
 bool sound_start();
 void sound_shutdown();
 void sound_poll();
+// Takes effect at once; before sound_start or after it.
+void sound_set_options(const SoundOptions &options);
 void sound_set_paused(bool paused);
 void sound_reset(ReverbPreset preset, s16 depth_left, s16 depth_right);
 // Changes the reverb without releasing banks, sequences or voices.
@@ -38,6 +40,7 @@ void sound_sequence_play(MusicSequence *sequence);
 void sound_sequence_play_count(MusicSequence *sequence, unsigned count);
 void sound_sequence_stop(MusicSequence *sequence);
 void sound_sequence_pause(MusicSequence *sequence, bool paused);
+// Heard in the notes from now on, as the library has it.
 void sound_sequence_volume(MusicSequence *sequence, s16 left, s16 right);
 void sound_sequence_release(MusicSequence *sequence);
 

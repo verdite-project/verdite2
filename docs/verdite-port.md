@@ -150,9 +150,9 @@ opening's ASCII Entertainment and FromSoftware movies play in full (captures che
 Movie sound, 2026-12-02: the disc has one data track and no CD-DA; the only CD audio is the XA ADPCM
 interleaved with the movies. `kf/audio/xa.h` decodes it (4-bit, mono or stereo, 37800 or 18900 Hz;
 `tests/xa_test.cpp`), `StGetNext` sends the audio sectors to the mixer's CD input in real-time mode,
-and `SsSetSerialAttr`/`SsSetSerialVol` set that input's mix and volume. The CD input is its own SDL
-logical device (a device opened with `SDL_OpenAudioDeviceStream` takes no extra bindings), scaled by
-the master volume, so the movies' fades apply. Stream reads are paced at the drive's speed (150 sectors
+and `SsSetSerialAttr`/`SsSetSerialVol` set that input's mix and volume. The CD input is mixed with
+the voices (`kf/audio/cd_input.h`; it was its own SDL device until 2026-12-22), under the master
+volume, so the movies' fades apply. Stream reads are paced at the drive's speed (150 sectors
 a second at double speed), so video and sound follow the disc; without this the movies ran at the
 loop's 60 Hz. Measured: about 15 video frames a second, and 4 seconds of decoded sound per 4 seconds.
 Not checked by ear. VRAM writes that do not wrap are one texture upload (they were one per row, which
@@ -613,6 +613,55 @@ Morning Star against the equipped Dagger showed SLASH 39 to 0, CHOP 6 to 33, STA
 the total 59 to 101; under the sanitizers only the known reports. `tests/gear_compare_test.cpp`. Not
 checked: a shop's buy page, which needs a shop.
 
+## Sound quality
+
+Verdite2's AudioQuality, 2026-12-22, and the mixer brought to the console's arithmetic. The game's
+sequencer and voices are the port's own (`port/src/audio/sound.cpp`); each part below is its own module.
+
+**What was wrong here.** The mixer had a generic comb reverb in place of the console's, linear
+interpolation, and pitches and volumes of its own design.
+
+- **Pitch and volume** (`kf/audio/note.h`) follow the sound library's code in GAME.EXE
+  (`SpuVmKeyOn`, `SsUtKeyOn`): 16ths of a semitone, whole-number volumes, pans in series, each side
+  squared. A sequence's volume is taken at key-on. A volume register of 0x3fff is full scale; the old
+  mixer had it at half, so the whole mix was 6 dB low against the hardware.
+- **Interpolation** (`kf/audio/interpolation.h`): the console's Gaussian table, Catmull-Rom, or an
+  8-tap sinc band-limited by the pitch. `sound.interpolation` "gaussian", "cubic", "sinc" (the default),
+  or `KF_SPU_INTERP`.
+- **Reverb** (`kf/audio/reverb.h`): the console's network with the two rooms the programs ask for
+  (studio C and the hall, their registers read from GAME.EXE), and main's enhanced network sized from the
+  same registers. `sound.reverb` "enhanced" (the default) or "original"; "hardware" is the console's with
+  its half-band filters, which "original" leaves out, as on `main`. `KF_REVERB` overrides.
+- **Movies** go through the mixer at 44.1 kHz with the same interpolation ("gaussian" is a straight
+  line there, as on `main`), instead of SDL's own.
+- **Host output**: `sound.volume`, 0.5 as on `main`, and not in captures. SDL resamples to the device.
+  Measured from 44.1 to 48 kHz: flat to 15 kHz, images 80 dB down for sounds up to 12 kHz, 40 dB at
+  15 kHz and 20 dB at 18 kHz. `main` asks OpenAL for its best resampler; SDL has no such choice.
+- **`KF_CAPTURE_AUDIO=mix.wav`** writes the mix, and the reverb's return beside it as `mix-wet.wav`.
+  `scripts/audio_spectrum.py` measures them (main's, with the left/right balance added).
+
+Measured 2026-12-22, the first area, standing, 25 s, against `main`'s numbers (another save's room,
+so levels are not expected to match):
+
+| | RMS | >11 kHz | >16 kHz | `main` >11 / >16 kHz |
+|---|---|---|---|---|
+| wet, legacy | -37.3 | -28.9 dB | -29.0 dB | -28.4 / -29.1 |
+| wet, hardware | -37.3 | -59.5 dB | -68.3 dB | -52.1 / -66.7 |
+| wet, enhanced | -37.7 | -58.7 dB | -68.8 dB | -52.2 / not given |
+| mix, hardware, gaussian | -28.0 | -51.5 dB | -62.9 dB | -45.3 / -55.8 |
+| mix, hardware, cubic | -27.8 | -47.9 dB | -56.7 dB | -40.0 / -47.2 |
+| mix, hardware, sinc | -27.8 | -48.6 dB | -60.5 dB | -40.6 / -56.4 |
+
+The same order as on `main`: the filters keep the level and remove the image, the enhanced reverb is as
+loud as the console's, and sinc opens 11 to 16 kHz with less above than cubic. In the opening movies,
+sinc against gaussian (eight 5 s windows with sound): the same level, 0.6 to 2.1 dB more above 11 kHz.
+The process uses the same CPU as before (14% of a core, the whole game).
+
+Two fuzz seeds of 4 game minutes gave the same trace as the mixer before this change.
+`tests/sound_dsp_test.cpp` covers each part. **Nobody has listened to any of it.** Not carried: `main`'s
+probe line (clamps, underruns). Vibrato is not played: the library starts it from a tone flag, and the
+bank decoder would reject a bank that sets it; none was rejected in these runs.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -626,6 +675,7 @@ has it. The options so far:
              "true_color": true},
  "gameplay": {"reload_on_death": true, "enemy_turn": 1.5, "enemy_track": true,
               "cursor_memory": false, "npc_dialogue": false, "gear_compare": true},
+ "sound": {"interpolation": "sinc", "reverb": "enhanced", "volume": 0.5},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
@@ -712,7 +762,7 @@ port of the RecompOne patch.
   against the port's renderer. Widescreen, the resolution scale and true colour are in.
 - **Frame rate and timing**: 60+ fps, frame pacing and smoothing. The next large piece of work; see
   "Frame rate: what the design must handle" below.
-- **Audio**: enhanced audio quality, positional audio.
+- **Audio**: positional audio, mute, separate volumes for the game and the movies.
 - **Input**: pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
