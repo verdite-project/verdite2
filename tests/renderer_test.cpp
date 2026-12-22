@@ -341,6 +341,31 @@ TEST_CASE("batch: depth test only for world faces with the depth buffer on") {
     CHECK(batch.runs[1].state.depth_write);
 }
 
+TEST_CASE("batch: see-through world faces wait for the solid ones, and nothing passes an untested face") {
+    TextureLayers layers;
+    const auto world = [](BlendMode blend) {
+        DrawFace face = solid_face();
+        for (Vertex &corner : face.vertices)
+            corner.w = corner.cz = 500;
+        face.material.blend = blend;
+        return face;
+    };
+    const auto blends = [&](bool depth_buffer) {
+        // Water, its floor, a flame; then the HUD; then water and a fish again.
+        const std::vector<DrawFace> faces = {world(BlendMode::average), world(BlendMode::opaque), world(BlendMode::add),
+                                             solid_face(), world(BlendMode::average), world(BlendMode::opaque)};
+        BatchRules rules;
+        rules.depth_buffer = depth_buffer;
+        std::vector<BlendMode> order;
+        for (const DrawRun &run : batch_faces(faces, rules, layers).runs)
+            order.push_back(run.state.blend);
+        return order;
+    };
+    using enum BlendMode;
+    CHECK(blends(true) == std::vector{opaque, average, add, opaque, opaque, average});
+    CHECK(blends(false) == std::vector{average, opaque, add, opaque, average, opaque});
+}
+
 TEST_CASE("batch: a face keeps its part, and a part the update does not have is none") {
     TextureLayers layers;
     std::vector<DrawFace> faces = {solid_face(), solid_face()};

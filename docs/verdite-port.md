@@ -416,6 +416,8 @@ filtering, per-pixel light, ambient occlusion and fog per pixel. All are on by d
   way, about one face in twelve that faces the eye was dropped, the thin ones, and small parts of models went missing.
   A face near the eye's own plane is judged by the plane, and a face that faces the eye at only one of the last two
   updates is kept for its front side (`DrawFace::one_sided`).
+- With the depth buffer, see-through faces wait for the solid ones (`SolidFirst`, `main`'s BlendOrder): they write no depth,
+  so a piece of sea floor or a fish that the game's order put after the water was drawn over it.
 - The sky is a `Backdrop`: it turns with the view and is not depth tested, as it is a small box round the camera.
   The weapon stays put on the screen and is drawn in the game's order.
 - Fog belongs to each light set (`Fog`): the library's cue, bent as `tmd_project_vertices_with_fog` bends it. Its colour is black.

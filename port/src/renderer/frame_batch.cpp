@@ -240,11 +240,46 @@ void append_triangle(FrameBatch &batch, const Triangle &triangle, const FaceAttr
         batch.vertices.push_back(gpu_vertex(corner, face));
     batch.runs.back().vertex_count += 3;
 }
+
+// Puts the see-through triangles the depth buffer tests after the solid ones it tests. They write no
+// depth, so a solid one that came later and lay behind would cover them: a fish on the sea floor drew
+// over the water. Which is nearer does not matter to the move, the test settles it. Anything
+// untested keeps its place among all of them, and see-through ones keep their order.
+class SolidFirst {
+public:
+    explicit SolidFirst(FrameBatch &batch) : batch_(batch) {}
+
+    void add(const Triangle &triangle, const FaceAttributes &face, DrawState state) {
+        if (state.depth_test && !state.depth_write) {
+            held_.push_back({triangle, face, state});
+            return;
+        }
+        if (!state.depth_test)
+            finish();
+        append_triangle(batch_, triangle, face, state);
+    }
+    // The held ones' turn.
+    void finish() {
+        for (const Held &one : held_)
+            append_triangle(batch_, one.triangle, one.face, one.state);
+        held_.clear();
+    }
+
+private:
+    struct Held {
+        Triangle triangle;
+        FaceAttributes face;
+        DrawState state;
+    };
+    FrameBatch &batch_;
+    std::vector<Held> held_;
+};
 } // namespace
 
 FrameBatch batch_faces(std::span<const DrawFace> faces, const BatchRules &rules, TextureLayers &layers) {
     FrameBatch batch;
     batch.vertices.reserve(faces.size() * 6);
+    SolidFirst ordered(batch);
     std::vector<Triangle> triangles;
     for (const DrawFace &face : faces) {
         if (face.shape != FaceShape::Triangle && face.shape != FaceShape::Quad)
@@ -270,9 +305,10 @@ FrameBatch batch_faces(std::span<const DrawFace> faces, const BatchRules &rules,
             const bool depth_test = rules.depth_buffer && face.depth_tested && is_world(a) && is_world(b) && is_world(c);
             // Translucent faces are tested but never hide what is drawn after them.
             const DrawState state{blend, depth_test, depth_test && blend == BlendMode::opaque};
-            append_triangle(batch, triangle, attributes, state);
+            ordered.add(triangle, attributes, state);
         }
     }
+    ordered.finish();
     return batch;
 }
 } // namespace kf

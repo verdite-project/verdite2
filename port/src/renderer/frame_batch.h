@@ -28,8 +28,9 @@ struct BatchRules {
     std::size_t light_set_count = 0;   // GameFrame::light_sets; a face of a set past them has none
 };
 
-// Faces are drawn in the order they come. Faces
-// that are not a triangle or quad, or whose texture gets no layer, are dropped.
+// Faces are drawn in the order they come, but for see-through ones the depth
+// buffer tests, which wait for the solid ones it tests. Faces that are not a
+// triangle or quad, or whose texture gets no layer, are dropped.
 FrameBatch batch_faces(std::span<const DrawFace> faces, const BatchRules &rules, TextureLayers &layers);
 } // namespace kf
 

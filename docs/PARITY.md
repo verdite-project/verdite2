@@ -47,7 +47,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | No dither; 24-bit colour | on; on | in |
 | Perspective-correct textures | on | in |
 | Sub-pixel vertices | on | in |
-| Z-buffer | on | in; needs perspective |
+| Z-buffer, with see-through surfaces after solid ones | on | in; needs perspective |
 | Render distance | original | in; also draws the cells a wide picture shows at its sides |
 | Enhancement distance | everywhere | in, settings.json only (`graphics.enhancement_distance`); does not fade in over the tile before it as `main`'s does |
 | Fog: corners, pixel depth, distance; even fog | distance | in; with light per pixel off, colours at the corners are not blended between tiles |
