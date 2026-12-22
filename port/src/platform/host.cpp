@@ -5,6 +5,7 @@
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/mouse_look.h>
 #include <kf/platform/settings.h>
+#include <kf/platform/far_cells.h>
 #include <kf/platform/frame_schedule.h>
 #include <kf/platform/fuzz.h>
 #include <kf/audio/sound.h>
@@ -35,6 +36,8 @@
 namespace kf {
 namespace {
 struct HostState {
+    FarCells far_cells;
+    float render_distance = FarCells::game_far_cells; // map cells
     SDL_Window *window;
     SDL_Gamepad *gamepad;
     InputState input;
@@ -520,6 +523,7 @@ void apply_picture_options(const Settings &settings) {
                      display.resolution_scale, display.margin_columns);
     renderer_set_options(picture_options(settings));
     drawing_set_options(drawing_options(settings));
+    host.render_distance = settings.graphics.render_distance;
 }
 
 // The window and what draws in it. KF_RENDERER=null draws nothing, for runs only the game's state matters in.
@@ -856,3 +860,38 @@ extern "C" int kf_hook_player_axis(enum KfPlayerAxis axis, int limit, int step, 
 
 // Game thread: GAME's full-screen overlays.
 extern "C" int kf_hook_picture_margin(void) { return kf::renderer_extra_columns(); }
+
+using namespace kf;
+
+extern "C" void kf_hook_find_far_cells(const KfFarView *view) {
+    constexpr float half_width = 160;
+    static_assert(FarCells::window_side == KF_VIEW_WINDOW_SIDE);
+    const ViewCone cone{view->eye_x,      view->eye_z,     view->forward_x, view->forward_z,
+                        view->near_depth, view->far_depth, view->near_half, view->far_half};
+    const FarView wanted{(half_width + static_cast<float>(renderer_extra_columns())) / half_width, host.render_distance};
+    using Masks = std::span<const u8, FarCells::window_side * FarCells::window_side>;
+    host.far_cells.find(cone, wanted, {Masks(view->window, Masks::extent), view->window_x, view->window_z}, view->eye_layer,
+                        [view](int x, int z) {
+                            const int layers = view->layers(x, z);
+                            return CellLayers{static_cast<u8>(layers & FarCells::both_layers), (layers & KF_CELL_SEE_THROUGH) != 0};
+                        });
+}
+
+extern "C" int kf_hook_far_cell(int index, int *x, int *z) {
+    const auto cells = host.far_cells.cells();
+    if (index < 0 || static_cast<std::size_t>(index) >= cells.size())
+        return 0;
+    const FarCell &cell = cells[static_cast<std::size_t>(index)];
+    *x = cell.x;
+    *z = cell.z;
+    return cell.mask;
+}
+
+extern "C" unsigned char kf_hook_far_cell_mask(int x, int z, int radius) {
+    return radius ? host.far_cells.mask_around(x, z, radius) : host.far_cells.mask_at(x, z);
+}
+
+extern "C" int kf_hook_far_depth(int depth) {
+    constexpr int last_but_one = 0x2000 - 2;
+    return host.render_distance > kf::FarCells::game_far_cells ? std::min(depth, last_but_one) : depth;
+}

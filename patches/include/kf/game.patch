@@ -380,10 +380,20 @@ index 20d82bf2dfaaf3d3d75a47f87f3c8394127eb407..5a274ae666390ff91b71b10ac631d2db
  void event_world_state_restore_slot(s32 save_slot);
  
 diff --git a/include/kf/game/graphics.h b/include/kf/game/graphics.h
-index 69d1bedc443b33b8646db032e286fea7e0bf1935..90572c0a81f7e14c6ed214fb2efa86c303b43bdd 100644
+index 69d1bedc443b33b8646db032e286fea7e0bf1935..794e2669d49c61ce72474999a7d0e08453d7fb9f 100644
 --- a/include/kf/game/graphics.h
 +++ b/include/kf/game/graphics.h
-@@ -80,7 +80,7 @@ typedef char screen_vertex_depth_cue_offset[
+@@ -19,7 +19,8 @@ enum {
+     DISPLAY_BUFFER_COUNT = 2,
+     DISPLAY_WIDTH = 320,
+     GAME_ORDERING_TABLE_LENGTH = 0x2000,
+-    GAME_PRIMITIVE_BUFFER_BYTES = 0x19000,
++    /* PC extension: four times the original 0x19000, for a wide or long view. */
++    GAME_PRIMITIVE_BUFFER_BYTES = 0x64000,
+     GAME_TMD_SLOT_COUNT = 4,
+ 
+     ASSET_REGISTRY_EXTENT = 0x240,
+@@ -80,7 +81,7 @@ typedef char screen_vertex_depth_cue_offset[
  
  #define TMD_VERTEX(base, offset) ((ScreenVertex *)((u8 *)(base) + (offset)))
  #define TMD_VECTOR(base, offset) ((SVECTOR *)((u8 *)(base) + (offset)))
@@ -392,7 +402,7 @@ index 69d1bedc443b33b8646db032e286fea7e0bf1935..90572c0a81f7e14c6ed214fb2efa86c3
  
  typedef struct NotificationControl {
      u8 queue_tail;
-@@ -239,13 +239,13 @@ typedef struct GraphicsRuntimeGame {
+@@ -239,13 +240,13 @@ typedef struct GraphicsRuntimeGame {
      MapPlacedEntry map_placed_entries[MAP_PLACED_ENTRY_COUNT];
  } GraphicsRuntimeGame;
  
@@ -409,7 +419,7 @@ index 69d1bedc443b33b8646db032e286fea7e0bf1935..90572c0a81f7e14c6ed214fb2efa86c3
  typedef char floor_item_update_interval_offset[
          offsetof(FloorItem, update_interval) == 1 ? 1 : -1];
  typedef char floor_item_frames_until_update_offset[
-@@ -271,14 +271,14 @@ typedef char collision_filter_payload_filter_offset[
+@@ -271,14 +272,14 @@ typedef char collision_filter_payload_filter_offset[
  typedef char collision_default_row_size[
          sizeof(CollisionDefaultRow) == 44 ? 1 : -1];
  typedef char collision_rows_offset[

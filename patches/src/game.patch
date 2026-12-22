@@ -964,6 +964,27 @@ index d133eab01e801028b7c097d046b59f50116a6c4c..8e8aa3bb4a992df1f9477c5208befc68
          reset_collision_rows_and_overlay();
          map_object_update_actions();
          player_update_frame();
+diff --git a/src/game/map_cell_layer_mask.cpp b/src/game/map_cell_layer_mask.cpp
+index 010c4363d1d79bb1b6312f9a418a78d02db33b4e..f8b178233a29bb747b6cf7dc50923fcc062e4b5a 100644
+--- a/src/game/map_cell_layer_mask.cpp
++++ b/src/game/map_cell_layer_mask.cpp
+@@ -7,6 +7,7 @@
+ #include <kf/game/map_object.h>
+ #include <kf/game/render_mask.h>
+ #include <psyq/sdk.h>
++#include <kf/platform/game_hooks.h>
+ 
+ void clear_map_cell_layer_masks(void)
+ {
+@@ -383,6 +384,8 @@ void build_camera_map_cell_layer_masks(void)
+         sweep_map_cell_layer_mask_line(-24, -25, -1, 0, -1, index);
+     }
+ 
++    /* PC extension: the cells beyond this window that a wide or long view shows. */
++    kf_game_find_far_cells(shape, sine, cosine);
+     mask[-25] |= MAP_LAYER_NEAR_CLIPPED;
+     mask[-24] |= MAP_LAYER_NEAR_CLIPPED | MAP_LAYER_NEAR_PREPARE;
+     mask[-23] |= MAP_LAYER_NEAR_CLIPPED;
 diff --git a/src/game/map_cell_pattern_place.cpp b/src/game/map_cell_pattern_place.cpp
 index ee8f75e27707a15c5af1282d0cdd28ae3fb60bd2..b4f0a9a5e08e9a61c156c5f0b8916f7dbe0cfcd8 100644
 --- a/src/game/map_cell_pattern_place.cpp
@@ -992,6 +1013,49 @@ index ee8f75e27707a15c5af1282d0cdd28ae3fb60bd2..b4f0a9a5e08e9a61c156c5f0b8916f7d
      switch (enum_decode<QuarterTurn>(rotation)) {
      case QUARTER_TURN_0:
          inner_step = 1;
+diff --git a/src/game/map_cell_visibility.cpp b/src/game/map_cell_visibility.cpp
+index d6002d8c6bb9ba45d7e9f453702dee65fa316f53..2b749b491a90ec500777b5f543028de8cbc9318d 100644
+--- a/src/game/map_cell_visibility.cpp
++++ b/src/game/map_cell_visibility.cpp
+@@ -6,6 +6,14 @@
+ #include <kf/lib/enum.h>
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
++#include <kf/platform/game_hooks.h>
++
++/* PC extension: what a wide or long view adds to the window's answer. */
++static MapLayerMask far_cell_layer_mask(const VECTOR *position, s32 radius)
++{
++    return enum_decode<MapLayerMask>(kf_game_far_cell_mask(position->vx >> MAP_CELL_POSITION_SHIFT,
++                                                           position->vz >> MAP_CELL_POSITION_SHIFT, radius));
++}
+ 
+ MapLayerMask map_cell_layer_mask(const VECTOR *position)
+ {
+@@ -13,19 +21,19 @@ MapLayerMask map_cell_layer_mask(const VECTOR *position)
+     s32 x;
+ 
+     if ((u32)z >= MAP_CELL_GRID_SIDE) {
+-        return MAP_LAYER_NONE;
++        return far_cell_layer_mask(position, 0);
+     }
+     x = (position->vx >> MAP_CELL_POSITION_SHIFT) + scene_display_sys.render_state.cell_origin_x;
+     if ((u32)x >= MAP_CELL_GRID_SIDE) {
+-        return MAP_LAYER_NONE;
++        return far_cell_layer_mask(position, 0);
+     }
+-    return scene_display_sys.render_grid.map_cell_layer_masks[z][x];
++    return scene_display_sys.render_grid.map_cell_layer_masks[z][x] | far_cell_layer_mask(position, 0);
+ }
+ 
+ MapLayerMask map_cell_layer_mask_radius(
+     const VECTOR *position, s32 radius)
+ {
+-    MapLayerMask mask = MAP_LAYER_NONE;
++    MapLayerMask mask = far_cell_layer_mask(position, radius);
+     s32 z = (position->vz >> MAP_CELL_POSITION_SHIFT) + scene_display_sys.render_state.cell_origin_z - radius;
+     s32 x0 = (position->vx >> MAP_CELL_POSITION_SHIFT) + scene_display_sys.render_state.cell_origin_x - radius;
+     s32 x;
 diff --git a/src/game/map_object_pool.cpp b/src/game/map_object_pool.cpp
 index 315ea7e3cad9429c75b03793b70e5ffb60b4888c..e5bfb60c3e942a8d154b3cc2d6ddb75e52f280c3 100644
 --- a/src/game/map_object_pool.cpp
@@ -1843,7 +1907,7 @@ index 2120b667795df4b9bfe348a2247fad9dca93c471..d93e973312457095fca186bad3cc07ea
      render_scene_and_update_resources();
      render_sliding_panel_primary();
 diff --git a/src/game/render_map_cells.cpp b/src/game/render_map_cells.cpp
-index 1d148b05329b7b61064a914347d4594bd84baf57..70b59680f066cd16584c255f4df837993c22bc2c 100644
+index 1d148b05329b7b61064a914347d4594bd84baf57..0e716eb57683e9a13ea371ad09bc0f750e51f23a 100644
 --- a/src/game/render_map_cells.cpp
 +++ b/src/game/render_map_cells.cpp
 @@ -8,6 +8,7 @@
@@ -1933,7 +1997,15 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..70b59680f066cd16584c255f4df83799
              render_map_cell_object(&cell->layer[1], &position, flags);
          }
      }
-@@ -171,7 +214,8 @@ void render_active_model_rows(void)
+@@ -153,6 +196,7 @@ void render_map_cell_window(void)
+         remaining_rows--;
+         row++;
+     }
++    kf_game_draw_far_cells(); /* PC extension: those a wide or long view adds. */
+ }
+ 
+ void render_active_model_rows(void)
+@@ -171,7 +215,8 @@ void render_active_model_rows(void)
      do {
          if (model_row->state == SPRITE_VISIBLE) {
              lighting = &scene_display_sys.collision_rows[enum_encode<u8>(model_row->lighting_index)];
@@ -1943,7 +2015,7 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..70b59680f066cd16584c255f4df83799
              model.t[1] = model_row->translation.vy;
              model.t[2] = model_row->translation.vz;
              RotMatrix(&model_row->rotation, &model);
-@@ -186,6 +230,7 @@ void render_active_model_rows(void)
+@@ -186,6 +231,7 @@ void render_active_model_rows(void)
              ScaleMatrix(&model, &scale);
              SetRotMatrix(&model);
              SetTransMatrix(&model);
@@ -1952,7 +2024,7 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..70b59680f066cd16584c255f4df83799
              object = tmd_get_object(0);
              if (animation_prepare_asset_vertices(&model_row->animation_state, model_row->asset_id,
 diff --git a/src/game/render_map_enqueue.cpp b/src/game/render_map_enqueue.cpp
-index dfdd0a5be9327bf689f076241fd45c6178f21581..d611c34cc5a55aa720a02c3f5259ff3ebe28e2a3 100644
+index dfdd0a5be9327bf689f076241fd45c6178f21581..59cb459222acb64c65553e446c7650fc22fda514 100644
 --- a/src/game/render_map_enqueue.cpp
 +++ b/src/game/render_map_enqueue.cpp
 @@ -3,6 +3,8 @@
@@ -1964,7 +2036,11 @@ index dfdd0a5be9327bf689f076241fd45c6178f21581..d611c34cc5a55aa720a02c3f5259ff3e
  
  enum {
      POLY_GT4_WORDS = 12,
-@@ -75,6 +77,7 @@ void render_enqueue_map(u16 object_index)
+@@ -72,9 +74,11 @@ void render_enqueue_map(u16 object_index)
+             prim->sdk.code = header.bytes.mode | TMD_MODE_GT4;
+             depth = ((va->sz + vb->sz + vc->sz + vd->sz) >> 2) +
+                 MAP_OT_DEPTH_BIAS;
++            depth = kf_hook_far_depth(depth); /* PC extension: a long view's furthest faces. */
              if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth],
                          (void *)&prim->sdk);
@@ -1972,7 +2048,11 @@ index dfdd0a5be9327bf689f076241fd45c6178f21581..d611c34cc5a55aa720a02c3f5259ff3e
              }
              break;
          }
-@@ -115,6 +118,7 @@ void render_enqueue_map(u16 object_index)
+@@ -112,9 +116,11 @@ void render_enqueue_map(u16 object_index)
+             setlen(&prim->sdk, POLY_GT3_WORDS);
+             prim->sdk.code = header.bytes.mode | TMD_MODE_GT3;
+             depth = (va->sz + vb->sz + vc->sz) / 3 + MAP_OT_DEPTH_BIAS;
++            depth = kf_hook_far_depth(depth); /* PC extension: a long view's furthest faces. */
              if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
                  AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth],
                          (void *)&prim->sdk);

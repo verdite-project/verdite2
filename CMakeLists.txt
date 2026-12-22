@@ -239,6 +239,7 @@ add_library(kf_port STATIC
   port/src/platform/noclip.cpp
   port/src/platform/enemy_turn.cpp
   port/src/platform/frame_schedule.cpp
+  port/src/platform/far_cells.cpp
   port/src/platform/look_lead.cpp
   port/src/platform/gold_pickup.cpp
   port/src/platform/hit_flash.cpp
@@ -333,6 +334,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/enemy_track.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/debug_tools.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/gold_pickup.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/far_cells.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/held_item.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/settings_page.cpp")
@@ -407,6 +409,11 @@ target_include_directories(frame_schedule_test PRIVATE port/include)
 target_link_libraries(frame_schedule_test PRIVATE doctest::doctest)
 target_compile_options(frame_schedule_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME frame_schedule COMMAND frame_schedule_test)
+
+add_executable(far_cells_test tests/far_cells_test.cpp port/src/platform/far_cells.cpp)
+target_link_libraries(far_cells_test PRIVATE kf_frontend doctest::doctest)
+target_compile_options(far_cells_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME far_cells COMMAND far_cells_test)
 
 add_executable(look_lead_test tests/look_lead_test.cpp port/src/platform/look_lead.cpp)
 target_link_libraries(look_lead_test PRIVATE kf_frontend doctest::doctest)

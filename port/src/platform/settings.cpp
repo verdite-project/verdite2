@@ -34,6 +34,7 @@ struct NumberOption {
     float lowest, highest;
 };
 constexpr auto numbers = std::to_array<NumberOption>({
+    {"graphics.render_distance", [](Settings &s) -> float & { return s.graphics.render_distance; }, 10.5f, 15.0f},
     {"sound.volume", [](Settings &s) -> float & { return s.sound.volume; }, 0.0f, 1.0f},
     {"controls.analog.look_acceleration_max", [](Settings &s) -> float & { return s.analog.look_acceleration_max; }, 1.0f, 4.0f},
     {"controls.analog.look_acceleration_s", [](Settings &s) -> float & { return s.analog.look_acceleration_s; }, 0.0f, 2.0f},

@@ -73,6 +73,8 @@ std::string frame_rate_text(double value) {
 constexpr std::array<double, 4> screen_filters = {0, 1, 2, 3};
 constexpr std::array<double, 4> occlusions = {0, 1, 2, 3};
 constexpr std::array<double, 3> fogs = {0, 1, 2};
+constexpr double original_distance = 10.5, longest_distance = 15; // map cells
+constexpr std::array<double, 2> render_distances = {original_distance, longest_distance};
 
 // The anisotropic samples; 1: the mipmaps alone, 0: neither.
 constexpr std::array<double, 6> texture_filters = {0, 1, 2, 4, 8, 16};
@@ -166,6 +168,14 @@ constexpr std::array rows = {
                 [](double value) { return named(std::array{"DITHER", "NONE", "SMOOTH"}, value); }, shading,
                 set_shading},
 
+    SettingsRow{SettingsTopic::world, "RENDER DISTANCE", render_distances,
+                [](double value) {
+                    return value == original_distance  ? "ORIGINAL"
+                           : value == longest_distance ? "ENHANCED"
+                                                       : number(value);
+                },
+                [](const Settings &s) -> double { return s.graphics.render_distance; },
+                [](Settings &s, double value) { s.graphics.render_distance = static_cast<float>(value); }},
     SettingsRow{SettingsTopic::world, "FOG", fogs,
                 [](double value) { return named(std::array{"CORNERS", "PIXEL DEPTH", "DISTANCE"}, value); },
                 [](const Settings &s) { return static_cast<double>(s.graphics.fog); },

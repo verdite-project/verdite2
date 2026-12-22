@@ -62,6 +62,30 @@ int kf_hook_gold_without_press(void);
 // Widescreen: the console columns the picture adds each side of the original
 // 320 (0 at 4:3). Full-screen overlays reach -margin .. 320 + margin.
 int kf_hook_picture_margin(void);
+// A map face's place in the ordering table: past its end, the last but one with a long view (the
+// last is the sky's), else as it is, and the game drops it.
+int kf_hook_far_depth(int depth);
+// The map cells a wide or long view (graphics.render_distance) adds to the game's window of them
+// (kf/platform/far_cells.h). Lengths are in cells; the cone is the one the window was made from.
+enum { KF_VIEW_WINDOW_SIDE = 24, KF_CELL_SEE_THROUGH = 4 };
+struct KfFarView {
+    float eye_x, eye_z, forward_x, forward_z;
+    float near_depth, far_depth, near_half, far_half;
+    const unsigned char *window; // the game's masks, rows of z
+    int window_x, window_z;      // the map cell of the first
+    unsigned char eye_layer;     // the layer bit the eye is in
+    int (*layers)(int x, int z); // the layers standing in a cell, and KF_CELL_SEE_THROUGH
+};
+void kf_hook_find_far_cells(const struct KfFarView *view);
+// The found cells by index, their mask 0 past the last; the masks at a cell or within radius of it.
+int kf_hook_far_cell(int index, int *x, int *z);
+unsigned char kf_hook_far_cell_mask(int x, int z, int radius);
+// The game's side, in port/game/far_cells.cpp: found once the
+// game has made its window, from the cone it made it with; drawn after the window's; and
+// their layers at a cell or within radius of it.
+void kf_game_find_far_cells(const short *shape, int sine, int cosine);
+void kf_game_draw_far_cells(void);
+unsigned char kf_game_far_cell_mask(int x, int z, int radius);
 
 // Widescreen, with the HUD at the edges: how far a HUD model at screen column
 // x moves out, away from the centre column, to keep its place against the
