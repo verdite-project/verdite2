@@ -20,6 +20,7 @@
 #include <kf/platform/enemy_turn.h>
 #include <kf/platform/gear_compare.h>
 #include <kf/platform/gold_pickup.h>
+#include <kf/platform/shortcuts.h>
 #include <kf/platform/hit_flash.h>
 #include <kf/platform/item_turn.h>
 #include <kf/platform/key_bindings.h>
@@ -96,6 +97,7 @@ struct Settings {
     DebugOptions debug;
     HitFlashOptions hit_flash;
     GoldPickupOptions gold_pickup;
+    ShortcutOptions shortcuts;
     bool pause_in_background = true; // gameplay.pause_in_background: still and silent without the focus
     SaveStateOptions save_states;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name

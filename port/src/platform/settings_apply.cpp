@@ -7,8 +7,18 @@
 #include <kf/platform/host.h>
 
 namespace kf {
+namespace {
+AnalogOptions analog_for(const Settings &settings) {
+    AnalogOptions options = settings.analog;
+    if (shortcuts_need_both_sticks(settings.shortcuts))
+        options.mode = StickMode::twin;
+    return options;
+}
+} // namespace
+
 void apply_settings(const Settings &settings) {
-    analog_set_options(settings.analog);
+    analog_set_options(analog_for(settings));
+    shortcuts_set_options(settings.shortcuts);
     death_reload_set_options(settings.death_reload);
     enemy_turn_set_options(settings.enemy_turn);
     cursor_memory_set_options(settings.cursor_memory);

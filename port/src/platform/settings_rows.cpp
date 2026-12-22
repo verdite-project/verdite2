@@ -34,6 +34,13 @@ constexpr double custom_pair = 0.5;
 constexpr double custom_sensitivity = -1;
 
 constexpr std::array<double, 2> off_on = {0, 1};
+constexpr std::array<double, 4> shortcut_pads = {0, 1, 2, 3}; // off, then PadScheme's
+double shortcut_pad(const Settings &s) { return s.shortcuts.enabled ? 1 + static_cast<double>(s.shortcuts.pad) : 0; }
+void set_shortcut_pad(Settings &s, double value) {
+    s.shortcuts.enabled = value > 0;
+    if (value > 0) // off leaves the buttons kept
+        s.shortcuts.pad = static_cast<PadScheme>(static_cast<int>(value) - 1);
+}
 constexpr std::array<double, 4> message_fades = {1, 2, 3, 4};
 std::string off_on_text(double value) { return same(value, custom_pair) ? "CUSTOM" : value != 0 ? "ON" : "OFF"; }
 
@@ -258,6 +265,9 @@ constexpr std::array rows = {
                     return s.item_turn.gyro == s.mouse.gyro_aim ? s.mouse.gyro_aim : custom_pair;
                 },
                 [](Settings &s, double value) { s.item_turn.gyro = s.mouse.gyro_aim = value != 0; }},
+    SettingsRow{SettingsTopic::controls, "SHORTCUTS", shortcut_pads,
+                [](double value) { return named(std::array{"OFF", "ORIGINAL", "MODERN", "TRIGGERS"}, value); },
+                shortcut_pad, set_shortcut_pad},
     // main's HD waits for the HD rumble.
     SettingsRow{SettingsTopic::controls, "RUMBLE", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.bow_rumble.enabled; },

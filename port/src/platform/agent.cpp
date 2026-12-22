@@ -7,6 +7,8 @@
 #include <kf/platform/enemy_turn.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/map_key.h>
+#include <kf/platform/shortcut_hooks.h>
+#include <kf/platform/shortcuts.h>
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
@@ -52,11 +54,15 @@ KeyHold key_hold; // released by agent_poll when its time is up
 // A virtual gamepad, attached on first use, so a press goes through the
 // host's gamepad path as a real one does.
 SDL_Joystick *virtual_pad = nullptr;
-struct PadButtonHold {
-    int button = -1;
-    std::uint64_t until_ns = 0;
+struct PadControl {
+    SDL_GamepadButton button;
+    SDL_GamepadAxis trigger; // or invalid, for a button
 };
-PadButtonHold pad_button_hold;
+struct PadButtonHold {
+    PadControl control;
+    std::uint64_t until_ns;
+};
+std::optional<PadButtonHold> pad_button_hold;
 struct MouseButtonHold {
     Uint8 button = 0;
     std::uint64_t until_ns = 0;
@@ -241,6 +247,25 @@ bool virtual_pad_rumble(void *, Uint16 low, Uint16 high) {
     return true;
 }
 
+// Presses or lets go a control of the virtual gamepad: a button, or a trigger all the way.
+void set_pad_control(const PadControl &control, bool down) {
+    if (control.trigger != SDL_GAMEPAD_AXIS_INVALID)
+        SDL_SetJoystickVirtualAxis(virtual_pad, control.trigger, down ? SDL_JOYSTICK_AXIS_MAX : SDL_JOYSTICK_AXIS_MIN);
+    else if (control.button != SDL_GAMEPAD_BUTTON_INVALID)
+        SDL_SetJoystickVirtualButton(virtual_pad, control.button, down);
+}
+
+// None for a name that is no button's and no trigger's.
+std::optional<PadControl> pad_control_named(const std::string &name) {
+    const SDL_GamepadAxis axis = SDL_GetGamepadAxisFromString(name.c_str());
+    if (axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)
+        return PadControl{SDL_GAMEPAD_BUTTON_INVALID, axis};
+    const SDL_GamepadButton button = SDL_GetGamepadButtonFromString(name.c_str());
+    if (button == SDL_GAMEPAD_BUTTON_INVALID)
+        return std::nullopt;
+    return PadControl{button, SDL_GAMEPAD_AXIS_INVALID};
+}
+
 bool attach_virtual_pad() {
     if (virtual_pad)
         return true;
@@ -266,8 +291,8 @@ bool attach_virtual_pad() {
 std::string do_pad_button(verdite::AgentArgs args) {
     if (args.empty() || args.size() > 2)
         return verdite::json_error("padbutton <SDL gamepad button name> [holdMs=150]");
-    const SDL_GamepadButton button = SDL_GetGamepadButtonFromString(args[0].c_str());
-    if (button == SDL_GAMEPAD_BUTTON_INVALID)
+    const std::optional<PadControl> control = pad_control_named(args[0]);
+    if (!control)
         return verdite::json_error("no gamepad button named '" + args[0] + "'");
     long hold = default_hold_ms;
     if (args.size() == 2) {
@@ -278,10 +303,10 @@ std::string do_pad_button(verdite::AgentArgs args) {
     }
     if (!attach_virtual_pad())
         return verdite::json_error(std::string("no virtual gamepad: ") + SDL_GetError());
-    if (pad_button_hold.button >= 0)
-        SDL_SetJoystickVirtualButton(virtual_pad, pad_button_hold.button, false);
-    SDL_SetJoystickVirtualButton(virtual_pad, button, true);
-    pad_button_hold = {button, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
+    if (pad_button_hold)
+        set_pad_control(pad_button_hold->control, false);
+    set_pad_control(*control, true);
+    pad_button_hold = {*control, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
     return verdite::json_ok("padbutton", ",\"button\":" + verdite::json_quote(args[0]));
 }
 
@@ -601,6 +626,58 @@ std::string do_states(verdite::AgentArgs) {
                                           ",\"states\":{" + list + "}");
 }
 
+std::string held_json(Held held) {
+    return "[" + std::to_string(held.spell) + "," + std::to_string(held.item) + "]";
+}
+
+std::string hands_json() {
+    const Loadout &loadout = shortcuts_loadout();
+    const KfEquipped equipped = kf_game_equipped();
+    const auto hand = [](const char *name, const Hand &of, int out) {
+        return std::string(",\"") + name + "\":{\"slot\":" + std::to_string(of.out() + 1) + ",\"out\":" + std::to_string(out) +
+               ",\"away\":" + std::to_string(of.away()) + "}";
+    };
+    std::string hotkeys;
+    for (int i = 0; i < hotkey_count; ++i)
+        hotkeys += (i ? "," : "") + held_json(loadout.held(i, {equipped.select.spell, equipped.select.item}));
+    return hand("weapon", loadout.right, equipped.weapon) + hand("spell", loadout.left, equipped.spell) +
+           ",\"hotkey\":" + std::to_string(loadout.current + 1) + ",\"hotkeys\":[" + hotkeys + "]";
+}
+
+// One of what Shortcuts keeps, set as "weapon <id>", "spell <id>" or "<hotkey 2..5> <spell> <item>".
+bool put_in_hands(verdite::AgentArgs args) {
+    Loadout loadout = shortcuts_loadout();
+    std::array<int, 3> numbers{};
+    for (std::size_t i = 0; i < args.size() && i < numbers.size(); ++i)
+        numbers[i] = std::atoi(args[i].c_str());
+    const auto id = [](int number) { return static_cast<u8>(std::clamp(number, 0, 255)); };
+    if (args.size() == 2 && args[0] == "weapon")
+        loadout.right = Hand(loadout.right.out(), id(numbers[1]));
+    else if (args.size() == 2 && args[0] == "spell")
+        loadout.left = Hand(loadout.left.out(), id(numbers[1]));
+    else if (args.size() == 3 && numbers[0] >= 2 && numbers[0] <= hotkey_count)
+        loadout.hotkeys[static_cast<std::size_t>(numbers[0] - 1)] = {id(numbers[1]), id(numbers[2])};
+    else
+        return false;
+    shortcuts_put(loadout);
+    return true;
+}
+
+std::string do_hands(verdite::AgentArgs args) {
+    constexpr std::array<std::string_view, static_cast<std::size_t>(ShortcutPress::count)> presses = {
+        "weapon", "spell", "next", "previous", "use"};
+    if (!in_area())
+        return verdite::json_error("not in an area");
+    if (args.empty())
+        return verdite::json_ok("hands", hands_json());
+    const auto press_named = std::ranges::find(presses, args[0]);
+    if (args.size() == 1 && press_named != presses.end())
+        shortcuts_press(static_cast<ShortcutPress>(press_named - presses.begin()));
+    else if (args[0] != "put" || !put_in_hands(args.subspan(1)))
+        return verdite::json_error("hands [weapon|spell|next|previous|use] | hands put weapon|spell <id> | hands put <hotkey 2..5> <spell> <item>");
+    return verdite::json_ok("hands", hands_json());
+}
+
 std::string do_quit(verdite::AgentArgs) {
     quit_requested = true;
     return verdite::json_ok("quit");
@@ -623,7 +700,7 @@ void agent_start() {
         {"press", "press <button>[+<button>...] [holdMs=150] - hold pad buttons, replacing the last press: " + buttons, do_press},
         {"stick", "stick <leftX> <leftY> <rightX> <rightY> [holdMs=150] - hold the analog sticks, -1..1, right and down positive", do_stick},
         {"key", "key [shift+]<SDL key name> [holdMs=150] - press a keyboard key through the window's events, as a person would", do_key},
-        {"padbutton", "padbutton <SDL gamepad button name> [holdMs=150] - press a button of a virtual gamepad, as a person would", do_pad_button},
+        {"padbutton", "padbutton <SDL gamepad button or trigger name> [holdMs=150] - press a button of a virtual gamepad, as a person would", do_pad_button},
         {"padgyro", "padgyro <pitch rad/s> <yaw rad/s> <ms> - turn the virtual gamepad's gyroscope", do_pad_gyro},
         {"equip", "equip <weapon id> - equip a weapon the player holds (testing)", do_equip},
         {"spell", "spell <spell id> - put a spell on the cast button, with the magic and the charge for it (testing)", do_spell},
@@ -645,6 +722,7 @@ void agent_start() {
         {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
         {"hold", "hold <item id> - hold an item up as a pickup does, before the next update; cross takes it (testing)", do_hold},
+        {"hands", "hands [weapon|spell|next|previous|use] - what Shortcuts holds, or one of its presses; hands put weapon|spell <id> or put <hotkey 2..5> <spell> <item> fills a place, 255 for none (testing)", do_hands},
         {"savestate", "savestate <slot 0..9> - make a save state between updates, as F2 does", do_save_state},
         {"loadstate", "loadstate <slot 0..9 | h<number>> - load a slot, or an entry of the history, as F4 does", do_load_state},
         {"states", "states - the last save state message, and what each slot and history entry holds", do_states},
@@ -677,9 +755,9 @@ void agent_poll() {
         push_mouse_button(mouse_button_hold.button, false);
         mouse_button_hold = {};
     }
-    if (pad_button_hold.button >= 0 && host_clock_ns() >= pad_button_hold.until_ns) {
-        SDL_SetJoystickVirtualButton(virtual_pad, pad_button_hold.button, false);
-        pad_button_hold = {};
+    if (pad_button_hold && host_clock_ns() >= pad_button_hold->until_ns) {
+        set_pad_control(pad_button_hold->control, false);
+        pad_button_hold.reset();
     }
     if (key_hold.key != SDLK_UNKNOWN && host_clock_ns() >= key_hold.until_ns)
         release_key_hold();

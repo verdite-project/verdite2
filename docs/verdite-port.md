@@ -972,6 +972,41 @@ Checked 2026-12-22 (the agent's `gold` lists the piles): beside region 0's shut 
 Cross opens it and the purse goes 0 to 35, where switched off a second Cross is needed; beside region 2's
 loose 75 it is taken facing toward or away, and left lying when off. Not checked: every region's chests.
 
+## Shortcuts: hands, hotkeys and the cross
+
+`main`'s Shortcuts, 2026-12-22, `gameplay.shortcuts`, off. The right hand holds two weapons, the left two attack
+spells, and five hotkeys hold an item or a spell each. What a hand has out is always the game's own equipment, and
+hotkey 1 is the game's own Select shortcut; the port keeps only the rest (`kf/platform/loadout.h`).
+
+- **Filling the places**: the equipment pages. After the game's Yes, a page asks which place the pick goes in
+  (`kf_game_shortcut_assign`, called by three patches in `menu_root.cpp`). A pick for the place that is out runs
+  the game's own setter; any other is only kept. Circle changes nothing.
+- **The gamepad** (`gameplay.shortcuts_pad`; `kf/platform/pad_layout.h`): D-pad Right and Left swap the weapon and
+  the spell, Down and Up step the hotkey, Select uses it. `modern`: R1 swings, L1 casts, Square uses the hotkey.
+  `modern_triggers`: R2 swings, L2 casts, R1 is Cross, L1 uses the hotkey. Only a real gamepad's buttons, only in
+  the world, and the two modern schemes hold the sticks at twin. SHORTCUTS on the CONTROLS page picks one.
+- **The keyboard** (`controls.shortcut_keys`, lists by name; `kf/platform/shortcut_keys.h`): 1 or R the weapon, 2 or
+  T the spell, 3 and 4 the hotkey, Backspace uses it; `hotkey1` to `hotkey5` have no key until given one. In the
+  world such a key is no pad button's.
+- **Using one** lends it to the game's Select shortcut for that one update (`port/game/shortcuts.cpp`), at the start
+  of the player's actions, and puts the player's own back after. A weapon swap waits for a swing to end.
+- **The cards** (`gameplay.shortcuts_fade`; `port/game/shortcut_cards.cpp`): spell, hotkey and weapon, bottom left
+  under the HP panel, in the panel's own frame with its vertices moved, each item its own model. A spell has no
+  model, so it shows its element's crystal and its rank by cost. They fade after 4 s without a press, pulse when
+  they change, and flash red for a press that did nothing. The console cannot crop to a card or fade a packet, so
+  the runtime does both to the packets the cards mark (`runtime/card_packets.h`).
+- **Kept** beside each memory card save, in `main`'s own files (`shortcuts_slotN.txt`, `hands_slotN.txt`), and in
+  save states. A new game empties them.
+
+One difference from `main`, on purpose: it finds a weapon's guard by comparing the two end fifths, which misses the
+guard of the dagger and several swords and draws those point down. Here the broadest place anywhere decides.
+
+Checked 2026-12-22: `tests/shortcuts_test.cpp`. In the game with a virtual gamepad and keys, in each scheme and in
+the sanitizer build: swaps, steps, one use a press, the game's own shortcut untouched, a swing holding a swap back,
+the triggers, a weapon and hotkeys assigned through the pages, a card save and a save state bringing it all back. Pictures of
+all 16 weapons and 16 items, 4:3 and 16:9. Not checked: side by side with `main`, the sounds by ear, assigning a
+spell to a hand through the pages, a real gamepad. The fade steps with the game's 15 updates a second.
+
 ## Pause in the background
 
 The window losing the focus stops the clock and the sound, unless `gameplay.pause_in_background` (on by
@@ -1060,7 +1095,9 @@ has it. The options so far:
               "fog": "distance", "perspective": true, "subpixel": true, "depth_buffer": true},
  "gameplay": {"reload_on_death": true, "enemy_turn": 1.0, "enemy_track": true,
               "cursor_memory": false, "npc_dialogue": false, "gear_compare": true,
-              "hit_flash": false, "gold_pickup": false, "pause_in_background": true},
+              "hit_flash": false, "gold_pickup": false, "pause_in_background": true,
+              "shortcuts": false, "shortcuts_pad": "original", "shortcuts_labels": "keyboard",
+              "shortcuts_fade": true},
  "sound": {"interpolation": "sinc", "reverb": "enhanced", "positional": "headphones", "volume": 0.5},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
@@ -1068,7 +1105,7 @@ has it. The options so far:
   "look_acceleration": false, "look_acceleration_max": 2.2, "look_acceleration_s": 0.5},
  "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
  "keys": {"cross": ["K", "Space"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true, "rumble": true,
-  "item_turn": true},
+  "item_turn": true, "shortcut_keys": {"hotkey2": ["F"]}},
  "debug": {"enabled": false, "hotkeys": true, "noclip_speed": 7000, "noclip_fast": 4,
   "noclip_invert_vertical": false, "noclip_invert_strafe": false, "speed_multiplier": 2}}
 ```
@@ -1148,23 +1185,16 @@ checked: the sounds by ear.
 Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
 port of the RecompOne patch.
 
-- **Rendering**: perspective-correct textures and the corrected vertex wobble, anisotropic filtering,
-  ambient occlusion, the Z-buffer, per-pixel lighting, fancy water, reflections, smooth fog, UI scaling.
-  These are RecompOne patches on `main` (`GPU_RENDERER.md`, `RENDERING.md`); here each needs a design
-  against the port's renderer. Widescreen, the resolution scale and true colour are in.
-- **Frame rate and timing**: 60+ fps, frame pacing and smoothing. The next large piece of work; see
-  "Frame rate: what the design must handle" below.
 - **Audio**: mute, separate volumes for the game and the movies.
 - **Input**: pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
   mouse's drag of the item preview. Enemy turn speed, the map key,
   cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
-- **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.
+- **Mods** and the **remaster** tools: not wanted here. `main`'s map mod is to be built in.
 - **Tools and launcher**: the
   launcher's language step, first-run setup and check for a newer release.
 - **Text**: Japanese text and the retranslation (`docs/JAPANESE.md`, `patches/japanese`, `patches/text`).
-- **Remaster**: the authoring tools (`docs/REMASTER.md`).
 
 ## Order
 

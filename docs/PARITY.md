@@ -69,7 +69,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Pause in the background | on | in |
 | Message fade length | x1 | in, MESSAGE FADE |
 | Save states: F2, F4, ten slots, history | on | in; `main`'s page waits for the settings window, so the slot is a STATE SLOT row on GAMEPLAY; files are not compressed; a state of an older layout is refused, not upgraded |
-| Shortcuts: hands, hotkeys, the cross on the HUD | off | to do |
+| Shortcuts: hands, hotkeys, the cross on the HUD | off | in, with `main`'s files, schemes and keys; every blade is drawn guard down, which `main` misses for some |
 | Menus and messages draw the world live | on | in: a kept picture at full size, drawn again when a setting changes; the dimming behind a message is the game's own |
 
 ## Controls
@@ -99,7 +99,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: RUN SETUP; WATER; LANGUAGE, FONT; RUMBLE's HD, SHORTCUTS |
+| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: RUN SETUP; LANGUAGE, FONT; RUMBLE's HD |
 | The settings window | to do |
 | First-run setup with its tiers | to do |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | to do |

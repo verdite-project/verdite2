@@ -1,3 +1,4 @@
+#include "card_packets.h"
 #include "glowing_effects.h"
 #include "machine_part.h"
 #include "mirror_plane.h"
@@ -8,6 +9,8 @@
 
 #include "display_picture.h"
 
+#include <kf/platform/shortcut_hooks.h>
+#include <kf/platform/shortcuts.h>
 #include <kf/platform/host.h>
 #include <kf/psx/drawing.h>
 #include <kf/psx/sdk.h>
@@ -71,6 +74,7 @@ struct GpuState {
     std::optional<std::vector<std::byte>> world_geometry; // geometry_part's, as the world was last drawn
     bool look_changed = false; // since the world was last drawn
     bool redrawing = false;
+    CardPackets cards; // of the picture being made
 };
 GpuState gpu;
 
@@ -313,11 +317,29 @@ void add_to_mirror(const DrawFace &face, const SceneFace &scene, const CameraPos
     gpu.mirror.add(face, std::span(heights).first(corners.size()));
 }
 
+void draw_packet_face(const DrawFace &face, const void *packet) {
+    const CardPackets::Marked *card = gpu.cards.of(packet);
+    if (!card) {
+        draw_face(face);
+        return;
+    }
+    const DrawFace looking = with_look(face, card->look);
+    if (!card->inside) {
+        draw_face(looking);
+        return;
+    }
+    const float across = static_cast<float>(gpu.draw.ofs[0] - gpu.draw.clip.x);
+    const float down = static_cast<float>(gpu.draw.ofs[1] - gpu.draw.clip.y);
+    const CropBox &box = *card->inside;
+    for (const DrawFace &part : cropped(looking, {box.left + across, box.top + down, box.right + across, box.bottom + down}))
+        draw_face(part);
+}
+
 // packet's face as GAME placed it in the world, if it told. colors: where each corner's colour is.
 void draw_polygon(const DrawFace &face, const void *packet, const std::array<const void *, 4> &colors) {
     const SceneFace *scene = scene_recorder().face_of(packet);
     if (!scene) {
-        draw_face(face);
+        draw_packet_face(face, packet);
         return;
     }
     if (scene->hidden)
@@ -334,7 +356,7 @@ void draw_polygon(const DrawFace &face, const void *packet, const std::array<con
         if (gpu.options.waves)
             water().swell(placed, *scene, *camera, detail);
     }
-    draw_face(placed);
+    draw_packet_face(placed, packet);
 }
 
 void submit_polygon(const void *packet, const u32 *words) {
@@ -621,6 +643,16 @@ extern "C" void kf_hook_texture_scrolled(int x, int y, int width, int height, in
     scrolling_textures().moved({x, y, width, height}, rows);
 }
 
+extern "C" void kf_hook_card_packets(const void *first, const void *end, enum KfCard card, enum KfCardPart part,
+                                     const KfCardBox *inside) {
+    const Card which = static_cast<Card>(card);
+    std::optional<CropBox> box;
+    if (inside)
+        box = CropBox{static_cast<float>(inside->x), static_cast<float>(inside->y),
+                      static_cast<float>(inside->x + inside->width), static_cast<float>(inside->y + inside->height)};
+    gpu.cards.mark({first, end, part == KF_CARD_FRAME ? shortcuts_frame_look(which) : shortcuts_contents_look(which), box});
+}
+
 extern "C" int kf_hook_redrawing(void) { return gpu.redrawing ? 1 : 0; }
 
 extern "C" void kf_hook_menu_showing(void) {
@@ -710,6 +742,7 @@ void DrawOTag(u_int *p) {
     }
     scrolling_textures().picture_done();
     const bool of_world = scene_recorder().camera().has_value();
+    gpu.cards.forget();
     Scene scene = scene_recorder().finish();
     scene.water = water().time();
     if (of_world) {

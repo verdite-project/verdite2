@@ -1,6 +1,7 @@
 // The world as GAME last drew it, drawn once more behind a menu (kf_game_redraw_world). Compiled
 // into GAME like an original unit. What it changes the caller puts back.
 #include <kf/platform/game_hooks.h>
+#include <kf/platform/shortcut_hooks.h>
 #include <kf/psx/libc.h>
 
 #pragma clang section bss = "kf_game_bss" data = "kf_game_data"
@@ -34,6 +35,7 @@ extern "C" void kf_game_redraw_world(void) {
                         &scene_display_sys.render_state.view_matrix);
     render_player_weapon();
     render_active_model_rows();
+    kf_game_draw_shortcut_cards();
     notification_draw();
     kf_hook_drawing(KF_DRAWN_MAP, 0, 0);
     render_map_cell_window();

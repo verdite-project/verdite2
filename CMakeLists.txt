@@ -270,6 +270,13 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/far_cells.cpp
   port/src/platform/look_lead.cpp
   port/src/platform/gold_pickup.cpp
+  port/src/platform/shortcuts.cpp
+  port/src/platform/loadout.cpp
+  port/src/platform/shortcut_keys.cpp
+  port/src/platform/pad_layout.cpp
+  port/src/platform/cross_look.cpp
+  port/src/platform/icon_pose.cpp
+  port/src/platform/spell_crystal.cpp
   port/src/platform/hit_flash.cpp
   port/src/platform/hit_flash_hook.cpp
   port/src/platform/key_bindings.cpp
@@ -315,6 +322,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/runtime/kernel.cpp
   port/src/runtime/machine_state.cpp
   port/src/runtime/state_memory.cpp
+  port/src/runtime/card_packets.cpp
   port/src/runtime/mdec.cpp
   port/src/runtime/press.cpp
   port/src/runtime/scene_recorder.cpp
@@ -381,6 +389,8 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/far_cells.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/map_faces.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/world_redraw.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/shortcuts.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/shortcut_cards.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/effect_faces.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/held_item.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
@@ -452,6 +462,7 @@ target_link_libraries(analog_test PRIVATE verdite)
 target_compile_options(analog_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME analog COMMAND analog_test)
 add_executable(settings_test tests/settings_test.cpp port/src/platform/settings.cpp
+  port/src/platform/shortcut_keys.cpp
   port/src/platform/settings_file.cpp port/src/platform/key_bindings.cpp)
 target_include_directories(settings_test PRIVATE port/include)
 target_link_libraries(settings_test PRIVATE verdite cjson)
@@ -466,6 +477,7 @@ target_include_directories(picture_rect_test PRIVATE port/include)
 target_compile_options(picture_rect_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME picture_rect COMMAND picture_rect_test)
 add_executable(settings_rows_test tests/settings_rows_test.cpp port/src/platform/settings_rows.cpp
+  port/src/platform/shortcut_keys.cpp
   port/src/platform/settings.cpp port/src/platform/settings_file.cpp port/src/platform/key_bindings.cpp)
 target_include_directories(settings_rows_test PRIVATE port/include)
 target_link_libraries(settings_rows_test PRIVATE verdite cjson)
@@ -596,6 +608,13 @@ if(doctest_FOUND)
   target_link_libraries(effect_lights_test PRIVATE kf_frontend doctest::doctest)
   target_compile_options(effect_lights_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME effect_lights COMMAND effect_lights_test)
+  add_executable(shortcuts_test tests/shortcuts_test.cpp port/src/platform/loadout.cpp port/src/platform/pad_layout.cpp
+    port/src/platform/shortcut_keys.cpp port/src/platform/cross_look.cpp port/src/platform/spell_crystal.cpp
+    port/src/platform/icon_pose.cpp port/src/runtime/card_packets.cpp)
+  target_include_directories(shortcuts_test PRIVATE port/include port/src/runtime)
+  target_link_libraries(shortcuts_test PRIVATE doctest::doctest)
+  target_compile_options(shortcuts_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME shortcuts COMMAND shortcuts_test)
 
   add_executable(water_field_test tests/water_field_test.cpp port/src/runtime/water_field.cpp)
   target_include_directories(water_field_test PRIVATE port/src/runtime port/include)

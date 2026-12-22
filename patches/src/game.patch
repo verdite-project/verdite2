@@ -1190,18 +1190,19 @@ index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..6731af4bf617370e0532292807a77901
      }
      return block;
 diff --git a/src/game/memory_card_events.cpp b/src/game/memory_card_events.cpp
-index 2b67d897cbd5d19ac84df3c41915d52e6138971b..9ebc4de6fe1f7303358f0584e65666b080e233b5 100644
+index 2b67d897cbd5d19ac84df3c41915d52e6138971b..8266a4f3109abcba3cfd3f2cbd6f6731a91e412d 100644
 --- a/src/game/memory_card_events.cpp
 +++ b/src/game/memory_card_events.cpp
-@@ -8,6 +8,7 @@
+@@ -8,6 +8,8 @@
  #include <psyq/pad.h>
  #include <psyq/sdk.h>
  #include <sys/fcntl.h>
++#include <kf/platform/shortcut_hooks.h>
 +#include <kf/platform/game_hooks.h>
  
  char memory_card_file_prefix[16] = "BASLUS-00158";
  
-@@ -73,18 +74,21 @@ CardAssets memory_card_assets = {
+@@ -73,18 +75,21 @@ CardAssets memory_card_assets = {
  
  u8 memory_card_loaded_slot = 0;
  
@@ -1232,15 +1233,16 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..9ebc4de6fe1f7303358f0584e65666b0
  #define CARD_EVENT_CLASS 0xf4000001
  enum {
      CARD_EVENT_SPEC_IO_END = 0x0004,
-@@ -276,6 +280,7 @@ retry:
+@@ -276,6 +281,8 @@ retry:
          if (((CardHeader *)buffer)->payload_checksum == checksum) {
              card_payload_restore_game_state(memory_card_buffer + CARD_HEADER_BYTES);
              memory_card_loaded_slot = slot;
 +            kf_hook_card_used(); /* PC extension: reload on death */
++            kf_hook_card_read(slot); /* PC extension: shortcuts */
              return CARD_READ_OK;
          }
          status = CARD_READ_CHECKSUM_FAILURE;
-@@ -305,6 +310,8 @@ s32 memory_card_write_slot(s32 slot)
+@@ -305,6 +312,8 @@ s32 memory_card_write_slot(s32 slot)
      s32 attempt = 0;
      s32 transferred;
  
@@ -1249,11 +1251,12 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..9ebc4de6fe1f7303358f0584e65666b0
      memset((void *)occupied, 0, sizeof(occupied));
      memset((void *)entries, 0, sizeof(entries));
      card_full = memory_card_scan_save_entries(entries, &matching_count);
-@@ -384,6 +391,7 @@ retry:
+@@ -384,6 +393,8 @@ retry:
                      if (checksum == memory_card_payload_byte_sum(
                              memory_card_buffer + CARD_HEADER_BYTES)) {
                          memory_card_loaded_slot = slot;
 +                        kf_hook_card_used(); /* PC extension: reload on death */
++                        kf_hook_card_written(slot); /* PC extension: shortcuts */
                          return CARD_WRITE_OK;
                      }
                  }
@@ -1275,20 +1278,21 @@ index 900bea7af02a799640702607b9ae29f06dae511c..b073ca8812c7e29b5894baece490bfcc
  }
  
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce92c957896 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2c66c0ddd 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
-@@ -23,6 +23,9 @@
+@@ -23,6 +23,10 @@
  #include <psyq/kernel.h>
  #include <kf/game/tmd.h>
  #include <kf/game/pool.h>
++#include <kf/platform/shortcut_hooks.h>
 +#include <kf/platform/game_hooks.h>
 +#include <kf/platform/settings_page.h>
 +#include <kf/platform/menu_pointer_hooks.h>
  
  static POLY_FT4 *current_poly_ft4;
  
-@@ -66,7 +69,7 @@ enum {
+@@ -66,7 +70,7 @@ enum {
      MENU_PRIMITIVE_BUFFER_BYTES = 0x6400
  };
  
@@ -1297,7 +1301,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
  
  enum {
      CARD_MENU_ROW_CAPACITY = CARD_DIRECTORY_CAPACITY / CARD_FILE_BLOCKS + 1,
-@@ -320,6 +323,12 @@ s32 menu_run_root_controller(void)
+@@ -320,6 +324,12 @@ s32 menu_run_root_controller(void)
  
          cursor = menu_poll_choice_input(cursor, MENU_ROOT_CANCEL_ROW,
              &selection, &confirmed, &outcome);
@@ -1310,7 +1314,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
          buttons = PadRead(1);
          for (frame = 0; frame < 2; frame++) {
              menu_frame_begin();
-@@ -394,6 +403,15 @@ s32 menu_item_selection_controller(void)
+@@ -394,6 +404,15 @@ s32 menu_item_selection_controller(void)
      menu.rows = rows;
      menu.values = values;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1326,7 +1330,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
      if (menu.list.entry_count != 0
         && menu_load_item_model(indices[menu.list.selected_index]) != 0) {
          return MENU_RESULT_CANCELLED;
-@@ -419,6 +437,9 @@ s32 menu_item_selection_controller(void)
+@@ -419,6 +438,9 @@ s32 menu_item_selection_controller(void)
  
          menu_update_list_input(&menu.list, indices, &confirmed, &outcome);
          selected_item = indices[menu.list.selected_index];
@@ -1336,7 +1340,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
          if (confirmed == TRUE) {
              menu_play_sound_cue(MENU_SOUND_CONFIRM);
              if (selected_item == MENU_MAP_ITEM_FIRST
-@@ -710,6 +731,15 @@ s32 menu_choose_magic_action(void)
+@@ -710,6 +732,15 @@ s32 menu_choose_magic_action(void)
      menu.values = values;
      menu.list.list_y = MENU_MAGIC_LIST_Y;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1352,7 +1356,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
-@@ -730,6 +760,10 @@ s32 menu_choose_magic_action(void)
+@@ -730,6 +761,10 @@ s32 menu_choose_magic_action(void)
          }
  
          menu_update_list_input(&menu.list, NULL, &confirmed, &outcome);
@@ -1363,7 +1367,15 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
          if (confirmed == TRUE) {
              menu_play_sound_cue(MENU_SOUND_CONFIRM);
          }
-@@ -894,29 +928,36 @@ void menu_equipment_category_controller(s32 category)
+@@ -797,6 +832,7 @@ void menu_equipment_list_controller(void)
+     u32 choice;
+ 
+     memcpy((void *)initial_rows, (const void *)menu_equipment_category_labels, sizeof initial_rows);
++    kf_game_shortcut_row_label(initial_rows[MENU_CATEGORY_SECONDARY_SHORTCUT].codes); /* PC extension */
+     menu_build_equipped_label_rows(current_rows);
+     menu_list_init(&menu.list, MENU_WINDOW_ROOT, MENU_ROOT_EQUIPMENT);
+     menu.list.entry_count = MENU_CATEGORY_COUNT;
+@@ -894,29 +930,36 @@ void menu_equipment_category_controller(s32 category)
      s32 frame;
      u8 selected_item;
      u8 other_slot_item_id;
@@ -1400,7 +1412,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
          first = ITEM_SHIELD_FIRST;
          last = ITEM_SHIELD_LAST;
          break;
-@@ -926,6 +967,8 @@ void menu_equipment_category_controller(s32 category)
+@@ -926,6 +969,8 @@ void menu_equipment_category_controller(s32 category)
                                          ? cur_avatar_status.equipped_extra_id
                                          : cur_avatar_status.equipped_accessory_id);
          first = ITEM_ACCESSORY_FIRST;
@@ -1409,7 +1421,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
          if (other_slot_item_id != EQUIPMENT_NONE) {
              event_item_counters_table[other_slot_item_id]--;
          }
-@@ -933,6 +976,7 @@ void menu_equipment_category_controller(s32 category)
+@@ -933,6 +978,7 @@ void menu_equipment_category_controller(s32 category)
          break;
      }
  
@@ -1417,7 +1429,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
      count = menu_collect_masked_item_rows(event_item_counters_table, rows, values, item_ids,
          first, last);
      memcpy((void *)rows[count].codes, (const void *)menu_none_option_glyphs.codes,
-@@ -946,9 +990,19 @@ void menu_equipment_category_controller(s32 category)
+@@ -946,9 +992,19 @@ void menu_equipment_category_controller(s32 category)
      menu.rows = rows;
      menu.values = values;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1437,7 +1449,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
          return;
      }
  
-@@ -986,6 +1040,7 @@ void menu_equipment_category_controller(s32 category)
+@@ -986,10 +1042,14 @@ void menu_equipment_category_controller(s32 category)
      }
  
      menu_release_item_model();
@@ -1445,7 +1457,15 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
      if (outcome != MENU_RESULT_CANCELLED) {
          switch (category) {
          case MENU_CATEGORY_WEAPON:
-@@ -1052,6 +1107,15 @@ void menu_choose_primary_magic_shortcut(void)
+-            player_equip_weapon(enum_decode<ObjectId>(outcome));
++            /* PC extension: which of the hand's two slots. */
++            if (kf_game_shortcut_assign(KF_PAGE_WEAPON, KF_NOTHING, outcome)) {
++                player_equip_weapon(enum_decode<ObjectId>(outcome));
++            }
+             break;
+         case MENU_CATEGORY_ARM:
+             player_set_equipment_slot(enum_decode<ObjectId>(outcome),
+@@ -1052,6 +1112,15 @@ void menu_choose_primary_magic_shortcut(void)
      menu.values = values;
      menu.list.list_y = MENU_MAGIC_LIST_Y;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1461,7 +1481,17 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
-@@ -1130,6 +1194,22 @@ void menu_item_magic_controller(void)
+@@ -1082,7 +1151,8 @@ void menu_choose_primary_magic_shortcut(void)
+         }
+     }
+ 
+-    if (outcome != MENU_RESULT_CANCELLED) {
++    if (outcome != MENU_RESULT_CANCELLED
++       && kf_game_shortcut_assign(KF_PAGE_SPELL, outcome, KF_NOTHING)) { /* PC extension */
+         player_set_primary_magic_shortcut_id(enum_decode<EffectKind>(outcome));
+     }
+ }
+@@ -1130,6 +1200,22 @@ void menu_item_magic_controller(void)
      menu.byte_values = counts;
      menu.number_values = numbers;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1484,7 +1514,17 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
  
      if (menu.list.entry_count != 0
         && menu_load_item_model(item_ids[menu.list.selected_index]) != 0) {
-@@ -1565,6 +1645,7 @@ void menu_options_controller(void)
+@@ -1170,7 +1256,8 @@ void menu_item_magic_controller(void)
+         }
+     }
+ 
+-    if (outcome != MENU_RESULT_CANCELLED) {
++    if (outcome != MENU_RESULT_CANCELLED
++       && kf_game_shortcut_assign(KF_PAGE_HOTKEY, magic_ids[outcome], item_ids[outcome])) { /* PC extension */
+         player_set_secondary_magic_shortcut_id(enum_decode<EffectKind>(magic_ids[outcome]));
+         player_set_secondary_item_shortcut_id(enum_decode<ObjectId>(item_ids[outcome]));
+     }
+@@ -1565,6 +1652,7 @@ void menu_options_controller(void)
  
          input_wait_brief_release();
          buttons = input_read_mark_active();
@@ -1492,7 +1532,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
          confirmed = FALSE;
          if (buttons & pad_move_forward_mask) {
              menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
-@@ -1603,6 +1684,7 @@ void menu_options_controller(void)
+@@ -1603,6 +1691,7 @@ void menu_options_controller(void)
              menu_draw_window(MENU_WINDOW_OPTIONS, MENU_OPTION_CANCEL_ROW + 1,
                  choice, confirmed);
              menu_draw_options_rows(&labels[0], &labels[1], selected);
@@ -1500,7 +1540,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
              menu_present_frame();
          }
      }
-@@ -1684,6 +1766,7 @@ s32 menu_card_browser(void)
+@@ -1684,6 +1773,7 @@ s32 menu_card_browser(void)
  
          input_wait_brief_release();
          buttons = input_read_mark_active();
@@ -1508,7 +1548,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
          if ((buttons & pad_move_forward_mask) || (buttons & pad_move_back_mask)) {
              menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
              menu_play_sound_cue(MENU_SOUND_CURSOR);
-@@ -2229,7 +2312,8 @@ MenuWindowLayout menu_window_layouts[MENU_WINDOW_COUNT] = {
+@@ -2229,7 +2319,8 @@ MenuWindowLayout menu_window_layouts[MENU_WINDOW_COUNT] = {
              { {
                    31, 201
                }, { {
@@ -1518,7 +1558,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
                     } } },
          },
      },
-@@ -3791,6 +3875,7 @@ s32 menu_poll_choice_input(s32 index, s32 last, s32 *selection, b32 *confirmed,
+@@ -3791,6 +3882,7 @@ s32 menu_poll_choice_input(s32 index, s32 last, s32 *selection, b32 *confirmed,
      *confirmed = FALSE;
      input_wait_brief_release();
      buttons = input_read_mark_active();
@@ -1526,7 +1566,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
      if (buttons & pad_move_forward_mask) {
          menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
          menu_play_sound_cue(MENU_SOUND_CURSOR);
-@@ -3830,6 +3915,13 @@ u32 menu_update_list_input(MenuList *list, const u8 *item_ids,
+@@ -3830,6 +3922,13 @@ u32 menu_update_list_input(MenuList *list, const u8 *item_ids,
      *confirmed = FALSE;
      input_wait_brief_release();
      buttons = input_read_mark_active();
@@ -1540,7 +1580,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
  
      if (list->entry_count == 0) {
          if (buttons != 0) {
-@@ -4423,6 +4515,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+@@ -4423,6 +4522,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
          }
          input_wait_brief_release();
          buttons = input_read_mark_active();
@@ -1548,7 +1588,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
          confirmed = FALSE;
          if ((buttons & pad_move_forward_mask) || (buttons & pad_move_back_mask)) {
              menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
-@@ -4446,6 +4539,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+@@ -4446,6 +4546,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
              menu_update_item_preview(item_id);
              menu_render_list(list, render_mode);
              menu_draw_two_option(&labels[0], &labels[1], choice, confirmed);
@@ -1556,7 +1596,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
              menu_present_frame();
          }
      }
-@@ -4460,6 +4554,7 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
+@@ -4460,6 +4561,7 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
  
      s16 frame_reserve[4];
  
@@ -1564,7 +1604,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
      if (layout->title.position.x != 0) {
          menu_blit_sprite_translucent(&menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND], &layout->title.position);
          menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &layout->title);
-@@ -4476,6 +4571,10 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
+@@ -4476,6 +4578,10 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
                  menu_blit_sprite(&menu_sprite_defs[MENU_SPRITE_SELECTION_CURSOR], &row->position);
              }
              menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], row);
@@ -1575,7 +1615,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
              row++;
              index++;
          } while (index < count);
-@@ -4497,6 +4596,10 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
+@@ -4497,6 +4603,10 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
      s32 code;
      s32 shown_number;
  
@@ -1586,7 +1626,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
      if (list->title.position.x != 0) {
          menu_blit_sprite_translucent(&menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND], &list->title.position);
          menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &list->title);
-@@ -4511,6 +4614,9 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
+@@ -4511,6 +4621,9 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
          for (row = 0; row < list->visible_rows && row < list->entry_count; row++) {
              text.position.x = list->list_x + 5;
              text.position.y = list->list_y + 5 + row * 14;
@@ -1596,7 +1636,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
              out_codes = text.glyphs.codes;
              for (code = 0; code < list->glyphs_per_entry; code++) {
                  *out_codes++ = *row_glyphs++;
-@@ -4659,6 +4765,14 @@ enum {
+@@ -4659,6 +4772,14 @@ enum {
  void menu_draw_two_option(const MenuGlyphString *accept_label,
                            const MenuGlyphString *decline_label, s32 selected_choice, b32 confirmation)
  {
@@ -1611,7 +1651,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
      if (selected_choice == MENU_CHOICE_ACCEPT) {
          menu_blit_sprite(&menu_sprite_defs[MENU_SPRITE_SELECTION_CURSOR],
              &accept_label->position);
-@@ -4704,11 +4818,20 @@ void menu_update_item_preview(s32 item_id)
+@@ -4704,11 +4825,20 @@ void menu_update_item_preview(s32 item_id)
      rotation.t[0] = menu_item_preview_translation.vx;
      rotation.t[1] = menu_item_preview_translation.vy;
      rotation.t[2] = menu_item_preview_translation.vz;
@@ -1637,7 +1677,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
  
      light.m[0][0] = FIXED12_ONE / 2;
      light.m[0][1] = FIXED12_ONE / 2;
-@@ -4986,6 +5109,7 @@ void menu_render_list_mode_8_9_noop(void)
+@@ -4986,6 +5116,7 @@ void menu_render_list_mode_8_9_noop(void)
  
  void menu_frame_begin(void)
  {
@@ -1645,7 +1685,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
      scene_display_sys.display_state.buffer_index =
          display_next_buffer(scene_display_sys.display_state.buffer_index);
      scene_display_sys.display_state.primitive_buffer =
-@@ -5026,6 +5150,7 @@ void menu_frame_begin(void)
+@@ -5026,6 +5157,7 @@ void menu_frame_begin(void)
  
  void menu_present_frame(void)
  {
@@ -1653,7 +1693,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce9
      DrawSync(0);
      VSync(0);
      PutDrawEnv(&scene_display_sys.display_draw_environments[
-@@ -5033,8 +5158,10 @@ void menu_present_frame(void)
+@@ -5033,8 +5165,10 @@ void menu_present_frame(void)
      PutDispEnv(&scene_display_sys.display_disp_environments[
                     enum_encode<u8>(scene_display_sys.display_state.buffer_index)]);
      LoadImage(&menu_frame_upload_rect, menu_frame_upload_pixels);
@@ -1759,19 +1799,28 @@ index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..adfb6d35771cc3e1510a7ba0d10bc136
  
  enum {
 diff --git a/src/game/player_runtime.cpp b/src/game/player_runtime.cpp
-index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181b56d400b 100644
+index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c1056947d 100644
 --- a/src/game/player_runtime.cpp
 +++ b/src/game/player_runtime.cpp
-@@ -23,6 +23,8 @@
+@@ -23,6 +23,9 @@
  #include <kf/game/menu.h>
  #include <kf/game/pool.h>
  #include <kf/lib/types.h>
 +#include <stdarg.h>
++#include <kf/platform/shortcut_hooks.h>
 +#include <kf/platform/game_hooks.h>
  
  PlayerMagicSpawnRecord player_magic_spawn_records[5] = {
      { {
-@@ -651,10 +653,11 @@ void player_dispatch_magic_effect(EffectKind effect_id, ...)
+@@ -340,6 +343,7 @@ void player_initialize_state(void)
+     s32 i;
+     MagicRecord *entry;
+ 
++    kf_hook_player_reset(); /* PC extension: shortcuts */
+     cur_avatar_status.experience = 0;
+     cur_avatar_status.level = PLAYER_INITIAL_LEVEL;
+     cur_avatar_status.gold = 0;
+@@ -651,10 +655,11 @@ void player_dispatch_magic_effect(EffectKind effect_id, ...)
      s32 target_scale;
      s32 simple_scale;
      s32 case3_z;
@@ -1785,7 +1834,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
  
      switch (effect_id) {
      case EFFECT_KIND_GROUND_GROWTH_SCATTER:
-@@ -843,7 +846,7 @@ sequence_effect: {
+@@ -843,7 +848,7 @@ sequence_effect: {
          goto probe_rotation_effect;
      case EFFECT_KIND_SPRAY_SEEKER:
          player_probe_view_target_and_vectors(50, NULL, &direction, &distance);
@@ -1794,7 +1843,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
          position = *override_position;
          goto emit_rotation_effect;
      case EFFECT_KIND_GROUND_GROWTH_SCATTER_WEAPON:
-@@ -851,14 +854,14 @@ sequence_effect: {
+@@ -851,14 +856,14 @@ sequence_effect: {
          const VECTOR *override_position;
  
          player_probe_view_target_and_vectors(550, NULL, &direction, &distance);
@@ -1811,7 +1860,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
          position = *override_position;
          goto emit_simple_effect;
      }
-@@ -902,6 +905,7 @@ sequence_effect: {
+@@ -902,6 +907,7 @@ sequence_effect: {
      default:
          break;
      }
@@ -1819,7 +1868,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
  }
  
  void player_sample_weapon_world_vertex(s32 vertex_index, VECTOR *output)
-@@ -1542,6 +1546,11 @@ axis_retry:
+@@ -1542,6 +1548,11 @@ axis_retry:
          if ((flags & COLLISION_HIT_DIAGONAL) != COLLISION_HIT_NONE) {
              do {
                  if (diagonal_retry) {
@@ -1831,7 +1880,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
                      goto axis_retry;
                  }
                  diagonal_retry = TRUE;
-@@ -1853,7 +1862,16 @@ enum {
+@@ -1853,7 +1864,16 @@ enum {
  
  void player_update_camera_rotation(void)
  {
@@ -1849,7 +1898,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
          cur_avatar_status.yaw_step += cur_avatar_status.turn_step_limit >> PLAYER_YAW_ACCEL_SHIFT;
          if (cur_avatar_status.yaw_step > cur_avatar_status.turn_step_limit) {
              cur_avatar_status.yaw_step = cur_avatar_status.turn_step_limit;
-@@ -1879,7 +1897,10 @@ void player_update_camera_rotation(void)
+@@ -1879,7 +1899,10 @@ void player_update_camera_rotation(void)
          (cur_avatar_status.camera_rotation_target.angles[1] + cur_avatar_status.yaw_step)
          & ANGLE_WRAP_MASK;
  
@@ -1861,7 +1910,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
          cur_avatar_status.pitch_step += PLAYER_PITCH_STEP;
          if (cur_avatar_status.pitch_step > PLAYER_PITCH_STEP_LIMIT) {
              cur_avatar_status.pitch_step = PLAYER_PITCH_STEP_LIMIT;
-@@ -1927,8 +1948,13 @@ void player_update_horizontal_motion(void)
+@@ -1927,8 +1950,13 @@ void player_update_horizontal_motion(void)
      s32 forward_square;
      s32 strafe_square;
      s16 magnitude;
@@ -1876,7 +1925,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
          forward = cur_avatar_status.forward_velocity + (cur_avatar_status.movement_step_limit >> 2);
          if (forward > cur_avatar_status.movement_step_limit) {
              cur_avatar_status.forward_velocity = cur_avatar_status.movement_step_limit;
-@@ -1954,7 +1980,11 @@ void player_update_horizontal_motion(void)
+@@ -1954,7 +1982,11 @@ void player_update_horizontal_motion(void)
          }
      }
  
@@ -1889,7 +1938,24 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
          strafe = cur_avatar_status.strafe_velocity + (cur_avatar_status.movement_step_limit >> 2);
          if (strafe > cur_avatar_status.movement_step_limit) {
              cur_avatar_status.strafe_velocity = cur_avatar_status.movement_step_limit;
-@@ -2334,6 +2364,10 @@ enum {
+@@ -2040,6 +2072,8 @@ void player_update_actions_and_charge(void)
+     s32 charge_gain;
+     u8 timer;
+ 
++    kf_game_shortcuts_update(); /* PC extension: hands and hotkeys */
++
+     player_magic_attack_masks[3] = PLAYER_MAGIC_ATTACK_MASK_FULL;
+     player_magic_attack_masks[0] = pad_action_mask;
+     player_magic_attack_masks[1] = pad_square_mask;
+@@ -2071,6 +2105,7 @@ void player_update_actions_and_charge(void)
+             }
+         }
+     }
++    kf_game_shortcuts_done(); /* PC extension */
+ 
+     if (cur_avatar_status.queued_magic_action.magic_id != MAGIC_NONE) {
+         timer = cur_avatar_status.queued_magic_action.countdown - 1;
+@@ -2334,6 +2369,10 @@ enum {
  
  void player_death_begin(const SVECTOR *rotation)
  {
@@ -1900,7 +1966,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
      if (cur_avatar_status.death_state != PLAYER_REACTION_DEATH) {
          cur_avatar_status.death_state = PLAYER_REACTION_DEATH;
          audio_play_sound(PLAYER_DEATH_SOUND, PLAYER_DEATH_VOLUME);
-@@ -2387,7 +2421,7 @@ void player_adjust_hp(s32 delta)
+@@ -2387,7 +2426,7 @@ void player_adjust_hp(s32 delta)
  {
      s32 value = cur_avatar_status.vitals.current_hp;
  
@@ -1909,7 +1975,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
  
      if (value <= 0) {
          cur_avatar_status.vitals.current_hp = 0;
-@@ -2676,6 +2710,10 @@ void player_update_frame(void)
+@@ -2676,6 +2715,10 @@ void player_update_frame(void)
              player_reset_status();
              render_frames_with_color_overlay(COLOR_OVERLAY_ADD, FIXED12_ONE, 0, -512);
          }
@@ -1920,7 +1986,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..479ae4ebd1bbd235537d3370f1949181
          if (cur_avatar_status.death_transition_frame > 31) {
              if (cur_avatar_status.death_transition_frame < 65) {
                  s32 shade = fixed_lerp_q12(0, 255,
-@@ -2783,9 +2821,11 @@ void player_update_frame(void)
+@@ -2783,9 +2826,11 @@ void player_update_frame(void)
          cur_avatar_status.camera_rotation_target.angles[2]
          + cur_avatar_status.reaction_rotation_offset[2] + cur_avatar_status.view_rotation_offset.components[2]
          + cur_avatar_status.camera_yaw_roll_offsets[1];
@@ -1985,18 +2051,19 @@ index cb0d8d529f2d3a29c29e6bc6cde56b13d2d4a868..a0da2877b0e052da1446994a2da22686
                        *(s16 *)&scene_display_sys.color_overlay_red_sum /
                            scene_display_sys.color_overlay_sample_count,
 diff --git a/src/game/render_frame.cpp b/src/game/render_frame.cpp
-index 2120b667795df4b9bfe348a2247fad9dca93c471..d93e973312457095fca186bad3cc07ea7f0a262a 100644
+index 2120b667795df4b9bfe348a2247fad9dca93c471..209e49c43ac978b93dd2773effecc3e3076fd870 100644
 --- a/src/game/render_frame.cpp
 +++ b/src/game/render_frame.cpp
-@@ -14,6 +14,7 @@
+@@ -14,6 +14,8 @@
  #include <kf/lib/enum.h>
  #include <kf/lib/types.h>
  #include <psyq/sdk.h>
++#include <kf/platform/shortcut_hooks.h>
 +#include <kf/platform/game_hooks.h>
  
  void display_toggle_buffer_index(void)
  {
-@@ -40,6 +41,10 @@ void render_game_frame(const VECTOR *position, const SVECTOR *rotation)
+@@ -40,6 +42,10 @@ void render_game_frame(const VECTOR *position, const SVECTOR *rotation)
      notification_update();
      build_camera_map_cell_layer_masks();
      display_begin_frame();
@@ -2007,9 +2074,11 @@ index 2120b667795df4b9bfe348a2247fad9dca93c471..d93e973312457095fca186bad3cc07ea
      pool_mark_allocated();
      render_player_weapon();
  
-@@ -94,6 +99,7 @@ void render_game_frame(const VECTOR *position, const SVECTOR *rotation)
+@@ -93,7 +99,9 @@ void render_game_frame(const VECTOR *position, const SVECTOR *rotation)
+     render_model_rows[10].scale.vx = magic_width;
  
      render_active_model_rows();
++    kf_game_draw_shortcut_cards(); /* PC extension */
      notification_draw();
 +    kf_hook_drawing(KF_DRAWN_MAP, 0, 0); /* Port */
      render_map_cell_window();

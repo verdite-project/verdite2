@@ -87,6 +87,8 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"display.crt", [](Settings &s) -> bool & { return s.display.crt; }},
     {"controls.analog.look_acceleration", [](Settings &s) -> bool & { return s.analog.look_acceleration; }},
     {"gameplay.hit_flash", [](Settings &s) -> bool & { return s.hit_flash.enabled; }},
+    {"gameplay.shortcuts", [](Settings &s) -> bool & { return s.shortcuts.enabled; }},
+    {"gameplay.shortcuts_fade", [](Settings &s) -> bool & { return s.shortcuts.fades; }},
     {"gameplay.gold_pickup", [](Settings &s) -> bool & { return s.gold_pickup.enabled; }},
     {"gameplay.pause_in_background", [](Settings &s) -> bool & { return s.pause_in_background; }},
     {"debug.enabled", [](Settings &s) -> bool & { return s.debug.enabled; }},
@@ -148,6 +150,12 @@ constexpr std::array<Choice, 3> fog_choices = {{
     {"depth", choice(FogMeasure::depth)},
     {"distance", choice(FogMeasure::distance)},
 }};
+constexpr std::array<Choice, 3> pad_scheme_choices = {{
+    {"original", choice(PadScheme::original)},
+    {"modern", choice(PadScheme::modern)},
+    {"modern_triggers", choice(PadScheme::modern_triggers)},
+}};
+constexpr std::array<Choice, 2> shortcut_label_choices = {{{"keyboard", 1}, {"controller", 0}}};
 struct ChoiceOption {
     const char *key;
     const char *environment; // overrides the file for a run
@@ -155,7 +163,13 @@ struct ChoiceOption {
     int (*get)(const Settings &);
     void (*set)(Settings &, int);
 };
-constexpr std::array<ChoiceOption, 5> choice_options = {{
+constexpr std::array<ChoiceOption, 7> choice_options = {{
+    {"gameplay.shortcuts_pad", "KF_SHORTCUTS_PAD", pad_scheme_choices,
+     [](const Settings &s) { return choice(s.shortcuts.pad); },
+     [](Settings &s, int value) { s.shortcuts.pad = static_cast<PadScheme>(value); }},
+    {"gameplay.shortcuts_labels", "KF_SHORTCUTS_LABELS", shortcut_label_choices,
+     [](const Settings &s) { return s.shortcuts.key_labels ? 1 : 0; },
+     [](Settings &s, int value) { s.shortcuts.key_labels = value != 0; }},
     {"graphics.ambient_occlusion", "KF_AO", occlusion_choices,
      [](const Settings &s) { return choice(s.graphics.ambient_occlusion); },
      [](Settings &s, int value) { s.graphics.ambient_occlusion = static_cast<AmbientOcclusion>(value); }},
@@ -182,6 +196,8 @@ constexpr std::array<TextOption, 2> text_options = {{
 }};
 constexpr const char *keys_path = "controls.keys";
 constexpr const char *buttons_path = "controls.buttons";
+constexpr const char *shortcut_keys_path = "controls.shortcut_keys";
+bool pad_button_named(std::string_view name) { return pad_action_named(name).has_value(); }
 
 struct AspectChoice {
     const char *name;
@@ -284,18 +300,20 @@ void read_stick_mode(const cJSON *root, AnalogOptions &options, std::vector<std:
         problems.push_back(std::string(stick_mode_key) + ": not \"twin\" or \"tank\"");
 }
 // A pad button's input lists at path (controls.keys, controls.buttons).
-void read_input_lists(const cJSON *root, const std::string &path, KeyLists &lists, std::vector<std::string> &problems) {
+// known: whether a list may have that name.
+void read_input_lists(const cJSON *root, const std::string &path, bool (*known)(std::string_view), KeyLists &lists,
+                      std::vector<std::string> &problems) {
     const cJSON *table = find(root, path);
     if (!table)
         return;
     if (!cJSON_IsObject(table)) {
-        problems.push_back(path + ": not an object of pad buttons");
+        problems.push_back(path + ": not an object of lists of names");
         return;
     }
     for (const cJSON *button = table->child; button; button = button->next) {
         const std::string name = button->string ? button->string : "";
-        if (!pad_action_named(name)) {
-            problems.push_back(path + "." + name + ": not a pad button");
+        if (!known(name)) {
+            problems.push_back(std::string(path).append(".").append(name).append(": nothing of that name"));
             continue;
         }
         std::vector<std::string> names;
@@ -346,8 +364,9 @@ void read_options(const cJSON *root, Settings &settings, std::vector<std::string
     read_choices(root, settings, problems);
     read_stick_mode(root, settings.analog, problems);
     read_aspect(root, settings, problems);
-    read_input_lists(root, keys_path, settings.keys, problems);
-    read_input_lists(root, buttons_path, settings.buttons, problems);
+    read_input_lists(root, keys_path, pad_button_named, settings.keys, problems);
+    read_input_lists(root, buttons_path, pad_button_named, settings.buttons, problems);
+    read_input_lists(root, shortcut_keys_path, shortcut_key_named, settings.shortcuts.keys, problems);
     read_texts(root, settings, problems);
 }
 
@@ -402,6 +421,7 @@ StoredTexts stored_texts(Settings settings) {
         texts[option.key] = json_string(option.field(settings));
     store_input_lists(texts, keys_path, settings.keys);
     store_input_lists(texts, buttons_path, settings.buttons);
+    store_input_lists(texts, shortcut_keys_path, settings.shortcuts.keys);
     return texts;
 }
 

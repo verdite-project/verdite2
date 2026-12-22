@@ -14,6 +14,7 @@
 #include <kf/platform/host.h>
 #include <kf/platform/look_lead.h>
 #include <kf/platform/map_key.h>
+#include <kf/platform/shortcuts.h>
 #include <kf/platform/menu_mouse.h>
 #include <kf/platform/menu_pointer.h>
 #include <kf/psx/drawing.h>
@@ -156,6 +157,34 @@ void open_available_gamepad() {
     enable_gyro();
 }
 
+// The pad's buttons for a set of actions.
+u32 pad_bits(u32 actions) {
+    // Documented digital pad bit positions (active-high after the library's inversion).
+    constexpr std::array<u32, static_cast<std::size_t>(Action::count)> bits = {
+        1u << 12, 1u << 14, 1u << 15, 1u << 13, // up, down, left, right
+        1u << 4, 1u << 5, 1u << 6, 1u << 7,     // triangle, circle, cross, square
+        1u << 2, 1u << 0, 1u << 3, 1u << 1,     // L1, L2, R1, R2
+        1u << 11, 1u << 8,                      // start, select
+    };
+    u32 buttons = 0;
+    for (std::size_t i = 0; i < bits.size(); ++i)
+        if (actions & action_bit(static_cast<Action>(i)))
+            buttons |= bits[i];
+    return buttons;
+}
+
+// A button of the gamepad, or a trigger, changed.
+void gamepad_control(Control control, bool down) {
+    input_button(&host.input, control, down);
+    u32 held = 0;
+    for (std::size_t i = 0; i < host.input.binding_count; ++i) {
+        const InputBinding &binding = host.input.bindings[i];
+        if (binding.down && binding.control.device == InputDevice::gamepad)
+            held |= action_bit(binding.action);
+    }
+    shortcuts_pad_held(pad_bits(held));
+}
+
 void process_keyboard_event(const SDL_KeyboardEvent &event) {
     if (event.repeat || event.scancode <= SDL_SCANCODE_UNKNOWN || event.scancode >= SDL_SCANCODE_COUNT)
         return;
@@ -185,7 +214,7 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
         }
         if (pressed_key != SDLK_UNKNOWN && pressed_key == host.map_key)
             map_key_pressed();
-        if (pressed_key != SDLK_UNKNOWN)
+        if (pressed_key != SDLK_UNKNOWN && !shortcuts_key_down(SDL_GetKeyName(pressed_key)))
             input_button(&host.input, {InputDevice::keyboard, pressed_key}, true);
     } else {
         const auto released_key = pressed_key;
@@ -325,6 +354,7 @@ void process_event(const SDL_Event &event) {
             SDL_CloseGamepad(host.gamepad);
             host.gamepad = nullptr;
             input_disconnect(&host.input, InputDevice::gamepad);
+            shortcuts_pad_held(0);
             open_available_gamepad();
         }
         break;
@@ -336,7 +366,7 @@ void process_event(const SDL_Event &event) {
         if (host.focused && host.gamepad && event.gbutton.which == SDL_GetGamepadID(host.gamepad) && event.gbutton.down)
             debug_tools_pad_button_down(event.gbutton.button);
         if (host.focused && host.gamepad && event.gbutton.which == SDL_GetGamepadID(host.gamepad))
-            input_button(&host.input, {InputDevice::gamepad, event.gbutton.button}, event.gbutton.down);
+            gamepad_control({InputDevice::gamepad, event.gbutton.button}, event.gbutton.down);
         break;
     case SDL_EVENT_MOUSE_MOTION:
         if (host.mouse_captured)
@@ -359,10 +389,10 @@ void process_event(const SDL_Event &event) {
         break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         if (host.focused && host.gamepad && event.gaxis.which == SDL_GetGamepadID(host.gamepad)) {
-            input_button(&host.input, {InputDevice::gamepad, gamepad_axis_control_first + event.gaxis.axis * 2u},
-                         event.gaxis.value < -gamepad_axis_deadzone);
-            input_button(&host.input, {InputDevice::gamepad, gamepad_axis_positive_first + event.gaxis.axis * 2u},
-                         event.gaxis.value > gamepad_axis_deadzone);
+            gamepad_control({InputDevice::gamepad, gamepad_axis_control_first + event.gaxis.axis * 2u},
+                            event.gaxis.value < -gamepad_axis_deadzone);
+            gamepad_control({InputDevice::gamepad, gamepad_axis_positive_first + event.gaxis.axis * 2u},
+                            event.gaxis.value > gamepad_axis_deadzone);
         }
         break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -371,6 +401,7 @@ void process_event(const SDL_Event &event) {
             if (settings().pause_in_background)
                 pause();
             input_clear(&host.input);
+            shortcuts_pad_held(0);
             host.pressed_keys.fill(SDLK_UNKNOWN);
         }
         break;
@@ -804,18 +835,7 @@ u32 host_read_pad() {
     host_poll();
     const u32 actions = host.input.pending.held;
     host.input.pending.pressed = host.input.pending.released = 0;
-    // Documented digital pad bit positions (active-high after the library's inversion).
-    constexpr std::array<u32, static_cast<std::size_t>(Action::count)> bits = {
-        1u << 12, 1u << 14, 1u << 15, 1u << 13, // up, down, left, right
-        1u << 4, 1u << 5, 1u << 6, 1u << 7,     // triangle, circle, cross, square
-        1u << 2, 1u << 0, 1u << 3, 1u << 1,     // L1, L2, R1, R2
-        1u << 11, 1u << 8,                      // start, select
-    };
-    u32 buttons = 0;
-    for (std::size_t i = 0; i < bits.size(); ++i)
-        if (actions & action_bit(static_cast<Action>(i)))
-            buttons |= bits[i];
-    return buttons | left_stick_as_dpad();
+    return pad_bits(actions) | left_stick_as_dpad();
 }
 
 std::uint64_t host_pictures_shown() { return host.pictures_shown; }
