@@ -27,6 +27,9 @@ void empty_object_is_the_defaults() {
     const SettingsRead read = settings_parse("{}");
     expect(read.problems.empty(), "{}: no problems");
     expect(read.settings.analog.enabled && read.settings.analog.mode == StickMode::twin, "{}: defaults");
+    expect(read.settings.display.margin_columns == 53 && !read.settings.display.hud_at_edges, "{}: 16:9, the HUD in");
+    expect(read.settings.enemy_turn.multiplier == 1.0f, "{}: the game's own turn speed");
+    expect(settings_parse(R"({"gameplay": {"enemy_turn": 8}})").problems.empty(), "the turn speed goes to x8");
 }
 
 void reads_each_kind() {
@@ -59,8 +62,9 @@ void whole_numbers() {
 
 void aspects() {
     expect(settings_parse(R"({"display": {"aspect": "16:9"}})").settings.display.margin_columns == 53, "16:9: 53 a side");
+    expect(settings_parse(R"({"display": {"aspect": "4:3"}})").settings.display.margin_columns == 0, "4:3: no margin");
     const SettingsRead odd = settings_parse(R"({"display": {"aspect": "5:4"}})");
-    expect(odd.problems.size() == 1 && odd.settings.display.margin_columns == 0, "unknown aspect: 4:3");
+    expect(odd.problems.size() == 1 && odd.settings.display.margin_columns == 53, "unknown aspect: the default, 16:9");
 }
 
 void sound_choices() {

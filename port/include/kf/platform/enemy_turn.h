@@ -12,7 +12,7 @@
 
 namespace kf {
 struct EnemyTurnOptions {
-    float multiplier = 1.5f; // 1 is the game's own turn; 1 to 8
+    float multiplier = 1.0f; // 1 is the game's own turn; 1 to 8
     // A creature that has chased the player keeps turning at them while it
     // stands, between updates (gameplay.enemy_track). Inert at x1.
     bool track = true;

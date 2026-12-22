@@ -31,8 +31,8 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Display mode: windowed, fullscreen, borderless; F11 | windowed | in |
 | Resolution 240P to 1920P | 960P (x4) | in |
 | Screen filter: downsample, CRT | off | to do |
-| Aspect 4/3, 16/10, 16/9, 21/9 | 16/9 | in; the default here is 4/3 |
-| HUD at edges | off | in; the default here is on |
+| Aspect 4/3, 16/10, 16/9, 21/9 | 16/9 | in |
+| HUD at edges | off | in |
 | Frame rate: original, 30 to 360, uncapped | 60 | to do |
 | Smooth motion (view, objects, animation, fluids, menus, loading figure, flames, compass, gauges) | on | to do |
 | UI scale | | to do |
@@ -61,7 +61,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Compare gear | on | in; a shop's page is not checked |
 | Cursor memory | off | in |
 | NPC dialogue | off | in |
-| Enemy turn speed, tracking while standing | original | in, to x8; the default here is x1.5 |
+| Enemy turn speed, tracking while standing | original | in, to x8 |
 | Enemies flash when hit | off | to do |
 | Gold picked up without a press | off | to do |
 | Pause in the background | on | in, always on; no switch |

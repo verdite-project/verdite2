@@ -327,7 +327,7 @@ display, X11, Windows, two monitors.
 
 ## Widescreen
 
-Carried 2026-12-02. `display.aspect` ("4:3" by default, "16:10", "16:9", "21:9") adds console columns
+Carried 2026-12-02. `display.aspect` ("16:9" by default as on `main`, "4:3", "16:10", "21:9") adds console columns
 either side of the original 320 (32, 53, 120). The renderer's target gets those margins around the
 whole frame buffer (`renderer.h`): a draw or clear whose area is the display buffer reaches into them,
 and a buffer drawn so is presented with them; a buffer that is an uploaded picture (a movie, a loading
@@ -344,7 +344,7 @@ gaps; the damage tint and the fades cover them; movies and the loading screen ha
 Under ASan and UBSan, only the known reports. Not yet: the title's art is wider than 320 and shows
 more of itself, off centre.
 
-**The HUD at the edges** (`display.hud_at_edges`, on): GAME draws its HUD models (the compass and the
+**The HUD at the edges** (`display.hud_at_edges`, off by default as on `main`): GAME draws its HUD models (the compass and the
 gauge pieces, `render_active_model_rows`) without perspective (`RotTrans`), so a row's x translation is
 a screen column; one patched line adds `kf_hook_hud_shift`, the margin away from column 160. At 16:9
 the HP/MP panel and the compass sit against the picture's edges as they do against the 4:3 ones
@@ -362,7 +362,7 @@ to 9,790; the title, its fade and the HUD unchanged by eye.
 ## Enemy turn speed
 
 Verdite2's EnemyTurn, carried 2026-12-02 without its tracking while standing
-(`kf/platform/enemy_turn.h`, `gameplay.enemy_turn`, 1-8, x1.5 by default as Verdite1 found best; 1 is
+(`kf/platform/enemy_turn.h`, `gameplay.enemy_turn`, 1-8; 1, the default as on `main`, is
 the game's own). Every creature turn goes through `actor_turn_toward_angle`; the patch there checks
 whether the target is within 16 angle units of the player's bearing (a chase: Verdite2 measured the
 chase's heading within 3 of it, and wander headings are random), and if so asks
@@ -706,9 +706,9 @@ or speakers. Not checked: more than a few placed voices at once, by measurement.
 has it. The options so far:
 
 ```json
-{"display": {"resolution_scale": 4, "aspect": "4:3", "hud_at_edges": true,
+{"display": {"resolution_scale": 4, "aspect": "16:9", "hud_at_edges": false,
              "true_color": true},
- "gameplay": {"reload_on_death": true, "enemy_turn": 1.5, "enemy_track": true,
+ "gameplay": {"reload_on_death": true, "enemy_turn": 1.0, "enemy_track": true,
               "cursor_memory": false, "npc_dialogue": false, "gear_compare": true},
  "sound": {"interpolation": "sinc", "reverb": "enhanced", "positional": "headphones", "volume": 0.5},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,

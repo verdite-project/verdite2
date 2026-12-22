@@ -37,10 +37,10 @@ struct DisplayOptions {
     int resolution_scale = 4;
     // Widescreen: console columns added each side of the original 320 (the
     // picture is (320 + 2 * margin) x 240 at 4:3 pixels). "4:3" 0, "16:10" 32,
-    // "16:9" 53, "21:9" 120.
-    int margin_columns = 0;
+    // "16:9" 53 (the default, as main has it), "21:9" 120.
+    int margin_columns = 53;
     // In widescreen, the HUD keeps its place against the picture's edges.
-    bool hud_at_edges = true;
+    bool hud_at_edges = false;
     // Shading and blending at 8 bits a channel, without the console's dither.
     bool true_color = true;
 };
