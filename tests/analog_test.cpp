@@ -54,6 +54,23 @@ void tank_mode_turns_on_the_left_stick() {
     expect(!analog_velocity(AnalogAxis::strafe, 0, walk, left), "strafe stays on the buttons");
 }
 
+void a_held_look_speeds_up() {
+    AnalogOptions ramped;
+    ramped.look_acceleration = true;
+    analog_set_options(ramped);
+    const RawSticks right{0, 0, 1, 0};
+    analog_look_update(right, 0.0f);
+    expect(analog_velocity(AnalogAxis::turn, -64, walk, right) == -64, "at first the stick's own rate");
+    for (int update = 0; update < 10; ++update)
+        analog_look_update(right, 0.05f);
+    expect(analog_velocity(AnalogAxis::turn, -140, walk, right) == -140, "held half a second: 2.2 times it");
+    expect(analog_velocity(AnalogAxis::forward, 64, walk, {0, -1, 1, 0}) == 64, "the walk is not sped up");
+    analog_set_options({});
+    for (int update = 0; update < 10; ++update)
+        analog_look_update(right, 0.05f);
+    expect(analog_velocity(AnalogAxis::turn, -64, walk, right) == -64, "off by default");
+}
+
 void small_deflection_carries_its_fraction() {
     AnalogOptions linear;
     linear.move_deadzone = 0.0f;
@@ -79,6 +96,7 @@ int main() {
     full_stick_eases_to_the_dpad_rate();
     axes_follow_the_buttons_signs();
     tank_mode_turns_on_the_left_stick();
+    a_held_look_speeds_up();
     small_deflection_carries_its_fraction();
     disabled_reads_nothing();
     if (failures == 0)

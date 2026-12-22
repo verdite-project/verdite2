@@ -4,12 +4,15 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 
 namespace kf {
 namespace {
 AnalogOptions options;
 std::array<verdite::StepCarry, 4> carries;
+verdite::LookAcceleration look_ramp;
+float look_multiplier = 1.0f;
 
 // The axis's deflection, shaped, signed as the game's buttons push the axis.
 float deflection(AnalogAxis axis, const RawSticks &sticks) {
@@ -39,8 +42,10 @@ float sensitivity(AnalogAxis axis) {
     switch (axis) {
     case AnalogAxis::forward:
     case AnalogAxis::strafe: return options.move_sensitivity;
-    case AnalogAxis::turn: return options.turn_sensitivity;
-    case AnalogAxis::pitch: return options.pitch_sensitivity;
+    // The ramp is the right stick's; on one stick the left one turns, without it.
+    case AnalogAxis::turn:
+        return options.turn_sensitivity * (options.mode == StickMode::twin ? look_multiplier : 1.0f);
+    case AnalogAxis::pitch: return options.pitch_sensitivity * look_multiplier;
     }
     return 1.0f;
 }
@@ -50,6 +55,18 @@ void analog_set_options(const AnalogOptions &changed) {
     options = changed;
     for (auto &carry : carries)
         carry.reset();
+    look_ramp.reset();
+    look_multiplier = 1.0f;
+}
+
+void analog_look_update(RawSticks sticks, float elapsed_s) {
+    if (!options.look_acceleration)
+        return;
+    const verdite::StickAxes held = verdite::shape_stick({sticks.right_x, sticks.right_y}, {options.look_deadzone, 1.0f});
+    verdite::LookAccelerationShape shape;
+    shape.max_multiplier = options.look_acceleration_max;
+    shape.ramp_s = options.look_acceleration_s;
+    look_multiplier = look_ramp.update(std::hypot(held.x, held.y), elapsed_s, shape);
 }
 
 const AnalogOptions &analog_options() { return options; }

@@ -42,6 +42,7 @@ struct HostState {
     bool paused; // the clock stands still: focus was lost, and gameplay.pause_in_background
     bool turbo;
     std::uint64_t player_steered_ns; // when the player update last asked for an axis
+    std::uint64_t look_updated_ns; // when the player update last asked for the turn
     MouseLook mouse_look;
     bool mouse_captured;
     MenuPointer menu_pointer;
@@ -677,6 +678,9 @@ extern "C" int kf_hook_player_axis(enum KfPlayerAxis axis, int limit, int step, 
     // The turn is asked first each update: the gyro's turn is split then.
     if (axis == KF_PLAYER_AXIS_TURN) {
         const MouseLookOptions &look = host.mouse_look.options();
+        const std::uint64_t now_ns = host_clock_ns();
+        analog_look_update(read_sticks(), static_cast<float>(now_ns - host.look_updated_ns) / static_cast<float>(ns_per_second));
+        host.look_updated_ns = now_ns;
         host.gyro_aim.begin_update(host_take_gyro(), look.gyro_aim && kf_game_bow_drawn(), look.invert_pitch);
     }
     const s32 aimed = axis == KF_PLAYER_AXIS_TURN    ? host.gyro_aim.turn_share()

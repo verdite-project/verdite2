@@ -35,6 +35,8 @@ struct NumberOption {
 };
 constexpr auto numbers = std::to_array<NumberOption>({
     {"sound.volume", [](Settings &s) -> float & { return s.sound.volume; }, 0.0f, 1.0f},
+    {"controls.analog.look_acceleration_max", [](Settings &s) -> float & { return s.analog.look_acceleration_max; }, 1.0f, 4.0f},
+    {"controls.analog.look_acceleration_s", [](Settings &s) -> float & { return s.analog.look_acceleration_s; }, 0.0f, 2.0f},
     {"debug.noclip_speed", [](Settings &s) -> float & { return s.debug.flight.speed_per_s; }, 20.0f, 8000.0f},
     {"debug.noclip_fast", [](Settings &s) -> float & { return s.debug.flight.fast_multiplier; }, 1.0f, 10.0f},
     {"debug.speed_multiplier", [](Settings &s) -> float & { return s.debug.speed_multiplier; }, 0.25f, 8.0f},
@@ -64,6 +66,7 @@ struct ToggleOption {
     bool &(*field)(Settings &);
 };
 constexpr auto toggles = std::to_array<ToggleOption>({
+    {"controls.analog.look_acceleration", [](Settings &s) -> bool & { return s.analog.look_acceleration; }},
     {"gameplay.hit_flash", [](Settings &s) -> bool & { return s.hit_flash.enabled; }},
     {"gameplay.gold_pickup", [](Settings &s) -> bool & { return s.gold_pickup.enabled; }},
     {"gameplay.pause_in_background", [](Settings &s) -> bool & { return s.pause_in_background; }},

@@ -27,6 +27,10 @@ struct AnalogOptions {
     float move_curve = 1.0f;
     bool invert_turn = false;
     bool invert_pitch = false;
+    // "2D with acceleration": the look speeds up while the right stick is held out.
+    bool look_acceleration = false;
+    float look_acceleration_max = 2.2f; // times the stick's own speed, reached after
+    float look_acceleration_s = 0.5f;
 };
 void analog_set_options(const AnalogOptions &options);
 
@@ -51,6 +55,9 @@ struct RawSticks {
 // eased from velocity by the D-pad's step. Empty while the stick is centred.
 // Asked once per axis per game update. No host calls, so it tests on its own.
 std::optional<s32> analog_velocity(AnalogAxis axis, s32 velocity, AnalogRates rates, RawSticks sticks);
+// Once per game update, before its axes: the look acceleration's ramp, over the
+// time since the last update.
+void analog_look_update(RawSticks sticks, float elapsed_s);
 const AnalogOptions &analog_options();
 }
 
