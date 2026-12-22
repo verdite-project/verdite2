@@ -756,6 +756,13 @@ Checked 2026-12-22 (the agent's `gold` lists the piles): beside region 0's shut 
 Cross opens it and the purse goes 0 to 35, where switched off a second Cross is needed; beside region 2's
 loose 75 it is taken facing toward or away, and left lying when off. Not checked: every region's chests.
 
+## Pause in the background
+
+The window losing the focus stops the clock and the sound, unless `gameplay.pause_in_background` (on by
+default) is false. The pad and the keys are ignored without the focus either way. Checked 2026-12-22 with the
+agent's `focus off`: the game's clock moves 0 ms in 2 s paused and 2,000 ms with the switch off, and play
+goes on after `focus on`. Not checked: a real desktop's focus, and that the sound is heard.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -768,7 +775,8 @@ has it. The options so far:
 {"display": {"resolution_scale": 4, "aspect": "16:9", "hud_at_edges": false,
              "true_color": true},
  "gameplay": {"reload_on_death": true, "enemy_turn": 1.0, "enemy_track": true,
-              "cursor_memory": false, "npc_dialogue": false, "gear_compare": true},
+              "cursor_memory": false, "npc_dialogue": false, "gear_compare": true,
+              "hit_flash": false, "gold_pickup": false, "pause_in_background": true},
  "sound": {"interpolation": "sinc", "reverb": "enhanced", "positional": "headphones", "volume": 0.5},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,

@@ -63,6 +63,7 @@ struct Settings {
     DebugOptions debug;
     HitFlashOptions hit_flash;
     GoldPickupOptions gold_pickup;
+    bool pause_in_background = true; // gameplay.pause_in_background: still and silent without the focus
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
     KeyLists buttons; // controls.buttons: the player's gamepad buttons, likewise
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none

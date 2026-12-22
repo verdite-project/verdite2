@@ -427,6 +427,16 @@ std::string do_wound(verdite::AgentArgs args) {
                                          std::to_string(creature.y) + "," + std::to_string(creature.z) + "]");
 }
 
+std::string do_focus(verdite::AgentArgs args) {
+    if (args.size() != 1 || (args[0] != "on" && args[0] != "off"))
+        return verdite::json_error("focus <on|off>");
+    SDL_Event event{};
+    event.type = args[0] == "on" ? SDL_EVENT_WINDOW_FOCUS_GAINED : SDL_EVENT_WINDOW_FOCUS_LOST;
+    if (!SDL_PushEvent(&event))
+        return verdite::json_error(SDL_GetError());
+    return verdite::json_ok("focus");
+}
+
 // Exactly three whole numbers, or nothing.
 std::optional<std::array<int, 3>> three_numbers(verdite::AgentArgs args) {
     std::array<int, 3> numbers{};
@@ -553,6 +563,7 @@ void agent_start() {
         {"npcs", "npcs - the actors with a talk script and the items lying to pick up, with their positions (testing)", do_npcs},
         {"gold", "gold - the area's gold: each pile's amount and place, and whether a chest still shuts it away (testing)", do_gold},
         {"wound", "wound <damage> - take damage off the nearest live creature's HP, never the last; 0 only looks (testing)", do_wound},
+        {"focus", "focus <on|off> - the window gains or loses the desktop's focus, as an SDL event", do_focus},
         {"teleport", "teleport <x> <z> <yaw> - move the player there, facing yaw (testing)", do_teleport},
         {"soundat", "soundat <sound 0..254> <x> <z> - play a sound effect as one from there is, at the player's height (testing)", do_sound_at},
         {"stopmusic", "stopmusic - stop the area's music until the next area (testing)", do_stop_music},

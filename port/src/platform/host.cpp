@@ -39,6 +39,7 @@ struct HostState {
     SDL_Keycode map_key = SDLK_UNKNOWN; // controls.map_key, resolved
     Uint64 epoch, paused_ns, pause_start;
     bool focused;
+    bool paused; // the clock stands still: focus was lost, and gameplay.pause_in_background
     bool turbo;
     std::uint64_t player_steered_ns; // when the player update last asked for an axis
     MouseLook mouse_look;
@@ -54,7 +55,7 @@ HostState host;
 constexpr Uint64 ns_per_second = 1000000000;
 constexpr Uint64 ns_per_millisecond = 1000000;
 constexpr Uint64 clock_ticks_per_second = 60;
-constexpr Uint64 unfocused_poll_interval_ns = 16 * ns_per_millisecond;
+constexpr Uint64 paused_poll_interval_ns = 16 * ns_per_millisecond;
 constexpr Uint64 maximum_wait_slice_ns = 8 * ns_per_millisecond;
 constexpr u32 gamepad_axis_control_first = 100;
 constexpr u32 gamepad_axis_positive_first = gamepad_axis_control_first + 1;
@@ -251,6 +252,18 @@ void menu_wheel_event(const SDL_MouseWheelEvent &event) {
         host.menu_wheel.add(notches);
 }
 
+void pause() {
+    host.pause_start = SDL_GetTicksNS();
+    host.paused = true;
+    sound_set_paused(true);
+}
+
+void resume() {
+    host.paused_ns += SDL_GetTicksNS() - host.pause_start;
+    host.paused = false;
+    sound_set_paused(false);
+}
+
 void process_event(const SDL_Event &event) {
     static const bool trace = std::getenv("KF_TRACE") != nullptr;
     if (trace && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
@@ -330,18 +343,18 @@ void process_event(const SDL_Event &event) {
         break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         if (host.focused) {
-            host.pause_start = SDL_GetTicksNS();
             host.focused = false;
-            sound_set_paused(true);
+            if (settings().pause_in_background)
+                pause();
             input_clear(&host.input);
             host.pressed_keys.fill(SDLK_UNKNOWN);
         }
         break;
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
         if (!host.focused) {
-            host.paused_ns += SDL_GetTicksNS() - host.pause_start;
             host.focused = true;
-            sound_set_paused(false);
+            if (host.paused)
+                resume();
         }
         break;
     case SDL_EVENT_WINDOW_EXPOSED:
@@ -518,16 +531,16 @@ void host_poll() {
         update_mouse_capture();
         update_menu_wheel();
         // Under turbo nothing waits for focus: the run is not a person's.
-        if (host.focused || host.turbo)
+        if (!host.paused || host.turbo)
             return;
-        platform_yield(unfocused_poll_interval_ns);
+        platform_yield(paused_poll_interval_ns);
     }
 }
 
 std::uint64_t host_clock_ns() {
     if (host.turbo)
         return host.turbo_clock_ns;
-    const auto now = host.focused ? SDL_GetTicksNS() : host.pause_start;
+    const auto now = host.paused ? host.pause_start : SDL_GetTicksNS();
     return now - host.epoch - host.paused_ns;
 }
 

@@ -64,7 +64,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Enemy turn speed, tracking while standing | original | in, to x8 |
 | Enemies flash when hit | off | in |
 | Gold picked up without a press | off | in |
-| Pause in the background | on | in, always on; no switch |
+| Pause in the background | on | in |
 | Message fade length | x1 | to do |
 | Save states: F2, F4, ten slots, history | on | to do |
 | Shortcuts: hands, hotkeys, the cross on the HUD | off | to do |
