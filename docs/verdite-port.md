@@ -1185,7 +1185,7 @@ Checked 2026-12-22 in the game, by keys, by pad and by mouse: every page's pictu
 play and in the file; a slot left to give up; every Video row changed over the game's own open menu, which stays drawn;
 a state saved and loaded from the rows; the window over the title; scale 1.5. In a real window on a private virtual
 Wayland display: mouse look, a left click swinging the sword, a click in the window not reaching the game, fullscreen.
-Not checked: a real pad, Windows.
+The Windows build under Wine: the window opened, a key rebound and saved. Not checked: a real pad, real Windows.
 
 To do, from `main`'s: the interface's colours, a language, mute and separate volumes, the save slot for the reload on
 death, the parts of Cursor memory and NPC dialogue `main` splits into rows, choosing the gamepad, HD rumble.
