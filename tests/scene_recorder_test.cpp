@@ -129,6 +129,28 @@ TEST_CASE("scene: what moves with the view stays put, the sky is behind everythi
     CHECK(std::holds_alternative<Backdrop>(finished.parts[0]));
 }
 
+TEST_CASE("scene: what moves with the view goes from its place on the screen to the next") {
+    SceneRecorder recorder = recording();
+    GeometryState near = state();
+    near.screen = 200;
+    near.translation = {0, 0, 1000};
+    const std::array<SVECTOR, 1> before = {{{100, 0, 0, 0}}}, after = {{{150, 0, 0, 0}}};
+    const int out = 0, packet = 0;
+    const std::array<const void *, 3> corners = {&out, &out, &out};
+    const auto draw = [&](const std::array<SVECTOR, 1> &posed) {
+        recorder.drawing(DrawnSpace::view, {7, 1});
+        recorder.vertices(posed, FogCurve::none, near);
+        recorder.projected(&out, posed[0], point(static_cast<float>(posed[0].vx), 0, 1000));
+        recorder.face(&packet, corners, near);
+    };
+    draw(before);
+    static_cast<void>(recorder.finish());
+    recorder.begin(at_origin());
+    draw(after);
+    REQUIRE(recorder.face_of(&packet));
+    CHECK(recorder.face_of(&packet)->back[0][0] == doctest::Approx(-10));
+}
+
 TEST_CASE("scene: a polygon the library cut is drawn whole, once, on the game's fog curve") {
     SceneRecorder recorder = recording();
     recorder.drawing(DrawnSpace::world, {});

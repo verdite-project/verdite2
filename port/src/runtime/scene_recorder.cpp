@@ -11,6 +11,20 @@ namespace kf::psx {
 namespace {
 constexpr float cue_unity = 4096;
 
+// Where the vertex is on the screen; none too near the camera to say.
+std::optional<std::array<float, 2>> on_screen(const SVECTOR &vertex, const GeometryState &state) {
+    constexpr double rotation_unity = 4096, q16 = 65536;
+    std::array<double, 3> camera{};
+    for (std::size_t row = 0; row < camera.size(); ++row) {
+        const auto &m = state.rotation.m[row];
+        camera[row] = (m[0] * vertex.vx + m[1] * vertex.vy + m[2] * vertex.vz) / rotation_unity + state.translation[row];
+    }
+    if (camera[2] * 2 <= state.screen)
+        return std::nullopt;
+    return std::array{static_cast<float>(camera[0] * state.screen / camera[2] + state.offset_x / q16),
+                      static_cast<float>(camera[1] * state.screen / camera[2] + state.offset_y / q16)};
+}
+
 bool same(const MATRIX &a, const MATRIX &b) { return std::memcmp(a.m, b.m, sizeof a.m) == 0; }
 
 bool same(const LightSet &a, const LightSet &b) {
@@ -54,11 +68,31 @@ void SceneRecorder::vertices(std::span<const SVECTOR> posed, FogCurve curve, con
     posed_ = posed;
     if (space_ == DrawnSpace::backdrop)
         part_ = carry_.add_backdrop();
+    if (space_ == DrawnSpace::view)
+        carry_on_screen(state);
     if (space_ != DrawnSpace::world)
         return;
     const CarriedModel carried = carry_.carry_model(owner_, state.rotation, state.translation, posed);
     part_ = carried.part;
     back_ = carried.back;
+}
+
+// What moves with the view goes from its place on the screen to the next.
+void SceneRecorder::carry_on_screen(const GeometryState &state) {
+    if (owner_.tag == 0)
+        return;
+    std::vector<std::array<float, 2>> points;
+    points.reserve(posed_.size());
+    for (const SVECTOR &vertex : posed_) {
+        const std::optional<std::array<float, 2>> point = on_screen(vertex, state);
+        if (!point)
+            return;
+        points.push_back(*point);
+    }
+    screen_back_.clear();
+    for (const std::array<float, 2> &back : carry_.carry_screen(owner_, points))
+        screen_back_.push_back({back[0], back[1], 0});
+    back_ = screen_back_;
 }
 
 std::array<float, 3> SceneRecorder::way_back(const SVECTOR &vertex) const {
@@ -200,6 +234,9 @@ void set_corner(Vertex &corner, const ScenePoint &point, const std::array<float,
     }
     if (detail.perspective)
         corner.w = std::max(point.camera[2], render_near_depth);
+    corner.bx = back[0];
+    corner.by = back[1];
+    corner.bz = back[2];
     if (space == DrawnSpace::view)
         return; // it stays put: drawn from its place on the screen
     corner.cx = point.camera[0];
@@ -209,9 +246,6 @@ void set_corner(Vertex &corner, const ScenePoint &point, const std::array<float,
     corner.lx = placed[0];
     corner.ly = placed[1];
     corner.lz = placed[2];
-    corner.bx = back[0];
-    corner.by = back[1];
-    corner.bz = back[2];
 }
 
 void set_light(Vertex &corner, const SceneLight &light, float unity) {

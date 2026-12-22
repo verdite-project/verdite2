@@ -95,9 +95,10 @@ constexpr std::array<ButtonName, 14> button_names = {{
 std::string snapshot() {
     const KfGamePlayer player = kf_game_player();
     char text[384];
-    int n = std::snprintf(text, sizeof text, "{\"inArea\":%s,\"clockMs\":%llu",
+    int n = std::snprintf(text, sizeof text, "{\"inArea\":%s,\"clockMs\":%llu,\"picturesShown\":%llu",
                           player.in_area ? "true" : "false",
-                          static_cast<unsigned long long>(host_clock_ns() / ns_per_ms));
+                          static_cast<unsigned long long>(host_clock_ns() / ns_per_ms),
+                          static_cast<unsigned long long>(host_pictures_shown()));
     if (player.in_area)
         n += std::snprintf(text + n, sizeof text - static_cast<std::size_t>(n),
                            ",\"region\":%d,\"hp\":%d,\"maxHp\":%d,\"mp\":%d,\"maxMp\":%d,\"pos\":[%d,%d,%d],"

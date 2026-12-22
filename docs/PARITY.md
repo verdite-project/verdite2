@@ -33,7 +33,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Screen filter: downsample, CRT | off | in; the CRT is Lottes' shader as Verdite1 has it; not seen in a real window |
 | Aspect 4/3, 16/10, 16/9, 21/9 | 16/9 | in |
 | HUD at edges | off | in |
-| Frame rate: original, 30 to 360, uncapped | 60 | to do |
+| Frame rate: original, 30 to 360, uncapped | 60 | in; to do: scrolling textures (water, fire) between updates |
 | Smooth motion (view, objects, animation, fluids, menus, loading figure, flames, compass, gauges) | on | to do |
 | UI scale | | to do |
 
@@ -97,7 +97,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: SCREEN FILTER, FRAME RATE, RUN SETUP; TEXTURE FILTER, PER-PIXEL LIGHT, AMB. OCCLUSION, SHADING's NONE; RENDER DISTANCE, FOG, WATER (the WORLD page); LANGUAGE, FONT; RUMBLE's HD, SHORTCUTS |
+| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: RUN SETUP; RENDER DISTANCE, WATER; LANGUAGE, FONT; RUMBLE's HD, SHORTCUTS |
 | The settings window | to do |
 | First-run setup with its tiers | to do |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | to do |

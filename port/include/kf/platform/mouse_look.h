@@ -31,6 +31,8 @@ public:
     // push it (turn: Left, pitch: up); empty when the mouse has nothing to say.
     // Takes that axis's motion. Forward and strafe are always empty.
     std::optional<s32> velocity(AnalogAxis axis);
+    // The turn or pitch velocity would answer now, without taking it; 0 when it would be empty.
+    [[nodiscard]] s32 waiting(AnalogAxis axis) const;
     // Drops pending motion (focus lost, a menu opened).
     void clear();
 

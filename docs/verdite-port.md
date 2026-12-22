@@ -347,6 +347,28 @@ Checked 2026-12-22: with every option off, seed 7's 198 pictures are identical t
 and so is the state trace. With the defaults, runs of seeds 3, 5, 11 and 21 were looked at in contact sheets: corners fall
 where the game's do. Not checked: a real window, and the look against `main`'s side by side.
 
+## Frame rate
+
+Since 2026-12-22 (`display.frame_rate`, FRAME RATE on the DISPLAY page; 60, as on `main`; 15 is ORIGINAL, 0 uncapped).
+
+- **The world updates 15 times a second**, four vertical blanks an update (`kf_hook_update_vblanks`), as `main` settled on:
+  the game's code allows two, which the console never kept up with and this port did, so until now the port
+  played twice as fast as `main`. `KF_UPDATE_VBLANKS=2` is the old rate, to compare.
+- The blank's interrupt is counted for the blanks the game worked through as well (up to four), so a slow picture
+  does not slow the world.
+- **The game is not asked for more pictures.** While it waits for a blank (`wait_until_ns`), the host shows the last update's
+  faces again from a camera, and with models, between the last two updates (`ViewSmoothing`, `VertexCarry`). Every
+  loop of the game's that draws the world waits there, so none needs its own patch, as `main`'s do.
+- A world picture goes to the renderer as soon as it is drawn (`ahead` in `gpu.cpp`), not when the game flips to it an update later.
+- The mouse's turn shows at once (`kf/platform/look_lead.h`); sticks and walking are an update behind, as on `main`.
+- The weapon, the compass and the gauges go from place to place on the screen.
+- A turbo run shows the updates' pictures alone; `KF_BETWEEN_FRAMES=1` draws and captures the rest too.
+
+`scripts/frame_rate_check.py` plays the same input in real time at several rates. 2026-12-22: 15, 30, 60, 144,
+355 (of 360) and 1,105 (uncapped) pictures a second, all four ticks an update. In a turbo run of 1,680 updates the state trace
+is the same with and without the frames between. The motion from picture to picture is even across an update.
+Not checked: a real window and display, and the feel of the mouse.
+
 ## Resolution scale
 
 `display.resolution_scale` (1-8, 4 by default) times the console's 240 lines. Every coordinate the game passes
@@ -814,7 +836,7 @@ goes on after `focus on`. Not checked: a real desktop's focus, and that the soun
 has it. The options so far:
 
 ```json
-{"display": {"resolution_scale": 4, "aspect": "16:9", "hud_at_edges": false,
+{"display": {"resolution_scale": 4, "aspect": "16:9", "frame_rate": 60, "hud_at_edges": false,
              "true_color": true, "dither": false, "downsample": false, "crt": false},
  "graphics": {"mipmaps": true, "anisotropy": 16, "pixel_lighting": true, "ambient_occlusion": "medium",
               "fog": "distance", "perspective": true, "subpixel": true, "depth_buffer": true},
@@ -922,19 +944,6 @@ port of the RecompOne patch.
   Verdite2.Launcher, the MCP server (`mcp/`), packaging and releases (`docs/PACKAGING.md`).
 - **Text**: Japanese text and the retranslation (`docs/JAPANESE.md`, `patches/japanese`, `patches/text`).
 - **Remaster**: the authoring tools (`docs/REMASTER.md`).
-
-## Frame rate: what the design must handle
-
-Found 2026-12-02, before starting it. GAME draws once per world update (15-20 Hz), and its draw is not
-pure: `render_game_frame` advances the compass's yaw smoothing (`render_model_yaw_smoothing_accumulator`),
-the notification timers (`notification_update`), the floor items' animated textures
-(`floor_item_update_textures`) and the primitive pool. So frames between updates cannot just call it
-again: those steps have to be split from the drawing, or run only on the update's own frame, before a
-redraw with an interpolated camera is possible. Verdite2 answered the same question with a fixed
-timestep for the world and the camera carried between ticks (`FramePacing`, `FrameSmoothing`), plus
-pacing for the loops that draw their own frames (`LoopPacing`: menus, pickups, the line viewer); about
-3,500 lines on `main`, worth reading first. The fuzzer's determinism check is the guard that the world
-still advances exactly as before.
 
 ## Order
 

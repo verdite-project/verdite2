@@ -36,6 +36,11 @@ struct DisplayOptions {
     // nothing, and is kept for the next time fullscreen is turned on.
     bool fullscreen = false;
     bool borderless = false; // a window over the desktop, not a display mode of its own
+    // Pictures shown a second. The world updates 15 times a second whatever this is: more are
+    // drawn between two updates, from where things are on the way from one to the next.
+    static constexpr int original_frame_rate = 15; // each update's picture, as it is
+    static constexpr int uncapped_frame_rate = 0;
+    int frame_rate = 60;
     // The renderer's resolution as a multiple of the console's (renderer.h).
     int resolution_scale = 4;
     // Widescreen: console columns added each side of the original 320 (the

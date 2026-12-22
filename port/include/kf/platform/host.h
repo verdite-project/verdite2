@@ -9,6 +9,7 @@
 #include <string>
 
 namespace kf {
+struct GameFrame;
 struct Settings;
 class MenuPointer;
 
@@ -69,8 +70,15 @@ GyroTurn host_take_gyro();
 // Sets the pad's two motors (0..0xFFFF) for a little longer than a world
 // update; nothing without a pad that rumbles.
 void host_rumble(u16 low, u16 high);
-// Shows the picture last handed to the renderer.
+// A finished picture, for the renderer. A world picture is then shown by the frames drawn
+// between updates, while the game waits, if the frame rate is above the world's.
+void host_submit(const GameFrame &frame);
+// Whether it would be: such a picture is best handed over as soon as it is drawn.
+bool host_draws_between_updates();
+// Shows the picture last submitted, unless the frames between updates do.
 void host_present();
+// Pictures shown since the start: for the agent.
+std::uint64_t host_pictures_shown();
 // Writes the display as drawn, at the renderer's resolution, as a PPM; false
 // when nothing is displayed or path cannot be written.
 bool host_write_picture(const char *path);

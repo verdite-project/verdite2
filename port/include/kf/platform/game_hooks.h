@@ -83,7 +83,9 @@ enum KfDrawn {
     KF_DRAWN_CREATURE,
     KF_DRAWN_OBJECT,
     KF_DRAWN_EFFECT,
-    KF_DRAWN_PLACED
+    KF_DRAWN_PLACED,
+    KF_DRAWN_WEAPON, // these two move with the view, too
+    KF_DRAWN_HUD
 };
 void kf_hook_drawing(enum KfDrawn what, int slot, int model);
 // A model's count vertices (SVECTOR), about to be projected, and how the
@@ -102,6 +104,9 @@ void kf_hook_clipped_face(const void *packet, int first, const void *shade);
 // a few units of the player's bearing): the top speed and acceleration it turns
 // with instead (kf/platform/enemy_turn.h).
 int kf_hook_enemy_turn_speed(int max_speed);
+
+// Vertical blanks a world update takes: 4, 15 updates a second (docs/verdite-port.md, "Frame rate").
+int kf_hook_update_vblanks(void);
 
 // A program's final idle spin (END.EXE after the ending movies): waits for
 // a frame, so the last picture stays presented and the window answers.

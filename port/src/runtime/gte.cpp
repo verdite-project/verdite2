@@ -646,12 +646,18 @@ void kf_hook_scene_begin(const void *position, const void *rotation, const void 
 void kf_hook_drawing(enum KfDrawn what, int slot, int model) {
     // A thing's tag: its kind over its slot; the slots are fewer than this.
     constexpr int slots_per_kind = 0x1000;
-    if (what <= KF_DRAWN_SKY) {
-        scene_recorder().drawing(what == KF_DRAWN_SKY ? DrawnSpace::backdrop : DrawnSpace::view, {});
-        return;
+    const PartOwner owner = {static_cast<u16>(what * slots_per_kind + slot), static_cast<u32>(model)};
+    switch (what) {
+    case KF_DRAWN_VIEW: scene_recorder().drawing(DrawnSpace::view, {}); return;
+    case KF_DRAWN_SKY: scene_recorder().drawing(DrawnSpace::backdrop, {}); return;
+    case KF_DRAWN_MAP: scene_recorder().drawing(DrawnSpace::world, {}); return;
+    case KF_DRAWN_WEAPON:
+    case KF_DRAWN_HUD: scene_recorder().drawing(DrawnSpace::view, owner); return;
+    case KF_DRAWN_CREATURE:
+    case KF_DRAWN_OBJECT:
+    case KF_DRAWN_EFFECT:
+    case KF_DRAWN_PLACED: scene_recorder().drawing(DrawnSpace::world, owner); return;
     }
-    const int tag = what == KF_DRAWN_MAP ? 0 : what * slots_per_kind + slot;
-    scene_recorder().drawing(DrawnSpace::world, {static_cast<u16>(tag), static_cast<u32>(model)});
 }
 
 void kf_hook_vertices(const void *vertices, int count, enum KfFogCurve fog) {

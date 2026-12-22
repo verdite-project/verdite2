@@ -166,6 +166,27 @@ index bef814e3c6640fe708d0c6bef37e029b3deef482..6a5d0d966e1142da9a23bed5ed74e8f2
  }
  
  void audio_play_sound(s32 sound, s32 volume)
+diff --git a/src/game/cd_interrupts.cpp b/src/game/cd_interrupts.cpp
+index 6e6b04c0ef979d2f2a003d42d3b256057e1d6368..73bbb40c899bbb2a7a20d19f1d5ccf80a123e2b1 100644
+--- a/src/game/cd_interrupts.cpp
++++ b/src/game/cd_interrupts.cpp
+@@ -7,6 +7,7 @@
+ #include <psyq/libc.h>
+ #include <psyq/pad.h>
+ #include <psyq/sdk.h>
++#include <kf/platform/game_hooks.h>
+ 
+ void cd_request_yield(void)
+ {
+@@ -26,7 +27,7 @@ void cd_wait_two_vsyncs(void)
+ {
+     for (;;) {
+         EnterCriticalSection();
+-        if (cdrom_ctl.state.vsync_count < 2) {
++        if (cdrom_ctl.state.vsync_count < kf_hook_update_vblanks()) { /* PC extension: retail allows 2. */
+             ExitCriticalSection();
+             VSync(0);
+         } else {
 diff --git a/src/game/display_pool_fade.cpp b/src/game/display_pool_fade.cpp
 index a5b367da760ec2a9eba31345235cc59ec8c9f21c..8cc2589a82f50befce4bc6efc83a881cc7e5f4cc 100644
 --- a/src/game/display_pool_fade.cpp
@@ -1822,7 +1843,7 @@ index 2120b667795df4b9bfe348a2247fad9dca93c471..d93e973312457095fca186bad3cc07ea
      render_scene_and_update_resources();
      render_sliding_panel_primary();
 diff --git a/src/game/render_map_cells.cpp b/src/game/render_map_cells.cpp
-index 1d148b05329b7b61064a914347d4594bd84baf57..0d55828bffe9d4bb4f9b73fd1d05a4a6c3036772 100644
+index 1d148b05329b7b61064a914347d4594bd84baf57..7bdfe39ff211f46941301a84e18aeb7a34c165e5 100644
 --- a/src/game/render_map_cells.cpp
 +++ b/src/game/render_map_cells.cpp
 @@ -8,6 +8,7 @@
@@ -1852,6 +1873,14 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..0d55828bffe9d4bb4f9b73fd1d05a4a6
              model.t[1] = model_row->translation.vy;
              model.t[2] = model_row->translation.vz;
              RotMatrix(&model_row->rotation, &model);
+@@ -186,6 +188,7 @@ void render_active_model_rows(void)
+             ScaleMatrix(&model, &scale);
+             SetRotMatrix(&model);
+             SetTransMatrix(&model);
++            kf_hook_drawing(KF_DRAWN_HUD, model_row - render_model_rows, model_row->asset_id); /* Port */
+             asset_registry_select(model_row->asset_id);
+             object = tmd_get_object(0);
+             if (animation_prepare_asset_vertices(&model_row->animation_state, model_row->asset_id,
 diff --git a/src/game/render_map_enqueue.cpp b/src/game/render_map_enqueue.cpp
 index dfdd0a5be9327bf689f076241fd45c6178f21581..d611c34cc5a55aa720a02c3f5259ff3ebe28e2a3 100644
 --- a/src/game/render_map_enqueue.cpp
@@ -1882,7 +1911,7 @@ index dfdd0a5be9327bf689f076241fd45c6178f21581..d611c34cc5a55aa720a02c3f5259ff3e
              break;
          }
 diff --git a/src/game/render_models.cpp b/src/game/render_models.cpp
-index aecc3560724057c62bfedd4f4b16d3439e6cfce9..88c22bd2fa8c6dce6f3100ad20c8f603a6b1faee 100644
+index aecc3560724057c62bfedd4f4b16d3439e6cfce9..f98a6407601ad060ae4f5b93c1987c8fad3ff9c9 100644
 --- a/src/game/render_models.cpp
 +++ b/src/game/render_models.cpp
 @@ -14,6 +14,7 @@
@@ -1893,7 +1922,15 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..88c22bd2fa8c6dce6f3100ad20c8f603
  
  enum {
  
-@@ -77,7 +78,7 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
+@@ -56,6 +57,7 @@ void render_player_weapon(void)
+     SetTransMatrix(&model);
+     asset_registry_select(PLAYER_WEAPON_ASSET_INDEX);
+     object = tmd_get_object(0);
++    kf_hook_drawing(KF_DRAWN_WEAPON, 0, enum_encode<u8>(cur_avatar_status.weapon_attack_mode)); /* Port */
+     if (animation_prepare_asset_vertices(&cur_avatar_status.weapon_animation_cache, PLAYER_WEAPON_ASSET_INDEX,
+                       cur_avatar_status.weapon_attack_mode,
+                       cur_avatar_status.weapon_attack_phase,
+@@ -77,7 +79,7 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
      MATRIX model;
      MATRIX light_matrix;
      MATRIX color_matrix;
@@ -1902,7 +1939,7 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..88c22bd2fa8c6dce6f3100ad20c8f603
      CollisionRow *lighting;
      CollisionRow *override;
      TmdObject *object;
-@@ -86,6 +87,12 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
+@@ -86,6 +88,12 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
      s32 green;
      s32 blue;
  
@@ -1915,7 +1952,7 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..88c22bd2fa8c6dce6f3100ad20c8f603
      SetRotMatrix(&scene_display_sys.render_state.view_matrix);
      SetTransMatrix(&scene_display_sys.render_state.view_matrix);
      if (world_matrix != NULL) {
-@@ -178,6 +185,7 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
+@@ -178,6 +186,7 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
          MulMatrix0((MATRIX *)&lighting->rotations[0], &model, &light_matrix);
      }
      SetLightMatrix(&light_matrix);
@@ -1923,7 +1960,7 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..88c22bd2fa8c6dce6f3100ad20c8f603
      if (world_matrix != NULL) {
          MulMatrix2(world_matrix, &model);
      }
-@@ -220,6 +228,7 @@ void render_animated_object(u16 asset_index, const struct EulerAngles *rotation,
+@@ -220,6 +229,7 @@ void render_animated_object(u16 asset_index, const struct EulerAngles *rotation,
      CollisionRow *lighting;
      TmdObject *object;
  

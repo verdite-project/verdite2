@@ -56,7 +56,7 @@ struct SceneFace {
     DrawnSpace space = DrawnSpace::view;
     u16 part = 0, light_set = 0; // as DrawFace's
     bool fogged = false;
-    std::array<std::array<float, 3>, 4> back{}; // each point's way back, model space
+    std::array<std::array<float, 3>, 4> back{}; // each point's way back: model space, or the screen's in the view's
     // The library cut the face at the edges of the view into several packets. The first
     // stands for the whole face, drawn from this; the others are not drawn.
     struct Whole {
@@ -112,6 +112,7 @@ public:
 private:
     u16 light_set_for(const GeometryState &state);
 
+    void carry_on_screen(const GeometryState &state);
     [[nodiscard]] std::array<float, 3> way_back(const SVECTOR &vertex) const;
 
     struct Clipped {
@@ -129,6 +130,7 @@ private:
     std::span<const SVECTOR> posed_;
     u16 part_ = 0;
     std::span<const std::array<float, 3>> back_;
+    std::vector<std::array<float, 3>> screen_back_;
     Clipped clipped_;
     VertexCarry carry_;
     std::vector<LightSet> light_sets_;

@@ -7,6 +7,7 @@
 #include <kf/platform/host.h>
 #include <kf/psx/sdk.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -65,10 +66,16 @@ int VSync(int mode) {
     if (target <= now || target > now + frames)
         target = now + 1;
     kf::host_wait_until_tick(target);
+    // The interrupt came at every blank, those the game worked through too: a slow picture
+    // does not slow the world. After a longer stop (a load) no more than an update's are made up.
+    constexpr std::uint64_t made_up_blanks = 4;
+    const std::uint64_t passed = std::clamp<std::uint64_t>(target - std::min(last_vblank, target), 1, made_up_blanks);
     last_vblank = target;
-    ++vblank_count;
-    interrupt_raise(event_class_vsync_counter, event_spec_interrupt);
-    interrupts_dispatch();
+    for (std::uint64_t blank = 0; blank < passed; ++blank) {
+        ++vblank_count;
+        interrupt_raise(event_class_vsync_counter, event_spec_interrupt);
+        interrupts_dispatch();
+    }
     note_vblank_wait();
     return static_cast<int>(target);
 }
@@ -91,6 +98,16 @@ u_int PadRead(int) {
 }
 
 void PadStop(void) {}
+}
+
+// Game thread: GAME, as an update ends. KF_UPDATE_VBLANKS=2 is the most the game's code allows.
+extern "C" int kf_hook_update_vblanks(void) {
+    static const int asked = [] {
+        const char *value = std::getenv("KF_UPDATE_VBLANKS");
+        const int parsed = value ? std::atoi(value) : 0;
+        return parsed >= 1 && parsed <= 60 ? parsed : 4;
+    }();
+    return asked;
 }
 
 // Game thread: END.EXE's last spin (work/src/end/main.cpp).

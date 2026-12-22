@@ -62,6 +62,14 @@ std::string aspect_text(double margin) {
     return number(margin);
 }
 
+// As main's row: its own rate, those of common displays, and none.
+constexpr double uncapped_row = 1001; // after the highest rate
+constexpr std::array<double, 14> frame_rates = {DisplayOptions::original_frame_rate, 30, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240,
+                                                360, uncapped_row};
+std::string frame_rate_text(double value) {
+    return value == DisplayOptions::original_frame_rate ? "ORIGINAL" : value == uncapped_row ? "UNCAPPED" : number(value);
+}
+
 constexpr std::array<double, 4> screen_filters = {0, 1, 2, 3};
 constexpr std::array<double, 4> occlusions = {0, 1, 2, 3};
 constexpr std::array<double, 3> fogs = {0, 1, 2};
@@ -123,6 +131,13 @@ constexpr std::array rows = {
                 [](Settings &s, double value) {
                     s.display.downsample = value == 1 || value == 3;
                     s.display.crt = value >= 2;
+                }},
+    SettingsRow{SettingsTopic::display, "FRAME RATE", frame_rates, frame_rate_text,
+                [](const Settings &s) -> double {
+                    return s.display.frame_rate == DisplayOptions::uncapped_frame_rate ? uncapped_row : s.display.frame_rate;
+                },
+                [](Settings &s, double value) {
+                    s.display.frame_rate = value == uncapped_row ? DisplayOptions::uncapped_frame_rate : static_cast<int>(value);
                 }},
     SettingsRow{SettingsTopic::display, "ASPECT", aspect_margins, aspect_text,
                 [](const Settings &s) -> double { return s.display.margin_columns; },

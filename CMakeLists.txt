@@ -238,6 +238,8 @@ add_library(kf_port STATIC
   port/src/platform/item_names.cpp
   port/src/platform/noclip.cpp
   port/src/platform/enemy_turn.cpp
+  port/src/platform/frame_schedule.cpp
+  port/src/platform/look_lead.cpp
   port/src/platform/gold_pickup.cpp
   port/src/platform/hit_flash.cpp
   port/src/platform/hit_flash_hook.cpp
@@ -400,6 +402,17 @@ add_executable(mouse_look_test tests/mouse_look_test.cpp port/src/platform/mouse
 target_include_directories(mouse_look_test PRIVATE port/include)
 target_compile_options(mouse_look_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME mouse_look COMMAND mouse_look_test)
+add_executable(frame_schedule_test tests/frame_schedule_test.cpp port/src/platform/frame_schedule.cpp)
+target_include_directories(frame_schedule_test PRIVATE port/include)
+target_link_libraries(frame_schedule_test PRIVATE doctest::doctest)
+target_compile_options(frame_schedule_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME frame_schedule COMMAND frame_schedule_test)
+
+add_executable(look_lead_test tests/look_lead_test.cpp port/src/platform/look_lead.cpp)
+target_link_libraries(look_lead_test PRIVATE kf_frontend doctest::doctest)
+target_compile_options(look_lead_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME look_lead COMMAND look_lead_test)
+
 add_executable(enemy_turn_test tests/enemy_turn_test.cpp port/src/platform/enemy_turn.cpp)
 target_include_directories(enemy_turn_test PRIVATE port/include)
 target_compile_options(enemy_turn_test PRIVATE -Wall -Wextra -Werror)

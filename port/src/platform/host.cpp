@@ -5,10 +5,12 @@
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/mouse_look.h>
 #include <kf/platform/settings.h>
+#include <kf/platform/frame_schedule.h>
 #include <kf/platform/fuzz.h>
 #include <kf/audio/sound.h>
 #include <kf/platform/controls.h>
 #include <kf/platform/host.h>
+#include <kf/platform/look_lead.h>
 #include <kf/platform/map_key.h>
 #include <kf/platform/menu_mouse.h>
 #include <kf/platform/menu_pointer.h>
@@ -46,6 +48,12 @@ struct HostState {
     std::uint64_t player_steered_ns; // when the player update last asked for an axis
     std::uint64_t look_updated_ns; // when the player update last asked for the turn
     MouseLook mouse_look;
+    LookLead look_lead;
+    int frame_rate = DisplayOptions::original_frame_rate; // display.frame_rate
+    bool world_shown = false; // the picture last submitted is the world's
+    std::uint64_t pictures_shown = 0, picture_shown_ns = 0;
+    bool picture_new = false; // submitted, and not shown yet
+    FrameSchedule frames;     // drawn between updates
     bool mouse_captured;
     MenuPointer menu_pointer;
     bool mouse_for_item; // an item is held up, and the mouse turns it
@@ -370,9 +378,67 @@ void process_event(const SDL_Event &event) {
     }
 }
 
+// KF_CAPTURE=DIRECTORY writes every KF_CAPTURE_INTERVAL-th (default 60th)
+// presented display as a PPM image.
+void capture_shown_picture() {
+    static const char *directory = std::getenv("KF_CAPTURE");
+    static const unsigned interval = [] {
+        const char *value = std::getenv("KF_CAPTURE_INTERVAL");
+        const int parsed = value ? std::atoi(value) : 0;
+        return parsed > 0 ? static_cast<unsigned>(parsed) : 60u;
+    }();
+    static unsigned presented;
+    if (!directory || presented++ % interval != 0)
+        return;
+    std::array<char, 512> path{};
+    std::snprintf(path.data(), path.size(), "%s/frame%05u.ppm", directory, presented / interval);
+    host_write_picture(path.data());
+}
+
+// Turbo shows the updates' pictures alone, unless KF_BETWEEN_FRAMES=1 asks for the rest, for
+// a capture of them.
+bool draws_between_updates() {
+    static const bool in_turbo = std::getenv("KF_BETWEEN_FRAMES") != nullptr;
+    const bool faster = host.frame_rate == DisplayOptions::uncapped_frame_rate || host.frame_rate > DisplayOptions::original_frame_rate;
+    return faster && (!host.turbo || in_turbo);
+}
+
+bool frames_wanted() { return host.window && host.world_shown && draws_between_updates(); }
+
+// 0: as fast as they are drawn, but for turbo, whose clock would then stand still.
+std::uint64_t frame_period_ns() {
+    if (host.frame_rate == DisplayOptions::uncapped_frame_rate)
+        return host.turbo ? ns_per_millisecond : 0;
+    return ns_per_second / static_cast<std::uint64_t>(host.frame_rate);
+}
+
+SVECTOR pending_look() {
+    if (!player_steering() || !host.mouse_captured)
+        return {};
+    return host.look_lead.pending({host.mouse_look.waiting(AnalogAxis::pitch), host.mouse_look.waiting(AnalogAxis::turn)});
+}
+
+void present_now() {
+    if (!host.window)
+        return;
+    int width = 0, height = 0;
+    SDL_GetWindowSizeInPixels(host.window, &width, &height);
+    const std::uint64_t now = host_clock_ns();
+    renderer_present(now, pending_look(), width, height, nullptr);
+    ++host.pictures_shown;
+    host.picture_shown_ns = now;
+    host.picture_new = false;
+    host.frames.frame_shown(now, frame_period_ns());
+    capture_shown_picture();
+}
+
 void wait_until_ns(std::uint64_t target) {
     if (host.turbo) {
         host_poll();
+        while (frames_wanted() && host.frames.due_ns() < target) {
+            host.turbo_clock_ns = std::max(host.turbo_clock_ns, host.frames.due_ns());
+            present_now();
+        }
         host.turbo_clock_ns = std::max<std::uint64_t>(host.turbo_clock_ns, target);
         return;
     }
@@ -381,7 +447,15 @@ void wait_until_ns(std::uint64_t target) {
         const auto now = host_clock_ns();
         if (now >= target)
             return;
-        platform_yield(std::min<Uint64>(target - now, maximum_wait_slice_ns));
+        std::uint64_t until = target;
+        if (frames_wanted()) {
+            if (now >= host.frames.due_ns()) {
+                present_now();
+                continue;
+            }
+            until = std::min(until, host.frames.due_ns());
+        }
+        platform_yield(std::min<Uint64>(until - now, maximum_wait_slice_ns));
     }
 }
 ScreenShader screen_shader(const DisplayOptions &display) {
@@ -404,6 +478,7 @@ PictureOptions picture_options(const Settings &settings) {
     const DisplayOptions &display = settings.display;
     const GraphicsOptions &graphics = settings.graphics;
     PictureOptions out;
+    out.smoothing = draws_between_updates();
     out.true_color = display.true_color;
     out.subpixel = graphics.subpixel;
     out.depth_buffer = graphics.depth_buffer;
@@ -429,7 +504,7 @@ DrawingOptions drawing_options(const Settings &settings) {
     DrawingOptions out;
     out.perspective = graphics.perspective;
     out.subpixel = graphics.subpixel;
-    out.in_world = graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps ||
+    out.in_world = draws_between_updates() || graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps ||
                    graphics.fog != FogMeasure::corners || graphics.ambient_occlusion != AmbientOcclusion::off;
     out.dither = settings.display.dither;
     return out;
@@ -438,6 +513,7 @@ DrawingOptions drawing_options(const Settings &settings) {
 // The picture as the options ask for it: its size, and how it is drawn.
 void apply_picture_options(const Settings &settings) {
     const DisplayOptions &display = settings.display;
+    host.frame_rate = display.frame_rate;
     if (!renderer_set_target(render_width + 2 * display.margin_columns, display.resolution_scale))
         std::fprintf(stderr, "kf2: no render target at %dx with %d columns a side: kept as it was\n",
                      display.resolution_scale, display.margin_columns);
@@ -565,6 +641,7 @@ void update_mouse_capture() {
         return; // no pointer to capture (a headless run): mouse look stays off
     host.mouse_captured = wanted;
     host.mouse_look.clear();
+    host.look_lead.clear();
     if (!wanted) {
         input_button(&host.input, {InputDevice::mouse, SDL_BUTTON_LEFT}, false);
         input_button(&host.input, {InputDevice::mouse, SDL_BUTTON_RIGHT}, false);
@@ -711,12 +788,22 @@ u32 host_read_pad() {
     return buttons | left_stick_as_dpad();
 }
 
+std::uint64_t host_pictures_shown() { return host.pictures_shown; }
+
+bool host_draws_between_updates() { return draws_between_updates(); }
+
+void host_submit(const GameFrame &frame) {
+    GameFrame seen = frame;
+    seen.look_applied = host.look_lead.drawn(frame.camera);
+    renderer_submit(seen, host_clock_ns());
+    host.world_shown = frame.camera.has_value();
+    host.picture_new = true;
+}
+
 void host_present() {
-    if (!host.window)
-        return;
-    int width = 0, height = 0;
-    SDL_GetWindowSizeInPixels(host.window, &width, &height);
-    renderer_present(host_clock_ns(), {}, width, height, nullptr);
+    constexpr std::uint64_t kept_up_ns = 100 * ns_per_millisecond; // a window uncovered shows it again
+    if (!frames_wanted() && (host.picture_new || host_clock_ns() - host.picture_shown_ns >= kept_up_ns))
+        present_now();
 }
 
 bool host_write_picture(const char *path) {
@@ -754,6 +841,7 @@ extern "C" int kf_hook_player_axis(enum KfPlayerAxis axis, int limit, int step, 
                       : axis == KF_PLAYER_AXIS_PITCH ? host.gyro_aim.pitch_share()
                                                      : 0;
     if (const auto looked = host.mouse_look.velocity(axes[axis])) {
+        host.look_lead.taken(axis == KF_PLAYER_AXIS_TURN ? LookTurn{0, *looked} : LookTurn{*looked, 0});
         *velocity = *looked + aimed;
         return 1;
     }

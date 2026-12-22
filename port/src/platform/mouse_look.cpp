@@ -43,6 +43,14 @@ std::optional<s32> MouseLook::velocity(AnalogAxis axis) {
     return std::nullopt;
 }
 
+s32 MouseLook::waiting(AnalogAxis axis) const {
+    if (!options_.enabled || (axis != AnalogAxis::turn && axis != AnalogAxis::pitch))
+        return 0;
+    const Axis &moved = axis == AnalogAxis::turn ? turn_ : pitch_;
+    const float per_pixel = axis == AnalogAxis::turn ? options_.turn_per_pixel : options_.pitch_per_pixel;
+    return static_cast<s32>(std::trunc(moved.pending * per_pixel + moved.carry));
+}
+
 void MouseLook::clear() {
     turn_ = {};
     pitch_ = {};

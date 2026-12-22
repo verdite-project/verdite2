@@ -60,6 +60,11 @@ void every_row_is_sound() {
 void the_values_read_as_on_main() {
     expect(row_labelled("RESOLUTION").text(4) == "960P", "RESOLUTION 960P");
     expect(row_labelled("TEXTURE FILTER").text(row_labelled("TEXTURE FILTER").get(Settings{})) == "16X", "16X");
+    expect(row_labelled("FRAME RATE").text(row_labelled("FRAME RATE").get(Settings{})) == "60", "60");
+    Settings fastest;
+    row_labelled("FRAME RATE").set(fastest, 1001);
+    expect(fastest.display.frame_rate == DisplayOptions::uncapped_frame_rate, "the last step has no limit");
+    expect(row_labelled("FRAME RATE").text(row_labelled("FRAME RATE").get(fastest)) == "UNCAPPED", "UNCAPPED");
     expect(row_labelled("TEXTURE FILTER").text(1) == "TRILINEAR", "the mipmaps alone");
     expect(row_labelled("AMB. OCCLUSION").text(row_labelled("AMB. OCCLUSION").get(Settings{})) == "MEDIUM", "MEDIUM");
     expect(row_labelled("SHADING").text(row_labelled("SHADING").get(Settings{})) == "SMOOTH", "SMOOTH");

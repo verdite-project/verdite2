@@ -47,7 +47,13 @@ struct GpuState {
     std::array<DisplayPicture, 2> buffers{DisplayPicture{0, 0}, DisplayPicture{0, display_buffer_height}};
     DisplayPicture *drawn = &buffers[0]; // where the draw environment points; null: at neither
     DisplayPicture *shown = &buffers[0];
-    std::uint64_t submitted = ~std::uint64_t{0}; // shown's version when the renderer last took it
+    // The world's picture just drawn, shown before the game flips to it: the frames drawn between
+    // updates are on their way to it.
+    const DisplayPicture *ahead = nullptr;
+    struct Submitted {
+        const DisplayPicture *picture;
+        std::uint64_t version;
+    } submitted{}; // what the renderer has
     std::vector<ScreenCopy> copies; // the latest last
     const u8 *tim_cursor;
     DrawingOptions options;
@@ -105,14 +111,14 @@ void submit(const DisplayPicture &picture) {
     frame.camera = scene.camera;
     frame.parts = scene.parts;
     frame.light_sets = scene.light_sets;
-    renderer_submit(frame, host_clock_ns());
+    host_submit(frame);
 }
 
 // The picture drawn now and kept by the renderer; what is shown goes back to it at the next present.
 std::optional<u8> keep(const DisplayPicture &picture) {
     submit(picture);
     renderer_draw();
-    gpu.submitted = ~std::uint64_t{0};
+    gpu.submitted = {};
     const std::optional<u8> kept = renderer_keep_picture();
     if (kept) // the slot's copy before is gone
         std::erase_if(gpu.copies, [&](const ScreenCopy &copy) { return copy.kept == *kept; });
@@ -367,31 +373,18 @@ void submit_packet(void *packet) {
 }
 } // namespace
 
-// KF_CAPTURE=DIRECTORY writes every KF_CAPTURE_INTERVAL-th (default 60th)
-// presented display as a PPM image.
-void capture_display() {
-    static const char *directory = std::getenv("KF_CAPTURE");
-    static const unsigned interval = [] {
-        const char *value = std::getenv("KF_CAPTURE_INTERVAL");
-        const int parsed = value ? std::atoi(value) : 0;
-        return parsed > 0 ? static_cast<unsigned>(parsed) : 60u;
-    }();
-    static unsigned presented;
-    if (!directory || presented++ % interval != 0)
+namespace {
+// Hands the picture to the renderer, unless it has it.
+void show(const DisplayPicture &picture) {
+    if (gpu.submitted.picture == &picture && gpu.submitted.version == picture.version())
         return;
-    char path[512];
-    std::snprintf(path, sizeof path, "%s/frame%05u.ppm", directory, presented / interval);
-    host_write_picture(path);
+    submit(picture);
+    gpu.submitted = {&picture, picture.version()};
 }
 
-namespace {
 void present_shown() {
-    if (gpu.shown->version() != gpu.submitted) {
-        submit(*gpu.shown);
-        gpu.submitted = gpu.shown->version();
-    }
+    show(gpu.ahead ? *gpu.ahead : *gpu.shown);
     host_present();
-    capture_display();
 }
 } // namespace
 
@@ -449,10 +442,9 @@ DRAWENV *PutDrawEnv(DRAWENV *env) {
 
 DISPENV *PutDispEnv(DISPENV *env) {
     gpu.display = *env;
-    if (DisplayPicture *buffer = buffer_at(env->disp); buffer && buffer != gpu.shown) {
+    if (DisplayPicture *buffer = buffer_at(env->disp); buffer)
         gpu.shown = buffer;
-        gpu.submitted = ~std::uint64_t{0};
-    }
+    gpu.ahead = nullptr;
     gpu.shown->set_width(env->disp.w);
     present_shown();
     gpu.display_changed = true;
@@ -492,6 +484,10 @@ void DrawOTag(u_int *p) {
         return;
     gpu.drawn->set_scene(std::move(scene));
     gpu.drawn->set_textures(renderer_textures().snapshot());
+    if (gpu.drawn->scene().camera && host_draws_between_updates()) {
+        gpu.ahead = gpu.drawn;
+        show(*gpu.ahead);
+    }
 }
 
 int ClearImage(RECT *rect, u_char r, u_char g, u_char b) {
