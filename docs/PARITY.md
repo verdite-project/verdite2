@@ -48,9 +48,10 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Perspective-correct textures | on | in |
 | Sub-pixel vertices | on | in |
 | Z-buffer | on | in; needs perspective |
-| Render distance, enhancement distance | original | to do |
-| Fog: corners, pixel depth, distance; even fog | distance | in; even fog in part: a cut tile fogs on the tiles' curve; to do: blending fog and light between tiles |
-| Murky water, water waves, planar reflections | off, on, on | to do |
+| Render distance | original | in; also draws the cells a wide picture shows at its sides |
+| Enhancement distance | everywhere | to do |
+| Fog: corners, pixel depth, distance; even fog | distance | in; with light per pixel off, colours at the corners are not blended between tiles |
+| Murky water, water waves, planar reflections | off, on, on | started on the local branch `parity/wip-water`: not built or tested |
 | Projectile lights | on | to do |
 
 ## Gameplay
@@ -97,7 +98,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: RUN SETUP; RENDER DISTANCE, WATER; LANGUAGE, FONT; RUMBLE's HD, SHORTCUTS |
+| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: RUN SETUP; WATER; LANGUAGE, FONT; RUMBLE's HD, SHORTCUTS |
 | The settings window | to do |
 | First-run setup with its tiers | to do |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | to do |

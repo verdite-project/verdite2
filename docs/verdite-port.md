@@ -389,6 +389,17 @@ Checked 2026-12-22 under a virtual KWin (Wayland, 1600x900): F11 on and off, bor
 back to borderless, the size each time (960x720 and 1600x900) and the keys in the file. Not checked: a real
 display, X11, Windows, two monitors.
 
+**Even fog** (`graphics.even_fog`, on by default): GAME lights and fogs each map tile by its own record, so
+neighbours differed at their edge, most plainly on water. A tile's `LightSet` names the sets of the eight around it, and
+the pixel shader blends light and fog from tile centre to tile centre. Light only blends with light per pixel on.
+Checked 2026-12-22 at 16:9 by eye, with the same state trace over 4,000 ticks with it on and off.
+
+**Render distance** (`graphics.render_distance`, 10.5 map cells as the original, up to 15; RENDER DISTANCE on the WORLD
+page): GAME's window of cells is only read; `kf/platform/far_cells.h` finds the cells a longer or wider view adds, and
+they are drawn after the window's. A wide picture always gets the cells at its sides. The packet buffers are four times
+as large for it. Both layers of a found cell are drawn by the game's own rule, where `main` draws the eye's only. At
+4:3 and the original distance the pictures and the trace are the same as before.
+
 ## Widescreen
 
 Carried 2026-12-02. `display.aspect` ("16:9" by default as on `main`, "4:3", "16:10", "21:9") adds console columns
