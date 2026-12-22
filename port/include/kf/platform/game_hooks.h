@@ -54,6 +54,10 @@ void kf_hook_creatures_drawn(void);
 void kf_hook_world_model_lit(void);
 void kf_hook_creatures_loaded(void);
 
+// Gold picked up without a press (kf/platform/gold_pickup.h): GAME's side, at
+// the end of the player's update, and whether the player has it on.
+void kf_game_gold_pick_up(void);
+int kf_hook_gold_without_press(void);
 
 // Widescreen: the console columns the picture adds each side of the original
 // 320 (0 at 4:3). Full-screen overlays reach -margin .. 320 + margin.

@@ -65,6 +65,7 @@ struct ToggleOption {
 };
 constexpr auto toggles = std::to_array<ToggleOption>({
     {"gameplay.hit_flash", [](Settings &s) -> bool & { return s.hit_flash.enabled; }},
+    {"gameplay.gold_pickup", [](Settings &s) -> bool & { return s.gold_pickup.enabled; }},
     {"debug.enabled", [](Settings &s) -> bool & { return s.debug.enabled; }},
     {"debug.hotkeys", [](Settings &s) -> bool & { return s.debug.hotkeys; }},
     {"debug.noclip_invert_vertical", [](Settings &s) -> bool & { return s.debug.flight.invert_rise; }},

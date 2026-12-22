@@ -398,6 +398,19 @@ std::string do_npcs(verdite::AgentArgs) {
                                         ",\"pickups\":" + places_json(kf_game_find_pickups));
 }
 
+std::string do_gold(verdite::AgentArgs) {
+    std::array<KfGold, 32> piles{};
+    const int count = kf_game_find_gold(piles.data(), static_cast<int>(piles.size()));
+    std::string list;
+    for (int i = 0; i < count; ++i) {
+        const KfGold &pile = piles[static_cast<std::size_t>(i)];
+        list += (i ? "," : "") + std::string("{\"object\":") + std::to_string(pile.object) +
+                ",\"amount\":" + std::to_string(pile.amount) + ",\"shut\":" + (pile.shut ? "true" : "false") +
+                ",\"pos\":[" + std::to_string(pile.x) + "," + std::to_string(pile.y) + "," + std::to_string(pile.z) + "]}";
+    }
+    return verdite::json_ok("gold", ",\"piles\":[" + list + "]");
+}
+
 std::string do_wound(verdite::AgentArgs args) {
     constexpr const char *usage = "wound <damage, 0 to only look>";
     if (args.size() != 1)
@@ -538,6 +551,7 @@ void agent_start() {
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
         {"npcs", "npcs - the actors with a talk script and the items lying to pick up, with their positions (testing)", do_npcs},
+        {"gold", "gold - the area's gold: each pile's amount and place, and whether a chest still shuts it away (testing)", do_gold},
         {"wound", "wound <damage> - take damage off the nearest live creature's HP, never the last; 0 only looks (testing)", do_wound},
         {"teleport", "teleport <x> <z> <yaw> - move the player there, facing yaw (testing)", do_teleport},
         {"soundat", "soundat <sound 0..254> <x> <z> - play a sound effect as one from there is, at the player's height (testing)", do_sound_at},

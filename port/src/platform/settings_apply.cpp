@@ -2,6 +2,7 @@
 
 #include <kf/audio/positional.h>
 #include <kf/audio/sound.h>
+#include <kf/platform/gold_pickup.h>
 #include <kf/platform/hit_flash.h>
 #include <kf/platform/host.h>
 
@@ -16,6 +17,7 @@ void apply_settings(const Settings &settings) {
     bow_rumble_set_options(settings.bow_rumble);
     gear_compare_set_options(settings.gear_compare);
     hit_flash_set_options(settings.hit_flash);
+    gold_pickup_set_options(settings.gold_pickup);
     sound_set_options(settings.sound);
     positional_set_mode(settings.sound.positional);
     host_apply_settings(settings);

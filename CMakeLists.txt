@@ -174,6 +174,7 @@ add_library(kf_port STATIC
   port/src/platform/item_names.cpp
   port/src/platform/noclip.cpp
   port/src/platform/enemy_turn.cpp
+  port/src/platform/gold_pickup.cpp
   port/src/platform/hit_flash.cpp
   port/src/platform/hit_flash_hook.cpp
   port/src/platform/key_bindings.cpp
@@ -264,6 +265,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/gear_compare.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/enemy_track.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/debug_tools.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/gold_pickup.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/settings_page.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/menu_pointer.cpp")

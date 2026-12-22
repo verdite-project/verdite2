@@ -744,6 +744,18 @@ the struck soldier is red and the ones beside him are not; by 210 ms it had abou
 picture's mean is the plain run's; switched off, nothing changes. `tests/hit_flash_test.cpp`. Not checked:
 a real sword blow, and whether the red reads well in play.
 
+## Gold without a press
+
+`main`'s GoldLoot, 2026-12-22, `gameplay.gold_pickup`, off (`port/game/gold_pickup.cpp`). At the end of the
+player's update every free pile in Interact's reach, whichever way the player faces, goes to the game's
+own pickup, so the message and the purse are its own. A chest is still opened by hand; its gold comes as the
+lid does. The chest is asked as well as the gold, since a chest disarms its gold only from its own first
+update after a load.
+
+Checked 2026-12-22 (the agent's `gold` lists the piles): beside region 0's shut chest nothing is taken; one
+Cross opens it and the purse goes 0 to 35, where switched off a second Cross is needed; beside region 2's
+loose 75 it is taken facing toward or away, and left lying when off. Not checked: every region's chests.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start

@@ -19,6 +19,7 @@
 #include <kf/platform/debug_tools.h>
 #include <kf/platform/enemy_turn.h>
 #include <kf/platform/gear_compare.h>
+#include <kf/platform/gold_pickup.h>
 #include <kf/platform/hit_flash.h>
 #include <kf/platform/item_turn.h>
 #include <kf/platform/key_bindings.h>
@@ -61,6 +62,7 @@ struct Settings {
     SoundOptions sound;
     DebugOptions debug;
     HitFlashOptions hit_flash;
+    GoldPickupOptions gold_pickup;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
     KeyLists buttons; // controls.buttons: the player's gamepad buttons, likewise
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none

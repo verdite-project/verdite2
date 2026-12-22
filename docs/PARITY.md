@@ -63,7 +63,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | NPC dialogue | off | in |
 | Enemy turn speed, tracking while standing | original | in, to x8 |
 | Enemies flash when hit | off | in |
-| Gold picked up without a press | off | to do |
+| Gold picked up without a press | off | in |
 | Pause in the background | on | in, always on; no switch |
 | Message fade length | x1 | to do |
 | Save states: F2, F4, ten slots, history | on | to do |

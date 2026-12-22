@@ -58,6 +58,14 @@ int kf_game_find_talkers(struct KfTalker *talkers, int capacity);
 // For testing: the map objects that are items to pick up, the same way
 // (actor is the object's index in map_objects_slots.objects).
 int kf_game_find_pickups(struct KfTalker *pickups, int capacity);
+// For testing: the area's gold, up to capacity; returns how many were written.
+struct KfGold {
+    int object; // index in map_objects_slots.objects
+    int amount;
+    int shut; // in a chest that is not open
+    int x, y, z;
+};
+int kf_game_find_gold(struct KfGold *piles, int capacity);
 // For testing: the live creature nearest the player, damage taken off its HP
 // as a hit takes it, but never the last; actor is -1 when there is none.
 struct KfCreature {
