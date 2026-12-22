@@ -28,7 +28,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | main's setting | default | status |
 |---|---|---|
-| Display mode: windowed, fullscreen, borderless | windowed | to do |
+| Display mode: windowed, fullscreen, borderless; F11 | windowed | in |
 | Resolution 240P to 1920P | 960P (x4) | in |
 | Screen filter: downsample, CRT | off | to do |
 | Aspect 4/3, 16/10, 16/9, 21/9 | 16/9 | in; the default here is 4/3 |

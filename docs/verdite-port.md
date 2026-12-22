@@ -312,6 +312,19 @@ batch's first face bound there, and that batch's semi-transparent faces blended 
 At 1x the copies mostly landed inside the 256x256 page and hid it. Checked with seed 7's frame 54 at
 4x (ghosts gone), and under ASan and UBSan (only the known reports).
 
+## Display mode
+
+Windowed, fullscreen or borderless: DISPLAY on the settings page, and **F11** to cover the screen or go back,
+saved at once. Two keys, as in `main`: `display.fullscreen` and `display.borderless`, both off by default.
+Windowed leaves `borderless` as it was, so F11 covers the screen the way it last was. Borderless is a window
+over the desktop; fullscreen asks for the display at the desktop's own size and rate. Both stay on the
+monitor the window is on. `apply_window_mode` in `port/src/platform/host.cpp`; the agent's `window` says
+what the window system made of it. F11 is taken before the pad's keys, so `controls.keys` cannot bind it.
+
+Checked 2026-12-22 under a virtual KWin (Wayland, 1600x900): F11 on and off, borderless by its option, F11
+back to borderless, the size each time (960x720 and 1600x900) and the keys in the file. Not checked: a real
+display, X11, Windows, two monitors.
+
 ## Widescreen
 
 Carried 2026-12-02. `display.aspect` ("4:3" by default, "16:10", "16:9", "21:9") adds console columns

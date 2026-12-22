@@ -36,6 +36,19 @@ constexpr double custom_sensitivity = -1;
 constexpr std::array<double, 2> off_on = {0, 1};
 std::string off_on_text(double value) { return same(value, custom_pair) ? "CUSTOM" : value != 0 ? "ON" : "OFF"; }
 
+constexpr double windowed = 0, fullscreen = 1, borderless = 2;
+constexpr std::array<double, 3> window_modes = {windowed, fullscreen, borderless};
+double window_mode(const Settings &s) {
+    if (!s.display.fullscreen)
+        return windowed;
+    return s.display.borderless ? borderless : fullscreen;
+}
+void set_window_mode(Settings &s, double mode) {
+    s.display.fullscreen = mode != windowed;
+    if (s.display.fullscreen) // windowed keeps how the screen was covered, for F11
+        s.display.borderless = mode == borderless;
+}
+
 constexpr std::array<double, 8> scales = {1, 2, 3, 4, 5, 6, 7, 8};
 constexpr int console_lines = 240;
 
@@ -60,6 +73,11 @@ constexpr float mouse_unit = MouseLookOptions{}.turn_per_pixel;
 
 // main's pages and rows (its patches/PortSettings.cs), those whose feature is here.
 constexpr std::array rows = {
+    SettingsRow{SettingsTopic::display, "DISPLAY", window_modes,
+                [](double value) {
+                    return named(std::array{"WINDOWED", "FULLSCREEN", "BORDERLESS"}, value);
+                },
+                window_mode, set_window_mode},
     SettingsRow{SettingsTopic::display, "RESOLUTION", scales,
                 [](double value) { return number(value * console_lines) + "P"; },
                 [](const Settings &s) -> double { return s.display.resolution_scale; },

@@ -32,6 +32,7 @@ struct HostState {
     Renderer renderer;
     InputState input;
     std::array<SDL_Keycode, SDL_SCANCODE_COUNT> pressed_keys;
+    bool fullscreen = false, borderless = false; // as last asked of the window
     SDL_Keycode map_key = SDLK_UNKNOWN; // controls.map_key, resolved
     Uint64 epoch, paused_ns, pause_start;
     bool focused;
@@ -146,6 +147,10 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
             pressed_key = SDLK_A + static_cast<SDL_Keycode>(event.scancode - SDL_SCANCODE_A);
         else
             pressed_key = SDL_GetKeyFromScancode(event.scancode, SDL_KMOD_NONE, false);
+        if (pressed_key == SDLK_F11) {
+            host_toggle_fullscreen();
+            return;
+        }
         if (pressed_key != SDLK_UNKNOWN && pressed_key == host.map_key)
             map_key_pressed();
         if (pressed_key != SDLK_UNKNOWN)
@@ -163,6 +168,24 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
 }
 
 bool player_steering();
+
+// Covers the screen the window is on, or uncovers it. The window system answers
+// later, with a size event.
+void apply_window_mode(const DisplayOptions &wanted) {
+    const bool changed = wanted.fullscreen != host.fullscreen ||
+                         (wanted.fullscreen && wanted.borderless != host.borderless);
+    if (!changed)
+        return;
+    host.fullscreen = wanted.fullscreen;
+    host.borderless = wanted.borderless;
+    // No mode is a borderless window over the desktop. Fullscreen takes the
+    // display at the desktop's own size and rate.
+    const SDL_DisplayMode *mode = wanted.fullscreen && !wanted.borderless
+                                      ? SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(host.window))
+                                      : nullptr;
+    if (!SDL_SetWindowFullscreenMode(host.window, mode) || !SDL_SetWindowFullscreen(host.window, wanted.fullscreen))
+        std::fprintf(stderr, "kf2: the window mode did not change: %s\n", SDL_GetError());
+}
 
 // The menus (and loading) have the mouse while it is not the view.
 bool in_menus() { return host.focused && !player_steering(); }
@@ -312,6 +335,7 @@ bool host_start(const char *title) {
     open_available_gamepad();
     host.epoch = SDL_GetTicksNS();
     host.focused = true;
+    apply_window_mode(settings().display);
     if (!sound_start()) {
         host_shutdown();
         return false;
@@ -329,6 +353,25 @@ void host_apply_settings(const Settings &wanted) {
     if (host.renderer.true_color != display.true_color)
         renderer_set_true_color(&host.renderer, display.true_color);
     host.mouse_look.set_options(wanted.mouse);
+    apply_window_mode(display);
+}
+
+void host_toggle_fullscreen() {
+    const bool fullscreen = !settings().display.fullscreen;
+    if (const auto problem = settings_change([fullscreen](Settings &s) { s.display.fullscreen = fullscreen; }))
+        std::fprintf(stderr, "kf2: fullscreen was not saved: %s\n", problem->c_str());
+}
+
+HostWindow host_window() {
+    HostWindow now{};
+    if (!host.window)
+        return now;
+    const SDL_WindowFlags flags = SDL_GetWindowFlags(host.window);
+    now.fullscreen = (flags & SDL_WINDOW_FULLSCREEN) != 0;
+    now.borderless = now.fullscreen && !SDL_GetWindowFullscreenMode(host.window);
+    if (!SDL_GetWindowSizeInPixels(host.window, &now.width, &now.height))
+        std::fprintf(stderr, "kf2: the window's size: %s\n", SDL_GetError());
+    return now;
 }
 
 void host_shutdown() {

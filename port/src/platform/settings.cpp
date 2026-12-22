@@ -55,7 +55,7 @@ struct ToggleOption {
     const char *key;
     bool &(*field)(Settings &);
 };
-constexpr std::array<ToggleOption, 16> toggles = {{
+constexpr std::array<ToggleOption, 18> toggles = {{
     {"controls.rumble", [](Settings &s) -> bool & { return s.bow_rumble.enabled; }},
     {"controls.gyro_aim", [](Settings &s) -> bool & { return s.mouse.gyro_aim; }},
     {"gameplay.enemy_track", [](Settings &s) -> bool & { return s.enemy_turn.track; }},
@@ -65,6 +65,8 @@ constexpr std::array<ToggleOption, 16> toggles = {{
     {"gameplay.npc_dialogue", [](Settings &s) -> bool & { return s.conversation.enabled; }},
     {"gameplay.cursor_memory", [](Settings &s) -> bool & { return s.cursor_memory.enabled; }},
     {"gameplay.reload_on_death", [](Settings &s) -> bool & { return s.death_reload.enabled; }},
+    {"display.fullscreen", [](Settings &s) -> bool & { return s.display.fullscreen; }},
+    {"display.borderless", [](Settings &s) -> bool & { return s.display.borderless; }},
     {"display.hud_at_edges", [](Settings &s) -> bool & { return s.display.hud_at_edges; }},
     {"display.true_color", [](Settings &s) -> bool & { return s.display.true_color; }},
     {"controls.analog.enabled", [](Settings &s) -> bool & { return s.analog.enabled; }},

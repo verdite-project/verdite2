@@ -324,6 +324,14 @@ std::string do_click(verdite::AgentArgs args) {
     return verdite::json_ok("click");
 }
 
+std::string do_window(verdite::AgentArgs) {
+    const HostWindow window = host_window();
+    return verdite::json_ok("window", ",\"width\":" + std::to_string(window.width) +
+                                          ",\"height\":" + std::to_string(window.height) +
+                                          ",\"fullscreen\":" + (window.fullscreen ? "true" : "false") +
+                                          ",\"borderless\":" + (window.borderless ? "true" : "false"));
+}
+
 std::string do_release(verdite::AgentArgs) {
     press = {};
     stick_hold = {};
@@ -467,6 +475,7 @@ void agent_start() {
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
         {"kill", "kill - the player dies before the next update, as a hit taking the last HP kills", do_kill},
         {"snap", "snap <path.ppm> - write the picture on display, as drawn, with no spaces in the path", do_snap},
+        {"window", "window - the window's size in pixels and whether it covers the screen", do_window},
         {"option", "option <key> <JSON value> - change an option as settings.json has it (display.aspect \"16:9\"), live and saved", do_option},
         {"quit", "quit - exit the game", do_quit},
     });

@@ -28,6 +28,10 @@
 
 namespace kf {
 struct DisplayOptions {
+    // The window: covering the screen or not, and how. borderless alone does
+    // nothing, and is kept for the next time fullscreen is turned on.
+    bool fullscreen = false;
+    bool borderless = false; // a window over the desktop, not a display mode of its own
     // The renderer's resolution as a multiple of the console's (renderer.h).
     int resolution_scale = 4;
     // Widescreen: console columns added each side of the original 320 (the

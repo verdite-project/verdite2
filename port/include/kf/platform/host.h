@@ -11,6 +11,14 @@ struct Settings;
 
 bool host_start(const char *title);
 void host_shutdown();
+// F11: covers the screen or goes back to a window, saved at once.
+void host_toggle_fullscreen();
+// The window as the window system has it now, in pixels.
+struct HostWindow {
+    int width, height;
+    bool fullscreen, borderless;
+};
+HostWindow host_window();
 // Takes the display and mouse options as they are now; before host_start
 // nothing, as the start reads them itself.
 void host_apply_settings(const Settings &settings);

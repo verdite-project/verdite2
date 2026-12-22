@@ -90,6 +90,18 @@ void pairs_set_apart() {
     expect(settings_next_step(gyro, gyro.get(apart), StepDirection::forward) == 1, "Right: on");
 }
 
+void windowed_keeps_how_the_screen_was_covered() {
+    Settings s;
+    const SettingsRow &row = row_labelled("DISPLAY");
+    row.set(s, 2);
+    expect(s.display.fullscreen && s.display.borderless, "BORDERLESS");
+    row.set(s, 0);
+    expect(!s.display.fullscreen && s.display.borderless, "WINDOWED leaves borderless for F11");
+    expect(row.text(row.get(s)) == "WINDOWED", "and reads as WINDOWED");
+    row.set(s, 1);
+    expect(s.display.fullscreen && !s.display.borderless, "FULLSCREEN");
+}
+
 void moving_about() {
     SettingsPages pages(settings_rows());
     pages.open();
@@ -146,6 +158,7 @@ int main() {
     the_values_read_as_on_main();
     steps();
     pairs_set_apart();
+    windowed_keeps_how_the_screen_was_covered();
     moving_about();
     stepping_is_live_and_unsaved();
     no_rows();
