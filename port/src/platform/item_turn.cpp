@@ -17,6 +17,8 @@ float past_deadzone(float value, float deadzone) {
 } // namespace
 
 PreviewTurn PreviewTurner::update(RawSticks sticks, float deadzone, GyroTurn gyro) {
+    if (!options_.gyro)
+        gyro = {};
     const float x = past_deadzone(sticks.right_x, deadzone);
     const float y = past_deadzone(sticks.right_y, deadzone);
     // The pad turned left brings the near side right, as the stick pushed right

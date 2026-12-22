@@ -971,18 +971,19 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..34eb05aec5fc3d25022bc902e86198d6
      memset((void *)entries, 0, sizeof(entries));
      card_full = memory_card_scan_save_entries(entries, &matching_count);
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf113d5192 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe19157845622a8ef 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
-@@ -23,6 +23,7 @@
+@@ -23,6 +23,8 @@
  #include <psyq/kernel.h>
  #include <kf/game/tmd.h>
  #include <kf/game/pool.h>
 +#include <kf/platform/game_hooks.h>
++#include <kf/platform/settings_page.h>
  
  static POLY_FT4 *current_poly_ft4;
  
-@@ -66,7 +67,7 @@ enum {
+@@ -66,7 +68,7 @@ enum {
      MENU_PRIMITIVE_BUFFER_BYTES = 0x6400
  };
  
@@ -991,7 +992,20 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
  
  enum {
      CARD_MENU_ROW_CAPACITY = CARD_DIRECTORY_CAPACITY / CARD_FILE_BLOCKS + 1,
-@@ -394,6 +395,15 @@ s32 menu_item_selection_controller(void)
+@@ -320,6 +322,12 @@ s32 menu_run_root_controller(void)
+ 
+         cursor = menu_poll_choice_input(cursor, MENU_ROOT_CANCEL_ROW,
+             &selection, &confirmed, &outcome);
++        /* PC extension: the last row opens the port's settings; only Circle and Start close the menu. */
++        if (cursor == MENU_ROOT_CANCEL_ROW && confirmed == TRUE) {
++            kf_game_settings_page();
++            confirmed = FALSE;
++            outcome = MENU_RESULT_PENDING;
++        }
+         buttons = PadRead(1);
+         for (frame = 0; frame < 2; frame++) {
+             menu_frame_begin();
+@@ -394,6 +402,15 @@ s32 menu_item_selection_controller(void)
      menu.rows = rows;
      menu.values = values;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1007,7 +1021,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
      if (menu.list.entry_count != 0
         && menu_load_item_model(indices[menu.list.selected_index]) != 0) {
          return MENU_RESULT_CANCELLED;
-@@ -419,6 +429,9 @@ s32 menu_item_selection_controller(void)
+@@ -419,6 +436,9 @@ s32 menu_item_selection_controller(void)
  
          menu_update_list_input(&menu.list, indices, &confirmed, &outcome);
          selected_item = indices[menu.list.selected_index];
@@ -1017,7 +1031,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
          if (confirmed == TRUE) {
              menu_play_sound_cue(MENU_SOUND_CONFIRM);
              if (selected_item == MENU_MAP_ITEM_FIRST
-@@ -710,6 +723,15 @@ s32 menu_choose_magic_action(void)
+@@ -710,6 +730,15 @@ s32 menu_choose_magic_action(void)
      menu.values = values;
      menu.list.list_y = MENU_MAGIC_LIST_Y;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1033,7 +1047,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
-@@ -730,6 +752,10 @@ s32 menu_choose_magic_action(void)
+@@ -730,6 +759,10 @@ s32 menu_choose_magic_action(void)
          }
  
          menu_update_list_input(&menu.list, NULL, &confirmed, &outcome);
@@ -1044,7 +1058,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
          if (confirmed == TRUE) {
              menu_play_sound_cue(MENU_SOUND_CONFIRM);
          }
-@@ -894,29 +920,36 @@ void menu_equipment_category_controller(s32 category)
+@@ -894,29 +927,36 @@ void menu_equipment_category_controller(s32 category)
      s32 frame;
      u8 selected_item;
      u8 other_slot_item_id;
@@ -1081,7 +1095,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
          first = ITEM_SHIELD_FIRST;
          last = ITEM_SHIELD_LAST;
          break;
-@@ -926,6 +959,8 @@ void menu_equipment_category_controller(s32 category)
+@@ -926,6 +966,8 @@ void menu_equipment_category_controller(s32 category)
                                          ? cur_avatar_status.equipped_extra_id
                                          : cur_avatar_status.equipped_accessory_id);
          first = ITEM_ACCESSORY_FIRST;
@@ -1090,7 +1104,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
          if (other_slot_item_id != EQUIPMENT_NONE) {
              event_item_counters_table[other_slot_item_id]--;
          }
-@@ -933,6 +968,7 @@ void menu_equipment_category_controller(s32 category)
+@@ -933,6 +975,7 @@ void menu_equipment_category_controller(s32 category)
          break;
      }
  
@@ -1098,7 +1112,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
      count = menu_collect_masked_item_rows(event_item_counters_table, rows, values, item_ids,
          first, last);
      memcpy((void *)rows[count].codes, (const void *)menu_none_option_glyphs.codes,
-@@ -946,9 +982,19 @@ void menu_equipment_category_controller(s32 category)
+@@ -946,9 +989,19 @@ void menu_equipment_category_controller(s32 category)
      menu.rows = rows;
      menu.values = values;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1118,7 +1132,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
          return;
      }
  
-@@ -986,6 +1032,7 @@ void menu_equipment_category_controller(s32 category)
+@@ -986,6 +1039,7 @@ void menu_equipment_category_controller(s32 category)
      }
  
      menu_release_item_model();
@@ -1126,7 +1140,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
      if (outcome != MENU_RESULT_CANCELLED) {
          switch (category) {
          case MENU_CATEGORY_WEAPON:
-@@ -1052,6 +1099,15 @@ void menu_choose_primary_magic_shortcut(void)
+@@ -1052,6 +1106,15 @@ void menu_choose_primary_magic_shortcut(void)
      menu.values = values;
      menu.list.list_y = MENU_MAGIC_LIST_Y;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1142,7 +1156,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
-@@ -1130,6 +1186,22 @@ void menu_item_magic_controller(void)
+@@ -1130,6 +1193,22 @@ void menu_item_magic_controller(void)
      menu.byte_values = counts;
      menu.number_values = numbers;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1165,7 +1179,17 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
  
      if (menu.list.entry_count != 0
         && menu_load_item_model(item_ids[menu.list.selected_index]) != 0) {
-@@ -4446,6 +4518,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+@@ -2229,7 +2308,8 @@ MenuWindowLayout menu_window_layouts[MENU_WINDOW_COUNT] = {
+             { {
+                   31, 201
+               }, { {
+-                       0x11, 0x04, 0x13, 0x14, 0x11, 0x0d, 0xff
++                       /* PC extension: PORT SETTINGS in place of RETURN. */
++                       0x0f, 0x0e, 0x11, 0x13, 0x7f, 0x12, 0x04, 0x13, 0x13, 0x08, 0x0d, 0x06, 0x12, 0xff
+                    } } },
+         },
+     },
+@@ -4446,6 +4526,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
              menu_update_item_preview(item_id);
              menu_render_list(list, render_mode);
              menu_draw_two_option(&labels[0], &labels[1], choice, confirmed);
@@ -1173,7 +1197,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf
              menu_present_frame();
          }
      }
-@@ -4704,11 +4777,20 @@ void menu_update_item_preview(s32 item_id)
+@@ -4704,11 +4785,20 @@ void menu_update_item_preview(s32 item_id)
      rotation.t[0] = menu_item_preview_translation.vx;
      rotation.t[1] = menu_item_preview_translation.vy;
      rotation.t[2] = menu_item_preview_translation.vz;

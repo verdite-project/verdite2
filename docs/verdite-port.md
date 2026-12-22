@@ -613,6 +613,32 @@ Checked 2026-12-02: with `turn_sensitivity` 2 the right stick turned 1,260 in 0.
 D-pad's 630, and `"sticks": "both"` was reported and left at twin. Fuzz runs get their own
 (absent) settings file.
 
+## The settings page
+
+**PORT SETTINGS** in the game's system menu, in RETURN's place (Circle and Start still close the menu), is
+`main`'s settings page (its `SettingsPage`): a page a topic, the title in the header's box ("DISPLAY 1/4"),
+rows and values where OPTION has them, all drawn with the game's menu routines. Up and Down move, Left,
+Right and Cross change a value going round its steps, L1 and R1 turn the page, Circle and Start leave, with
+the menu's own sounds. A row that cannot change now is dark (HUD AT EDGES at 4/3, INVERTED CAMERA with 3D
+controls). Changes are live at once; leaving with any asks SAVE CHANGES, DISCARD CHANGES or RETURN.
+
+- **Adding a row** is one entry in `port/src/platform/settings_rows.cpp`: topic, label, steps, their text,
+  a getter, a setter and when it is usable, over the `Settings` struct (interface: `settings_rows.h`). The
+  file's key is a row in `settings.cpp`, apart, because `main`'s combined rows (GYRO, STICK SENS, MOUSE
+  SENS) stand for several keys and most keys have no row. A pair the file set apart shows CUSTOM.
+- A topic with no rows is not shown: WORLD and SOUND are empty today, so there are four pages of `main`'s
+  six. `docs/PARITY.md` lists `main`'s rows whose feature is not here.
+- GAME's side is `port/game/settings_page.cpp` (loop and drawing, through `settings_page.h`), called from
+  `menu_run_root_controller`. The question uses the game's own chooser, `menu_poll_choice_input`.
+- MOUSE SENS X1 is this port's default, 1.5 angle units a pixel.
+- New here with it: `controls.item_turn_gyro`, and `gameplay.enemy_turn` to x8.
+
+Checked 2026-12-22: `tests/settings_rows_test.cpp` (every label and value fits and is in the menu font, every
+default is a step, stepping, wrapping, dark rows). In the game, by pad presses and pictures: all four pages,
+a value changed on three of them with nothing written until SAVE CHANGES, then only those three keys;
+RETURN back to the page; DISCARD CHANGES leaving the file as it was; Circle closing the menu after. Not
+checked: the sounds by ear.
+
 ## Checking a feature
 
 [PARITY.md](PARITY.md) lists `main`'s features and where each stands here. The pieces, 2026-12-22:

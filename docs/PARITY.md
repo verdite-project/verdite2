@@ -94,7 +94,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| The port's settings in the game's own menu (six pages) | to do |
+| The port's settings in the game's own menu (six pages) | in, the four pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: SCREEN FILTER, FRAME RATE, RUN SETUP; TEXTURE FILTER, PER-PIXEL LIGHT, AMB. OCCLUSION, SHADING's NONE; RENDER DISTANCE, FOG, WATER (the WORLD page); LANGUAGE, FONT; CONTROLS' 2D ACCEL, RUMBLE's HD, SHORTCUTS; 3D AUDIO (the SOUND page) |
 | The settings window | to do |
 | First-run setup with its tiers | to do |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | to do |

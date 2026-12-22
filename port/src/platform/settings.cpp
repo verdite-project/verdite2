@@ -55,12 +55,13 @@ struct ToggleOption {
     const char *key;
     bool &(*field)(Settings &);
 };
-constexpr std::array<ToggleOption, 15> toggles = {{
+constexpr std::array<ToggleOption, 16> toggles = {{
     {"controls.rumble", [](Settings &s) -> bool & { return s.bow_rumble.enabled; }},
     {"controls.gyro_aim", [](Settings &s) -> bool & { return s.mouse.gyro_aim; }},
     {"gameplay.enemy_track", [](Settings &s) -> bool & { return s.enemy_turn.track; }},
     {"gameplay.gear_compare", [](Settings &s) -> bool & { return s.gear_compare.enabled; }},
     {"controls.item_turn", [](Settings &s) -> bool & { return s.item_turn.enabled; }},
+    {"controls.item_turn_gyro", [](Settings &s) -> bool & { return s.item_turn.gyro; }},
     {"gameplay.npc_dialogue", [](Settings &s) -> bool & { return s.conversation.enabled; }},
     {"gameplay.cursor_memory", [](Settings &s) -> bool & { return s.cursor_memory.enabled; }},
     {"gameplay.reload_on_death", [](Settings &s) -> bool & { return s.death_reload.enabled; }},

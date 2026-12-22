@@ -16,6 +16,7 @@ namespace kf {
 struct ItemTurnOptions {
     bool enabled = true;    // controls.item_turn
     float turn_rate = 96.0f; // angle units (4096 a turn) a draw at full deflection
+    bool gyro = true;       // controls.item_turn_gyro: the pad's gyroscope turns it too
 };
 void item_turn_set_options(const ItemTurnOptions &options);
 

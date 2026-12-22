@@ -176,6 +176,8 @@ add_library(kf_port STATIC
   port/src/platform/settings.cpp
   port/src/platform/settings_apply.cpp
   port/src/platform/settings_file.cpp
+  port/src/platform/settings_page.cpp
+  port/src/platform/settings_rows.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
   port/src/renderer/renderer.cpp
@@ -244,6 +246,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/gear_compare.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/enemy_track.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/settings_page.cpp")
   endif()
   add_library(kf_program_${program} OBJECT ${program_wrappers})
   target_include_directories(kf_program_${program} PRIVATE
@@ -282,6 +285,12 @@ target_include_directories(settings_test PRIVATE port/include)
 target_link_libraries(settings_test PRIVATE verdite cjson)
 target_compile_options(settings_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME settings COMMAND settings_test)
+add_executable(settings_rows_test tests/settings_rows_test.cpp port/src/platform/settings_rows.cpp
+  port/src/platform/settings.cpp port/src/platform/settings_file.cpp port/src/platform/key_bindings.cpp)
+target_include_directories(settings_rows_test PRIVATE port/include)
+target_link_libraries(settings_rows_test PRIVATE verdite cjson)
+target_compile_options(settings_rows_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME settings_rows COMMAND settings_rows_test)
 add_executable(mouse_look_test tests/mouse_look_test.cpp port/src/platform/mouse_look.cpp)
 target_include_directories(mouse_look_test PRIVATE port/include)
 target_compile_options(mouse_look_test PRIVATE -Wall -Wextra -Werror)

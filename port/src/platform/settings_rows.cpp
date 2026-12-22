@@ -1,0 +1,210 @@
+#include <kf/platform/settings_rows.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+
+namespace kf {
+namespace {
+constexpr double same_within = 1e-4;
+bool same(double a, double b) { return std::fabs(a - b) < same_within; }
+
+// At most two decimals, none that are zero: "1.25", "1.5", "2".
+std::string number(double value) {
+    std::array<char, 32> text{};
+    std::snprintf(text.data(), text.size(), "%.2f", value);
+    std::string trimmed = text.data();
+    trimmed.erase(trimmed.find_last_not_of('0') + 1);
+    if (trimmed.ends_with('.'))
+        trimmed.pop_back();
+    return trimmed;
+}
+
+template <std::size_t Count>
+std::string named(const std::array<const char *, Count> &names, double value) {
+    const auto at = static_cast<std::size_t>(std::max(0.0, std::round(value)));
+    return at < Count && same(value, static_cast<double>(at)) ? names[at] : number(value);
+}
+
+// A row over two options the file set apart: between the first two steps, so
+// Left and Right both leave it.
+constexpr double custom_pair = 0.5;
+// A sensitivity row's: below the first step.
+constexpr double custom_sensitivity = -1;
+
+constexpr std::array<double, 2> off_on = {0, 1};
+std::string off_on_text(double value) { return same(value, custom_pair) ? "CUSTOM" : value != 0 ? "ON" : "OFF"; }
+
+constexpr std::array<double, 8> scales = {1, 2, 3, 4, 5, 6, 7, 8};
+constexpr int console_lines = 240;
+
+// The aspect as DisplayOptions keeps it, in columns a side.
+constexpr std::array<double, 4> aspect_margins = {0, 32, 53, 120};
+std::string aspect_text(double margin) {
+    constexpr std::array<const char *, 4> names = {"4/3", "16/10", "16/9", "21/9"};
+    for (std::size_t i = 0; i < names.size(); ++i)
+        if (same(margin, aspect_margins[i]))
+            return names[i];
+    return number(margin);
+}
+
+constexpr std::array<double, 12> enemy_turns = {1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3, 4, 5, 6, 8};
+
+constexpr std::array<double, 9> stick_steps = {0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3};
+constexpr std::array<double, 11> mouse_steps = {0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5};
+std::string sensitivity_text(double value) { return value < 0 ? "CUSTOM" : "X" + number(value); }
+double together(double turn, double look) { return same(turn, look) ? turn : custom_sensitivity; }
+// X1 for the mouse is the turn a pixel gives by default.
+constexpr float mouse_unit = MouseLookOptions{}.turn_per_pixel;
+
+// main's pages and rows (its patches/PortSettings.cs), those whose feature is here.
+constexpr std::array rows = {
+    SettingsRow{SettingsTopic::display, "RESOLUTION", scales,
+                [](double value) { return number(value * console_lines) + "P"; },
+                [](const Settings &s) -> double { return s.display.resolution_scale; },
+                [](Settings &s, double value) { s.display.resolution_scale = static_cast<int>(value); }},
+    SettingsRow{SettingsTopic::display, "ASPECT", aspect_margins, aspect_text,
+                [](const Settings &s) -> double { return s.display.margin_columns; },
+                [](Settings &s, double value) { s.display.margin_columns = static_cast<int>(value); }},
+    SettingsRow{SettingsTopic::display, "HUD AT EDGES", off_on, off_on_text,
+                [](const Settings &s) -> double { return s.display.hud_at_edges; },
+                [](Settings &s, double value) { s.display.hud_at_edges = value != 0; },
+                [](const Settings &s) { return s.display.margin_columns != 0; }},
+
+    // main's NONE (15 bits without the dither) is not an option here yet.
+    SettingsRow{SettingsTopic::graphics, "SHADING", off_on,
+                [](double value) -> std::string { return value != 0 ? "SMOOTH" : "DITHER"; },
+                [](const Settings &s) -> double { return s.display.true_color; },
+                [](Settings &s, double value) { s.display.true_color = value != 0; }},
+
+    SettingsRow{SettingsTopic::gameplay, "RELOAD ON DEATH", off_on, off_on_text,
+                [](const Settings &s) -> double { return s.death_reload.enabled; },
+                [](Settings &s, double value) { s.death_reload.enabled = value != 0; }},
+    SettingsRow{SettingsTopic::gameplay, "COMPARE GEAR", off_on, off_on_text,
+                [](const Settings &s) -> double { return s.gear_compare.enabled; },
+                [](Settings &s, double value) { s.gear_compare.enabled = value != 0; }},
+    SettingsRow{SettingsTopic::gameplay, "CURSOR MEMORY", off_on, off_on_text,
+                [](const Settings &s) -> double { return s.cursor_memory.enabled; },
+                [](Settings &s, double value) { s.cursor_memory.enabled = value != 0; }},
+    SettingsRow{SettingsTopic::gameplay, "NPC DIALOGUE", off_on, off_on_text,
+                [](const Settings &s) -> double { return s.conversation.enabled; },
+                [](Settings &s, double value) { s.conversation.enabled = value != 0; }},
+    SettingsRow{SettingsTopic::gameplay, "ENEMY TURN", enemy_turns,
+                [](double value) { return value <= 1 ? "ORIGINAL" : "X" + number(value); },
+                [](const Settings &s) -> double { return s.enemy_turn.multiplier; },
+                [](Settings &s, double value) { s.enemy_turn.multiplier = static_cast<float>(value); }},
+
+    // main's 2D ACCEL waits for the look acceleration.
+    SettingsRow{SettingsTopic::controls, "CONTROLS", off_on,
+                [](double value) -> std::string { return value != 0 ? "3D" : "2D"; },
+                [](const Settings &s) -> double { return s.analog.mode == StickMode::tank; },
+                [](Settings &s, double value) { s.analog.mode = value != 0 ? StickMode::tank : StickMode::twin; }},
+    SettingsRow{SettingsTopic::controls, "INVERTED CAMERA", off_on, off_on_text,
+                [](const Settings &s) -> double { return s.analog.invert_pitch; },
+                [](Settings &s, double value) { s.analog.invert_pitch = value != 0; },
+                [](const Settings &s) { return s.analog.mode != StickMode::tank; }},
+    SettingsRow{SettingsTopic::controls, "STICK SENS", stick_steps, sensitivity_text,
+                [](const Settings &s) { return together(s.analog.turn_sensitivity, s.analog.pitch_sensitivity); },
+                [](Settings &s, double value) {
+                    s.analog.turn_sensitivity = s.analog.pitch_sensitivity = static_cast<float>(value);
+                }},
+    SettingsRow{SettingsTopic::controls, "MOUSE SENS", mouse_steps, sensitivity_text,
+                [](const Settings &s) {
+                    return together(s.mouse.turn_per_pixel / mouse_unit, s.mouse.pitch_per_pixel / mouse_unit);
+                },
+                [](Settings &s, double value) {
+                    s.mouse.turn_per_pixel = s.mouse.pitch_per_pixel = static_cast<float>(value) * mouse_unit;
+                },
+                [](const Settings &s) { return s.mouse.enabled; }},
+    SettingsRow{SettingsTopic::controls, "GYRO", off_on, off_on_text,
+                [](const Settings &s) -> double {
+                    return s.item_turn.gyro == s.mouse.gyro_aim ? s.mouse.gyro_aim : custom_pair;
+                },
+                [](Settings &s, double value) { s.item_turn.gyro = s.mouse.gyro_aim = value != 0; }},
+    // main's HD waits for the HD rumble.
+    SettingsRow{SettingsTopic::controls, "RUMBLE", off_on, off_on_text,
+                [](const Settings &s) -> double { return s.bow_rumble.enabled; },
+                [](Settings &s, double value) { s.bow_rumble.enabled = value != 0; }},
+};
+
+constexpr std::array<const char *, static_cast<std::size_t>(SettingsTopic::count)> topic_names = {
+    "DISPLAY", "GRAPHICS", "WORLD", "GAMEPLAY", "CONTROLS", "SOUND"};
+
+std::size_t wrapped(std::size_t at, int delta, std::size_t count) {
+    if (count == 0)
+        return 0;
+    const auto size = static_cast<long long>(count);
+    return static_cast<std::size_t>(((static_cast<long long>(at) + delta) % size + size) % size);
+}
+} // namespace
+
+std::span<const SettingsRow> settings_rows() { return rows; }
+
+double settings_next_step(const SettingsRow &row, double value, StepDirection direction) {
+    const auto &steps = row.steps;
+    if (steps.empty())
+        return value;
+    const auto here = std::ranges::find_if(steps, [value](double step) { return same(step, value); });
+    if (here != steps.end())
+        return steps[wrapped(static_cast<std::size_t>(here - steps.begin()), static_cast<int>(direction),
+                             steps.size())];
+    const auto above = std::ranges::upper_bound(steps, value);
+    if (direction == StepDirection::forward)
+        return above != steps.end() ? *above : steps.front();
+    return above != steps.begin() ? *(above - 1) : steps.back();
+}
+
+SettingsPages::SettingsPages(std::span<const SettingsRow> rows) {
+    for (std::size_t topic = 0; topic < topic_names.size(); ++topic) {
+        Page page{static_cast<SettingsTopic>(topic), {}};
+        for (const SettingsRow &row : rows)
+            if (row.topic == page.topic)
+                page.rows.push_back(&row);
+        if (!page.rows.empty())
+            pages_.push_back(std::move(page));
+    }
+}
+
+void SettingsPages::open() { row_ = 0; }
+
+void SettingsPages::move_row(int delta) { row_ = wrapped(row_, delta, rows().size()); }
+
+void SettingsPages::move_topic(int delta) {
+    page_ = wrapped(page_, delta, pages_.size());
+    row_ = 0;
+}
+
+void SettingsPages::select_row(std::size_t row) {
+    if (row < rows().size())
+        row_ = row;
+}
+
+bool SettingsPages::step(StepDirection direction) {
+    if (row_ >= rows().size())
+        return false;
+    const SettingsRow &row = *rows()[row_];
+    Settings wanted = settings();
+    if (row.usable && !row.usable(wanted))
+        return false;
+    const double from = row.get(wanted), to = settings_next_step(row, from, direction);
+    if (same(from, to))
+        return false;
+    row.set(wanted, to);
+    settings_try(wanted);
+    return true;
+}
+
+std::string SettingsPages::title() const {
+    if (pages_.empty())
+        return "";
+    return std::string(topic_names[static_cast<std::size_t>(pages_[page_].topic)]) + " " + std::to_string(page_ + 1) +
+           "/" + std::to_string(pages_.size());
+}
+
+std::span<const SettingsRow *const> SettingsPages::rows() const {
+    if (pages_.empty())
+        return {};
+    return pages_[page_].rows;
+}
+} // namespace kf
