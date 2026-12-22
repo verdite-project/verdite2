@@ -5,6 +5,7 @@
 
 #include <kf/platform/types.h>
 
+#include <array>
 #include <cstddef>
 #include <span>
 
@@ -42,6 +43,11 @@ bool cd_service_stream();
 // The bytes of the movie frame StGetNext handed out, from start to its end;
 // empty when start is not inside that frame.
 std::span<const u8> cd_stream_frame(const void *start);
+
+// The light colours (SetColorMatrix's), a row a colour channel and a column a
+// light, 4096 as 1: moved share_q12 of the way to toward, until next set.
+using LightColors = std::array<std::array<s16, 3>, 3>;
+void geometry_blend_light_colors(const LightColors &toward, s32 share_q12);
 
 // Called from VSync: presents the display area and advances the frame clock.
 void gpu_present();

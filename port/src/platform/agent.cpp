@@ -398,6 +398,22 @@ std::string do_npcs(verdite::AgentArgs) {
                                         ",\"pickups\":" + places_json(kf_game_find_pickups));
 }
 
+std::string do_wound(verdite::AgentArgs args) {
+    constexpr const char *usage = "wound <damage, 0 to only look>";
+    if (args.size() != 1)
+        return verdite::json_error(usage);
+    char *end = nullptr;
+    const long damage = std::strtol(args[0].c_str(), &end, 10);
+    if (*end || damage < 0 || damage > 0xFFFF)
+        return verdite::json_error(usage);
+    const KfCreature creature = kf_game_wound_nearest(static_cast<int>(damage));
+    if (creature.actor < 0)
+        return verdite::json_error("no creature is awake");
+    return verdite::json_ok("wound", ",\"actor\":" + std::to_string(creature.actor) + ",\"hp\":" +
+                                         std::to_string(creature.hp) + ",\"pos\":[" + std::to_string(creature.x) + "," +
+                                         std::to_string(creature.y) + "," + std::to_string(creature.z) + "]");
+}
+
 // Exactly three whole numbers, or nothing.
 std::optional<std::array<int, 3>> three_numbers(verdite::AgentArgs args) {
     std::array<int, 3> numbers{};
@@ -522,6 +538,7 @@ void agent_start() {
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
         {"npcs", "npcs - the actors with a talk script and the items lying to pick up, with their positions (testing)", do_npcs},
+        {"wound", "wound <damage> - take damage off the nearest live creature's HP, never the last; 0 only looks (testing)", do_wound},
         {"teleport", "teleport <x> <z> <yaw> - move the player there, facing yaw (testing)", do_teleport},
         {"soundat", "soundat <sound 0..254> <x> <z> - play a sound effect as one from there is, at the player's height (testing)", do_sound_at},
         {"stopmusic", "stopmusic - stop the area's music until the next area (testing)", do_stop_music},

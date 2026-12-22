@@ -45,6 +45,16 @@ void kf_hook_combat_stats_reworked(void);
 // where they stand.
 void kf_hook_player_updated(void);
 
+// The hit flash (kf/platform/hit_flash.h). A creature slot about to be drawn (or
+// passed over), whether it is awake, and its HP; the last slot is done; a world
+// model's light is set and it is about to be drawn; an area's creatures were
+// put in the slots.
+void kf_hook_creature_seen(int slot, int live, int health);
+void kf_hook_creatures_drawn(void);
+void kf_hook_world_model_lit(void);
+void kf_hook_creatures_loaded(void);
+
+
 // Widescreen: the console columns the picture adds each side of the original
 // 320 (0 at 4:3). Full-screen overlays reach -margin .. 320 + margin.
 int kf_hook_picture_margin(void);

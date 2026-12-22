@@ -731,6 +731,19 @@ recalculation; items given by the game's routine; the turn doubled by `speed`. I
 stood 30 s at full HP with `peaceful` and died without it. `tests/noclip_test.cpp`,
 `tests/debug_data_test.cpp`. Not checked: a real pad's buttons, and how the cinematic camera looks.
 
+## Enemies flash red when hit
+
+`main`'s HitFlash, 2026-12-22, `gameplay.hit_flash`, off (`kf/platform/hit_flash.h`). The scene's creature
+loop reports each slot's HP; a fall in it since the last frame, on a creature awake both times, is a hit,
+and for 300 ms of the host clock that creature's light colours (the GTE's colour matrix, set in
+`render_world_model`) go toward King's Field's damage red, all of it at the blow. A heal, a creature
+waking and a new area do not flash. Only the struck creature's own draw is touched.
+
+Checked 2026-12-22 in region 4 with the agent's `wound` (HP taken off the nearest live creature): 60 ms on,
+the struck soldier is red and the ones beside him are not; by 210 ms it had about gone and at 810 ms the
+picture's mean is the plain run's; switched off, nothing changes. `tests/hit_flash_test.cpp`. Not checked:
+a real sword blow, and whether the red reads well in play.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start

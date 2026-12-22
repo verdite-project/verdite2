@@ -365,6 +365,14 @@ CVECTOR light_normal(const SVECTOR &normal, const CVECTOR &base, s16 depth_cue) 
     return {color[0], color[1], color[2], base.cd};
 }
 }
+
+void geometry_blend_light_colors(const LightColors &toward, s32 share_q12) {
+    for (std::size_t channel = 0; channel < toward.size(); ++channel)
+        for (std::size_t light = 0; light < toward[channel].size(); ++light) {
+            const s32 from = gte.color.m[channel][light];
+            gte.color.m[channel][light] = static_cast<s16>(from + (((toward[channel][light] - from) * share_q12) >> 12));
+        }
+}
 }
 
 using namespace kf;

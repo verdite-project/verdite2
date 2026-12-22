@@ -1,3 +1,23 @@
+diff --git a/src/game/actor_load.cpp b/src/game/actor_load.cpp
+index 804062a9543bc349ffb654a49e826e7d9b199f65..36fa32c5262ebeda54394d0f4a123375147cb0a1 100644
+--- a/src/game/actor_load.cpp
++++ b/src/game/actor_load.cpp
+@@ -1,6 +1,7 @@
+ #include <kf/game/actor.h>
+ #include <kf/lib/types.h>
+ #include <kf/lib/null.h>
++#include <kf/platform/game_hooks.h>
+ 
+ void actor_fixup_group_targets(void)
+ {
+@@ -33,6 +34,7 @@ void actor_load_records(const ActorLoadRecord *records)
+     Actor *actor = actor_status.actors;
+     u16 remaining = ACTOR_CAPACITY - 1;
+ 
++    kf_hook_creatures_loaded(); /* PC extension: the hit flash starts afresh. */
+     do {
+         actor->slot_state = records->slot_state;
+         if (actor->slot_state != ACTOR_SLOT_FREE) {
 diff --git a/src/game/actor_runtime.cpp b/src/game/actor_runtime.cpp
 index 996314dae7abd716ac6464c71f3f494ca7fb6683..d61e99d2590adf046645f7c74ff769157047fc80 100644
 --- a/src/game/actor_runtime.cpp
@@ -1755,10 +1775,18 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..0d55828bffe9d4bb4f9b73fd1d05a4a6
              model.t[2] = model_row->translation.vz;
              RotMatrix(&model_row->rotation, &model);
 diff --git a/src/game/render_models.cpp b/src/game/render_models.cpp
-index aecc3560724057c62bfedd4f4b16d3439e6cfce9..e25ef53a9145f0d672bcc71b1023196be00ca75b 100644
+index aecc3560724057c62bfedd4f4b16d3439e6cfce9..18cf7780670385b03e1b206cb69c75a2d05ff466 100644
 --- a/src/game/render_models.cpp
 +++ b/src/game/render_models.cpp
-@@ -77,7 +77,7 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
+@@ -14,6 +14,7 @@
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
+ #include <kf/lib/null.h>
++#include <kf/platform/game_hooks.h>
+ 
+ enum {
+ 
+@@ -77,7 +78,7 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
      MATRIX model;
      MATRIX light_matrix;
      MATRIX color_matrix;
@@ -1767,7 +1795,7 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..e25ef53a9145f0d672bcc71b1023196b
      CollisionRow *lighting;
      CollisionRow *override;
      TmdObject *object;
-@@ -86,6 +86,12 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
+@@ -86,6 +87,12 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
      s32 green;
      s32 blue;
  
@@ -1780,6 +1808,43 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..e25ef53a9145f0d672bcc71b1023196b
      SetRotMatrix(&scene_display_sys.render_state.view_matrix);
      SetTransMatrix(&scene_display_sys.render_state.view_matrix);
      if (world_matrix != NULL) {
+@@ -178,6 +185,7 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
+         MulMatrix0((MATRIX *)&lighting->rotations[0], &model, &light_matrix);
+     }
+     SetLightMatrix(&light_matrix);
++    kf_hook_world_model_lit(); /* PC extension: a hurt creature flashes red. */
+     if (world_matrix != NULL) {
+         MulMatrix2(world_matrix, &model);
+     }
+diff --git a/src/game/render_scene.cpp b/src/game/render_scene.cpp
+index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..6837006e92a43e46a1ac352fe2f788b11982b3b7 100644
+--- a/src/game/render_scene.cpp
++++ b/src/game/render_scene.cpp
+@@ -22,6 +22,7 @@
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
+ #include <kf/lib/null.h>
++#include <kf/platform/game_hooks.h>
+ 
+ enum {
+     ACTOR_MODEL_COUNT = 128,
+@@ -64,6 +65,8 @@ void render_scene_and_update_resources(void)
+         TargetGroup *group;
+         const VECTOR *position;
+ 
++        /* PC extension: a hurt creature flashes red. */
++        kf_hook_creature_seen(actor - actor_status.actors, actor->lifecycle == ACTOR_LIFECYCLE_ACTIVE, actor->health);
+         if (actor->lifecycle != ACTOR_LIFECYCLE_ACTIVE) {
+             continue;
+         }
+@@ -115,6 +118,7 @@ actor_radius_check:
+             goto actor_visible;
+         }
+     }
++    kf_hook_creatures_drawn(); /* PC extension: what follows is not a creature. */
+     resource_tmd_update_range(RESOURCE_ARCHIVE_MO, 0, ACTOR_MODEL_REGISTRY_BASE, ACTOR_MODEL_COUNT, tmd_flags);
+     resource_vab_update_range(RESOURCE_ARCHIVE_VAB, ACTOR_VAB_ENTRY, 2, ACTOR_VAB_COUNT, vab_flags);
+ 
 diff --git a/src/game/render_tmd_clipping.cpp b/src/game/render_tmd_clipping.cpp
 index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..d9594eb3a9e3d79157ce98944841cb50463298b0 100644
 --- a/src/game/render_tmd_clipping.cpp

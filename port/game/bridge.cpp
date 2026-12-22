@@ -261,6 +261,31 @@ extern "C" int kf_game_find_pickups(KfTalker *pickups, int capacity) {
     return found;
 }
 
+extern "C" KfCreature kf_game_wound_nearest(int damage) {
+    const VECTOR &player = cur_avatar_status.camera_position;
+    KfCreature nearest{-1, 0, 0, 0, 0};
+    double best = 0;
+    for (int index = 0; index < ACTOR_CAPACITY; ++index) {
+        const Actor &actor = actor_status.actors[index];
+        if (actor.lifecycle != ACTOR_LIFECYCLE_ACTIVE || actor.health == 0)
+            continue;
+        const double dx = actor.position.vx - player.vx;
+        const double dz = actor.position.vz - player.vz;
+        const double distance = dx * dx + dz * dz;
+        if (nearest.actor >= 0 && distance >= best)
+            continue;
+        best = distance;
+        nearest = {index, actor.health, static_cast<int>(actor.position.vx), static_cast<int>(actor.position.vy),
+                   static_cast<int>(actor.position.vz)};
+    }
+    if (nearest.actor < 0)
+        return nearest;
+    if (damage > 0 && damage < nearest.hp)
+        nearest.hp -= damage;
+    actor_status.actors[nearest.actor].health = static_cast<u16>(nearest.hp);
+    return nearest;
+}
+
 extern "C" const char *kf_game_teleport(int x, int z, int yaw) {
     if (cur_avatar_status.vitals.maximum_hp == 0)
         return "no area is loaded";

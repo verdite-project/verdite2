@@ -174,6 +174,8 @@ add_library(kf_port STATIC
   port/src/platform/item_names.cpp
   port/src/platform/noclip.cpp
   port/src/platform/enemy_turn.cpp
+  port/src/platform/hit_flash.cpp
+  port/src/platform/hit_flash_hook.cpp
   port/src/platform/key_bindings.cpp
   port/src/platform/map_key.cpp
   port/src/platform/cursor_memory.cpp
@@ -354,6 +356,11 @@ add_executable(conversation_test tests/conversation_test.cpp port/src/platform/c
 target_include_directories(conversation_test PRIVATE port/include)
 target_compile_options(conversation_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME conversation COMMAND conversation_test)
+add_executable(hit_flash_test tests/hit_flash_test.cpp port/src/platform/hit_flash.cpp)
+target_include_directories(hit_flash_test PRIVATE port/include)
+target_compile_options(hit_flash_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME hit_flash COMMAND hit_flash_test)
+
 add_executable(item_turn_test tests/item_turn_test.cpp port/src/platform/item_turn.cpp port/src/platform/gyro.cpp)
 target_include_directories(item_turn_test PRIVATE port/include)
 target_compile_options(item_turn_test PRIVATE -Wall -Wextra -Werror)
