@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.25)
-project(verdite2 VERSION 0.1.0 LANGUAGES C CXX)
+# The version is the release tag's (scripts/version.sh); KF_VERSION adds the commit, for bug reports.
+execute_process(COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/scripts/version.sh OUTPUT_VARIABLE KF_RELEASE_VERSION
+  OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+project(verdite2 VERSION ${KF_RELEASE_VERSION} LANGUAGES C CXX)
 
 # Verdite2 on the King's Field II decomp (US release). The layout:
 #   decomp/       the decomp's us-port-native branch, a submodule pinned at a commit; never edited
@@ -27,9 +30,23 @@ if(KF_SANITIZE)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
+if(WIN32)
+  add_compile_options(-funwind-tables) # -fno-exceptions drops them, and Windows needs them to report a fault
+  add_link_options(-static) # the C++ runtime is linked in: the game needs only SDL3.dll beside it
+endif()
+
 execute_process(COMMAND ${CMAKE_CXX_COMPILER} -print-resource-dir
   OUTPUT_VARIABLE KF_COMPILER_RESOURCE_DIR OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 find_package(Git REQUIRED)
+set(KF_COMMIT "$ENV{VERDITE2_BUILD}") # for a build made outside a checkout
+if(KF_COMMIT STREQUAL "")
+  execute_process(COMMAND ${GIT_EXECUTABLE} -C ${CMAKE_SOURCE_DIR} rev-parse --short=9 HEAD
+    OUTPUT_VARIABLE KF_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE rc)
+  if(NOT rc EQUAL 0)
+    set(KF_COMMIT local)
+  endif()
+endif()
+set(KF_VERSION "${PROJECT_VERSION}+${KF_COMMIT}")
 
 # ---- The decomp's generated game code, patched ----------------------------------------------------
 # KF_COPIED must match COPIED in tools/patches.py. These are the four original programs' sources and
@@ -138,6 +155,10 @@ file(CHMOD_RECURSE ${KF_SRC}
 if(NOT EMSCRIPTEN)
   find_package(SDL3 CONFIG REQUIRED)
 endif()
+set(KF_SYSTEM_SOURCES port/src/platform/crash_handler_posix.cpp)
+if(WIN32)
+  set(KF_SYSTEM_SOURCES port/src/platform/crash_handler_windows.cpp port/src/runtime/linked_section_windows.cpp)
+endif()
 
 # Platform, renderer, audio and the transitional PlayStation library runtime.
 # libverdite: the game-agnostic library the Verdite ports share (Verdite1's
@@ -149,6 +170,9 @@ target_include_directories(cjson SYSTEM PUBLIC third_party/cjson)
 add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
 target_compile_options(verdite PRIVATE -Wall -Wextra -Werror)
+if(WIN32)
+  target_link_libraries(verdite PUBLIC ws2_32)
+endif()
 
 # The renderer's parts that know no graphics API: batching (on its own thread), video memory and its
 # texture layers, smoothing. Tested on their own.
@@ -215,7 +239,7 @@ target_include_directories(kf_vulkan PRIVATE ${KF_SHADER_OUT})
 target_link_libraries(kf_vulkan PUBLIC kf_vulkan_libraries kf_frontend SDL3::SDL3 verdite)
 target_compile_options(kf_vulkan PRIVATE -Wall -Wextra -Werror)
 
-add_library(kf_port STATIC
+add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/audio/codec.cpp
   port/src/audio/xa.cpp
   port/src/audio/sound.cpp
@@ -358,6 +382,16 @@ endforeach()
 add_executable(verdite2 port/src/platform/entry.cpp ${KF_PROGRAM_OBJECTS})
 target_link_libraries(verdite2 PRIVATE kf_port)
 target_compile_options(verdite2 PRIVATE -Wall -Wextra)
+target_compile_definitions(verdite2 PRIVATE KF_VERSION="${KF_VERSION}")
+if(WIN32)
+  enable_language(RC)
+  configure_file(packaging/windows/verdite2.rc.in verdite2.rc @ONLY)
+  target_sources(verdite2 PRIVATE ${CMAKE_BINARY_DIR}/verdite2.rc)
+  target_link_options(verdite2 PRIVATE -mwindows) # no console window
+  set_target_properties(verdite2 PROPERTIES OUTPUT_NAME Verdite2)
+  add_custom_command(TARGET verdite2 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:verdite2>)
+endif()
 install(TARGETS verdite2 RUNTIME DESTINATION bin)
 
 # ---- Unit tests -------------------------------------------------------------------------------------
@@ -440,7 +474,7 @@ add_executable(cursor_memory_test tests/cursor_memory_test.cpp port/src/platform
 target_include_directories(cursor_memory_test PRIVATE port/include)
 target_compile_options(cursor_memory_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME cursor_memory COMMAND cursor_memory_test)
-add_executable(crash_report_test tests/crash_report_test.cpp port/src/platform/crash_report.cpp)
+add_executable(crash_report_test tests/crash_report_test.cpp port/src/platform/crash_report.cpp ${KF_SYSTEM_SOURCES})
 target_include_directories(crash_report_test PRIVATE port/include)
 target_compile_options(crash_report_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME crash_report COMMAND crash_report_test)

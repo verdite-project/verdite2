@@ -14,6 +14,9 @@
 Needs a configured build (compile_commands.json) whose decomp_src/ has the current patches, so
 run it after a build. Usage: scripts/lint.py [--build build/linux] [--base REF] [--all-port] [--fresh]
 
+A source for the other system (*_windows.cpp in the Linux build) is named and skipped:
+scripts/build-windows.sh --lint lints the Windows ones.
+
 A job that came out clean is remembered in <build>/lint-cache.json under a key made from the file,
 every file it includes (ninja's dependency lists from the last build), its compile command, the
 lines linted, the checks, .clang-tidy, clang-tidy's version and this script. A later run skips a
@@ -33,6 +36,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_SUFFIXES = {".c", ".cpp", ".h", ".hpp"}
+ONE_SYSTEM = ("_windows.cpp", "_posix.cpp")  # sources only one system's build compiles
 GAME_CHECKS = ",".join([
     "-*",
     "bugprone-*",
@@ -289,6 +293,10 @@ def main():
             jobs.append((path, lines, GAME_CHECKS))
 
     includes = Includes(build)
+    foreign = [job for job in jobs if job[0].endswith(ONE_SYSTEM) and job[0] not in includes.sources.values()]
+    jobs = [job for job in jobs if job not in foreign]
+    for path, _, _ in foreign:
+        print(f"lint: not linted, this build does not compile it: {Path(path).relative_to(ROOT)}")
     units = {job[0]: includes.unit(job[0]) for job in jobs}
     cache = LintCache(build, includes, args.fresh)
     keyed = [(job, cache.key(*job)) for job in jobs]

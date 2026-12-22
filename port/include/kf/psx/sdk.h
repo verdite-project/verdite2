@@ -378,6 +378,8 @@ int DisableEvent(int event);
 int TestEvent(int event);
 int UnDeliverEvent(int event);
 int CloseEvent(int event);
+// Windows has a function of this name too, and the C++ runtime calls it.
+#define EnterCriticalSection kf_psx_EnterCriticalSection
 void EnterCriticalSection(void);
 void ExitCriticalSection(void);
 void InitHeap(void *head, int size);

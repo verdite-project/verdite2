@@ -29,7 +29,7 @@ struct Scratch {
     Scratch(const Scratch &) = delete;
     Scratch &operator=(const Scratch &) = delete;
     std::string at(const char *name) const { return (root / name).string(); }
-    std::string folder(const char *name) const { return (root / name / "").string(); }
+    std::string folder(const char *name) const { return (root / name / "").make_preferred().string(); }
 };
 } // namespace
 

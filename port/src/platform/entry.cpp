@@ -8,6 +8,8 @@
 #include <kf/platform/host.h>
 #include <kf/platform/user_folder.h>
 
+#include <SDL3/SDL.h>
+
 #include "../runtime/runtime.h"
 
 #include <csignal>
@@ -51,10 +53,12 @@ void set_saves_directory(const char *directory);
 }
 
 namespace {
+constexpr const char *version = KF_VERSION; // MAJOR.MINOR.PATCH+commit: what a bug report should quote
+
 struct StartOptions {
     std::string disc, card_folder, settings_file; // empty: the user folder's
 };
-enum class CommandLine { play, help, unknown };
+enum class CommandLine { play, help, version, unknown };
 struct StartRequest {
     CommandLine command = CommandLine::play;
     StartOptions options;
@@ -74,6 +78,8 @@ StartRequest read_command_line(std::span<char *const> arguments) {
             *value = arguments[++i];
         else if (name == "--help" || name == "-h")
             request.command = CommandLine::help;
+        else if (name == "--version")
+            request.command = CommandLine::version;
         else if (!name.empty() && !name.starts_with("-"))
             request.options.disc = name; // a desktop entry's %f, an image dropped on the program
         else
@@ -87,6 +93,7 @@ StartRequest read_command_line(std::span<char *const> arguments) {
 void print_usage(std::FILE *out) {
     std::fprintf(out, "Usage: verdite2 [[--disc] IMAGE.cue|IMAGE.bin|IMAGE.iso] [--saves DIRECTORY]\n"
                       "                [--settings FILE]\n"
+                      "       verdite2 --version\n"
                       "The disc defaults to KF_DISC, then to the one chosen before; without one the game asks.\n"
                       "The settings default to settings.json in the user folder: VERDITE2_DATA, else data/\n"
                       "beside a portable.txt, else the profile's.\n");
@@ -117,11 +124,17 @@ bool open_disc(const std::string &named) {
 
 int main(int argc, char **argv) {
     const StartRequest request = read_command_line({argv, static_cast<std::size_t>(argc)});
+    std::printf("Verdite2 %s\n", version);
+    if (request.command == CommandLine::version)
+        return 0;
     if (request.command != CommandLine::play) {
         const bool help = request.command == CommandLine::help;
         print_usage(help ? stdout : stderr);
         return help ? 0 : 1;
     }
+    // The id is the desktop entry's name, by which Wayland finds the window's entry.
+    if (!SDL_SetAppMetadata("Verdite2", version, "verdite2"))
+        std::fprintf(stderr, "kf2: %s\n", SDL_GetError());
     const StartOptions &options = request.options;
     const kf::UserFolder folder = kf::user_folder();
     if (folder.problem) {
@@ -132,7 +145,7 @@ int main(int argc, char **argv) {
         std::printf("kf2: portable: everything is kept in %s\n", folder.path.c_str());
     const std::string card_folder = options.card_folder.empty() ? folder.path + "card" : options.card_folder;
     const std::string settings_file = options.settings_file.empty() ? folder.path + "settings.json" : options.settings_file;
-    kf::crash_report_install(folder.path);
+    kf::crash_report_install(folder.path, version);
     for (const std::string &problem : kf::settings_load(settings_file))
         std::fprintf(stderr, "kf2: %s\n", problem.c_str());
     if (!open_disc(options.disc))
@@ -142,7 +155,7 @@ int main(int argc, char **argv) {
     kf::psx::set_saves_directory(card_folder.c_str());
     std::printf("kf2: memory card directory %s\n", card_folder.c_str());
     kf::fuzz_configure();
-    if (!kf::host_start("King's Field II", user_folder))
+    if (!kf::host_start("King's Field II", folder.path))
         return 1;
     start_watchdog();
     kf::agent_start();

@@ -92,7 +92,7 @@ u_int PadRead(int) {
     static const bool trace = std::getenv("KF_TRACE") != nullptr;
     static u_int previous;
     if (trace && buttons != previous)
-        std::fprintf(stderr, "kf2: pad %04lx\n", buttons);
+        std::fprintf(stderr, "kf2: pad %04x\n", buttons);
     previous = buttons;
     return buttons;
 }

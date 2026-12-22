@@ -1,3 +1,4 @@
+#include "linked_section.h"
 #include "runtime.h"
 
 #include <kf/platform/host.h>
@@ -10,13 +11,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
 #include <dirent.h>
 #include <sys/stat.h>
-#include <sys/types.h>
 
 // Kernel, BIOS and C-library services for the original programs, plus the
 // program loader that replaces overlay loading in a single host executable.
@@ -29,16 +31,11 @@ void kf_end_main(void);
 }
 
 // Each program's mutable globals are placed in its own sections by the
-// generated program wrappers; the linker provides these bounds.
-#define KF_PROGRAM_SECTIONS(name)                                         \
-    extern "C" __attribute__((weak)) char __start_kf_##name##_data[];   \
-    extern "C" __attribute__((weak)) char __stop_kf_##name##_data[];    \
-    extern "C" __attribute__((weak)) char __start_kf_##name##_bss[];    \
-    extern "C" __attribute__((weak)) char __stop_kf_##name##_bss[];
-KF_PROGRAM_SECTIONS(psx)
-KF_PROGRAM_SECTIONS(open)
-KF_PROGRAM_SECTIONS(game)
-KF_PROGRAM_SECTIONS(end)
+// generated program wrappers.
+KF_LINKED_SECTIONS(psx)
+KF_LINKED_SECTIONS(open)
+KF_LINKED_SECTIONS(game)
+KF_LINKED_SECTIONS(end)
 
 u_char kf_psx_overlay_request;
 u_char kf_psx_overlay_mailbox_flag;
@@ -48,15 +45,15 @@ namespace {
 struct ProgramImage {
     const char *disc_name;
     void (*main)();
-    char *data_start, *data_stop, *bss_start, *bss_stop;
+    LinkedSection data, bss;
     std::vector<char> initial_data;
 };
 
 std::array<ProgramImage, static_cast<std::size_t>(Program::Count)> programs = {{
-    {"PSX.EXE", kf_psx_main, __start_kf_psx_data, __stop_kf_psx_data, __start_kf_psx_bss, __stop_kf_psx_bss, {}},
-    {"OPEN.EXE", kf_open_main, __start_kf_open_data, __stop_kf_open_data, __start_kf_open_bss, __stop_kf_open_bss, {}},
-    {"GAME.EXE", kf_game_main, __start_kf_game_data, __stop_kf_game_data, __start_kf_game_bss, __stop_kf_game_bss, {}},
-    {"END.EXE", kf_end_main, __start_kf_end_data, __stop_kf_end_data, __start_kf_end_bss, __stop_kf_end_bss, {}},
+    {"PSX.EXE", kf_psx_main, KF_LINKED_DATA(psx), KF_LINKED_BSS(psx), {}},
+    {"OPEN.EXE", kf_open_main, KF_LINKED_DATA(open), KF_LINKED_BSS(open), {}},
+    {"GAME.EXE", kf_game_main, KF_LINKED_DATA(game), KF_LINKED_BSS(game), {}},
+    {"END.EXE", kf_end_main, KF_LINKED_DATA(end), KF_LINKED_BSS(end), {}},
 }};
 
 // A first-fit heap over the region a program passes to InitHeap, so each
@@ -109,7 +106,8 @@ bool card_path(const char *device_path, std::string &path) {
     }
     if (name.empty() || name.find_first_of("/\\") != std::string::npos || name[0] == '.')
         return false;
-    mkdir(saves_directory.c_str(), 0700);
+    std::error_code error; // opening the file reports a folder that is not there
+    std::filesystem::create_directories(saves_directory, error);
     path = saves_directory + "/" + name;
     return true;
 }
@@ -129,10 +127,8 @@ __attribute__((no_sanitize("address"))) void clear_section(char *destination, st
 
 void programs_capture_initial_state() {
     for (auto &program : programs) {
-        if (program.data_start && program.data_stop) {
-            program.initial_data.resize(static_cast<std::size_t>(program.data_stop - program.data_start));
-            copy_section(program.initial_data.data(), program.data_start, program.initial_data.size());
-        }
+        program.initial_data.resize(program.data.size());
+        copy_section(program.initial_data.data(), program.data.start, program.initial_data.size());
     }
 }
 
@@ -247,10 +243,8 @@ int Load(const char *name, struct EXEC *header) {
 int Exec(struct EXEC *header, int, char **) {
     auto &program = programs.at(header->pc0);
     // Reloading an executable restores its initialized data and clears its BSS.
-    if (!program.initial_data.empty())
-        copy_section(program.data_start, program.initial_data.data(), program.initial_data.size());
-    if (program.bss_start && program.bss_stop)
-        clear_section(program.bss_start, static_cast<std::size_t>(program.bss_stop - program.bss_start));
+    copy_section(program.data.start, program.initial_data.data(), program.initial_data.size());
+    clear_section(program.bss.start, program.bss.size());
     std::printf("kf2: running %s\n", program.disc_name);
     kf::crash_report_note_program(program.disc_name);
     std::fflush(stdout);

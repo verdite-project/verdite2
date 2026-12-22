@@ -20,7 +20,6 @@
 #include <array>
 #include <cstdio>
 #include <cmath>
-#include <csignal>
 #include <cstdlib>
 #include <optional>
 #include <string>
@@ -477,9 +476,8 @@ std::string do_stop_music(verdite::AgentArgs) {
 }
 
 std::string do_crash(verdite::AgentArgs) {
-    // For testing the crash report: a fatal signal, as a bad read would raise.
-    std::raise(SIGSEGV);
-    return verdite::json_ok("crash");
+    // For testing the crash report: a real fault, which every system reports, as a raised signal is not.
+    __builtin_trap();
 }
 
 std::string do_give(verdite::AgentArgs args) {
@@ -580,7 +578,7 @@ void agent_start() {
         {"teleport", "teleport <x> <z> <yaw> - move the player there, facing yaw (testing)", do_teleport},
         {"soundat", "soundat <sound 0..254> <x> <z> - play a sound effect as one from there is, at the player's height (testing)", do_sound_at},
         {"stopmusic", "stopmusic - stop the area's music until the next area (testing)", do_stop_music},
-        {"crash", "crash - die of SIGSEGV now, to test the crash report", do_crash},
+        {"crash", "crash - die of an illegal instruction now, to test the crash report", do_crash},
         {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
         {"hold", "hold <item id> - hold an item up as a pickup does, before the next update; cross takes it (testing)", do_hold},

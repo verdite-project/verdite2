@@ -1,0 +1,20 @@
+// The program's manifest and the version Explorer shows. No icon: the port ships none (packaging/shared/README.md).
+1 24 "@CMAKE_SOURCE_DIR@/packaging/windows/verdite2.manifest"
+1 VERSIONINFO
+FILEVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+PRODUCTVERSION @PROJECT_VERSION_MAJOR@,@PROJECT_VERSION_MINOR@,@PROJECT_VERSION_PATCH@,0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "FileDescription", "Verdite2"
+      VALUE "ProductName", "Verdite2"
+      VALUE "ProductVersion", "@KF_VERSION@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

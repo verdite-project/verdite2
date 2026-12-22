@@ -93,6 +93,33 @@ Headless diagnostics, from the decomp's `port-notes.md` (and `KF_START_PROGRAM=E
 pad masks by 60 Hz host tick (Cross is `40`, Start is `800`); `SDL_VIDEO_DRIVER=offscreen` runs with no
 window. `KF_WATCHDOG=SECONDS` prints the stack when a stall is hit.
 
+### Windows
+
+```bash
+scripts/build-windows.sh        # the windows preset, in a container: build/windows/Verdite2.exe
+```
+
+Cross-compiled with llvm-mingw in the builder image (`packaging/windows/Containerfile`); outside it, set
+`KF_WINDOWS_LIBRARIES` and have llvm-mingw on the path. The exe needs only `SDL3.dll` beside it.
+
+What Windows needed:
+
+- **Finding a program's globals** (`port/src/runtime/linked_section.h`). The runtime resets a program's
+  globals between two addresses the linker gives on Linux. A Windows link gives none, so the start is read
+  from the exe's own section table and the end is a marker that sorts last in the section.
+- **UTF-8 everywhere** by the exe's manifest, so a folder with any name works (Windows 10 1903 or later).
+- **Unwind tables** (`-funwind-tables`). `-fno-exceptions` drops them, and without them a fault under the
+  game's code cannot be reported: Windows faulted again while looking for a handler until the stack ran out.
+- `EnterCriticalSection` is also a Windows function, which the C++ runtime calls, so the PlayStation's one
+  has another name in the link.
+
+Checked 2026-12-22 under Wine 11.21, from a folder named `Vérdite 魔`: the 27 unit tests; with the real disc,
+the movies, title and first area, warps through five areas, the save menu (the card file was written), an
+option saved, `crash` (a whole report) and `quit` (exit 0). After the last edits to
+`crash_handler_windows.cpp` and `linked_section_windows.cpp` (for lint) the unit tests passed, but the drive
+ending in `crash` ran past 90 s and was not explained: run it again first. Not checked: Windows itself, any picture, sound,
+real pads, the file dialog.
+
 ### 64-bit and 32-bit
 
 The decomp's sources assume 32-bit pointers and longs. The default build is 64-bit; the 32-bit one stays
@@ -612,8 +639,10 @@ instruction and the stack's top two words; the program running; the player's reg
 and view; and a backtrace. Then it dies of the same signal. The state text is formatted between GAME's
 updates into one of two buffers, so the handler only writes bytes; it runs on its own stack, so a stack
 overflow is reported too. It replaces `entry.cpp`'s old fault printer (whose address lines it keeps);
-`KF_WATCHDOG` stays. Off under the sanitizers, which report crashes themselves. The agent's `crash`
-raises SIGSEGV to test it. Checked 2026-12-02: in the first area, `crash` left a report whose state
+`KF_WATCHDOG` stays. Off under the sanitizers, which report crashes themselves. The report opens with the
+build's version. On Windows (`crash_handler_windows.cpp`) it is the exception code in place of the signal,
+and the stack is offsets into each module, which `llvm-symbolizer` reads against the build's own exe. The
+agent's `crash` runs an illegal instruction to test it. Checked 2026-12-02: in the first area, `crash` left a report whose state
 matched the agent's last `state`, and the exit status was a segfault's (139).
 `tests/crash_report_test.cpp`.
 
@@ -890,6 +919,28 @@ asking). With no disc and a stand-in for `zenity`: a wrong file, asked again, th
 next start went straight there. The message box was looked at under Xvfb. Not checked: a real desktop's
 file dialog.
 
+## Packages
+
+`scripts/package-linux.sh` makes `dist/Verdite2-<version>-x86_64.AppImage` and `scripts/package-windows.sh`
+the Windows zip, each in a container (`packaging/`). `packaging/windows/make-installer.ps1` makes the
+installer from the zip, with `main`'s installer id. The version is the newest `vMAJOR.MINOR.PATCH` tag
+(`scripts/version.sh`), so 0.0.0 here; `--version` adds the commit. `scripts/release.sh` tags and never
+pushes; `scripts/prerelease.sh` and `.github/workflows/` publish, and are `main`'s cut to this build.
+While `no_renderer.cpp` exists the zip is named `-norenderer`, which the release workflow does not take.
+
+Before any release, the owner decides whether one may be made: `main`'s PACKAGING.md says a compiled game
+cannot be distributed, and these packages hold compiled game code.
+
+Checked 2026-12-22: the AppImage with a `portable.txt` beside it, to an area and a warp, a picture, a crash
+report in `data/`; the Windows zip under Wine, played and quit. Not run: the installer, the workflows,
+`prerelease.sh`, and `release.sh` past its refusal of a bad version.
+
+## The MCP server
+
+`scripts/mcp_server.py` (Python's standard library) gives an MCP host the agent's `state`, `warp`, `press`
+and `kill` as `main`'s tools of the same names. `KF2_MCP_ENDPOINT` is the game's HOST:PORT. Checked
+2026-12-22 against a running game: each tool, bad arguments, and no game.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -1004,7 +1055,7 @@ port of the RecompOne patch.
   cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.
 - **Tools and launcher**: the
-  Verdite2.Launcher, the MCP server (`mcp/`), packaging and releases (`docs/PACKAGING.md`).
+  launcher's language step, first-run setup and check for a newer release.
 - **Text**: Japanese text and the retranslation (`docs/JAPANESE.md`, `patches/japanese`, `patches/text`).
 - **Remaster**: the authoring tools (`docs/REMASTER.md`).
 

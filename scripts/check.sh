@@ -47,7 +47,7 @@ start() { # NAME COMMAND...
     names+=("$name")
     pids+=($!)
 }
-port=27911
+port="${KF_CHECK_PORT:-27911}" # and the next, for the sanitizer build's run
 for preset in "${presets[@]}"; do
     start "tests-$preset" ctest --test-dir "build/$preset" --output-on-failure
     if [ -n "$disc" ]; then

@@ -22,7 +22,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | 64-bit build | in, the default | `verdite-port.md`, "64-bit and 32-bit": same traces, same pictures, same save files |
 | settings saved: only what changed, defaults leave no key, unknown keys stay, written whole; applied live | in | `tests/settings_test.cpp`; a live change's picture against a start's |
 | Vulkan renderer (from Verdite1) | done | pictures and state trace against the OpenGL ES renderer's; Vulkan tests on the GPU and llvmpipe |
-| Windows build | to do | |
+| Windows build | in; built and played under Wine, not on Windows | `verdite-port.md`, "Windows" |
 
 ## Display
 
@@ -116,9 +116,9 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | feature | status |
 |---|---|
 | Launcher | in, inside the game: it asks for the disc, checks it and remembers it; to do: the language step, the first-run setup, the check for a newer release, the icon off the disc |
-| Packages: Linux, Windows; the release scripts | to do |
+| Packages: Linux, Windows; the release scripts | in: the AppImage was built and played; the Windows zip is marked `-norenderer` until it draws; the installer and the workflows have never been run (`verdite-port.md`, "Packages") |
 | Portable install (`portable.txt`) | in |
-| MCP server over the command channel | to do |
+| MCP server over the command channel | in (`scripts/mcp_server.py`) without `kf2_nearby` and `kf2_load_save`, whose commands the agent does not have |
 | Disc images: `.cue`/`.bin`, `.iso`, `.chd` | in without `.chd` |
 
 ## Only a person can judge
