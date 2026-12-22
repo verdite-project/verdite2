@@ -100,6 +100,11 @@ public static class Retranslation
     /// <summary>Use these tables from the next game-thread frame (Import, or the built-in text).</summary>
     internal static void Use(Tables tables) => _pending = tables;
 
+    /// <summary>The menu strings out of memory and back, around the making of a save state.</summary>
+    public static void WithdrawStrings(IMemory m) => MenuStrings.Restore(m);
+    public static void ReapplyStrings(IMemory m) => Follow(m);
+    public static void ForgetStrings() => MenuStrings.Forget();
+
     /// <summary>On the game thread: put in place what is wanted, take back what is not.</summary>
     public static void Follow(IMemory m)
     {

@@ -28,6 +28,9 @@ namespace Kf2.Mods.Debug;
 /// bar and F11 for fullscreen. The game's own default keymap is Z X A S Q W E R
 /// F G, Enter, RShift and the arrows, so the function keys are otherwise clear.
 ///
+/// F2 and F4 are the port's save states (docs/SAVE_STATES.md), so the panel and
+/// invincibility take Shift with them.
+///
 /// V, which neither that keymap nor the port's WASD layout (patches/KeyLayout.cs)
 /// binds, is film mode: the cinematic camera, enemies that ignore you and noclip,
 /// together. The pad's mute key does the same.
@@ -118,7 +121,10 @@ internal static class Hotkeys
         FilmModeProbe();
         if (!Enabled) return;
 
-        if (Pressed(TogglePanel))
+        // F2 and F4 alone are the port's save states.
+        bool shift = Down(Key.ShiftLeft) || Down(Key.ShiftRight);
+
+        if (Pressed(TogglePanel) && shift)
             DebugPanel.Instance.IsOpen = !DebugPanel.Instance.IsOpen;
 
         if (Pressed(ToggleNoclip))
@@ -127,7 +133,7 @@ internal static class Hotkeys
             Notify("Noclip", Noclip.Enabled);
         }
 
-        if (Pressed(ToggleGodMode))
+        if (Pressed(ToggleGodMode) && shift)
         {
             Cheats.Invincible = !Cheats.Invincible;
             Notify("Invincibility", Cheats.Invincible);

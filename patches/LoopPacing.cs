@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime.Context;
@@ -314,13 +315,13 @@ public static class LoopPacing
     /// <summary>Set by <see cref="WorldDrawn"/> -- stage 13 reached its own frame
     /// gate, so this frame is a picture of the world rather than of the
     /// interface.</summary>
-    static bool _worldDrawn;
+    [Remembered] static bool _worldDrawn;
 
     /// <summary>How the frame that has just ended classified. Written at the frame
     /// boundary, read by <see cref="AfterRenderer"/> once stage 13 has returned --
     /// which is the first moment outside the renderer, and so the first moment
     /// another render can be asked for.</summary>
-    static bool _lastModal, _lastWorld;
+    [Remembered] static bool _lastModal, _lastWorld;
 
     /// <summary>True while <see cref="AfterRenderer"/> is driving a render of its
     /// own. Every hook in the port fires on those too, this one included, so
@@ -337,7 +338,7 @@ public static class LoopPacing
     /// redraw. See the class comment: getting these wrong is not a subtle
     /// difference, it is a garbage view matrix and a corrupted sound table.</summary>
     static uint _argPos, _argRot;
-    static bool _argsSeen;
+    [Remembered] static bool _argsSeen;
 
     /// <summary>Stage 13 as a callable. Bound on first use rather than at attach
     /// time, so it is resolved after every patch has committed its hooks and a
@@ -361,21 +362,21 @@ public static class LoopPacing
     // For the probe: modal world iterations the loop body actually ran, and redraws
     // issued to fill the gaps between them. The first is the number that has to
     // equal the tick rate; the second is what turns it back into a picture.
-    static int _iters, _extra;
+    [Remembered] static int _iters, _extra;
 
     // The view the modal loop passed stage 13 at the previous iteration of its body
     // and at this one. The frame is drawn at lerp(prev, cur, phase), which is the
     // same instant -- t - 1 + frac -- FrameSmoothing and ObjectSmoothing draw at.
-    static bool _primed, _carriable;
-    static uint _primedPos, _primedRot;
+    [Remembered] static bool _primed, _carriable;
+    [Remembered] static uint _primedPos, _primedRot;
     static readonly int[] _prevRot = new int[3], _curRot = new int[3];
     static readonly int[] _prevPos = new int[3], _curPos = new int[3];
 
     // What Carry overwrote, and whether it overwrote anything. Put back by
     // Restore(); there is one stage 13 call in flight at a time, on one thread.
-    static bool _applied;
+    [Remembered] static bool _applied;
     static readonly int[] _heldRot = new int[3], _heldPos = new int[3];
-    static bool _heldRotLive, _heldPosLive;
+    [Remembered] static bool _heldRotLive, _heldPosLive;
 
     // For the view probe: how far the loop's own view moved, summed over the window.
     static long _viewSteps, _viewAngleSum, _viewPosSum, _viewAngleMax;

@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime.Context;
@@ -174,19 +175,19 @@ public static class FrameSmoothing
     // Last tick's and this tick's composed view, sampled on a frame the world
     // advanced on. `_cur` is what the game most recently produced, `_prev` what it
     // produced the tick before; the frame is drawn at lerp(prev, cur, phase).
-    static TickPair _viewYaw = new(wraps: true);
-    static ushort _prevPitch, _curPitch;
-    static int _prevX, _curX, _prevY, _curY, _prevZ, _curZ;
-    static short _prevBob, _curBob, _prevLand, _curLand;
+    [Remembered] static TickPair _viewYaw = new(wraps: true);
+    [Remembered] static ushort _prevPitch, _curPitch;
+    [Remembered] static int _prevX, _curX, _prevY, _curY, _prevZ, _curZ;
+    [Remembered] static short _prevBob, _curBob, _prevLand, _curLand;
 
     // False until a first sample exists, then until a second does. Carrying needs
     // both prev and cur to be real, exactly as ObjectSmoothing's `_live` does.
-    static bool _primed, _carriable;
+    [Remembered] static bool _primed, _carriable;
 
 
     // What the pre-hook overwrote, and whether it overwrote anything. Restored by
     // the post-hook; there is exactly one call in flight at a time, on one thread.
-    static bool _applied;
+    [Remembered] static bool _applied;
     static ushort _pitch, _yaw;
     static uint _x, _y, _z;
     static ushort _bob, _land;
@@ -237,7 +238,7 @@ public static class FrameSmoothing
     /// </summary>
     static long _carries;
     static double _yawSum, _pitchSum, _posSum, _fracSum;
-    static long _bobFrames, _bobOffTick;
+    [Remembered] static long _bobFrames, _bobOffTick;
 
     static readonly ModInfo _self = new()
     {
@@ -704,8 +705,8 @@ public static class FrameSmoothing
 
     const int PitchLimit = 0x2BC;
 
-    static long _leadFrame = -1;
-    static int _tickYaw, _tickPitch;
+    [Remembered] static long _leadFrame = -1;
+    [Remembered] static int _tickYaw, _tickPitch;
 
     /// <summary>Set by a mod whose own camera filter fights the lead -- the debug
     /// mod's cinematic camera smooths the angles the lead would jump past, and
@@ -715,8 +716,8 @@ public static class FrameSmoothing
 
     // The part of the lead the tick has not spent yet: all of it, on a frame
     // that is not interpolated and so already shows the tick's own turn.
-    static int _aheadYaw, _aheadPitch;
-    static double _aheadYawFrac, _aheadPitchFrac;
+    [Remembered] static int _aheadYaw, _aheadPitch;
+    [Remembered] static double _aheadYawFrac, _aheadPitchFrac;
     static long _leadFrames, _leadTicks;
     static double _leadSum, _leadMiss;
 

@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using ImGuiNET;
 using RecompOne.Runtime.Config;
@@ -168,10 +169,10 @@ public static class Shortcuts
     static readonly string[] _contents = ["", "", "", "", ""];
 
     // ---- input; game thread ----
-    static readonly bool[] _held = new bool[KeyRows];
-    static readonly int[] _latch = new int[KeyRows];
+    [Remembered] static readonly bool[] _held = new bool[KeyRows];
+    [Remembered] static readonly int[] _latch = new int[KeyRows];
     const int LatchFrames = 8;
-    static bool _inMenu;
+    [Remembered] static bool _inMenu;
     static long _lastControlMs;
 
     /// <summary>A gap longer than this between control ticks means a menu, a message or
@@ -183,9 +184,9 @@ public static class Shortcuts
     internal static int Hotkey => _hotkey;
 
     // ---- the press made on the game's behalf; game thread ----
-    static bool _injected, _swapped;
-    static ushort _savedNow, _savedLast;
-    static byte _savedSpell, _savedItem;
+    [Remembered] static bool _injected, _swapped;
+    [Remembered] static ushort _savedNow, _savedLast;
+    [Remembered] static byte _savedSpell, _savedItem;
 
     // ---- assigning; game thread ----
     const int NoPicker = -2, Back = -1;
@@ -260,6 +261,8 @@ public static class Shortcuts
         Event.AddListener<VSyncEvent>(_ => Latch());
         PadLayout.Install();
         AgentServer.FastVerbs["hands"] = Shell;
+        SaveStates.SaveStates.Register(new ShortcutsState());
+        Event.AddListener<StateRestoredEvent>(_ => { HandsIcons.Forget(); CrossFeedback.Forget(); });
         HookAttach.OnOverlayLoad("shortcuts", Attach);
     }
 
@@ -638,7 +641,19 @@ public static class Shortcuts
         return run;
     }
 
-    // ---- kept with each card save ----
+    // ---- kept with each card save, and in a save state ----
+
+    internal static (Slot[] Slots, int Hotkey) Kept()
+    {
+        lock (Sync) return ((Slot[])_slots.Clone(), _hotkey);
+    }
+
+    internal static void Keep(Slot[] slots, int hotkey)
+    {
+        lock (Sync)
+            for (int i = 0; i < Count; i++) _slots[i] = i < slots.Length ? slots[i] : new Slot { Spell = None, Item = None };
+        _hotkey = Math.Clamp(hotkey, 0, Count - 1);
+    }
 
     static int _loadSlot;
 

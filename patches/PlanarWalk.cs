@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime;
@@ -193,7 +194,7 @@ public static class PlanarWalk
     /// <summary>Set while the object walk's submits are made again from it.</summary>
     public static bool Replaying => _replaying && !Mirroring;
     static uint _walkLo, _walkHi;
-    static int _n;
+    [Remembered] static int _n;
     static uint[] _regs = new uint[4 * 128];
     static uint[] _stack = new uint[StackWords * 128];
     static uint[] _sp = new uint[128];
@@ -264,8 +265,8 @@ public static class PlanarWalk
     static readonly short[] _r = new short[9];
 
     // What the next DrawOTag draws first, and the two planes it is drawn with.
-    static bool _pending;
-    static uint _pendingOt;
+    [Remembered] static bool _pending;
+    [Remembered] static uint _pendingOt;
     static readonly float[] _clip = new float[4], _view = new float[4], _level = new float[3];
 
     static bool Ready =>
@@ -399,7 +400,7 @@ public static class PlanarWalk
         _walks++;
     }
 
-    static uint _pendingMain;
+    [Remembered] static uint _pendingMain;
 
     /// <summary>The mirrored table first, into the planar texture of the target the
     /// game's own table is about to be drawn into.</summary>

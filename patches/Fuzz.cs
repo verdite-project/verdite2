@@ -17,7 +17,7 @@ namespace Kf2;
 ///     KF2_FUZZ_FRAMES=20000     frames of play before a clean exit (0)
 ///     KF2_FUZZ_STOP=1           exit 3 on the first violation
 ///     KF2_FUZZ_GODMODE=1        HP topped up, so a run explores instead of reloading
-///     KF2_FUZZ_MACROS=0         no warps, loads or teleports, only the pad
+///     KF2_FUZZ_MACROS=0         no warps, loads, teleports or save states, only the pad
 ///     KF2_FUZZ_REPLAY=&lt;file&gt;    play a recording back instead of the PRNG
 ///     KF2_FUZZ_OUT=fuzz-input.log  where the recording goes
 ///
@@ -331,6 +331,8 @@ public static class Fuzz
             if (q < 4) _macro = $"warp {_rng.Next(8)}";
             else if (q < 6) _macro = $"load {_rng.Range(1, 4)}";
             else if (q < 9) _macro = "goto";
+            else if (q < 34) _macro = $"savestate {_rng.Next(3)}";
+            else if (q < 59) _macro = $"loadstate {_rng.Next(3)}";
         }
     }
 
@@ -395,6 +397,15 @@ public static class Fuzz
                 Say($"macro {macro} frame={_frame} -> {(r == 0 ? $"area {area}" : $"failed {r}")}");
                 break;
             }
+            // Asked for here and done at the top of the loop, as the keys are.
+            case "savestate":
+                SaveStates.SaveStates.RequestSave(int.Parse(parts[1]));
+                Say($"macro {macro} frame={_frame}");
+                break;
+            case "loadstate":
+                SaveStates.SaveStates.RequestLoad(Verdite.Core.StatePlace.Slot(int.Parse(parts[1])));
+                Say($"macro {macro} frame={_frame}");
+                break;
             case "goto":
             {
                 // A random spot inside the tile map at the current height. It may be
@@ -516,7 +527,8 @@ public static class Fuzz
     static void Finish(int code)
     {
         Say($"done frame={_frame} code={code} violations={_violations} warps={_warps} loads={_loads} " +
-            $"gotos={_gotos} deaths={_deaths} titles={_titles}");
+            $"gotos={_gotos} deaths={_deaths} titles={_titles} " +
+            $"states={SaveStates.SaveStates.Saves}/{SaveStates.SaveStates.Loads}");
         _rec?.Flush();
         Console.Out.Flush();
         Environment.Exit(code);

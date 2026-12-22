@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Memory;
@@ -180,9 +181,9 @@ public static class CameraBlock
     // FrameSmoothing at stage 8 with the angles it handed on, cleared there on every
     // frame it hands on none. Stage 13 builds the view from exactly those angles, so a
     // build from any others (an override, the editor's camera) gets no fraction.
-    static bool _keyed;
-    static ushort _keyPitch, _keyYaw;
-    static float _fracPitch, _fracYaw;
+    [Remembered] static bool _keyed;
+    [Remembered] static ushort _keyPitch, _keyYaw;
+    [Remembered] static float _fracPitch, _fracYaw;
     static (float Pitch, float Yaw)? _explicit;
 
     /// <summary>Publish the frame's view as <paramref name="pitch"/> and

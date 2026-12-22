@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime;
@@ -76,8 +77,8 @@ public static class FluidSmoothing
     public static bool Enabled { get; private set; } = true;
 
     static bool _fromEnv, _probe, _hooked;
-    static bool _primed, _carriable;
-    static long _lastFrame;
+    [Remembered] static bool _primed, _carriable;
+    [Remembered] static long _lastFrame;
 
     static readonly int[] _prev = new int[Count];
     static readonly int[] _cur = new int[Count];
@@ -114,6 +115,7 @@ public static class FluidSmoothing
             GteDepth.FluidN = 0;
         });
 
+        Event.AddListener<StateRestoredEvent>(_ => GteDepth.FluidN = 0);
         HookAttach.OnOverlayLoad("fluid", Attach);
     }
 

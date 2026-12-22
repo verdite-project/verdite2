@@ -88,6 +88,15 @@ sealed class JapaneseFontAtlas
         return ((byte)x, (byte)y);
     }
 
+    /// <summary>Which glyph is in which cell is no longer known: a save state brought its
+    /// own video memory. Each use checks its pixels, so nothing is written needlessly.</summary>
+    public void Forget()
+    {
+        _cellOf.Clear();
+        Array.Fill(_glyphAt, -1);
+        Array.Fill(_usedAt, long.MinValue);
+    }
+
     int TakeCell(long vblank)
     {
         int oldest = 0;

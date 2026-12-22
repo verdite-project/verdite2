@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Events;
@@ -70,8 +71,8 @@ public static class GoldLoot
     public static long GoldGiven { get; private set; }
 
     static bool _fromEnv, _probe, _queued, _hooked;
-    static readonly uint[] _piles = new uint[ObjectCount];
-    static long _lastFrame = -1;
+    [Remembered] static readonly uint[] _piles = new uint[ObjectCount];
+    [Remembered] static long _lastFrame = -1;
 
     static readonly ModInfo _self = new()
     {

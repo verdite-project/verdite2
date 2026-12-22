@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Numerics;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Memory;
@@ -234,9 +235,9 @@ public static class Faces
         TableSerial++;
     }
 
-    static int _cacheSettle = -1, _cacheTable = -1;
-    static readonly Dictionary<int, MeshFace[]> _meshes = new();
-    static readonly Dictionary<int, string> _hashes = new();
+    [Remembered] static int _cacheSettle = -1, _cacheTable = -1;
+    [Remembered] static readonly Dictionary<int, MeshFace[]> _meshes = new();
+    [Remembered] static readonly Dictionary<int, string> _hashes = new();
 
     static void Validate()
     {

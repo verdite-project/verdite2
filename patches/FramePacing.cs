@@ -210,7 +210,7 @@ public static class FramePacing
     // HookManager runs every pre before the replacement, which is what
     // the removed mods/framestats relied on. Counting *calls* here is what makes the
     // frame boundary below rate-independent; VSyncEvent is a vblank, not a call.
-    static readonly (string Overlay, uint Addr)[] VSyncThunk =
+    internal static readonly (string Overlay, uint Addr)[] VSyncThunk =
     [
         ("open", 0x8001EB88), ("game", 0x8005FCC8), ("end", 0x8001B154),
     ];
@@ -356,6 +356,9 @@ public static class FramePacing
     static bool _fromEnv;
 
     static readonly Stopwatch _clock = Stopwatch.StartNew();
+
+    /// <summary>The host's clock, or the test clock when a check runs on it.</summary>
+    static double NowMs => RecompOne.Runtime.State.GuestClock.Virtual ? RecompOne.Runtime.State.GuestClock.NowMs : _clock.Elapsed.TotalMilliseconds;
 
     // When the current frame is allowed to end. Absolute rather than now+min, so a
     // frame that overruns is paid for out of the next one and the rate averages to
@@ -575,7 +578,7 @@ public static class FramePacing
         {
             if (!Gating) return !Paused;
             bool live = _lastBoundaryMs >= 0.0 &&
-                        _clock.Elapsed.TotalMilliseconds - _lastBoundaryMs <= BoundaryDeadMs;
+                        NowMs - _lastBoundaryMs <= BoundaryDeadMs;
             return !live || (_tickThisFrame && !Paused);
         }
     }
@@ -619,7 +622,7 @@ public static class FramePacing
         if (!TickedThisFrame) return false;
 
         bool live = _lastBoundaryMs >= 0.0 &&
-                    _clock.Elapsed.TotalMilliseconds - _lastBoundaryMs <= BoundaryDeadMs;
+                    NowMs - _lastBoundaryMs <= BoundaryDeadMs;
         if (live && _frames == lastFrame) return false;
 
         lastFrame = _frames;
@@ -771,7 +774,7 @@ public static class FramePacing
     public static void SetTargetFps(double fps)
     {
         TargetFps = fps > 0.0 ? Clamp(fps) : 0.0;
-        _due = _clock.Elapsed.TotalMilliseconds;
+        _due = NowMs;
         _logicClockMs = -1.0;
         _logicCredit = 0.0;
         _tickThisFrame = true;
@@ -821,6 +824,19 @@ public static class FramePacing
         if (!Turbo) return;
         RecompOne.Runtime.Interrupts.Turbo = true;
         Console.WriteLine("[KF2] pacing: turbo -- a tick every frame, nothing waits");
+    }
+
+    /// <summary>The world has been replaced by one held on a tick: this frame is that
+    /// tick, and the next is owed a whole tick later. See docs/SAVE_STATES.md.</summary>
+    public static void RestartOnTick()
+    {
+        double now = NowMs;
+        _logicCredit = 0.0;
+        _logicClockMs = now;
+        _tickThisFrame = true;
+        _due = now;   // the test clock goes back with the state
+        _fallbackNextMs = _fallbackHoldUntilMs = -1.0;
+        if (_lastBoundaryMs >= 0.0) _lastBoundaryMs = now;
     }
 
     /// <summary>Rates below this are the game's own slow bands and are allowed;
@@ -1082,7 +1098,7 @@ public static class FramePacing
         _frames++;
         _winBoundaries++;
 
-        double now = _clock.Elapsed.TotalMilliseconds;
+        double now = NowMs;
         _lastBoundaryMs = now;
 
         _windowFrames++;
@@ -1218,7 +1234,7 @@ public static class FramePacing
     {
         if (!Gating) return !Paused;
 
-        double now = _clock.Elapsed.TotalMilliseconds;
+        double now = NowMs;
         if (_lastBoundaryMs >= 0.0 && now - _lastBoundaryMs <= BoundaryDeadMs)
             return _tickThisFrame && !Paused;
 
@@ -1245,7 +1261,7 @@ public static class FramePacing
     {
         // Never *before* the first boundary -- that is the case the watchdog is
         // for, and a load happens before one at the title.
-        if (_lastBoundaryMs >= 0.0) _lastBoundaryMs = _clock.Elapsed.TotalMilliseconds;
+        if (_lastBoundaryMs >= 0.0) _lastBoundaryMs = NowMs;
     }
 
     /// <summary>
@@ -1332,7 +1348,7 @@ public static class FramePacing
 
         // Held from *after* the wait, or the sleep above would spend the whole
         // window and the rest of this iteration's stages would each decide again.
-        _fallbackHoldUntilMs = _clock.Elapsed.TotalMilliseconds + FallbackHoldMs;
+        _fallbackHoldUntilMs = NowMs + FallbackHoldMs;
 
         return _fallbackTick;
     }
@@ -1349,7 +1365,7 @@ public static class FramePacing
     {
         // Turbo's presents are uncapped on purpose.
         if (Turbo) return;
-        double now = _clock.Elapsed.TotalMilliseconds;
+        double now = NowMs;
         if (_sentinelStartMs < 0.0) { ResetSentinel(now); return; }
 
         double elapsed = now - _sentinelStartMs;
@@ -1449,7 +1465,7 @@ public static class FramePacing
     static void Floor(double min)
     {
         if (Turbo) return;
-        double now = _clock.Elapsed.TotalMilliseconds;
+        double now = NowMs;
 
         // More than a frame of debt means the game stopped drawing rather than ran
         // late -- a disc read, a module swap, the first frame of all. Restart the
@@ -1468,7 +1484,7 @@ public static class FramePacing
                 int ms = (int)(sleepUntil - now);
                 if (ms > 0) Thread.Sleep(ms);
             }
-            while (_clock.Elapsed.TotalMilliseconds < _due) Thread.SpinWait(48);
+            while (NowMs < _due) Thread.SpinWait(48);
             RecompOne.Runtime.Diagnostics.Profiler.End(profile);
         }
 

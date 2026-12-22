@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime.Context;
@@ -162,7 +163,7 @@ public static class LoadPacing
 
     /// <summary>When the next paced VSync call may return, in ms. Negative means
     /// the grid has not been seeded for this wait yet.</summary>
-    static double _due = -1.0;
+    [Remembered] static double _due = -1.0;
 
     // For the probe: the figure's steps over one load, and when they happened.
     static double _windowMs = -1.0, _lastStepMs = -1.0;

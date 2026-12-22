@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime;
@@ -82,7 +83,8 @@ public static class MenuWorld
     static bool _fadeFromEnv;
     public static void SetFadeVBlanks(int vblanks) => FadeVBlanks = Math.Clamp(vblanks, 1, MaxFadeVBlanks);
 
-    static bool _hooked, _queued, _worldSeen, _session;
+    static bool _hooked, _queued;
+    [Remembered] static bool _worldSeen, _session;
     static int _depth;
     static bool _drawing;
 

@@ -241,6 +241,41 @@ public static class MapFog
 
     static Action<VSyncEvent>? _onSample;
     static Action<OverlayLoadedEvent>? _onOverlay;
+    static Action<StateRestoredEvent>? _onRestored;
+    static readonly FogInStates _inStates = new();
+
+    /// <summary>What the current slot has seen, in a save state. A load adds it to the
+    /// record and takes nothing out: going back in time does not unlearn a map.</summary>
+    sealed class FogInStates : SaveStates.IStateCompanion
+    {
+        public string Name => "map.fog";
+
+        static int SlotNow => RecompOne.Runtime.Runtime.Mem?.ReadU8(CurrentSlot) ?? 0;
+
+        public byte[] Capture()
+        {
+            var s = new MemoryStream();
+            foreach (var (key, bits) in _seen)
+            {
+                if (key >> 8 != SlotNow) continue;
+                s.WriteByte((byte)key);
+                s.Write(bits);
+            }
+            return s.ToArray();
+        }
+
+        public void Restore(byte[]? data)
+        {
+            int slot = SlotNow;
+            for (int at = 0; data != null && at + 1 + Bytes <= data.Length; at += 1 + Bytes)
+            {
+                var bits = Live(slot, data[at]);
+                for (int i = 0; i < Bytes; i++) bits[i] |= data[at + 1 + i];
+            }
+            _lastSlot = slot;
+            _dirty = true;
+        }
+    }
     static Action? _onReady;
     static EventHandler? _onExit;
     static bool _installed;
@@ -285,6 +320,11 @@ public static class MapFog
         };
         Event.AddListener(_onOverlay);
 
+        // A save state replaces the area as a load does, and carries what its slot had seen.
+        _onRestored = _ => { _holdUntil = Environment.TickCount64 + HoldMs; _losKey = -1; };
+        Event.AddListener(_onRestored);
+        SaveStates.SaveStates.Register(_inStates);
+
         // The sampling clock. See the class comment: a vblank rather than a hook,
         // and a wall-clock 60 Hz rather than a rendered frame.
         _onSample = _ => Sample();
@@ -304,6 +344,9 @@ public static class MapFog
         _installed = false;
 
         if (_onOverlay != null) Event.RemoveListener(_onOverlay);
+        if (_onRestored != null) Event.RemoveListener(_onRestored);
+        SaveStates.SaveStates.Unregister(_inStates);
+        _onRestored = null;
         if (_onSample != null) Event.RemoveListener(_onSample);
         if (_onExit != null) AppDomain.CurrentDomain.ProcessExit -= _onExit;
         _onOverlay = null;

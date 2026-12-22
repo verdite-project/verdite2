@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime;
@@ -91,12 +92,40 @@ public static class PositionalAudio
         public float Sum;
     }
 
+    /// <summary>Where each playing sound is, in a save state: the game forgets a source once
+    /// its voice is keyed, so nothing in its memory says.</summary>
+    sealed class SourcesInStates : IStateCompanion
+    {
+        public string Name => "audio.sources";
+
+        public byte[] Capture() => ByteBlock.Write(w =>
+        {
+            foreach (var t in _tags)
+            {
+                w.Write(t.Live); w.Write(t.Halve); w.Write(t.Serial); w.Write(t.X); w.Write(t.Y); w.Write(t.Z);
+                w.Write(t.Vol); w.Write(t.Fade); w.Write(t.Sum);
+            }
+        });
+
+        public void Restore(byte[]? data)
+        {
+            if (data == null) { foreach (var t in _tags) t.Live = false; return; }
+            using var r = ByteBlock.Read(data);
+            foreach (var t in _tags)
+            {
+                (t.Live, t.Halve, t.Serial) = (r.ReadBoolean(), r.ReadBoolean(), r.ReadInt32());
+                (t.X, t.Y, t.Z) = (r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
+                (t.Vol, t.Fade, t.Sum) = (r.ReadInt32(), r.ReadInt32(), r.ReadSingle());
+            }
+        }
+    }
+
     static readonly Tag[] _tags = Enumerable.Range(0, 24).Select(_ => new Tag()).ToArray();
-    static readonly int[] _serials = new int[24];
-    static readonly int[] _before = new int[24];
+    [Remembered] static readonly int[] _serials = new int[24];
+    [Remembered] static readonly int[] _before = new int[24];
 
     // The call in progress. Hooks run on the game thread, and func_80013D08 does not nest.
-    static bool _inSound, _inKeyOn;
+    [Remembered] static bool _inSound, _inKeyOn;
     static int _sx, _sy, _sz, _sVol, _sFade, _sSe, _sFlags, _gameL, _gameR;
 
     static long _tagged, _keyedInCall, _deferred, _noVoice, _dropped;
@@ -130,6 +159,7 @@ public static class PositionalAudio
             Console.WriteLine($"[KF2] positional audio: {Current}");
         });
 
+        SaveStates.SaveStates.Register(new SourcesInStates());
         HookAttach.OnOverlayLoad("positional audio", Attach);
     }
 

@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Memory;
 using RecompOne.Runtime.Modding;
@@ -46,7 +47,7 @@ public static class DiscRace
     };
 
     static bool _on = true, _queued;
-    static readonly List<(uint Lo, uint Hi, int Consumer)> _live = new();
+    [Remembered] static readonly List<(uint Lo, uint Hi, int Consumer)> _live = new();
     static long _unhandled, _handled;
     static double _lastLog = double.NegativeInfinity;
 

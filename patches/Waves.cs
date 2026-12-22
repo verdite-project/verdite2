@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Context;
@@ -65,6 +66,7 @@ public static class Waves
 
     public static void Install()
     {
+        SaveStates.SaveStates.Register(new InStates());
         Enabled = _forced ?? DefaultOn;
         PlanarReflections.RestHeight = WaterSwell.RestAt;
         Event.AddListener<RuntimeReadyEvent>(_ =>
@@ -93,8 +95,25 @@ public static class Waves
 
     // ---- once a walk ------------------------------------------------------------
 
-    static long _lastFrame, _ticks;
+    [Remembered] static long _lastFrame;
+    static long _ticks;
     static double _lastWorld = -1.0;
+
+    /// <summary>Where the waves had got to, in a save state, so the water a load shows is
+    /// the water it was made in front of.</summary>
+    sealed class InStates : IStateCompanion
+    {
+        public string Name => "waves";
+
+        public byte[] Capture() => ByteBlock.Write(w => { w.Write(_ticks); w.Write(_lastWorld); w.Write(Time); });
+
+        public void Restore(byte[]? data)
+        {
+            if (data == null) return;
+            using var r = ByteBlock.Read(data);
+            (_ticks, _lastWorld, Time) = (r.ReadInt64(), r.ReadDouble(), r.ReadDouble());
+        }
+    }
 
     /// <summary>From the start of <see cref="TileWalk"/>'s sweep, on the frame's own walk:
     /// the water's rects, the clock, and the camera the walk is about to draw with,

@@ -125,14 +125,10 @@ public static class AoWorld
     public static void Install()
     {
         _windowStart = Now;
-        Event.AddListener<OverlayLoadedEvent>(_ =>
-        {
-            // A new executable is a new area's worth of everything; the grid is
-            // rebuilt on the next frame rather than trusted across the load.
-            GteDepth.AoWorldReady = false;
-            _sinceRebuild = Rebuild;
-            _live = _pending = null;
-        });
+        // A new executable is a new area's worth of everything, and so is a save state;
+        // the grid is rebuilt on the next frame rather than trusted across the load.
+        Event.AddListener<OverlayLoadedEvent>(_ => Forget());
+        Event.AddListener<StateRestoredEvent>(_ => Forget());
 
         bool attached = false;
         Event.AddListener<OverlayLoadedEvent>(_ =>
@@ -141,6 +137,13 @@ public static class AoWorld
             attached = true;
             Attach();
         });
+    }
+
+    static void Forget()
+    {
+        GteDepth.AoWorldReady = false;
+        _sinceRebuild = Rebuild;
+        _live = _pending = null;
     }
 
     static void Attach()

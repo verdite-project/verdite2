@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Events;
 using RecompOne.Runtime.Memory;
@@ -27,7 +28,7 @@ public static class ModelWater
     /// <summary>How far apart in model space a water model's faces may lie, in units.</summary>
     const int Flat = 8;
 
-    static readonly Dictionary<(uint Face, uint Count, uint Verts), (int Faces, int Spread)> _known = new();
+    [Remembered] static readonly Dictionary<(uint Face, uint Count, uint Verts), (int Faces, int Spread)> _known = new();
     static ulong _rectKey;
     static bool _listening;
     static readonly bool _probe = Environment.GetEnvironmentVariable("KF2_MODELWATER_PROBE") is { } p && p != "" && p != "0";

@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Context;
@@ -168,7 +169,7 @@ public static class Stage13
     enum Mode { Off, On, Verify }
     static Mode _mode = Mode.On;
     static bool _needleHeld = true;
-    static long _tickFrame = -1;
+    [Remembered] static long _tickFrame = -1;
     static bool _probe;
     static long _probeFrames, _probeSteps;
     static double _probeAt = -1.0;

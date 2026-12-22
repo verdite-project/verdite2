@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Events;
@@ -143,9 +144,11 @@ public static class AutoReload
     // KF2_AUTORELOAD* was given, so the saved settings must not overwrite it.
     static bool _onFromEnv, _delayFromEnv, _slotFromEnv;
 
-    static long _deadSince;      // TickCount64 at the death edge, 0 when alive
-    static bool _fired;          // one reload per death
+    [Remembered] static long _deadSince;      // NowMs at the death edge, 0 when alive
+    [Remembered] static bool _fired;          // one reload per death
     static bool _warnedNoSave;
+
+    static long NowMs => (long)RecompOne.Runtime.State.GuestClock.NowMs;
 
     // A death is a transition *from* alive, and at boot there is nothing to
     // transition from: buf2 is clear, the state byte is whatever was in RAM, and
@@ -222,6 +225,9 @@ public static class AutoReload
             _sawAlive = false;
         });
 
+        // A state always holds a character. One made during the death sequence goes on dying.
+        Event.AddListener<StateRestoredEvent>(_ => _sawAlive = true);
+
         // Attached whether or not the setting is on: it is a choice that can be
         // taken back, and hooks cannot be added once the game is running past the
         // overlay loads.
@@ -293,6 +299,10 @@ public static class AutoReload
         Console.WriteLine("[KF2] autoreload: simulated death");
     }
 
+    /// <summary>Whether the character has hit points left: a state made without any is
+    /// nothing to go back to on death.</summary>
+    internal static bool Alive(IMemory m) => m.ReadU16(Hp) != 0;
+
     /// <summary>
     /// End of main-loop stage 3. Runs every frame in GAME.EXE, dead or alive.
     /// </summary>
@@ -320,7 +330,7 @@ public static class AutoReload
             // HP zero is what separates a death from any other reason the state
             // byte could be sitting at 0x11.
             if (m.ReadU16(Hp) != 0) return;
-            _deadSince = Environment.TickCount64;
+            _deadSince = NowMs;
             Deaths++;
             Console.WriteLine($"[KF2] autoreload: death (LV {m.ReadU8(Level)}, max HP {m.ReadU16(MaxHp)}); " +
                               $"reloading in {Delay:0.#}s");
@@ -335,7 +345,7 @@ public static class AutoReload
         // is (32 - 32) << 7, exactly zero -- before this clamps it back.
         if (m.ReadU16(DeathFrames) > HoldAt) m.WriteU16(DeathFrames, HoldAt);
 
-        if (Environment.TickCount64 - _deadSince < (long)(Delay * 1000f)) return;
+        if (NowMs - _deadSince < (long)(Delay * 1000f)) return;
 
         // Released either way: a reload replaces the timeline, and a failed one
         // hands it back so the game does what it always did.
@@ -401,6 +411,20 @@ public static class AutoReload
     /// </summary>
     static void Reload(CpuContext c, IMemory m)
     {
+        // The newer of the card and the save states, unless a card slot is pinned. The load
+        // happens at the next loop top; if its file turns out unreadable, LastUsed is
+        // dropped and the card is tried after the same delay.
+        if (Slot == 0 && SaveStates.SaveStates.LastUsed is { } place)
+        {
+            _fired = false;
+            _deadSince = NowMs;
+            Reloads++;
+            Status = $"loading {place}";
+            Console.WriteLine($"[KF2] autoreload: going back to {place}");
+            SaveStates.SaveStates.RequestLoad(place);
+            return;
+        }
+
         byte slot = Slot != 0 ? (byte)Slot : m.ReadU8(CurrentSlot);
         if (slot == 0)
         {

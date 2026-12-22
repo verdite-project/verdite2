@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Events;
 using RecompOne.Runtime.Memory;
@@ -42,7 +43,10 @@ public sealed class Level : IRemasterFeature
     }
 
     public static void Install()
-        => Event.AddListener<RuntimeReadyEvent>(_ => Enabled = _forced ?? PatchSettings.Get(OnKey, false));
+    {
+        Event.AddListener<RuntimeReadyEvent>(_ => Enabled = _forced ?? PatchSettings.Get(OnKey, false));
+        SaveStates.GuestEdits.Register(Withdraw, Reapply);
+    }
 
     public static void SetEnabled(bool on)
     {
@@ -54,8 +58,8 @@ public sealed class Level : IRemasterFeature
     // ---- what is held --------------------------------------------------------
 
     /// <summary>Each byte written: the bits the edit owns and what they were set to.</summary>
-    static readonly Dictionary<uint, (byte Mask, byte Value)> _holding = new();
-    static readonly Dictionary<uint, byte> _before = new();
+    [Remembered] static readonly Dictionary<uint, (byte Mask, byte Value)> _holding = new();
+    [Remembered] static readonly Dictionary<uint, byte> _before = new();
     static int _heldLoad = -1;
 
     /// <summary>What the edits hold over the block, for the rewrite census.</summary>
@@ -93,12 +97,25 @@ public sealed class Level : IRemasterFeature
 
     /// <summary>What the held writes were made for: the pack version, the settle, and
     /// whether edits were wanted at all.</summary>
-    static (int Version, int Settles, bool Want) _appliedFor = (-1, -1, false);
+    [Remembered] static (int Version, int Settles, bool Want) _appliedFor = (-1, -1, false);
+
+    /// <summary>The edits out of the game's memory, for a save state to be made without
+    /// them; <see cref="Reapply"/> writes them back at once.</summary>
+    static void Withdraw(IMemory m)
+    {
+        Revert(m);
+        _appliedFor = (-1, -1, false);
+    }
+
+    static void Reapply(IMemory m) => Follow(m);
 
     public void OnFrame()
     {
-        var m = Runtime.Mem;
-        if (m == null) return;
+        if (Runtime.Mem is { } m) Follow(m);
+    }
+
+    static void Follow(IMemory m)
+    {
         if (_heldLoad != Identity.BlockLoads) Forget();
         (int Version, int Settles, bool Want) key = (Pack.Version, Identity.Settles, Enabled && Host.Enabled && Identity.Settled);
         if (key == _appliedFor) return;

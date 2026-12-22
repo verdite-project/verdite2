@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Runtime.InteropServices;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Memory;
@@ -44,15 +45,15 @@ public static class WaterSwell
         public ushort[] OtherVerts = [];
     }
 
-    static readonly Dictionary<uint, Mesh> _meshes = new();
-    static readonly HashSet<long> _free = new();
+    [Remembered] static readonly Dictionary<uint, Mesh> _meshes = new();
+    [Remembered] static readonly HashSet<long> _free = new();
     /// <summary>Per half, the height its water rests at, or NaN: none, or not level.</summary>
     static readonly float[] _rest = NewRest();
 
     static float[] NewRest() { var a = new float[12800]; Array.Fill(a, float.NaN); return a; }
-    static ulong _hash;
+    [Remembered] static ulong _hash;
     static uint _table;
-    static bool _ready;
+    [Remembered] static bool _ready;
 
     // What the last build found, and what the frames since the probe's last line moved.
     static int _waterPositions, _rimPositions, _sharedPositions;

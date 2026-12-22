@@ -79,6 +79,24 @@ static class HandsIcons
     static readonly Slot[] _slots = [new() { Item = 0xFF }, new() { Item = 0xFF }, new() { Item = 0xFF }];
     static readonly HashSet<byte> _failed = [];
 
+    /// <summary>The scratch the models sit in was replaced: read them again.</summary>
+    internal static void Forget() => Array.Fill(_slots, new Slot { Item = 0xFF });
+
+    /// <summary>The item in each slot, for a save state: its model is in the state's memory.</summary>
+    internal static byte[] Held() => [.. _slots.Select(s => s.Ready ? s.Item : (byte)0xFF)];
+
+    /// <summary>After a load, with the models back in the scratch. Not read off the disc
+    /// again, which would move the drive the state has just put back.</summary>
+    internal static void Hold(IMemory m, ReadOnlySpan<byte> items)
+    {
+        if (!Available) return;
+        for (int i = 0; i < Slots; i++)
+            if (items[i] < ItemCount && Vertices(m, Base(i)) is { } verts)
+                _slots[i] = new Slot { Item = items[i], Ready = true, Verts = verts };
+    }
+
+    internal const int SlotCount = Slots;
+
     static uint Base(int slot) => PrimBuffer.IconScratch + (uint)slot * SlotBytes;
 
     internal static bool Available => PrimBuffer.HasIconScratch;

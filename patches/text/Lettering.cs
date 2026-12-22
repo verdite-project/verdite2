@@ -145,6 +145,14 @@ public static class Lettering
             Modern = _forcedFont ?? view.GetInt(FontKey, 1) != 0;
             _modernApplied = WantModern;
         });
+        SaveStates.GuestEdits.Register(Retranslation.Retranslation.WithdrawStrings, Retranslation.Retranslation.ReapplyStrings);
+        Event.AddListener<StateRestoredEvent>(_ =>
+        {
+            Retranslation.Retranslation.ForgetStrings();
+            MenuCells.Recheck();
+            HudMessages.Recheck();
+            _inMessage = false;
+        });
         HookAttach.OnOverlayLoad("text", Attach);
     }
 

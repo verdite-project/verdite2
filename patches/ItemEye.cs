@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Memory;
@@ -60,17 +61,17 @@ public static class ItemEye
 
     // The pickup as stage 13 sees it: the record, and how far the centring is in,
     // at the loop's last two passes (drawn between them as the record is).
-    static bool _inPickup;
-    static uint _record;
+    [Remembered] static bool _inPickup;
+    [Remembered] static uint _record;
     static double _weightWas, _weight;
-    static bool _weighed;
+    [Remembered] static bool _weighed;
 
     // The mesh's box, by where its vertices are.
     static uint _meshVerts, _meshCount;
     static double _cx, _cy, _cz;
 
     // What Place wrote over, for Restore.
-    static uint _moved;
+    [Remembered] static uint _moved;
     static uint _ox, _oy, _oz;
 
     static readonly ModInfo _self = new() { Id = "kf2.itemeye", Name = "Item eye", Version = "1.0" };

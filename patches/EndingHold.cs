@@ -121,6 +121,7 @@ public static class EndingHold
         {
             c.A0 = 0;
             LibEtc.VSync(c, m);
+            if (SaveStates.SaveStates.LoadWaiting) break;   // answered from the title
             if (!ExitToTitle) continue;
 
             bool down = Controller.State != 0xFFFF;

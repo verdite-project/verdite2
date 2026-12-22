@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using ImGuiNET;
@@ -142,34 +143,34 @@ public static class ItemTurn
     // ---- the pickup ----
     enum Phase { Idle, FlyIn, Hold, Return }
 
-    static Phase _phase;
-    static uint _record;
-    static float _holdYaw, _holdPitch;   // what the player added: yaw on the record's, tilt about the camera's right
-    static long _stepped = -1;           // the drawn frame the input was last taken on
+    [Remembered] static Phase _phase;
+    [Remembered] static uint _record;
+    [Remembered] static float _holdYaw, _holdPitch;   // what the player added: yaw on the record's, tilt about the camera's right
+    [Remembered] static long _stepped = -1;           // the drawn frame the input was last taken on
     static double _holdLastMs, _holdTurnedMs = double.NegativeInfinity, _holdMs;
-    static long _presented, _undone;
+    [Remembered] static long _presented, _undone;
 
     static int _testItem = -1;
     static bool _testing;
     static readonly Stopwatch _testClock = new();
 
     // ---- the preview ----
-    static float _yaw, _pitch;           // what the player added: about the screen's vertical, then its right
+    [Remembered] static float _yaw, _pitch;           // what the player added: about the screen's vertical, then its right
     static double _lastMs = double.NegativeInfinity, _turnedMs = double.NegativeInfinity, _drawnMs = double.NegativeInfinity;
     static readonly Stopwatch _clock = Stopwatch.StartNew();
 
     // What the pre wrote over, for the post: the game's angles, its step, and the step taken.
-    static bool _swapped;
+    [Remembered] static bool _swapped;
     static ushort _gx, _gy, _gz;
-    static uint _gStep, _taken;
+    [Remembered] static uint _gStep, _taken;
     static (short X, short Y, short Z) _meant;
 
     // The model on screen, in game pixels: the centre and the half-size, grown per item.
     static float _cx, _cy, _half;
-    static bool _boxed;
+    [Remembered] static bool _boxed;
 
     // The drag: held from a press over the model until the button comes up.
-    static bool _dragging;
+    [Remembered] static bool _dragging;
     static System.Numerics.Vector2 _dragAt;
 
     static bool _probe, _queued;

@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Assets.Textures;
 using RecompOne.Runtime.Memory;
@@ -46,7 +47,7 @@ public static class TextureKeys
         public bool Valid;
     }
 
-    static readonly Dictionary<ulong, Entry> _memo = new();
+    [Remembered] static readonly Dictionary<ulong, Entry> _memo = new();
 
     public static long Lookups, Hashed, NoUpload;
 
@@ -103,7 +104,7 @@ public static class TextureKeys
     const uint FluidSlots = 0x80192D58, FluidStride = 0x18;
 
     static readonly Dictionary<(uint Src, int W, int H, int Tpage, int Clut), TexKey> _fluid = new();
-    static int _fluidSettle = -1;
+    [Remembered] static int _fluidSettle = -1;
 
     public static long FluidLookups;
 

@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Events;
@@ -109,18 +110,18 @@ public static class NpcDialogue
     static bool _fromEnv;
 
     // One conversation's state; game thread only.
-    static bool _in;          // inside a conversation (the outermost call to func_80047000)
-    static bool _looping;     // the chained calls are running
-    static bool _cont;        // the call running now is a chained one
-    static bool _chain;       // the last line was closed by Interact: talk again
-    static bool _lineOpen;    // one of the NPC's lines is up
-    static ushort _closeHeld; // the pad, as the line began to close
-    static uint _npc;         // the NPC entity
-    static bool _haveIdle;
+    [Remembered] static bool _in;          // inside a conversation (the outermost call to func_80047000)
+    [Remembered] static bool _looping;     // the chained calls are running
+    [Remembered] static bool _cont;        // the call running now is a chained one
+    [Remembered] static bool _chain;       // the last line was closed by Interact: talk again
+    [Remembered] static bool _lineOpen;    // one of the NPC's lines is up
+    [Remembered] static ushort _closeHeld; // the pad, as the line began to close
+    [Remembered] static uint _npc;         // the NPC entity
+    [Remembered] static bool _haveIdle;
     static byte _idle, _talk; // the animation ids before the talk and during it
     static bool _returned;    // the last talk played its return animation
-    static bool _didChain;
-    static bool _menuless;    // the conversation has no menu after it
+    [Remembered] static bool _didChain;
+    [Remembered] static bool _menuless;    // the conversation has no menu after it
 
     static readonly ModInfo _self = new()
     {

@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using Recompiled;
 using RecompOne.Runtime.Context;
@@ -53,7 +54,7 @@ public static class MapKey
 
     public static bool Enabled { get; private set; } = true;
 
-    static volatile bool _request, _open, _closeHeld;
+    [Remembered] static volatile bool _request, _open, _closeHeld;
     static bool _queued, _viewerQueued;
     static long _requestedAt, _overlayAt = -1_000_000;
     static long _lastFrame = -1;

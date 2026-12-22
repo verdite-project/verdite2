@@ -124,6 +124,7 @@ public static class JapaneseMenu
             if (!JapaneseDisc.DryRun) return;
             JapaneseDisc.EndDryRun(Ready());
         };
+        Event.AddListener<StateRestoredEvent>(_ => { _atlas?.Forget(); _messages.Clear(); _choice = null; _builder = null; });
         HookAttach.OnOverlayLoad("japanese menu", Attach);
     }
 
