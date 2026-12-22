@@ -2439,6 +2439,15 @@ Four files in the directory have no entry below:
   function for what the port itself must change first (its own memory, moved).
   `StateUpgrades` is shared by every game on this runtime: **a changed field is a new
   layout, whichever game changed it for.**
+- `0135-world-depth-unit.patch` — the world view drew nothing on an AMD driver that
+  enforces the sampler rule. `0127` put `uWorldDepth` (a `sampler2D`) on unit 15,
+  which `0077` had given to `uShadow3` (a `samplerCubeShadow`; the shadows are 12-15).
+  Two sampler types on one unit make every draw of the program
+  `GL_INVALID_OPERATION`, even with shadows off, so the area was black while the
+  menus, the sound and the game's own logic ran. `WorldDepthUnit` is now 23, the
+  first free one. Measured on an R9 200/HD 7900 with GL 4.5.14831, New Game,
+  `KF2_GLDEBUG=1`: over 100,000 refused draws and a black frame before, none and the
+  picture after. Not tried on another driver, nor with shadows on. **No recompile.**
 
 ## Package bumps
 

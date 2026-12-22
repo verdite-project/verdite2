@@ -1,0 +1,15 @@
+diff --git a/RecompOne.Runtime/Gpu/Backends/Common/GlMainView.cs b/RecompOne.Runtime/Gpu/Backends/Common/GlMainView.cs
+index 699189e..762d908 100644
+--- a/RecompOne.Runtime/Gpu/Backends/Common/GlMainView.cs
++++ b/RecompOne.Runtime/Gpu/Backends/Common/GlMainView.cs
+@@ -21,7 +21,9 @@ public sealed partial class GlCore
+     const int FrameDepthUnit = 18;
+     // The map's depth, sampled while models draw. Not the live attachment: models
+     // write that, and a sampler may not read the texture it is drawing into.
+-    const int WorldDepthUnit = 15;
++    // Not 12-15: those are the shadow cubemaps' (ShadowUnit), and two sampler types on
++    // one unit fail every draw of the program, whether or not the shader reads both.
++    const int WorldDepthUnit = 23;
+     // On/off for the bury test. How far a fragment may be pulled is the near-wall
+     // check in PrimFs (one tile), not this value.
+     const float OtzBury = 65536f;
