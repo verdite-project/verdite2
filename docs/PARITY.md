@@ -125,3 +125,15 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 Real pads (gyro direction, rumble's feel), sound by ear, NVIDIA cards, and whether an enhanced
 picture looks right.
+
+## Unfinished work, 2026-12-22
+
+On local branches only, none pushed or reviewed:
+
+| branch | worktree | state |
+|---|---|---|
+| `parity/wip-water` | none | first pieces of water; not in the build |
+| `parity/wip-state` | `v2d-state` | save states done and checked before a rebase onto #128's branch, which is resolved but not continued; shortcuts to do |
+| `parity/wip-text` | `v2d-text` | fonts and the Retranslation done; Japanese in part, with uncommitted changes; `.chd` images to do |
+| `parity/wip-interface` | `v2d-ui` | RmlUi vendored; the window, debug panel, setup and map are to do, with uncommitted changes |
+| `parity/wip-package` | `v2d-package` | done and checked, to be reviewed and moved onto the top branch |
