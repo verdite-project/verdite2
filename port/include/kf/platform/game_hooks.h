@@ -129,6 +129,8 @@ struct KfTileLight {
 // the tile about to be drawn: the nine lights around it, its own in the middle, x along a row and z
 // down in its model space, and whether it is one of the near tiles, whose fog has one curve.
 int kf_hook_blends_tiles(void);
+// Where the tile stands: its cell, height (world units, y down) and quarter turns. Told before kf_hook_tile.
+void kf_hook_tile_place(int cell_x, int height, int cell_z, int quarter_turns);
 void kf_hook_tile(const struct KfTileLight *around, int near_tile);
 // A model's count vertices (SVECTOR), about to be projected, and how the
 // library's depth cue is bent into its fog; or placed on the screen without a
@@ -157,6 +159,18 @@ int kf_hook_enemy_turn_speed(int max_speed);
 
 // GAME moved a texture this many rows down, wrapped, in its rectangle of video memory (words).
 void kf_hook_texture_scrolled(int x, int y, int width, int height, int rows);
+
+// The map's textured faces as they stand in the world, each given to visit with context
+// (port/game/map_faces.cpp), and a number that is another when the map is. 0: there is no map.
+struct KfMapFace {
+    int corners[4][3];       // world units, y down; a quad's as (0, 1, 2) and (1, 3, 2)
+    unsigned char uv[4][2];
+    unsigned short tpage, clut;
+    unsigned char count;     // 3 or 4
+    unsigned char see_through;
+};
+unsigned long long kf_game_map_stamp(void);
+void kf_game_each_map_face(void (*visit)(const struct KfMapFace *face, void *context), void *context);
 
 // Vertical blanks a world update takes: 4, 15 updates a second (docs/verdite-port.md, "Frame rate").
 int kf_hook_update_vblanks(void);

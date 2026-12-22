@@ -68,6 +68,7 @@ void SceneRecorder::drawing(DrawnSpace space, PartOwner owner) {
     space_ = space;
     owner_ = owner;
     tile_.reset();
+    tile_place_.reset();
 }
 
 void SceneRecorder::tile(const std::array<TileLight, 9> &around) {
@@ -76,6 +77,25 @@ void SceneRecorder::tile(const std::array<TileLight, 9> &around) {
     const auto differs = [&](const TileLight &light) { return light.record && light.record != own.record; };
     if (enabled_ && own.record && std::ranges::any_of(around, differs))
         tile_ = around;
+}
+
+namespace {
+constexpr int slots_per_kind = 0x1000; // more than any kind has
+}
+PartOwner part_owner(KfDrawn what, int slot, int model) {
+    return {static_cast<u16>(what * slots_per_kind + slot), static_cast<u32>(model)};
+}
+KfDrawn thing_drawn(const PartOwner &owner) { return static_cast<KfDrawn>(owner.tag / slots_per_kind); }
+
+std::array<int, 3> TilePlace::in_world(const std::array<float, 3> &local) const {
+    const int x = static_cast<int>(local[0]), y = static_cast<int>(local[1]), z = static_cast<int>(local[2]);
+    // As matrix_rotate_quarter_turns turns it.
+    switch (quarter_turns & 3) {
+    case 1: return {origin[0] + z, origin[1] + y, origin[2] - x};
+    case 2: return {origin[0] - x, origin[1] + y, origin[2] - z};
+    case 3: return {origin[0] - z, origin[1] + y, origin[2] + x};
+    default: return {origin[0] + x, origin[1] + y, origin[2] + z};
+    }
 }
 
 void SceneRecorder::tile_alone() { tile_.reset(); }
@@ -301,6 +321,8 @@ void SceneRecorder::face(const void *packet, std::span<const void *const> corner
     out.space = space_;
     out.part = part_;
     out.one_sided = one_sided_;
+    out.owner = owner_;
+    out.tile = tile_place_;
     if (flat_) {
         out.space = DrawnSpace::view;
         out.flat = true;
@@ -324,6 +346,8 @@ void SceneRecorder::clipped_face(const void *packet, const void *shade, const Ge
     out.light_set = light_set_for(state);
     out.fogged = curve_ != FogCurve::none;
     out.one_sided = one_sided_;
+    out.owner = owner_;
+    out.tile = tile_place_;
     SceneFace::Whole &whole = out.whole.emplace(SceneFace::Whole{clipped_.uvs, {}, *light});
     for (unsigned i = 0; i < out.corners; ++i) {
         const float kept = 1 - static_cast<float>(fog_cue(curve_, out.points[i].depth_cue)) / cue_unity;

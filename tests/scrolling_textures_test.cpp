@@ -21,8 +21,8 @@ TEST_CASE("scrolling: a face finds its texture by where it reads its page") {
     CHECK_FALSE(textures.at({704, 0, 0, 480, TextureFormat::Indexed4}, 80, 100)); // another page
     // A word is two texels of 8 bits: the same place is elsewhere in the page.
     CHECK(textures.at({640, 0, 0, 480, TextureFormat::Indexed8}, 40, 100));
-    textures.picture_done();
-    CHECK_FALSE(textures.at(page, 80, 100));
+    textures.picture_done(); // it stands until it is moved again
+    CHECK(textures.at(page, 80, 100).value_or(found).rows_moved == 0);
 }
 
 TEST_CASE("scrolling: a texture that did not move, or by all of its rows, is not one") {

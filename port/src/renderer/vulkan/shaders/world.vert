@@ -10,9 +10,9 @@ layout(location = 2) in vec2 in_uv;
 layout(location = 3) in uvec4 in_uv_bounds;
 layout(location = 4) in uvec4 in_color;
 layout(location = 5) in uvec4 in_flags;     // layer, texturing, dither, one-sided
-layout(location = 6) in uvec2 in_part;      // GameFrame::parts index + 1, 0: none; the rows its texture scrolled
+layout(location = 6) in uvec2 in_part;      // GameFrame::parts index + 1, 0: none; the rows its texture scrolled, and above them whether it is water
 layout(location = 7) in vec3 in_local;      // a model part's vertex, model space
-layout(location = 8) in vec3 in_back;       // way back: model space, or screen x, y when camera-fixed
+layout(location = 8) in vec3 in_back;       // way back: model space, screen x, y when camera-fixed, or camera space
 layout(location = 9) in uvec4 in_clear;     // colour before the depth cue, whether it was fogged
 layout(location = 10) in vec3 in_normal;    // model space, 4096 = unit
 layout(location = 11) in uvec2 in_light_set;   // FrameView::light_sets index + 1, 0: none; nothing
@@ -34,6 +34,7 @@ layout(location = 8) flat out uvec4 out_light;   // light set, tint
 layout(location = 9) flat out uint out_keep;     // DrawFace::keep, 255: all drawn
 layout(location = 11) flat out uint out_one_sided;   // DrawFace::one_sided
 layout(location = 12) flat out uint out_scroll;      // rows its texture moved since the update before
+layout(location = 13) flat out uint out_water;       // DrawFace::water
 layout(location = 10) out vec2 out_tile;         // x and z in model space, in map tiles from the middle
 
 const float map_tile_side = 2048.0; // frontend.h
@@ -84,7 +85,7 @@ void main() {
         if ((draw.flags & draw_whole_pixels) != 0u)
             screen = floor(screen);
     } else if ((draw.flags & draw_reproject) != 0u) {
-        camera = part != 0u ? moved(in_local + in_back * draw.carry, part) : moved(in_camera, 0u);
+        camera = part != 0u ? moved(in_local + in_back * draw.carry, part) : moved(in_camera + in_back * draw.carry, 0u);
         float depth = max(camera.z, near_w);
         screen = camera.xy * draw.projection_distance / depth + draw.center;
         if ((draw.flags & draw_whole_pixels) != 0u)
@@ -116,6 +117,7 @@ void main() {
     out_keep = in_tint.a;
     out_one_sided = in_flags.w;
     out_scroll = in_part.y & 255u;
+    out_water = in_part.y >> 8;
     out_tile = in_local.xz / map_tile_side;
     // Only world surfaces (perspective) are filtered.
     out_flags = uvec4(in_flags.xyz, in_screen.z > 0.0 && !fixed_to_camera ? 1u : 0u);

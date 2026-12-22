@@ -11,6 +11,8 @@ layout(push_constant) uniform DrawConstants {
     float cue_projection_distance;   // for fog drawn per pixel (DepthCue in backend.h)
     float anisotropy;           // smooth_pages' samples along the long axis, 1: none
     float enhanced_depth;       // past this camera depth, the game's own look; 0: nowhere
+    vec4 world_x, world_z;      // the shown camera's space to the world's, across the ground
+    float water_seconds;        // how far the water's waves have run
 } draw;
 
 const uint draw_reproject = 1u;
@@ -33,6 +35,9 @@ const uint draw_mipmaps = 1024u;
 const uint draw_filter_sharp = 2048u;
 // The game's lights worked out at each pixel of a face that has a light set (world.frag).
 const uint draw_pixel_lighting = 4096u;
+
+// Ripples on the faces that are water (world.frag).
+const uint draw_ripples = 8192u;
 
 // FogCurve in frontend.h.
 const uint fog_curve_bent = 1u;

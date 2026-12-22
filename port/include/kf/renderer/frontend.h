@@ -86,6 +86,7 @@ struct PictureOptions {
     FogMode fog = FogMode::Corners;
     int anisotropy = 1;           // samples along a slanted texture's long axis (1: none);
                                   // mipmapped nearest or bilinear filtering only
+    bool waves = false;           // ripples on the faces that are water (DrawFace::water)
     // Camera depth (world units) past which world faces are drawn the game's
     // way: nearest texels, no ambient occlusion, fog at the corners. 0: nowhere.
     float enhanced_depth = 0;
@@ -164,6 +165,12 @@ struct LightSet {
 };
 inline constexpr float map_tile_side = 2048; // world units
 
+// The time the water's waves run by.
+struct WaterTime {
+    float seconds = 0;
+    float since_update = 0; // of them since the update before
+};
+
 // One game update's picture, as the game built it: faces in the order they are
 // drawn, the farthest first.
 struct GameFrame {
@@ -176,6 +183,7 @@ struct GameFrame {
     // The look input this update added to camera->rotation (angle units), so a
     // smoothed view keeps showing it while blending towards this update.
     SVECTOR look_applied{};
+    WaterTime water;
 };
 
 // Run every few milliseconds while a backend waits for the GPU or the display, so work that must

@@ -482,6 +482,19 @@ Checked 2026-12-22 under a virtual KWin (Wayland, 1600x900): F11 on and off, bor
 back to borderless, the size each time (960x720 and 1600x900) and the keys in the file. Not checked: a real
 display, X11, Windows, two monitors.
 
+**Water waves** (`graphics.waves`, WATER WAVES, on by default; `main`'s Waves, its judged sizes): the water GAME draws as
+one repeated 64 x 64 texture on tiles of 2048 units.
+
+- *Water* is a see-through averaging face whose texture GAME scrolls, through a palette with at least as much blue as red
+  (the lava is the same texture through a warm one), on the map or on a level model (`runtime/water.h`). The texture is on
+  slimes and crystals too, which are not water.
+- *The swell* lifts and lowers the map's water corners by three long waves, up to 338 units. Only a corner with water all
+  round it moves; one on the rim, or shared with any other face, stays (`runtime/water_field.h`). It is worked out from the
+  whole map (`port/game/map_faces.cpp`) when the map changes: 1 to 9 ms. GAME draws near tiles in quarters, and the corners
+  that adds go with the ends of the line they halve, so near and far tiles meet. Between updates it moves like everything else.
+- *The ripples* (`world.frag`) push the texture and shade it at each pixel by four short waves in the world.
+- Both run on the world's time, a step a world picture, so they stop with it; the count is in the save states.
+
 **Even fog** (`graphics.even_fog`, on by default): GAME lights and fogs each map tile by its own record, so
 neighbours differed at their edge, most plainly on water. A tile's `LightSet` names the sets of the eight around it, and
 the pixel shader blends light and fog from tile centre to tile centre. Light only blends with light per pixel on.

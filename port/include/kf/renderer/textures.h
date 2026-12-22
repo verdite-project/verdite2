@@ -24,6 +24,7 @@ enum class TextureFormat : u8 { Indexed4, Indexed8, Direct16 };
 struct TextureSource {
     u16 x, y, palette_x, palette_y;
     TextureFormat format;
+    bool operator==(const TextureSource &) const = default;
 };
 // Decodes a packed texture-page and palette selector pair.
 TextureSource texture_source_from_selectors(u16 tpage, u16 clut);

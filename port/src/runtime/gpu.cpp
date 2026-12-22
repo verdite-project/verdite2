@@ -2,6 +2,7 @@
 #include "scrolling_textures.h"
 #include "runtime.h"
 #include "state_memory.h"
+#include "water.h"
 
 #include "display_picture.h"
 
@@ -81,15 +82,6 @@ void set_link(void *packet, u32 handle) { tag_word(packet) = (tag_word(packet) &
 
 int signed11(u32 value) { return static_cast<int>(value << 21) >> 21; }
 
-BlendMode blend_from_tpage(u16 tpage) {
-    switch ((tpage >> 5) & 3) {
-    case 0: return BlendMode::average;
-    case 1: return BlendMode::add;
-    case 2: return BlendMode::subtract;
-    default: return BlendMode::add_quarter;
-    }
-}
-
 // The buffer a display or drawing rectangle is, by its first pixel.
 DisplayPicture *buffer_at(const RECT &rect) {
     for (DisplayPicture &buffer : gpu.buffers)
@@ -115,6 +107,7 @@ void submit(const DisplayPicture &picture) {
     frame.camera = scene.camera;
     frame.parts = scene.parts;
     frame.light_sets = scene.light_sets;
+    frame.water = scene.water;
     host_submit(frame);
 }
 
@@ -253,7 +246,14 @@ void draw_polygon(const DrawFace &face, const void *packet, const std::array<con
         return;
     std::array<const SceneLight *, 4> lights{};
     std::ranges::transform(colors, lights.begin(), [](const void *color) { return scene_recorder().light_of(color); });
-    draw_face(placed_face(face, *scene, lights, {gpu.options.perspective, gpu.options.subpixel}));
+    const SceneDetail detail = {gpu.options.perspective, gpu.options.subpixel};
+    DrawFace placed = placed_face(face, *scene, lights, detail);
+    const std::optional<CameraPose> &camera = scene_recorder().camera();
+    if (gpu.options.waves && camera && water().shows(placed, *scene)) {
+        placed.water = true;
+        water().swell(placed, *scene, *camera, detail);
+    }
+    draw_face(placed);
 }
 
 void submit_polygon(const void *packet, const u32 *words) {
@@ -286,7 +286,7 @@ void submit_polygon(const void *packet, const u32 *words) {
         gpu.draw_mode_tpage = tpage;
     face.material.kind = textured ? SurfaceKind::Texture : SurfaceKind::Solid;
     face.material.source = texture_source_from_selectors(tpage, clut);
-    face.material.blend = semi ? blend_from_tpage(textured ? tpage : gpu.draw_mode_tpage) : BlendMode::opaque;
+    face.material.blend = semi ? blend_from_page_selector(textured ? tpage : gpu.draw_mode_tpage) : BlendMode::opaque;
     face.material.color_mode = raw ? TextureColorMode::Raw : TextureColorMode::Modulated;
     face.scrolling = scrolling_texture_of(face);
     face.dithered = gpu.draw.dtd != 0 && gpu.options.dither;
@@ -331,7 +331,7 @@ void submit_rectangle(const u32 *words) {
     }
     face.material.kind = textured ? SurfaceKind::Texture : SurfaceKind::Solid;
     face.material.source = texture_source_from_selectors(gpu.draw_mode_tpage, static_cast<u16>(uv >> 16));
-    face.material.blend = semi ? blend_from_tpage(gpu.draw_mode_tpage) : BlendMode::opaque;
+    face.material.blend = semi ? blend_from_page_selector(gpu.draw_mode_tpage) : BlendMode::opaque;
     face.material.color_mode = raw ? TextureColorMode::Raw : TextureColorMode::Modulated;
     face.dithered = gpu.draw.dtd != 0 && gpu.options.dither;
     if (!draw_screen_copy(face, raw))
@@ -601,6 +601,8 @@ void AddPrim(void *ot, void *p) {
 }
 
 void DrawOTag(u_int *p) {
+    if (scene_recorder().camera())
+        water().begin_picture(gpu.options.waves ? WaterMap::read : WaterMap::leave);
     void *packet = p;
     for (std::size_t steps = 0; packet && steps < maximum_packets_per_table; ++steps) {
         submit_packet(packet);
@@ -613,6 +615,7 @@ void DrawOTag(u_int *p) {
     }
     scrolling_textures().picture_done();
     Scene scene = scene_recorder().finish();
+    scene.water = water().time();
     if (!gpu.drawn)
         return;
     gpu.drawn->set_scene(std::move(scene));

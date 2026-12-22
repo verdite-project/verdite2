@@ -25,12 +25,15 @@ struct DrawConstants {
     float cue_projection_distance;       // DepthCue's, for fog drawn per pixel (draw_fog_*)
     float anisotropy;                    // the trilinear sampler's, 1: none
     float enhanced_depth;                // PictureOptions::enhanced_depth
+    std::array<float, 4> world_x, world_z;   // rows of the shown camera's space to the world's
+    float water_seconds;                 // FrameView's
 };
-static_assert(sizeof(DrawConstants) == 48);
+static_assert(sizeof(DrawConstants) == 84);
 constexpr uint32_t draw_reproject = 1, draw_whole_pixels = 2, draw_true_color = 4, draw_subtract_stp_pass = 8,
                    draw_filter_bilinear = 16, draw_filter_three_point = 32, draw_occlusion = 64,
                    draw_surface_pass = 128, draw_fog_depth = 256, draw_fog_distance = 512, draw_mipmaps = 1024,
-                   draw_filter_sharp = 2048, draw_pixel_lighting = 4096;
+                   draw_filter_sharp = 2048, draw_pixel_lighting = 4096,
+                   draw_ripples = 8192;
 
 // The fixed blend equations world.frag's outputs are written for.
 enum class BlendEquation : std::uint8_t {

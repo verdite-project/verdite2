@@ -315,7 +315,9 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/runtime/press.cpp
   port/src/runtime/scene_recorder.cpp
   port/src/runtime/scrolling_textures.cpp
-  port/src/runtime/sound.cpp)
+  port/src/runtime/sound.cpp
+  port/src/runtime/water.cpp
+  port/src/runtime/water_field.cpp)
 target_include_directories(kf_port PUBLIC port/include)
 target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite cjson kf_frontend kf_vulkan)
 target_compile_options(kf_port PRIVATE -Wall -Wextra -Werror)
@@ -372,6 +374,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/debug_tools.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/gold_pickup.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/far_cells.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/map_faces.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/held_item.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/settings_page.cpp")
@@ -573,6 +576,12 @@ if(doctest_FOUND)
   target_link_libraries(scrolling_textures_test PRIVATE kf_frontend doctest::doctest)
   target_compile_options(scrolling_textures_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME scrolling_textures COMMAND scrolling_textures_test)
+
+  add_executable(water_field_test tests/water_field_test.cpp port/src/runtime/water_field.cpp)
+  target_include_directories(water_field_test PRIVATE port/src/runtime port/include)
+  target_link_libraries(water_field_test PRIVATE doctest::doctest)
+  target_compile_options(water_field_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME water_field COMMAND water_field_test)
 
   add_executable(display_picture_test tests/display_picture_test.cpp port/src/runtime/display_picture.cpp)
   target_include_directories(display_picture_test PRIVATE port/src/runtime)

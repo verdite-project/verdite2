@@ -10,6 +10,7 @@
 
 #include "../renderer/vertex_carry.h"
 
+#include <kf/platform/game_hooks.h>
 #include <kf/renderer/faces.h>
 #include <kf/renderer/frontend.h>
 
@@ -47,6 +48,14 @@ struct TileLight {
     Fog fog;
 };
 
+// Where a map tile stands: its model's origin in the world, and how many quarters it is turned.
+struct TilePlace {
+    std::array<int, 3> origin;
+    int quarter_turns;
+    // A place of its model's, in the world.
+    [[nodiscard]] std::array<int, 3> in_world(const std::array<float, 3> &local) const;
+};
+
 // A point the library projected, before it was rounded.
 struct ScenePoint {
     std::array<float, 3> camera, local; // camera space, model space
@@ -76,6 +85,8 @@ struct SceneFace {
     bool hidden = false;
     bool flat = false;      // placed on the screen without a projection
     bool one_sided = false; // it turns its back to the eye in some pictures between updates
+    PartOwner owner{};      // what it is of
+    std::optional<TilePlace> tile; // and the map tile it is of
 };
 // By what the recorder says a face turns its back to the eye.
 struct FaceJudging {
@@ -87,7 +98,12 @@ struct Scene {
     std::optional<CameraPose> camera;
     std::vector<PartMove> parts;
     std::vector<LightSet> light_sets;
+    WaterTime water;
 };
+
+// Who a thing GAME draws is, by its kind and its slot among them; and the kind again.
+[[nodiscard]] PartOwner part_owner(KfDrawn what, int slot, int model);
+[[nodiscard]] KfDrawn thing_drawn(const PartOwner &owner);
 
 class SceneRecorder {
 public:
@@ -105,6 +121,8 @@ public:
     // has them. Until drawing or the next tile; alone draws it by its own light.
     void tile(const std::array<TileLight, 9> &around);
     void tile_alone();
+    // Where the tile drawn from here on stands. Until drawing or the next one.
+    void tile_at(const TilePlace &place) { tile_place_ = place; }
     // The vertices about to be projected, all of one model.
     void vertices(std::span<const SVECTOR> posed, FogCurve curve, const GeometryState &state);
     // The vertices about to be placed on the screen without a projection, each written to its place in
@@ -134,6 +152,8 @@ public:
     // The colour at in was fogged and written to out.
     void fogged(const void *in, const void *out);
 
+    // The camera of the picture begun; none between pictures.
+    [[nodiscard]] const std::optional<CameraPose> &camera() const { return camera_; }
     // The runtime's side: null when nothing is known of the packet, or the colour.
     [[nodiscard]] const SceneFace *face_of(const void *packet) const;
     [[nodiscard]] const SceneLight *light_of(const void *color) const;
@@ -180,6 +200,7 @@ private:
     VertexCarry carry_;
     std::vector<LightSet> light_sets_;
     std::optional<std::array<TileLight, 9>> tile_;
+    std::optional<TilePlace> tile_place_;
     struct TileLightSet {
         const void *record;
         FogCurve curve;

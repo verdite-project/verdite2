@@ -43,10 +43,11 @@ struct GpuVertex {
     u8 one_sided = 0;               // DrawFace::one_sided
     u16 part;                       // GameFrame::parts index + 1, 0: none (FrameView::motions)
     u8 scroll_rows = 0;             // ScrollingTexture::rows_moved, scaled by FrameView::carry; 0: does not scroll
-    u8 more_padding = 0;
+    u8 water = 0;                   // DrawFace::water
     float lx, ly, lz;               // a model part's vertex in model space
     // The way back to the update before, scaled by FrameView::carry: model space
-    // for a model part's vertex, screen pixels (x, y) for a camera-fixed one.
+    // for a model part's vertex, screen pixels (x, y) for a camera-fixed one,
+    // the update's camera space for any other.
     float bx, by, bz;
     std::array<u8, 3> clear_color;  // colour before the game's fog
     u8 fogged;                      // DrawFace::fogged: 1 by the light set's fog, 0: colour is drawn as given
@@ -119,6 +120,7 @@ struct FrameView {
     std::array<float, 9> camera_to_world;   // the shown camera, row-major (light occlusion)
     std::array<float, 3> camera_world;      // world units
     std::span<const ShownLightSet> light_sets;   // [n - 1]: GpuVertex::light_set n
+    float water_seconds = 0;                 // how far the water's waves have run
 };
 
 // Pictures kept at once (RenderBackend::keep): a menu's, one opened over it, and to spare.

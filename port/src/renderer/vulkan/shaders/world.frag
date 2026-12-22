@@ -35,6 +35,8 @@ layout(location = 11) flat in uint in_one_sided;   // 1: not drawn seen from beh
 
 layout(location = 12) flat in uint in_scroll;      // rows its texture moved since the update before
 
+layout(location = 13) flat in uint in_water;       // 1: the game's moving water
+
 layout(location = 0) out vec4 out_color;
 
 const uint light_set_rows = 12u;
@@ -168,25 +170,67 @@ vec4 texel_at(vec2 uv, vec2 dx, vec2 dy) {
     return nearest.a > 0.0 && in_flags.w != 0u && !plain() ? world_texel(uv, nearest, dx, dy) : nearest;
 }
 
-// uv this many rows further down its scrolling texture, wrapped.
-vec2 scrolled(float rows) {
-    float height = float(textureSize(pages, 0).y);
-    vec2 bounds = vec2(in_uv_bounds.yw) / height;
-    float v = in_uv.y + rows / height;
-    return vec2(in_uv.x, v >= bounds.y ? v - (bounds.y - bounds.x) : v);
+// uv inside its scrolling texture, which repeats.
+vec2 wrapped(vec2 uv) {
+    vec2 size = vec2(textureSize(pages, 0).xy);
+    vec2 low = vec2(in_uv_bounds.xy) / size, across = vec2(in_uv_bounds.zw) / size - low;
+    return low + fract((uv - low) / across) * across;
 }
 
 // A texture the game scrolls holds the update's own rows. Between updates it is shown part of the
 // way from where it was: the two whole-row places that is between, blended.
-vec4 scrolling_texel(vec2 dx, vec2 dy) {
+vec4 scrolling_texel(vec2 uv, vec2 dx, vec2 dy) {
+    float row = 1.0 / float(textureSize(pages, 0).y);
     float back = float(in_scroll) * draw.carry;
     float whole = floor(back), part = back - whole;
-    vec4 a = texel_at(scrolled(whole), dx, dy);
+    vec4 a = texel_at(wrapped(uv + vec2(0.0, whole * row)), dx, dy);
     if (part == 0.0)
         return a;
-    vec4 b = texel_at(scrolled(whole + 1.0), dx, dy);
+    vec4 b = texel_at(wrapped(uv + vec2(0.0, (whole + 1.0) * row)), dx, dy);
     vec4 nearer = part < 0.5 ? a : b;
     return a.a > 0.0 && b.a > 0.0 ? vec4(mix(a.rgb, b.rgb, part), nearer.a) : nearer;
+}
+
+// main's ripples (its WaterWaves), as judged there, in world units.
+const float ripple_length = 700.0;
+const float ripple_push = 139.0;
+const float ripple_shade = 0.51;
+
+// One wave's slope at a place across the ground: its period goes as the root of its length, as deep water's.
+vec2 wave_slope(vec2 place, vec2 heading, float length_, float height) {
+    const float turn = 6.2831853;
+    float period = 2.4 * sqrt(length_ / 700.0);
+    return heading * (height * cos(turn / length_ * dot(heading, place) - turn / period * draw.water_seconds));
+}
+
+// Four at unrelated headings and lengths, so their sum does not repeat with the tiles.
+vec2 ripple_slope(vec2 place) {
+    return wave_slope(place, vec2(0.80, 0.60), ripple_length, 0.40) +
+           wave_slope(place, vec2(-0.39, 0.92), ripple_length * 0.61, 0.28) +
+           wave_slope(place, vec2(0.97, -0.26), ripple_length * 0.37, 0.20) +
+           wave_slope(place, vec2(-0.70, -0.71), ripple_length * 0.23, 0.12);
+}
+
+// Where the water's texture is seen through its ripples, and how they shade it.
+struct Ripple {
+    vec2 uv;
+    float light;
+};
+// The slope pushes the texel in the world, taken into the texture through the face's own mapping, so
+// tiles agree however each is turned. It fades before a pixel spans too much of a wave to show it.
+Ripple ripple_here(vec2 uv_dx, vec2 uv_dy) {
+    vec4 camera = vec4(in_camera, 1.0);
+    vec2 place = vec2(dot(draw.world_x, camera), dot(draw.world_z, camera));
+    vec2 dx = dFdx(place), dy = dFdy(place);
+    float area = dx.x * dy.y - dx.y * dy.x;
+    if (in_water == 0u || (draw.flags & draw_ripples) == 0u || in_camera.z <= 0.0 || plain() || abs(area) <= 1e-6)
+        return Ripple(in_uv, 1.0);
+    float footprint = max(length(dx), length(dy));
+    vec2 slope = ripple_slope(place) * (1.0 - smoothstep(ripple_length * 0.03, ripple_length * 0.09, footprint));
+    vec2 push = slope * ripple_push;
+    vec2 on_screen = vec2(dy.y * push.x - dy.x * push.y, dx.x * push.y - dx.y * push.x) / area;
+    return Ripple(wrapped(in_uv + uv_dx * on_screen.x + uv_dy * on_screen.y),
+                  max(1.0 + ripple_shade * dot(slope, vec2(0.6, 0.8)), 0.05));
 }
 
 // The light ambient occlusion leaves this fragment: the measured texels around
@@ -370,17 +414,19 @@ vec4 blend_output(vec3 color, bool stp) {
 void main() {
     // Taken before any fragment discards.
     vec2 uv_dx = dFdx(in_uv), uv_dy = dFdy(in_uv);
+    Ripple ripple = ripple_here(uv_dx, uv_dy);
     // The game's front faces are clockwise on the screen, the pipeline's counter-clockwise.
     if (in_one_sided != 0u && gl_FrontFacing)
         discard;
     uint texturing = in_flags.y;
     vec4 texel_color = vec4(1.0);
     if (texturing != texturing_solid) {
-        texel_color = in_scroll != 0u && draw.carry > 0.0 ? scrolling_texel(uv_dx, uv_dy) : texel_at(in_uv, uv_dx, uv_dy);
+        texel_color = in_scroll != 0u && draw.carry > 0.0 ? scrolling_texel(ripple.uv, uv_dx, uv_dy)
+                                                          : texel_at(ripple.uv, uv_dx, uv_dy);
         if (texel_color.a == 0.0)
             discard;
     }
-    float light = occlusion_light();
+    float light = occlusion_light() * ripple.light;
     vec3 game_shade = shade();
     vec3 color = (draw.flags & draw_true_color) != 0u ? true_color(game_shade, texel_color, texturing, light)
                                                       : classic_color(game_shade, texel_color, texturing, light);

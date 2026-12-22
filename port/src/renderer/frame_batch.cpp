@@ -170,6 +170,7 @@ struct FaceAttributes {
     u8 keep;
     u8 one_sided;
     u8 scroll_rows;
+    u8 water;
 };
 
 FaceAttributes face_attributes(const DrawFace &face, u8 layer, const BatchRules &rules) {
@@ -189,6 +190,7 @@ FaceAttributes face_attributes(const DrawFace &face, u8 layer, const BatchRules 
         const auto bottom = static_cast<u16>(scrolling->y + scrolling->height);
         out.uv_bounds = {scrolling->x, scrolling->y, right, bottom};
         out.scroll_rows = scrolling->rows_moved;
+        out.water = face.water ? 1 : 0;
     }
     out.color_unity = textured ? texture_color_unity : color8_scale;
     out.layer = layer;
@@ -238,6 +240,7 @@ GpuVertex gpu_vertex(const Vertex &vertex, const FaceAttributes &face) {
     out.keep = face.keep;
     out.one_sided = face.one_sided;
     out.scroll_rows = face.scroll_rows;
+    out.water = face.water;
     return out;
 }
 

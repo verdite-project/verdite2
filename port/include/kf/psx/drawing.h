@@ -14,6 +14,7 @@ struct DrawingOptions {
     // to is drawn too, and a face seen from only one of two updates' places.
     bool between_updates = false;
     bool blend_tiles = true;  // the light and fog of a map tile blend into those around it
+    bool waves = false;       // the water swells, and is told apart for its ripples; in_world's
     bool dither = true;       // the console's, where the picture has 15-bit colour
 };
 // From the next packet drawn.

@@ -498,6 +498,7 @@ PictureOptions picture_options(const Settings &settings) {
     out.anisotropy = graphics.anisotropy;
     out.pixel_lighting = graphics.pixel_lighting;
     out.fog = fog_mode(graphics.fog);
+    out.waves = graphics.waves;
     out.enhanced_depth = graphics.enhancement_distance * map_tile_side;
     if (graphics.ambient_occlusion != AmbientOcclusion::off) {
         out.ambient_occlusion = 1;
@@ -517,9 +518,10 @@ DrawingOptions drawing_options(const Settings &settings) {
     DrawingOptions out;
     out.perspective = graphics.perspective;
     out.blend_tiles = graphics.even_fog;
+    out.waves = graphics.waves;
     out.subpixel = graphics.subpixel;
     out.between_updates = draws_between_updates();
-    out.in_world = out.between_updates || graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps ||
+    out.in_world = out.between_updates || graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps || graphics.waves ||
                    graphics.fog != FogMeasure::corners || graphics.ambient_occlusion != AmbientOcclusion::off;
     out.dither = settings.display.dither;
     return out;

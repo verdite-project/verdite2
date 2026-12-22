@@ -37,6 +37,15 @@ inline constexpr float render_near_depth = 32.0f;
 
 // Values are shared with the pixel shader's blend-mode constants.
 enum class BlendMode : u8 { opaque = 0, average = 1, add = 2, subtract = 3, add_quarter = 4 };
+// The one a packed texture-page selector names, for see-through texels.
+[[nodiscard]] constexpr BlendMode blend_from_page_selector(u16 tpage) {
+    switch ((tpage >> 5) & 3) {
+    case 0: return BlendMode::average;
+    case 1: return BlendMode::add;
+    case 2: return BlendMode::subtract;
+    default: return BlendMode::add_quarter;
+    }
+}
 
 // What is under a frame's faces: a colour, or a picture kept before
 // (renderer_keep_picture), as the game puts a copy of the screen behind its menus.
@@ -57,7 +66,7 @@ struct FaceMaterial {
 };
 
 // A texture the game scrolls down between updates, wrapped: its texels in the page, and how many
-// rows further down it is than at the update before. Between updates it is shown part of the way.
+// rows further down it is than at the update before, 0 while it stands. Between updates it is shown part of the way.
 struct ScrollingTexture {
     u8 x, y;
     u16 width, height;
@@ -88,6 +97,7 @@ struct DrawFace {
     // drew it). Below 255 its own translucency is set aside.
     u8 keep = 255;
     std::optional<ScrollingTexture> scrolling; // its material's texture is one
+    bool water = false; // drawn as moving water, with PictureOptions::waves; scrolling is its texture
 };
 
 } // namespace kf

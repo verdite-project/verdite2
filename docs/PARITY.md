@@ -51,7 +51,8 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Render distance | original | in; also draws the cells a wide picture shows at its sides |
 | Enhancement distance | everywhere | in, settings.json only (`graphics.enhancement_distance`); does not fade in over the tile before it as `main`'s does |
 | Fog: corners, pixel depth, distance; even fog | distance | in; with light per pixel off, colours at the corners are not blended between tiles |
-| Murky water, water waves, planar reflections | off, on, on | started on the local branch `parity/wip-water`: not built or tested |
+| Water waves (swell and ripples) | on | in; own row WATER WAVES until the other two are in |
+| Murky water, planar reflections | off, on | to do |
 | Projectile lights | on | to do |
 
 ## Gameplay
@@ -132,6 +133,5 @@ On local branches only, none pushed or reviewed:
 
 | branch | worktree | state |
 |---|---|---|
-| `parity/wip-water` | none | first pieces of water; not in the build |
 | `parity/wip-text` | `v2d-text` | fonts and the Retranslation done; Japanese in part, with uncommitted changes; `.chd` images to do |
 | `parity/wip-interface` | `v2d-ui` | RmlUi vendored; the window, debug panel, setup and map are to do, with uncommitted changes |

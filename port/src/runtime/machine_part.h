@@ -28,6 +28,7 @@ extern const MachinePart drive_part;    // cd.cpp
 extern const MachinePart geometry_part; // gte.cpp
 extern const MachinePart graphics_part; // gpu.cpp: the drawing state, the packets' handles
 extern const MachinePart video_part;    // gpu.cpp: video memory
+extern const MachinePart water_part;    // water.cpp: how far its waves have run
 extern const MachinePart sound_part;    // sound.cpp: LIBSND's tables and the mixer
 }
 

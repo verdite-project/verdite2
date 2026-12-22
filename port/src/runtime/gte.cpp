@@ -675,9 +675,7 @@ void kf_hook_scene_begin(const void *position, const void *rotation, const void 
 }
 
 void kf_hook_drawing(enum KfDrawn what, int slot, int model) {
-    // A thing's tag: its kind over its slot; the slots are fewer than this.
-    constexpr int slots_per_kind = 0x1000;
-    const PartOwner owner = {static_cast<u16>(what * slots_per_kind + slot), static_cast<u32>(model)};
+    const PartOwner owner = part_owner(what, slot, model);
     switch (what) {
     case KF_DRAWN_VIEW: scene_recorder().drawing(DrawnSpace::view, {}); return;
     case KF_DRAWN_SKY: scene_recorder().drawing(DrawnSpace::backdrop, {}); return;
@@ -689,6 +687,11 @@ void kf_hook_drawing(enum KfDrawn what, int slot, int model) {
     case KF_DRAWN_EFFECT:
     case KF_DRAWN_PLACED: scene_recorder().drawing(DrawnSpace::world, owner); return;
     }
+}
+
+void kf_hook_tile_place(int cell_x, int height, int cell_z, int quarter_turns) {
+    constexpr int side = static_cast<int>(map_tile_side);
+    scene_recorder().tile_at({{cell_x * side + side / 2, height, cell_z * side + side / 2}, quarter_turns});
 }
 
 void kf_hook_tile(const struct KfTileLight *around, int near_tile) {

@@ -654,12 +654,20 @@ DrawConstants VulkanBackend::draw_constants(const FrameView &view) const {
                       (options_.texture_filter == TextureFilter::ThreePoint ? draw_filter_three_point : 0) |
                       (options_.texture_filter == TextureFilter::Sharp ? draw_filter_sharp : 0) |
                       (occlusion_ready_ ? draw_occlusion : 0) | fog_flags() |
-                      (options_.mipmaps ? draw_mipmaps : 0) | (options_.pixel_lighting ? draw_pixel_lighting : 0);
+                      (options_.mipmaps ? draw_mipmaps : 0) | (options_.pixel_lighting ? draw_pixel_lighting : 0) |
+                      (options_.waves ? draw_ripples : 0);
     constants.pixel_scale = static_cast<uint32_t>(scale_);
     constants.carry = view.carry;
     constants.cue_projection_distance = cue_.projection_distance;
     constants.anisotropy = static_cast<float>(options_.anisotropy);
     constants.enhanced_depth = options_.enhanced_depth;
+    const auto to_world = [&](std::size_t row) {
+        return std::array{view.camera_to_world[row * 3], view.camera_to_world[row * 3 + 1],
+                          view.camera_to_world[row * 3 + 2], view.camera_world[row]};
+    };
+    constants.world_x = to_world(0);
+    constants.world_z = to_world(2);
+    constants.water_seconds = view.water_seconds;
     return constants;
 }
 

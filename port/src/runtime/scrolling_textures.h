@@ -16,16 +16,16 @@ public:
     // The texture in area moved this many rows down, for the picture about to be drawn.
     void moved(const TextureArea &area, int rows);
     // The picture is drawn: what moves next is another's.
-    void picture_done() { moved_.clear(); }
+    void picture_done();
     // The one source shows at texel (u, v) of its page; none if that texel is not one's.
     [[nodiscard]] std::optional<ScrollingTexture> at(const TextureSource &source, float u, float v) const;
 
 private:
-    struct Moved {
+    struct Texture {
         TextureArea area;
-        u8 rows;
+        u8 rows; // since the last picture
     };
-    std::vector<Moved> moved_;
+    std::vector<Texture> textures_; // every one that has moved
 };
 
 // GAME's.

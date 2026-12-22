@@ -181,6 +181,9 @@ constexpr std::array rows = {
                 [](double value) { return named(std::array{"CORNERS", "PIXEL DEPTH", "DISTANCE"}, value); },
                 [](const Settings &s) { return static_cast<double>(s.graphics.fog); },
                 [](Settings &s, double value) { s.graphics.fog = static_cast<FogMeasure>(static_cast<int>(value)); }},
+    SettingsRow{SettingsTopic::world, "WATER WAVES", off_on, off_on_text,
+                [](const Settings &s) -> double { return s.graphics.waves; },
+                [](Settings &s, double value) { s.graphics.waves = value != 0; }},
 
     SettingsRow{SettingsTopic::gameplay, "RELOAD ON DEATH", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.death_reload.enabled; },

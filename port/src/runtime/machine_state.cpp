@@ -13,11 +13,12 @@ namespace kf {
 namespace {
 // Raise when what a block holds changes, or what one of GAME's variables means
 // without its size changing: older states are then refused.
-constexpr int blocks_version = 1;
+constexpr int blocks_version = 2;
 
 // In the order they are put back: the clock before what measures by it.
 constexpr std::array parts = {&psx::clock_part,    &psx::memory_part,   &psx::kernel_part, &psx::drive_part,
-                              &psx::geometry_part, &psx::graphics_part, &psx::video_part,  &psx::sound_part};
+                              &psx::geometry_part, &psx::graphics_part, &psx::video_part,  &psx::water_part,
+                              &psx::sound_part};
 } // namespace
 
 std::string machine_layout() { return std::to_string(blocks_version) + "-" + psx::state_layout_fingerprint; }
