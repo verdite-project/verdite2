@@ -66,6 +66,10 @@ void aspects() {
                plain.settings.graphics.ambient_occlusion == AmbientOcclusion::high &&
                plain.settings.graphics.fog == FogMeasure::corners && plain.settings.graphics.perspective,
            "graphics options, the rest at their defaults");
+    expect(plain.settings.graphics.enhancement_distance == 0, "enhanced everywhere by default");
+    const SettingsRead near = settings_parse(R"({"graphics": {"enhancement_distance": 8}})");
+    expect(near.problems.empty() && near.settings.graphics.enhancement_distance == 8, "an enhancement distance is read");
+    expect(settings_parse(R"({"graphics": {"enhancement_distance": -1}})").problems.size() == 1, "a negative one: a problem");
     expect(settings_parse(R"({"display": {"aspect": "16:9"}})").settings.display.margin_columns == 53, "16:9: 53 a side");
     expect(settings_parse(R"({"display": {"aspect": "4:3"}})").settings.display.margin_columns == 0, "4:3: no margin");
     const SettingsRead odd = settings_parse(R"({"display": {"aspect": "5:4"}})");

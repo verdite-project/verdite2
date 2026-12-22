@@ -489,6 +489,7 @@ PictureOptions picture_options(const Settings &settings) {
     out.anisotropy = graphics.anisotropy;
     out.pixel_lighting = graphics.pixel_lighting;
     out.fog = fog_mode(graphics.fog);
+    out.enhanced_depth = graphics.enhancement_distance * map_tile_side;
     if (graphics.ambient_occlusion != AmbientOcclusion::off) {
         out.ambient_occlusion = 1;
         out.occlusion_quality = graphics.ambient_occlusion == AmbientOcclusion::low      ? OcclusionQuality::Low

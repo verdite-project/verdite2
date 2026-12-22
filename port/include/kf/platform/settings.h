@@ -69,6 +69,7 @@ struct GraphicsOptions {
     FogMeasure fog = FogMeasure::distance;
     bool perspective = true;      // textures
     float render_distance = 10.5f; // the furthest map cell drawn, in cells; the original 10.5
+    float enhancement_distance = 0; // map cells of view depth past which the world is drawn the original way; 0: nowhere
     bool even_fog = true;         // a map tile's light and fog blend into its neighbours'
     bool subpixel = true;         // corners keep their fractions
     bool depth_buffer = true;     // needs perspective

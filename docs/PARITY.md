@@ -49,7 +49,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Sub-pixel vertices | on | in |
 | Z-buffer | on | in; needs perspective |
 | Render distance | original | in; also draws the cells a wide picture shows at its sides |
-| Enhancement distance | everywhere | to do |
+| Enhancement distance | everywhere | in, settings.json only (`graphics.enhancement_distance`); does not fade in over the tile before it as `main`'s does |
 | Fog: corners, pixel depth, distance; even fog | distance | in; with light per pixel off, colours at the corners are not blended between tiles |
 | Murky water, water waves, planar reflections | off, on, on | started on the local branch `parity/wip-water`: not built or tested |
 | Projectile lights | on | to do |
