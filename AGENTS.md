@@ -30,7 +30,7 @@ you would be doing when you need them:
 | `docs/RECOMPILATION.md` | config, overlays, function maps, SDK addresses |
 | `docs/RUNTIME.md` | interrupts, HLE, the `tools/RecompOne/patches/` stack |
 | `docs/RECOMPONE_FORK.md` | the fork `tools/RecompOne` is a subtree of, and merging from upstream |
-| `tools/RecompOne/docs/RECOMPONE_PATCHES.md` | every change the port made to RecompOne, `0001`-`0126` |
+| `tools/RecompOne/docs/RECOMPONE_PATCHES.md` | every change the port made to RecompOne, `0001`-`0134` |
 | `docs/RENDERING.md` | perspective correction, sub-pixel, Z-buffer, dither |
 | `docs/WIDESCREEN.md` | aspect ratio, the HUD, the three culls |
 | `docs/AUDIO.md` | SPU interpolation, reverb, XA resampling, the host output |
@@ -38,6 +38,7 @@ you would be doing when you need them:
 | `docs/PATCHES_AND_MODS.md` | hooking, settings UI, frame pacing, smoothing, the map |
 | `docs/INPUT.md` | pad, sticks, keyboard, mouse, the menu pointer |
 | `docs/PACKAGING.md` | the redistributable: the launcher, the first-run build, CI |
+| `docs/SAVE_STATES.md` | save states, and what every patch owes them |
 | `docs/TODO.md` | next steps and open, undiagnosed questions |
 | `docs/GPU_RENDERER.md` | the GPU (retained-mode) world renderer: the plan and its work |
 | `docs/SHARING.md` | sharing with Verdite1 and Verdite3: the buckets and the progress log (plan in `SHARING_PLAN.md`, per-file detail in `SHARING_INVENTORY.md`) |
@@ -217,6 +218,7 @@ what it is) live there, not here.
 | `SettingsPage`, `PortSettings` | PORT SETTINGS in place of RETURN at the bottom of the in-game menu: six pages (DISPLAY, GRAPHICS, WORLD, GAMEPLAY, CONTROLS, SOUND; what earns a row is SETTINGS, "What the page is for") drawn with the menu's own routines, changes staged until SAVE CHANGES, written only through `SettingsStore` on the host thread; `KF2_SETTINGSPAGE_PROBE=1`, the `settings` shell verb | on (measured, not judged) | SETTINGS, "The page"; GAME_INTERNALS, "RETURN is the chooser's last item, and the port settings page takes it" |
 | `Setup` | the first-run setup (Verdite Core's `Onboarding`, `config/onboarding.json`): the launcher shows it while the game builds, and the game starts when both are done; a display step (window, render resolution, aspect, frame rate), then a page per category (Controls, Presentation, Gameplay), Original / Balanced / Modern for each group, then a turning page (tank or twin stick, and the enemy turn speed slider, `pages` in the spec); RUN SETUP, the DISPLAY page's last row, runs it again and applies live where a setter exists; due while `verdite.setup` is below the spec's version (`VERDITE2_SETUP=1` forces it); the `setup` shell verb | on (measured, not judged) | SETTINGS, "Onboarding" |
 | `FocusPause` | Verdite Core's: the window losing focus holds the stage gate shut (`FramePacing.PauseWhen`) and mutes the SPU; off for a run `KF2_SHELL`/`KF2_AUTOPAD`/`KF2_AUTOSTART`/`KF2_AGENT` drives; Gameplay ▸ *Pause in the background*, `KF2_FOCUS_PAUSE` | on (measured focused; focus loss not seen) | PATCHES_AND_MODS, "Pausing when the window loses focus" |
+| `SaveStates` (`patches/savestates/`) | F2 saves and F4 loads the whole emulated machine (`MachineState`, `0134`), held and put back only at the top of the main loop on a tick, before stage 1 `func_8002C944`; ten slots and a history (Verdite Core's `StateStore`); everything a patch remembered is dropped on a load (`[Remembered]`, `StateRestoredEvent`), the player's data outside RAM rides in the file (`IStateCompanion`), the port's writes into RAM are withdrawn from it (`GuestEdits`); death goes back to the newer of the card and the last state; Gameplay ▸ *Save states*, `KF2_STATES`, the `states` shell verb | on (measured exact, not judged) | SAVE_STATES |
 | `AutoReload` | reload the last save on death, fixed 2 s delay | on | PATCHES_AND_MODS, "Auto reload" |
 | `GearCompare`, `MenuDraw` | the equip and buy prompts show every stat the item would change, now and after (`func_800244CC` run on the candidate and put back), drawn with the status screen's menu primitives rewritten in C# (`KF2_GEARCOMPARE=verify` diffs them against the recompiled routines); was `mods/gearcompare` | on | PATCHES_AND_MODS, "Comparing gear on the equip prompt"; GAME_INTERNALS, "The menu's primitives are `POLY_FT4`s out of a cursor, and the cursor is mirrored" |
 | `CursorMemory` | King's Field III's menu cursors, from the Cursor Memory mod: the Items and Magic pages open on the entry last highlighted (remembered by id), the Equipment sub menus on what is equipped; placed before MenuMouse's pre on the list step `func_8001EB70` and recorded after its post; stands down while the mod is enabled; Gameplay ▸ *Cursor memory*, PORT SETTINGS ▸ GAMEPLAY ▸ CURSOR MEMORY, `KF2_CURSORMEMORY` | off (measured in the menus, not played) | PATCHES_AND_MODS, "Cursor memory" |
@@ -294,6 +296,10 @@ judged by eye; say which of the two a change has when you write it up.
 - **A control that stops being a setting stops reading its saved key**, so nobody
   is stranded by a value with no control to show it; the env var is the
   comparison.
+- **A static field that remembers the running game must survive a save state's load
+  correctly**: mark it `[Remembered]`, or see "What a patch has to do" in
+  `docs/SAVE_STATES.md`. `KF2_STATE_AUDIT=1` fails on one nobody decided about, and
+  `scripts/state_check.py` proves loads exact; run both after changing a patch's state.
 - **Changing the shipped keyboard layout** means bumping `KeyLayout.Version` and
   recording the old layout in `Superseded`, or an existing config reads as
   customised and is never corrected.
@@ -488,7 +494,7 @@ removed for the same reason.
 standalone fork `Voicedrew11/verdite-recompone` (`main`): its sources are tracked
 here, so a fresh clone builds with nothing fetched, and an edit inside it is a
 change to this repository like any other.** `tools/RecompOne/patches/*.patch` (the fork's own, since Phase 2) are kept
-as the record of what the port changed and why, and the numbers (`0001`-`0126`)
+as the record of what the port changed and why, and the numbers (`0001`-`0134`)
 are how the source refers to each change, but they are **no longer replayed**.
 The merge base is `tools/RecompOne/UPSTREAM` (currently `d81dec8`); the fork's
 history descends from upstream, so a harvest is an ordinary merge, made in a

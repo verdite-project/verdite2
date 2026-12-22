@@ -92,7 +92,7 @@ KF2_FUZZ=1234                          # play by itself from this seed (patches/
 KF2_FUZZ_FRAMES=20000                  # frames of play before it exits 0 (20000)
 KF2_FUZZ_STOP=1                        # exit 3 at the first invariant violation instead of going on
 KF2_FUZZ_GODMODE=1                     # top HP up every frame, so a run explores instead of reloading
-KF2_FUZZ_MACROS=0                      # no warp, load or goto macros: pad input alone
+KF2_FUZZ_MACROS=0                      # no warp, load, goto or save state macros: pad input alone
 KF2_FUZZ_REPLAY=path                   # press a recording's buttons and run its macros on their frames instead of the policy (approximate)
 KF2_FUZZ_OUT=path                      # where the recording goes (fuzz-input.log in the working directory)
 KF2_FUZZ_STATUS=1000                   # frames between [KF2-FUZZ] status lines
@@ -322,6 +322,13 @@ KF2_MENUMOUSE=0                          # the menu pointer off (always on other
 KF2_MENUMOUSE_PROBE=1                    # the layout table, the pointer's row, and what it did
 KF2_SETTINGSPAGE_PROBE=1                 # PORT SETTINGS in the in-game menu: a line for each open, page, step, save and discard (docs/SETTINGS.md); RUN SETUP and setup closing too
 VERDITE2_SETUP=1                         # the launcher shows the first-run setup even when it is not due (a player with settings is never due); "Onboarding" in docs/SETTINGS.md; it also asks the launcher's language step again
+KF2_STATES=0                             # no save states: no keys, no page, no hook (docs/SAVE_STATES.md, as all of these)
+KF2_STATES_DIR=PATH                      # where they are kept (states/ in the data folder)
+KF2_STATE_AUDIT=1                        # check that every static field is accounted for after a load, then exit (0 or 1); =list prints the ones that are not
+KF2_STATE_LOAD=0                         # load this slot from the title at boot
+KF2_STATE_TRACE=FILE KF2_STATE_WATCH=801994EC,801994F0   # a line of hashes of the whole machine each world tick, and these words as they are
+KF2_STATE_SCRIPT="0:hold:Up 90:savenow:1 200:end"        # steps at given ticks, for scripts/state_check.py: save load savenow loadnow hold pulse spell warp goto kill poke ram freeze end
+KF2_TESTCLOCK=1                          # the game's clock moves only when the game does, so a run repeats exactly; for checks
 KF2_AUTORELOAD=1 KF2_AUTORELOAD_SLOT=0   # reload the last save on death
 KF2_FOCUS_PAUSE=0                        # keep running and sounding while the window has no focus (on by default, off for a run KF2_SHELL, KF2_AUTOPAD, KF2_AUTOSTART or KF2_AGENT drives; Gameplay ▸ Pause in the background, kept as kf2.focuspause.on; the variable wins)
 KF2_GEARCOMPARE=0                        # no stat comparison on the equip and buy prompts (on by default; Gameplay ▸ Compare gear)
