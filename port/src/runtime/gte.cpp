@@ -303,7 +303,7 @@ std::vector<ClipVertex> clip_against(const std::vector<ClipVertex> &input, doubl
     return output;
 }
 
-long clip_polygon(const SVECTOR *const *vertices, const short *const *uvs, int count, EVECTOR **evmx) {
+int clip_polygon(const SVECTOR *const *vertices, const short *const *uvs, int count, EVECTOR **evmx) {
     if (!clip_setup.buffer)
         return 0;
     std::vector<ClipVertex> polygon;
@@ -344,7 +344,7 @@ long clip_polygon(const SVECTOR *const *vertices, const short *const *uvs, int c
         out.txuv = static_cast<short>(u | (v << 8));
         evmx[i] = &out;
     }
-    return static_cast<long>(output_count);
+    return static_cast<int>(output_count);
 }
 
 CVECTOR light_normal(const SVECTOR &normal, const CVECTOR &base, s16 depth_cue) {
@@ -376,11 +376,11 @@ void InitGeom(void) {
     gte.offset_y = 120 << 16;
     gte.screen = 1000;
 }
-void SetGeomOffset(long ofx, long ofy) {
+void SetGeomOffset(int ofx, int ofy) {
     gte.offset_x = static_cast<s32>(static_cast<u32>(ofx) << 16);
     gte.offset_y = static_cast<s32>(static_cast<u32>(ofy) << 16);
 }
-void SetGeomScreen(long h) { gte.screen = static_cast<u16>(h); }
+void SetGeomScreen(int h) { gte.screen = static_cast<u16>(h); }
 void SetRotMatrix(MATRIX *m) { gte.rotation = *m; }
 void SetTransMatrix(MATRIX *m) {
     for (int i = 0; i < 3; ++i)
@@ -388,24 +388,24 @@ void SetTransMatrix(MATRIX *m) {
 }
 void SetLightMatrix(MATRIX *m) { gte.light = *m; }
 void SetColorMatrix(MATRIX *m) { gte.color = *m; }
-void SetBackColor(long r, long g, long b) {
+void SetBackColor(int r, int g, int b) {
     gte.back[0] = static_cast<s32>(r);
     gte.back[1] = static_cast<s32>(g);
     gte.back[2] = static_cast<s32>(b);
 }
-void SetFarColor(long r, long g, long b) {
+void SetFarColor(int r, int g, int b) {
     gte.far[0] = static_cast<s32>(r);
     gte.far[1] = static_cast<s32>(g);
     gte.far[2] = static_cast<s32>(b);
 }
-void SetFogNear(long a, long h) {
+void SetFogNear(int a, int h) {
     // Wrapped numerator, signed division and a 16-bit coefficient, as retail.
     const s32 numerator = static_cast<s32>(static_cast<u32>(a) * (0u - 320u));
     gte.depth_a = static_cast<s16>(h ? numerator / static_cast<s32>(h) : 0);
     gte.depth_b = 0x01400000;
 }
 
-long RotTransPers(SVECTOR *v0, long *sxy, long *p, long *flag) {
+int RotTransPers(SVECTOR *v0, int *sxy, int *p, int *flag) {
     const auto result = perspective_transform(*v0);
     *sxy = static_cast<long>((static_cast<u32>(static_cast<u16>(result.y)) << 16) | static_cast<u16>(result.x));
     *p = result.depth_cue;
@@ -413,7 +413,7 @@ long RotTransPers(SVECTOR *v0, long *sxy, long *p, long *flag) {
     return result.depth >> 2;
 }
 
-void RotTrans(SVECTOR *v0, VECTOR *v1, long *flag) {
+void RotTrans(SVECTOR *v0, VECTOR *v1, int *flag) {
     u32 flags = 0;
     const auto camera = transform(*v0, flags);
     v1->vx = camera[0];
@@ -422,14 +422,14 @@ void RotTrans(SVECTOR *v0, VECTOR *v1, long *flag) {
     *flag = static_cast<long>(finish_flags(flags));
 }
 
-long NormalClip(long sxy0, long sxy1, long sxy2) {
-    const auto x = [](long v) { return int64_t(static_cast<s16>(v & 0xffff)); };
-    const auto y = [](long v) { return int64_t(static_cast<s16>((static_cast<u32>(v) >> 16) & 0xffff)); };
-    return static_cast<long>(static_cast<s32>(x(sxy0) * y(sxy1) + x(sxy1) * y(sxy2) + x(sxy2) * y(sxy0) -
+int NormalClip(int sxy0, int sxy1, int sxy2) {
+    const auto x = [](int v) { return int64_t(static_cast<s16>(v & 0xffff)); };
+    const auto y = [](int v) { return int64_t(static_cast<s16>((static_cast<u32>(v) >> 16) & 0xffff)); };
+    return static_cast<int>(static_cast<s32>(x(sxy0) * y(sxy1) + x(sxy1) * y(sxy2) + x(sxy2) * y(sxy0) -
                                               x(sxy0) * y(sxy2) - x(sxy1) * y(sxy0) - x(sxy2) * y(sxy1)));
 }
 
-void DpqColor(CVECTOR *v0, long p, CVECTOR *v1) {
+void DpqColor(CVECTOR *v0, int p, CVECTOR *v1) {
     const auto cue = static_cast<s16>(p);
     *v1 = {depth_cue_channel(int64_t(v0->r) << 16, gte.far[0], cue),
            depth_cue_channel(int64_t(v0->g) << 16, gte.far[1], cue),
@@ -442,10 +442,10 @@ void NormalColorCol3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, CVECTOR *v3, CVECTOR
     *v5 = light_normal(*v1, *v3, 0);
     *v6 = light_normal(*v2, *v3, 0);
 }
-void NormalColorDpq(SVECTOR *v0, CVECTOR *v1, long p, CVECTOR *v2) {
+void NormalColorDpq(SVECTOR *v0, CVECTOR *v1, int p, CVECTOR *v2) {
     *v2 = light_normal(*v0, *v1, static_cast<s16>(p));
 }
-void NormalColorDpq3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, CVECTOR *v3, long p, CVECTOR *v4, CVECTOR *v5,
+void NormalColorDpq3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, CVECTOR *v3, int p, CVECTOR *v4, CVECTOR *v5,
                      CVECTOR *v6) {
     *v4 = light_normal(*v0, *v3, static_cast<s16>(p));
     *v5 = light_normal(*v1, *v3, static_cast<s16>(p));
@@ -499,7 +499,7 @@ VECTOR *ApplyMatrix(MATRIX *m, SVECTOR *v0, VECTOR *v1) {
     return v1;
 }
 
-void InitClip(EVECTOR *evbfad, long hw, long vw, long h, long near_z, long far_z) {
+void InitClip(EVECTOR *evbfad, int hw, int vw, int h, int near_z, int far_z) {
     // Widescreen: the window takes in the picture's margins as well.
     hw += 2L * kf::host_renderer()->margin;
     clip_setup = {evbfad, static_cast<s32>(hw / 2), static_cast<s32>(vw / 2), static_cast<s32>(h > 0 ? h : 1),
@@ -508,13 +508,13 @@ void InitClip(EVECTOR *evbfad, long hw, long vw, long h, long near_z, long far_z
 
 // The library's exact clipping arithmetic is not reproduced: polygons are clipped
 // in camera space against the near plane and a window of hw x vw at distance h.
-long Clip3FTP(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, short *uv0, short *uv1, short *uv2, EVECTOR **evmx) {
+int Clip3FTP(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, short *uv0, short *uv1, short *uv2, EVECTOR **evmx) {
     const SVECTOR *vertices[3] = {v0, v1, v2};
     const short *uvs[3] = {uv0, uv1, uv2};
     return clip_polygon(vertices, uvs, 3, evmx);
 }
 
-long Clip4FTP(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, short *uv0, short *uv1, short *uv2, short *uv3,
+int Clip4FTP(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, short *uv0, short *uv1, short *uv2, short *uv3,
               EVECTOR **evmx) {
     // Quads use the library's vertex order 0, 1, 3, 2 around the perimeter.
     const SVECTOR *vertices[4] = {v0, v1, v3, v2};
@@ -530,14 +530,14 @@ int catan(int a) {
     return static_cast<int>(std::lround(std::atan(a / 4096.0) * 2048.0 / 3.14159265358979323846));
 }
 
-long SquareRoot0(long a) { return static_cast<long>(square_root_scaled(static_cast<u32>(a), 12)); }
-long SquareRoot12(long a) { return static_cast<long>(square_root_scaled(static_cast<u32>(a), 6)); }
+int SquareRoot0(int a) { return static_cast<int>(square_root_scaled(static_cast<u32>(a), 12)); }
+int SquareRoot12(int a) { return static_cast<int>(square_root_scaled(static_cast<u32>(a), 6)); }
 }
 
 // Game thread: GAME's HUD models (render_active_model_rows).
-extern "C" long kf_hook_hud_shift(long x) {
-    constexpr long centre_column = 160;
-    const long margin = kf::host_renderer()->margin;
+extern "C" int kf_hook_hud_shift(int x) {
+    constexpr int centre_column = 160;
+    const int margin = kf::host_renderer()->margin;
     if (margin == 0 || !kf::settings().display.hud_at_edges)
         return 0;
     return x < centre_column ? -margin : margin;

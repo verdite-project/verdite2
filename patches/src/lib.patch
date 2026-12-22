@@ -1,0 +1,16 @@
+diff --git a/src/lib/movie_stream_state.inc b/src/lib/movie_stream_state.inc
+index 2a4c77b4201bfca699141ed7db87e8658a8dd832..9ca4acdbd3bdcd44a7b9f5739d51d8ea39e223ea 100644
+--- a/src/lib/movie_stream_state.inc
++++ b/src/lib/movie_stream_state.inc
+@@ -10,9 +10,9 @@ static int StrHeight = 0;
+ 
+ static Bool Rewind_Switch;
+ 
+-static long StrFrame;
++static int StrFrame;
+ 
+-static long movie_last_frame;
++static int movie_last_frame;
+ 
+ static u_long vlcbuf0[SCR_WIDTH / 2 * VLC_BUFFER_HEIGHT];
+ 

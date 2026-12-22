@@ -16,7 +16,7 @@ constexpr Group defense{KF_GEAR_ROW_DEFENSE, KF_GEAR_DEFENSE, 9};
 class RowWriter {
 public:
     RowWriter(KfGearRow *rows, int capacity) : rows_(rows), capacity_(rows ? capacity : 0) {}
-    void add(int kind, int stat, long before, long after) {
+    void add(int kind, int stat, int before, int after) {
         if (count_ < capacity_)
             rows_[count_] = {kind, stat, before, after};
         ++count_;
@@ -35,7 +35,7 @@ bool changes(const KfGearStats &before, const KfGearStats &after, int stat) {
 
 void add_group(RowWriter &out, const KfGearStats &before, const KfGearStats &after, const Group &group) {
     bool any = false;
-    long total_before = 0, total_after = 0;
+    int total_before = 0, total_after = 0;
     for (int stat = group.first; stat < group.first + group.count; ++stat) {
         any = any || changes(before, after, stat);
         total_before += before.values[stat];

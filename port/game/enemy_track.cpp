@@ -32,7 +32,7 @@ bool standing_engaged(s32 index) {
 
 using namespace kf_game;
 
-extern "C" void kf_game_enemy_turned(const void *actor, long at_player) {
+extern "C" void kf_game_enemy_turned(const void *actor, int at_player) {
     const s32 index = static_cast<s32>(static_cast<const Actor *>(actor) - actor_status.actors);
     if (index < 0 || index >= ACTOR_CAPACITY)
         return;
@@ -40,7 +40,7 @@ extern "C" void kf_game_enemy_turned(const void *actor, long at_player) {
     enemy_track::turned_in[index] = enemy_track::update;
 }
 
-extern "C" void kf_game_enemy_track(long speed) {
+extern "C" void kf_game_enemy_track(int speed) {
     using namespace enemy_track;
     constexpr u32 group_count = sizeof(actor_status.target_groups) / sizeof(actor_status.target_groups[0]);
     for (s32 index = 0; speed > 0 && index < ACTOR_CAPACITY; index++) {

@@ -119,7 +119,7 @@ index 1c6cd596b43cf89dabca79f7f3815b6de8d57c17..1b15e7dd949ac7bf12e36979bd346e75
          record->cooldown--;
          return COLLISION_HIT_NONE;
 diff --git a/src/game/effect_runtime.cpp b/src/game/effect_runtime.cpp
-index 1c5bf452c220695cece4c46b952f62e9be0860fa..33e9a7d2208387365016d89cce1d0728d2661c56 100644
+index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0e201ec01 100644
 --- a/src/game/effect_runtime.cpp
 +++ b/src/game/effect_runtime.cpp
 @@ -8,6 +8,7 @@
@@ -140,7 +140,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..33e9a7d2208387365016d89cce1d0728
 +    VariadicWords va;
  
 +    va_start(list, direction);
-+    variadic_words_start(&va, &list, (long)direction);
++    variadic_words_start(&va, &list, (int)direction);
      record = effect_pool_find_free();
  
      if (record != NULL) {
@@ -568,7 +568,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..33e9a7d2208387365016d89cce1d0728
  
  b32 effect_scatter_lower_bound(const VECTOR *origin, s32 count, s32 spread,
 diff --git a/src/game/event_pose_interpolate.cpp b/src/game/event_pose_interpolate.cpp
-index 6517212832540461698519f74b74559ab46cf727..58ca087be1a9300b11efddb4eb5971d65909697f 100644
+index 6517212832540461698519f74b74559ab46cf727..526714007d0c612f7eac4260995342a3fd7588b8 100644
 --- a/src/game/event_pose_interpolate.cpp
 +++ b/src/game/event_pose_interpolate.cpp
 @@ -23,6 +23,7 @@
@@ -598,7 +598,7 @@ index 6517212832540461698519f74b74559ab46cf727..58ca087be1a9300b11efddb4eb5971d6
              if (kind != MEMORY_BLOCK_FREE) {
 -                block->owner = (u8 **)((u8 *)block->owner + delta);
 +                /* Port: the saved offset becomes a pointer again; integer arithmetic. */
-+                block->owner = (u8 **)((unsigned long)block->owner + (unsigned long)delta);
++                block->owner = (u8 **)((unsigned int)block->owner + (unsigned int)delta);
              }
          }
          step = block->size + sizeof(*block);
@@ -609,7 +609,7 @@ index 6517212832540461698519f74b74559ab46cf727..58ca087be1a9300b11efddb4eb5971d6
 -                block->owner = (u8 **)((u8 *)block->owner - delta);
 +                /* Port: the owner becomes an offset for the save; integer
 +                 * arithmetic, as pointer arithmetic leaving the object is undefined. */
-+                block->owner = (u8 **)((unsigned long)block->owner - (unsigned long)delta);
++                block->owner = (u8 **)((unsigned int)block->owner - (unsigned int)delta);
              }
          }
          step = block->size + sizeof(*block);
@@ -803,11 +803,31 @@ index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..d0feb0690c0b65995572981cf2e8a6db
      }
      return block;
 diff --git a/src/game/memory_card_events.cpp b/src/game/memory_card_events.cpp
-index 2b67d897cbd5d19ac84df3c41915d52e6138971b..6e24d3391550d92d0556429f1b5399f687004afa 100644
+index 2b67d897cbd5d19ac84df3c41915d52e6138971b..a7037fef341dc3874e6be5a5f5de4e950525484f 100644
 --- a/src/game/memory_card_events.cpp
 +++ b/src/game/memory_card_events.cpp
-@@ -84,7 +84,10 @@ static long memory_card_unreferenced_word_2;
- static long memory_card_unreferenced_word_3;
+@@ -73,18 +73,21 @@ CardAssets memory_card_assets = {
+ 
+ u8 memory_card_loaded_slot = 0;
+ 
+-static long memory_card_io_end_event;
+-static long memory_card_timeout_event;
+-static long memory_card_new_device_event;
+-static long memory_card_error_event;
+-
+-static long memory_card_unreferenced_word_0;
+-static long memory_card_unreferenced_word_1;
+-static long memory_card_unreferenced_word_2;
+-static long memory_card_unreferenced_word_3;
++static int memory_card_io_end_event;
++static int memory_card_timeout_event;
++static int memory_card_new_device_event;
++static int memory_card_error_event;
++
++static int memory_card_unreferenced_word_0;
++static int memory_card_unreferenced_word_1;
++static int memory_card_unreferenced_word_2;
++static int memory_card_unreferenced_word_3;
  static u8 *memory_card_buffer;
  
 -static u8 memory_card_buffer_storage[0x3f00];
@@ -1089,7 +1109,7 @@ index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb
  
  enum {
 diff --git a/src/game/player_runtime.cpp b/src/game/player_runtime.cpp
-index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..85464754051937a3d0260954def00dcdcc1a59df 100644
+index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..2d422f571424dc810d3c0cca1f7a56fb323bd772 100644
 --- a/src/game/player_runtime.cpp
 +++ b/src/game/player_runtime.cpp
 @@ -23,6 +23,8 @@
@@ -1154,7 +1174,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..85464754051937a3d0260954def00dcd
  void player_update_camera_rotation(void)
  {
 -    if (cur_avatar_status.pad_buttons.current & pad_turn_left_mask) {
-+    long analog; /* Port: the analog sticks, ahead of the D-pad (kf/platform/analog.h). */
++    int analog; /* Port: the analog sticks, ahead of the D-pad (kf/platform/analog.h). */
 +
 +    analog = cur_avatar_status.yaw_step;
 +    if (kf_hook_player_axis(KF_PLAYER_AXIS_TURN, cur_avatar_status.turn_step_limit,
@@ -1180,7 +1200,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..85464754051937a3d0260954def00dcd
      s32 forward_square;
      s32 strafe_square;
      s16 magnitude;
-+    long analog; /* Port: the analog sticks, ahead of the D-pad (kf/platform/analog.h). */
++    int analog; /* Port: the analog sticks, ahead of the D-pad (kf/platform/analog.h). */
  
 -    if (cur_avatar_status.pad_buttons.current & pad_move_forward_mask) {
 +    analog = cur_avatar_status.forward_velocity;
@@ -1268,7 +1288,7 @@ index cb0d8d529f2d3a29c29e6bc6cde56b13d2d4a868..a0da2877b0e052da1446994a2da22686
                        *(s16 *)&scene_display_sys.color_overlay_red_sum /
                            scene_display_sys.color_overlay_sample_count,
 diff --git a/src/game/render_map_cells.cpp b/src/game/render_map_cells.cpp
-index 1d148b05329b7b61064a914347d4594bd84baf57..4f62fbb9a9e647d04ed22500e86f48fad45eada4 100644
+index 1d148b05329b7b61064a914347d4594bd84baf57..0d55828bffe9d4bb4f9b73fd1d05a4a6c3036772 100644
 --- a/src/game/render_map_cells.cpp
 +++ b/src/game/render_map_cells.cpp
 @@ -8,6 +8,7 @@
@@ -1279,6 +1299,15 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..4f62fbb9a9e647d04ed22500e86f48fa
  #include <kf/game/render_types.h>
  #include <kf/lib/bool.h>
  #include <kf/lib/enum.h>
+@@ -26,7 +27,7 @@ void render_map_cell_object(const MapCellShape *shape, SVECTOR *position,
+                             MapLayerMask flags)
+ {
+     MATRIX cell_matrix;
+-    long gte_flags;
++    int gte_flags;
+     CollisionRow *lighting;
+     u16 object_index;
+     EnumStorage<QuarterTurn, s32> orientation;
 @@ -171,7 +172,8 @@ void render_active_model_rows(void)
      do {
          if (model_row->state == SPRITE_VISIBLE) {
@@ -1290,9 +1319,18 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..4f62fbb9a9e647d04ed22500e86f48fa
              model.t[2] = model_row->translation.vz;
              RotMatrix(&model_row->rotation, &model);
 diff --git a/src/game/render_models.cpp b/src/game/render_models.cpp
-index aecc3560724057c62bfedd4f4b16d3439e6cfce9..8c8960fa664f15c2f447d22565ae7868f0ae3fff 100644
+index aecc3560724057c62bfedd4f4b16d3439e6cfce9..e25ef53a9145f0d672bcc71b1023196be00ca75b 100644
 --- a/src/game/render_models.cpp
 +++ b/src/game/render_models.cpp
+@@ -77,7 +77,7 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
+     MATRIX model;
+     MATRIX light_matrix;
+     MATRIX color_matrix;
+-    long gte_flags;
++    int gte_flags;
+     CollisionRow *lighting;
+     CollisionRow *override;
+     TmdObject *object;
 @@ -86,6 +86,12 @@ void render_world_model(MapLayerMask map_layer, u16 asset_index, const VECTOR *p
      s32 green;
      s32 blue;
@@ -1306,6 +1344,19 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..8c8960fa664f15c2f447d22565ae7868
      SetRotMatrix(&scene_display_sys.render_state.view_matrix);
      SetTransMatrix(&scene_display_sys.render_state.view_matrix);
      if (world_matrix != NULL) {
+diff --git a/src/game/render_tmd_clipping.cpp b/src/game/render_tmd_clipping.cpp
+index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..d9594eb3a9e3d79157ce98944841cb50463298b0 100644
+--- a/src/game/render_tmd_clipping.cpp
++++ b/src/game/render_tmd_clipping.cpp
+@@ -12,7 +12,7 @@ enum {
+ 
+ #define CLIPPED_MAP_VERTEX(index) \
+         (scene_display_sys.clip_result_vertices[index])
+-#define CLIPPED_MAP_XY(vertex) (*(long *)&(vertex)->sxy)
++#define CLIPPED_MAP_XY(vertex) (*(int *)&(vertex)->sxy)
+ 
+ void render_enqueue_clipped_tmd_polygon(s32 vertex_count, SVECTOR *normal, u16 clut, u16 tpage,
+                                         u32 mode, s32 depth_bias)
 diff --git a/src/game/resource_startup.cpp b/src/game/resource_startup.cpp
 index e99e520b7b15155e62075a5c6ed36b989bcd9660..a53b0dd30437df1c41590f23b4d86e38856690e9 100644
 --- a/src/game/resource_startup.cpp
@@ -1338,3 +1389,110 @@ index e99e520b7b15155e62075a5c6ed36b989bcd9660..a53b0dd30437df1c41590f23b4d86e38
          return;
  
      case RESOURCE_TRANSITION_LOAD_MAP_ACTORS:
+diff --git a/src/game/tmd_vertices.cpp b/src/game/tmd_vertices.cpp
+index 125f68b6de1f970f1a76a6a238e1c0d3d9fd2f1a..2899fa99c4ad2aa8b38a1d5808a16181b4b71d30 100644
+--- a/src/game/tmd_vertices.cpp
++++ b/src/game/tmd_vertices.cpp
+@@ -134,8 +134,8 @@ void tmd_project_vertices_with_fog(s32 count)
+ {
+     ScreenVertex *projected;
+     SVECTOR *vertex;
+-    long perspective;
+-    long gte_flags;
++    int perspective;
++    int gte_flags;
+     s32 remaining;
+ 
+     projected = scene_display_sys.tmd_projected_vertices;
+@@ -143,7 +143,7 @@ void tmd_project_vertices_with_fog(s32 count)
+     remaining = count;
+     if (scene_display_sys.render_grid.fog_near_distance >= 32000) {
+         for (remaining--; remaining != -1; remaining--) {
+-            projected->sz = RotTransPers(vertex, (long *)projected,
++            projected->sz = RotTransPers(vertex, (int *)projected,
+                                          &perspective, &gte_flags);
+             projected->depth_cue = 0;
+             projected++;
+@@ -151,7 +151,7 @@ void tmd_project_vertices_with_fog(s32 count)
+         }
+     } else if (scene_display_sys.render_grid.fog_near_distance & FOG_NEAR_FLAG) {
+         for (remaining--; remaining != -1; remaining--) {
+-            projected->sz = RotTransPers(vertex, (long *)projected,
++            projected->sz = RotTransPers(vertex, (int *)projected,
+                                          &perspective, &gte_flags);
+             perspective -= 800;
+             if (perspective < 0) {
+@@ -163,7 +163,7 @@ void tmd_project_vertices_with_fog(s32 count)
+         }
+     } else {
+         for (remaining--; remaining != -1; remaining--) {
+-            projected->sz = RotTransPers(vertex, (long *)projected,
++            projected->sz = RotTransPers(vertex, (int *)projected,
+                                          &perspective, &gte_flags);
+             if (perspective >= 2800) {
+                 perspective += (perspective - 2800) * 2;
+@@ -179,8 +179,8 @@ void tmd_project_vertices_mark_clipped(s32 count)
+ {
+     ScreenVertex *projected;
+     SVECTOR *vertex;
+-    long perspective;
+-    long gte_flags;
++    int perspective;
++    int gte_flags;
+     s32 remaining;
+ 
+     projected = scene_display_sys.tmd_projected_vertices;
+@@ -188,7 +188,7 @@ void tmd_project_vertices_mark_clipped(s32 count)
+     remaining = count;
+     if (scene_display_sys.render_grid.fog_near_distance >= 32000) {
+         for (remaining--; remaining != -1; remaining--) {
+-            projected->sz = RotTransPers(vertex, (long *)projected,
++            projected->sz = RotTransPers(vertex, (int *)projected,
+                                          &perspective, &gte_flags);
+             if (gte_flags != GTE_FLAG_IR0_SATURATED) {
+                 projected->sz = -1;
+@@ -199,7 +199,7 @@ void tmd_project_vertices_mark_clipped(s32 count)
+         }
+     } else {
+         for (remaining--; remaining != -1; remaining--) {
+-            projected->sz = RotTransPers(vertex, (long *)projected,
++            projected->sz = RotTransPers(vertex, (int *)projected,
+                                          &perspective, &gte_flags);
+             if (gte_flags != GTE_FLAG_IR0_SATURATED) {
+                 projected->sz = -1;
+@@ -219,7 +219,7 @@ void tmd_transform_vertices(s32 count)
+     ScreenVertex *projected;
+     SVECTOR *vertex;
+     VECTOR transformed;
+-    long gte_flags;
++    int gte_flags;
+     s32 remaining;
+ 
+     projected = scene_display_sys.tmd_projected_vertices;
+@@ -240,7 +240,7 @@ void tmd_transform_vertices_depth(s32 count, s16 depth)
+     ScreenVertex *projected;
+     SVECTOR *vertex;
+     VECTOR transformed;
+-    long gte_flags;
++    int gte_flags;
+     s32 remaining;
+ 
+     projected = scene_display_sys.tmd_projected_vertices;
+@@ -260,14 +260,14 @@ void tmd_project_vertices(s32 count)
+ {
+     ScreenVertex *projected;
+     SVECTOR *vertex;
+-    long perspective;
+-    long gte_flags;
++    int perspective;
++    int gte_flags;
+     s32 remaining;
+ 
+     projected = scene_display_sys.tmd_projected_vertices;
+     vertex = scene_display_sys.current_tmd_vertices;
+     for (remaining = count - 1; remaining != -1; remaining--) {
+-        projected->sz = RotTransPers(vertex, (long *)projected, &perspective, &gte_flags);
++        projected->sz = RotTransPers(vertex, (int *)projected, &perspective, &gte_flags);
+         projected->depth_cue = 0;
+         projected++;
+         vertex++;

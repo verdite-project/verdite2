@@ -106,7 +106,7 @@ using namespace kf::psx;
 
 extern "C" {
 void SsInit(void) { reset_library(); }
-void SsSetTickMode(long) {}
+void SsSetTickMode(int) {}
 void SsSetTableSize(char *, short, short) {}
 void SsStart2(void) {}
 void SsEnd(void) {}
@@ -180,7 +180,7 @@ short SsVabTransBody(unsigned char *addr, short vab_id) {
     return finish_bank(*bank) ? vab_id : -1;
 }
 
-short SsVabTransBodyPartly(unsigned char *addr, unsigned long bufsize, short vab_id) {
+short SsVabTransBodyPartly(unsigned char *addr, unsigned int bufsize, short vab_id) {
     auto *bank = find_bank(vab_id);
     if (!bank || bank->loaded)
         return -1;
@@ -199,7 +199,7 @@ void SsVabClose(short vab_id) {
         close_bank(*bank);
 }
 
-short SsSeqOpen(unsigned long *addr, short vab_id) {
+short SsSeqOpen(unsigned int *addr, short vab_id) {
     auto *bank = find_bank(vab_id);
     if (!bank || !bank->loaded)
         return -1;

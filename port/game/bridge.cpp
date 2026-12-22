@@ -91,10 +91,10 @@ bool open_floor(s32 cell_x, s32 cell_z, u16 layer_index, s32 *height) {
 bool nearest_open_floor(const VECTOR &near, Landing *landing) {
     const s32 near_x = near.vx >> MAP_CELL_POSITION_SHIFT;
     const s32 near_z = near.vz >> MAP_CELL_POSITION_SHIFT;
-    long best = -1;
+    int best = -1;
     for (s32 cell_z = 0; cell_z < MAP_WORLD_GRID_SIDE; ++cell_z)
         for (s32 cell_x = 0; cell_x < MAP_WORLD_GRID_SIDE; ++cell_x) {
-            const long distance = long(cell_x - near_x) * (cell_x - near_x) + long(cell_z - near_z) * (cell_z - near_z);
+            const int distance = int(cell_x - near_x) * (cell_x - near_x) + int(cell_z - near_z) * (cell_z - near_z);
             if (best >= 0 && distance >= best)
                 continue;
             for (u16 layer_index = 0; layer_index < 2; ++layer_index) {

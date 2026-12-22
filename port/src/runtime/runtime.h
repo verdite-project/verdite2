@@ -28,15 +28,15 @@ bool disc_find(const char *path, u32 *lba, u32 *size);
 // Hardware-style events: raising queues a delivery for each open, enabled
 // matching event; delivery happens at safe points (vertical blank and when
 // leaving a critical section), never in the middle of unrelated game code.
-inline constexpr unsigned long event_class_cdrom = 0xf0000003;
-inline constexpr unsigned long event_class_vsync_counter = 0xf2000003;
-inline constexpr unsigned long event_class_card = 0xf4000001;
-inline constexpr long event_spec_interrupt = 0x0002;
-inline constexpr long event_spec_cd_complete = 0x0020;
-inline constexpr long event_spec_cd_data_ready = 0x0040;
-void interrupt_raise(unsigned long descriptor, long spec);
+inline constexpr unsigned int event_class_cdrom = 0xf0000003;
+inline constexpr unsigned int event_class_vsync_counter = 0xf2000003;
+inline constexpr unsigned int event_class_card = 0xf4000001;
+inline constexpr int event_spec_interrupt = 0x0002;
+inline constexpr int event_spec_cd_complete = 0x0020;
+inline constexpr int event_spec_cd_data_ready = 0x0040;
+void interrupt_raise(unsigned int descriptor, int spec);
 void interrupts_dispatch();
-bool interrupt_enabled(unsigned long descriptor, long spec);
+bool interrupt_enabled(unsigned int descriptor, int spec);
 // Continues an interrupt-driven sector stream; returns false when idle.
 bool cd_service_stream();
 // The bytes of the movie frame StGetNext handed out, from start to its end;

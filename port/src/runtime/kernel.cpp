@@ -75,25 +75,25 @@ HeapBlock *heap_block(std::size_t offset) { return reinterpret_cast<HeapBlock *>
 u32 random_state = 1;
 
 struct Event {
-    unsigned long descriptor;
-    long spec, mode;
+    unsigned int descriptor;
+    int spec, mode;
     void (*handler)();
     bool open, enabled, delivered;
 };
 std::array<Event, 32> events;
-constexpr long event_id_base = 0xf1000000;
+constexpr int event_id_base = 0xf1000000;
 
 std::string saves_directory = "saves";
 
 // The memory card is a directory: "bu00:NAME" is the file NAME in it.
-constexpr long card_write = 0x0002;
-constexpr long card_create = 0x0200;
+constexpr int card_write = 0x0002;
+constexpr int card_create = 0x0200;
 constexpr std::size_t card_block_bytes = 8192;
 struct CardFile {
     std::FILE *stream;
 };
 std::array<CardFile, 8> card_files;
-std::vector<std::pair<std::string, long>> card_listing;
+std::vector<std::pair<std::string, int>> card_listing;
 std::size_t card_listing_index;
 
 bool card_path(const char *device_path, std::string &path) {
@@ -143,24 +143,24 @@ void set_saves_directory(const char *directory) { saves_directory = directory; }
 
 namespace {
 struct PendingInterrupt {
-    unsigned long descriptor;
-    long spec;
+    unsigned int descriptor;
+    int spec;
 };
 std::vector<PendingInterrupt> pending_interrupts;
 bool in_critical_section;
 bool dispatching;
-constexpr long event_mode_interrupt = 0x1000;
+constexpr int event_mode_interrupt = 0x1000;
 constexpr std::size_t maximum_interrupts_per_dispatch = 1u << 16;
 }
 
-bool interrupt_enabled(unsigned long descriptor, long spec) {
+bool interrupt_enabled(unsigned int descriptor, int spec) {
     for (const auto &event : events)
         if (event.open && event.enabled && event.descriptor == descriptor && (event.spec & spec) != 0)
             return true;
     return false;
 }
 
-void interrupt_raise(unsigned long descriptor, long spec) {
+void interrupt_raise(unsigned int descriptor, int spec) {
     // A disabled event misses the interrupt, as on the console.
     if (interrupt_enabled(descriptor, spec))
         pending_interrupts.push_back({descriptor, spec});
@@ -190,7 +190,7 @@ void interrupts_dispatch() {
     dispatching = false;
 }
 
-void event_deliver(unsigned long descriptor, long spec) {
+void event_deliver(unsigned int descriptor, int spec) {
     interrupt_raise(descriptor, spec);
 }
 
@@ -230,20 +230,20 @@ const char *first_program_override(const char *requested) {
     return start && *start ? start : requested;
 }
 
-long Load(const char *name, struct EXEC *header) {
+int Load(const char *name, struct EXEC *header) {
     const char *base = std::strchr(name, ':');
     base = first_program_override(base ? base + 1 : name);
     for (std::size_t i = 0; i < programs.size(); ++i) {
         if (std::strncmp(base, programs[i].disc_name, std::strlen(programs[i].disc_name)) == 0) {
             std::memset(header, 0, sizeof *header);
-            header->pc0 = static_cast<unsigned long>(i);
+            header->pc0 = static_cast<unsigned int>(i);
             return 1;
         }
     }
     return 0;
 }
 
-long Exec(struct EXEC *header, long, char **) {
+int Exec(struct EXEC *header, int, char **) {
     auto &program = programs.at(header->pc0);
     // Reloading an executable restores its initialized data and clears its BSS.
     if (!program.initial_data.empty())
@@ -257,9 +257,9 @@ long Exec(struct EXEC *header, long, char **) {
     return 1;
 }
 
-void SetMem(long) {}
-long _96_init(void) { return 0; }
-long _96_remove(void) { return 0; }
+void SetMem(int) {}
+int _96_init(void) { return 0; }
+int _96_remove(void) { return 0; }
 void EnterCriticalSection(void) { in_critical_section = true; }
 void ExitCriticalSection(void) {
     in_critical_section = false;
@@ -267,24 +267,24 @@ void ExitCriticalSection(void) {
 }
 
 // ------------------------------------------------------------------ events
-long OpenEvent(unsigned long descriptor, long spec, long mode, void (*handler)(void)) {
+int OpenEvent(unsigned int descriptor, int spec, int mode, void (*handler)(void)) {
     for (std::size_t i = 0; i < events.size(); ++i) {
         if (!events[i].open) {
             events[i] = {descriptor, spec, mode, handler, true, false, false};
-            return event_id_base | static_cast<long>(i);
+            return event_id_base | static_cast<int>(i);
         }
     }
     return -1;
 }
 
-static Event *find_event(long id) {
+static Event *find_event(int id) {
     const auto index = static_cast<std::size_t>(id & 0xffff);
     if ((id & ~0xffffL) != event_id_base || index >= events.size() || !events[index].open)
         return nullptr;
     return &events[index];
 }
 
-long EnableEvent(long id) {
+int EnableEvent(int id) {
     if (auto *event = find_event(id)) {
         event->enabled = true;
         return 1;
@@ -292,7 +292,7 @@ long EnableEvent(long id) {
     return 0;
 }
 
-long DisableEvent(long id) {
+int DisableEvent(int id) {
     if (auto *event = find_event(id)) {
         event->enabled = false;
         return 1;
@@ -300,7 +300,7 @@ long DisableEvent(long id) {
     return 0;
 }
 
-long TestEvent(long id) {
+int TestEvent(int id) {
     // Polling an event is a safe point for pending deliveries.
     interrupts_dispatch();
     if (auto *event = find_event(id)) {
@@ -312,13 +312,13 @@ long TestEvent(long id) {
     return 0;
 }
 
-long UnDeliverEvent(long id) {
+int UnDeliverEvent(int id) {
     if (auto *event = find_event(id))
         event->delivered = false;
     return 1;
 }
 
-long CloseEvent(long id) {
+int CloseEvent(int id) {
     if (auto *event = find_event(id)) {
         *event = {};
         return 1;
@@ -327,13 +327,13 @@ long CloseEvent(long id) {
 }
 
 // -------------------------------------------------------------------- heap
-void InitHeap(void *, long size) {
+void InitHeap(void *, int size) {
     const std::size_t bytes = size > 0 ? static_cast<std::size_t>(size) : 0;
     heap_storage.assign(align_up(bytes) + heap_header, 0);
     *heap_block(0) = {heap_storage.size() - heap_header, false};
 }
 
-void *kf_psx_malloc(unsigned long size) {
+void *kf_psx_malloc(std::size_t size) {
     const std::size_t want = align_up(size ? size : 1);
     for (std::size_t offset = 0; offset + heap_header <= heap_storage.size();) {
         auto *block = heap_block(offset);
@@ -370,10 +370,10 @@ void kf_psx_free(void *allocation) {
 }
 
 // --------------------------------------------------------------- C library
-void *kf_psx_memcpy(void *destination, const void *source, unsigned long size) {
+void *kf_psx_memcpy(void *destination, const void *source, std::size_t size) {
     return std::memmove(destination, source, size);
 }
-void *kf_psx_memset(void *destination, int value, unsigned long size) {
+void *kf_psx_memset(void *destination, int value, std::size_t size) {
     return std::memset(destination, value, size);
 }
 int kf_psx_rand(void) {
@@ -392,7 +392,7 @@ int kf_psx_printf(const char *format, ...) {
 void kf_psx_exit(int status) { std::exit(status); }
 char *kf_psx_strcpy(char *destination, const char *source) { return std::strcpy(destination, source); }
 char *kf_psx_strcat(char *destination, const char *source) { return std::strcat(destination, source); }
-int kf_psx_strncmp(const char *left, const char *right, unsigned long count) {
+int kf_psx_strncmp(const char *left, const char *right, std::size_t count) {
     return std::strncmp(left, right, count);
 }
 int kf_psx_abs(int value) { return value < 0 ? -value : value; }
@@ -400,20 +400,20 @@ int kf_psx_atoi(const char *string) { return std::atoi(string); }
 
 // ----------------------------------------------- memory card (BIOS devices)
 // The card is a directory of save files; device names select no hardware.
-void InitCARD(long) {}
-long StartCARD(void) { return 1; }
-long StopCARD(void) { return 1; }
-void ChangeClearPAD(long) {}
+void InitCARD(int) {}
+int StartCARD(void) { return 1; }
+int StopCARD(void) { return 1; }
+void ChangeClearPAD(int) {}
 void _bu_init(void) {}
-long _card_info(long) {
+int _card_info(int) {
     event_deliver(0xf4000001, 0x0004);
     return 1;
 }
 
-long kf_psx_delete(const char *name);
+int kf_psx_delete(const char *name);
 struct DIRENTRY *kf_psx_nextfile(struct DIRENTRY *entry);
 
-long kf_psx_open(const char *name, long mode) {
+int kf_psx_open(const char *name, int mode) {
     std::string path;
     if (!card_path(name, path))
         return -1;
@@ -423,7 +423,7 @@ long kf_psx_open(const char *name, long mode) {
             continue;
         if (mode & card_create) {
             // The block count in the high half sizes the new file.
-            const long blocks = std::max(1L, (mode >> 16) & 0xffff);
+            const long blocks = std::max(1, (mode >> 16) & 0xffff);
             if (std::FILE *existing = std::fopen(path.c_str(), "rb")) {
                 std::fclose(existing);
                 return -1;
@@ -440,12 +440,12 @@ long kf_psx_open(const char *name, long mode) {
             if (!file.stream)
                 return -1;
         }
-        return static_cast<long>(handle);
+        return static_cast<int>(handle);
     }
     return -1;
 }
 
-long kf_psx_close(long handle) {
+int kf_psx_close(int handle) {
     if (handle < 0 || static_cast<std::size_t>(handle) >= card_files.size() || !card_files[handle].stream)
         return -1;
     std::fflush(card_files[handle].stream);
@@ -454,7 +454,7 @@ long kf_psx_close(long handle) {
     return handle;
 }
 
-long kf_psx_lseek(long handle, long offset, long origin) {
+int kf_psx_lseek(int handle, int offset, int origin) {
     if (handle < 0 || static_cast<std::size_t>(handle) >= card_files.size() || !card_files[handle].stream)
         return -1;
     if (std::fseek(card_files[handle].stream, offset, origin == 1 ? SEEK_CUR : origin == 2 ? SEEK_END : SEEK_SET))
@@ -462,30 +462,30 @@ long kf_psx_lseek(long handle, long offset, long origin) {
     return std::ftell(card_files[handle].stream);
 }
 
-long kf_psx_read(long handle, void *buffer, long length) {
+int kf_psx_read(int handle, void *buffer, int length) {
     if (handle < 0 || static_cast<std::size_t>(handle) >= card_files.size() || !card_files[handle].stream ||
         length < 0)
         return -1;
-    return static_cast<long>(std::fread(buffer, 1, static_cast<std::size_t>(length), card_files[handle].stream));
+    return static_cast<int>(std::fread(buffer, 1, static_cast<std::size_t>(length), card_files[handle].stream));
 }
 
-long kf_psx_write(long handle, const void *buffer, long length) {
+int kf_psx_write(int handle, const void *buffer, int length) {
     if (handle < 0 || static_cast<std::size_t>(handle) >= card_files.size() || !card_files[handle].stream ||
         length < 0)
         return -1;
     const auto written = std::fwrite(buffer, 1, static_cast<std::size_t>(length), card_files[handle].stream);
     std::fflush(card_files[handle].stream);
-    return static_cast<long>(written);
+    return static_cast<int>(written);
 }
 
-long kf_psx_erase(const char *name) { return kf_psx_delete(name); }
+int kf_psx_erase(const char *name) { return kf_psx_delete(name); }
 
-long kf_psx_delete(const char *name) {
+int kf_psx_delete(const char *name) {
     std::string path;
     return card_path(name, path) && std::remove(path.c_str()) == 0 ? 1 : 0;
 }
 
-long kf_psx_format(const char *) {
+int kf_psx_format(const char *) {
     // Formatting would erase every save in the directory; keep files intact.
     warn_once("memory card formatting (saves are kept)");
     return 1;
@@ -507,7 +507,7 @@ struct DIRENTRY *kf_psx_firstfile(const char *pattern, struct DIRENTRY *entry) {
                 continue;
             struct stat status {};
             if (stat((saves_directory + "/" + name).c_str(), &status) == 0 && S_ISREG(status.st_mode))
-                card_listing.push_back({name, static_cast<long>(status.st_size)});
+                card_listing.push_back({name, static_cast<int>(status.st_size)});
         }
         closedir(directory);
     }

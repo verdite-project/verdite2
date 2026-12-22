@@ -129,7 +129,7 @@ void draw_heading(s32 x, s32 y, s32 label) {
     menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &string);
 }
 
-void draw_number(s32 x, s32 y, long value) {
+void draw_number(s32 x, s32 y, int value) {
     MenuGlyphString string;
     string.position.x = x;
     string.position.y = y;
@@ -141,11 +141,11 @@ void draw_number(s32 x, s32 y, long value) {
 
 using namespace kf_game;
 
-extern "C" void kf_game_gear_compare_category(long category) {
+extern "C" void kf_game_gear_compare_category(int category) {
     gear_compare::page_category = static_cast<s32>(category);
 }
 
-extern "C" void kf_game_gear_compare_draw(long render_mode, long item) {
+extern "C" void kf_game_gear_compare_draw(int render_mode, int item) {
     using namespace gear_compare;
     if (render_mode != enum_value(MENU_LIST_EQUIPMENT_CATEGORY) && render_mode != enum_value(MENU_LIST_SHOP_BUY))
         return;

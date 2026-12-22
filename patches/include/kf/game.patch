@@ -12,9 +12,27 @@ index d323fbd4f53ecb61f55d1ca8c38d52204a3478e9..fcb7c2cc283b17c96c041d30f2e16a16
  b32 memory_card_read_slot_summary(const char *filename, s32 *experience, s32 *level,
                                    s32 *slot_id);
 diff --git a/include/kf/game/cd.h b/include/kf/game/cd.h
-index 0cc8435cc7b4b55bd4c65f558148678629de83c1..3c4f91de37e2e3d3eec3e253eac960626f7d32f6 100644
+index 0cc8435cc7b4b55bd4c65f558148678629de83c1..8323d6da932f4c779282a146b6eddc5dc43828e2 100644
 --- a/include/kf/game/cd.h
 +++ b/include/kf/game/cd.h
+@@ -114,13 +114,13 @@ typedef char cd_request_stream_complete_offset[
+ void cd_stream_limit_chunk(CdRequest *request);
+ 
+ typedef struct CdState {
+-    long vsync_event;
++    int vsync_event;
+     u32 vsync_count;
+     u32 frame_count;
+-    long error_event;
+-    long complete_event;
++    int error_event;
++    int complete_event;
+     u8 unused_14[4];
+-    long data_ready_event;
++    int data_ready_event;
+     CdRequest requests[CD_REQUEST_CAPACITY];
+     CdRequest *tail;
+     CdRequest *current;
 @@ -131,10 +131,13 @@ typedef char cd_state_size[sizeof(CdState) == 0x2a4 ? 1 : -1];
  typedef struct CdMemory {
      CdState state;
@@ -31,6 +49,19 @@ index 0cc8435cc7b4b55bd4c65f558148678629de83c1..3c4f91de37e2e3d3eec3e253eac96062
  typedef char cd_memory_archives_offset[
          offsetof(CdMemory, archives) == 0x2a4 ? 1 : -1];
  typedef char cd_memory_stream_offset[
+diff --git a/include/kf/game/graphics.h b/include/kf/game/graphics.h
+index 69d1bedc443b33b8646db032e286fea7e0bf1935..b5f686ca2012317e26353a6f5c23ad9a85f3ecd2 100644
+--- a/include/kf/game/graphics.h
++++ b/include/kf/game/graphics.h
+@@ -80,7 +80,7 @@ typedef char screen_vertex_depth_cue_offset[
+ 
+ #define TMD_VERTEX(base, offset) ((ScreenVertex *)((u8 *)(base) + (offset)))
+ #define TMD_VECTOR(base, offset) ((SVECTOR *)((u8 *)(base) + (offset)))
+-#define TMD_XY(vertex) (*(long *)(vertex))
++#define TMD_XY(vertex) (*(int *)(vertex))
+ 
+ typedef struct NotificationControl {
+     u8 queue_tail;
 diff --git a/include/kf/game/menu.h b/include/kf/game/menu.h
 index ed2ca21f184c0fafd6cede7f0203df6328cbac03..a8b9becc018c3bc94fc8cb2e685179339a72f764 100644
 --- a/include/kf/game/menu.h
@@ -44,3 +75,50 @@ index ed2ca21f184c0fafd6cede7f0203df6328cbac03..a8b9becc018c3bc94fc8cb2e68517933
  
  enum {
      MENU_GLYPHS_PER_ROW = 24,
+diff --git a/include/kf/game/tmd_packets.h b/include/kf/game/tmd_packets.h
+index 4f5657f00736e7dc57a511d03fcc55f56a19ceba..23c97ec9a5081f67728d5976add86bbeb3af3532 100644
+--- a/include/kf/game/tmd_packets.h
++++ b/include/kf/game/tmd_packets.h
+@@ -236,15 +236,15 @@ typedef char tmd_gt4_normal_offset[
+ typedef struct GpuGT3Packed {
+     u_long tag;
+     CVECTOR color0;
+-    long xy0;
++    int xy0;
+     u16 uv0;
+     u16 clut;
+     CVECTOR color1;
+-    long xy1;
++    int xy1;
+     u16 uv1;
+     u16 tpage;
+     CVECTOR color2;
+-    long xy2;
++    int xy2;
+     u16 uv2;
+     u16 pad;
+ } GpuGT3Packed;
+@@ -257,19 +257,19 @@ typedef union GpuGT3 {
+ typedef struct GpuGT4Packed {
+     u_long tag;
+     CVECTOR color0;
+-    long xy0;
++    int xy0;
+     u16 uv0;
+     u16 clut;
+     CVECTOR color1;
+-    long xy1;
++    int xy1;
+     u16 uv1;
+     u16 tpage;
+     CVECTOR color2;
+-    long xy2;
++    int xy2;
+     u16 uv2;
+     u16 pad0;
+     CVECTOR color3;
+-    long xy3;
++    int xy3;
+     u16 uv3;
+     u16 pad1;
+ } GpuGT4Packed;

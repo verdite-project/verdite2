@@ -297,13 +297,13 @@ DISPENV *PutDispEnv(DISPENV *env) {
     return env;
 }
 
-u_long *ClearOTag(u_long *ot, int n) {
+u_int *ClearOTag(u_int *ot, int n) {
     for (int i = 0; i < n; ++i)
         ot[i] = i + 1 < n ? handle_for(&ot[i + 1]) : tag_terminator;
     return ot;
 }
 
-u_long *ClearOTagR(u_long *ot, int n) {
+u_int *ClearOTagR(u_int *ot, int n) {
     for (int i = 0; i < n; ++i)
         ot[i] = i > 0 ? handle_for(&ot[i - 1]) : tag_terminator;
     return ot;
@@ -314,7 +314,7 @@ void AddPrim(void *ot, void *p) {
     set_link(ot, handle_for(p));
 }
 
-void DrawOTag(u_long *p) {
+void DrawOTag(u_int *p) {
     void *packet = p;
     for (std::size_t steps = 0; packet && steps < maximum_packets_per_table; ++steps) {
         submit_packet(packet);
@@ -334,13 +334,13 @@ int ClearImage(RECT *rect, u_char r, u_char g, u_char b) {
     return 0;
 }
 
-int LoadImage(RECT *rect, u_long *p) {
+int LoadImage(RECT *rect, u_int *p) {
     flush_faces();
     renderer_write_vram(host_renderer(), rect->x, rect->y, rect->w, rect->h, reinterpret_cast<const u16 *>(p));
     return 0;
 }
 
-int StoreImage(RECT *rect, u_long *p) {
+int StoreImage(RECT *rect, u_int *p) {
     flush_faces();
     renderer_read_vram(host_renderer(), rect->x, rect->y, rect->w, rect->h, reinterpret_cast<u16 *>(p));
     return 0;
@@ -354,14 +354,14 @@ int MoveImage(RECT *rect, int x, int y) {
     return 0;
 }
 
-int OpenTIM(u_long *addr) {
+int OpenTIM(u_int *addr) {
     gpu.tim_cursor = reinterpret_cast<const u8 *>(addr);
     return 0;
 }
 
 // Reads the next TIM image at the cursor. Rectangles and pixels stay in place.
 TIM_IMAGE *ReadTIM(TIM_IMAGE *timimg) {
-    auto *words = reinterpret_cast<u_long *>(const_cast<u8 *>(gpu.tim_cursor));
+    auto *words = reinterpret_cast<u_int *>(const_cast<u8 *>(gpu.tim_cursor));
     if (!words || (words[0] & 0xff) != 0x10)
         return nullptr;
     timimg->mode = words[1];
@@ -371,12 +371,12 @@ TIM_IMAGE *ReadTIM(TIM_IMAGE *timimg) {
     if (timimg->mode & 8) {
         const u32 bytes = *reinterpret_cast<u32 *>(cursor);
         timimg->crect = reinterpret_cast<RECT *>(cursor + 4);
-        timimg->caddr = reinterpret_cast<u_long *>(cursor + 12);
+        timimg->caddr = reinterpret_cast<u_int *>(cursor + 12);
         cursor += bytes;
     }
     const u32 bytes = *reinterpret_cast<u32 *>(cursor);
     timimg->prect = reinterpret_cast<RECT *>(cursor + 4);
-    timimg->paddr = reinterpret_cast<u_long *>(cursor + 12);
+    timimg->paddr = reinterpret_cast<u_int *>(cursor + 12);
     gpu.tim_cursor = cursor + bytes;
     return timimg;
 }

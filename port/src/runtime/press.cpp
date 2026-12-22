@@ -15,8 +15,8 @@
 
 namespace kf::psx {
 namespace {
-constexpr u_long mdec_decode_command = 0x38000000;
-constexpr u_long header_word_count_mask = 0xffff;
+constexpr u_int mdec_decode_command = 0x38000000;
+constexpr u_int header_word_count_mask = 0xffff;
 // The smallest code buffer a caller passes (OPEN's and END's vlcbuf0/1).
 constexpr std::size_t code_buffer_words = 320 / 2 * 256;
 constexpr std::size_t macroblock_words = mdec::macroblock_pixels / 2;
@@ -25,7 +25,7 @@ struct Decoder {
     void (*output_callback)();
     bool in_callback;
     bool pending;
-    u_long *output;
+    u_int *output;
     std::size_t output_words;
     std::span<const u16> codes;
     std::optional<mdec::MacroblockReader> reader;
@@ -51,12 +51,12 @@ using namespace kf::psx;
 extern "C" {
 void DecDCTReset(int) { decoder = {}; }
 
-void DecDCTvlc(u_long *bs, u_long *buf) {
+void DecDCTvlc(u_int *bs, u_int *buf) {
     const auto codes = mdec::decode_bitstream(cd_stream_frame(bs));
     if (codes.empty())
         warn_once("a movie frame the decoder could not read");
     const std::size_t words = std::min((codes.size() + 1) / 2, code_buffer_words - 1);
-    buf[0] = mdec_decode_command | static_cast<u_long>(words);
+    buf[0] = mdec_decode_command | static_cast<u_int>(words);
     auto *halves = reinterpret_cast<u16 *>(buf + 1);
     const std::size_t count = std::min(codes.size(), words * 2);
     std::copy_n(codes.begin(), count, halves);
@@ -64,13 +64,13 @@ void DecDCTvlc(u_long *bs, u_long *buf) {
         halves[count] = mdec::end_of_block;
 }
 
-void DecDCTin(u_long *buf, int) {
+void DecDCTin(u_int *buf, int) {
     const std::size_t words = buf[0] & header_word_count_mask;
     decoder.codes = {reinterpret_cast<const u16 *>(buf + 1), words * 2};
     decoder.reader.emplace(decoder.codes);
 }
 
-void DecDCTout(u_long *buf, int size) {
+void DecDCTout(u_int *buf, int size) {
     decoder.output = buf;
     decoder.output_words = size > 0 ? static_cast<std::size_t>(size) : 0;
     decoder.pending = true;

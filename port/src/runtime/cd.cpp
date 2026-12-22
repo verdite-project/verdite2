@@ -207,7 +207,7 @@ int CdGetSector(void *madr, int size) {
     return 1;
 }
 
-int CdRead(int sectors, u_long *buf, int mode) {
+int CdRead(int sectors, u_int *buf, int mode) {
     cd.mode = static_cast<kf::u32>(mode);
     auto *destination = reinterpret_cast<kf::u8 *>(buf);
     for (int i = 0; i < sectors; ++i) {
@@ -226,7 +226,7 @@ int CdReadSync(int, u_char *result) {
     return 0;
 }
 
-int CdRead2(long mode) {
+int CdRead2(int mode) {
     cd.mode = static_cast<kf::u32>(mode);
     cd.xa = {};
     cd.stream_start_ns = kf::host_clock_ns();
@@ -236,30 +236,30 @@ int CdRead2(long mode) {
     return 1;
 }
 
-u_long CdReadyCallback(void (*func)()) {
+u_int CdReadyCallback(void (*func)()) {
     const auto previous = cd.ready_callback;
     cd.ready_callback = func;
-    return reinterpret_cast<u_long>(previous);
+    return reinterpret_cast<u_int>(previous);
 }
 
 int CdDataCallback(void (*func)()) {
     const auto previous = cd.data_callback;
     cd.data_callback = func;
-    return static_cast<int>(reinterpret_cast<u_long>(previous));
+    return static_cast<int>(reinterpret_cast<u_int>(previous));
 }
 
-void StSetRing(u_long *, u_long) {
+void StSetRing(u_int *, u_int) {
     cd.frame_locked = false;
 }
 
-void StSetStream(u_long, u_long, u_long, void (*)(), void (*)()) {
+void StSetStream(u_int, u_int, u_int, void (*)(), void (*)()) {
     cd.frame_locked = false;
 }
 
 // Assembles the next movie frame from its stream sectors, each placed by its
 // own chunk index; audio and other sectors interleaved with them are skipped.
 // The frame is held in runtime storage until StFreeRing releases it.
-u_long StGetNext(u_long **addr, u_long **header) {
+u_int StGetNext(u_int **addr, u_int **header) {
     if (!cd.streaming || cd.frame_locked)
         return 1;
     // A frame's sectors lie within this many sectors of its first.
@@ -296,15 +296,15 @@ u_long StGetNext(u_long **addr, u_long **header) {
                     sector.data() + stream_header_bytes, stream_payload_bytes);
         if (++chunks_seen < chunk_count)
             continue;
-        *addr = reinterpret_cast<u_long *>(cd.frame.data());
-        *header = reinterpret_cast<u_long *>(cd.frame_header.data());
+        *addr = reinterpret_cast<u_int *>(cd.frame.data());
+        *header = reinterpret_cast<u_int *>(cd.frame_header.data());
         cd.frame_locked = true;
         return 0;
     }
     return 1;
 }
 
-u_long StFreeRing(u_long *) {
+u_int StFreeRing(u_int *) {
     cd.frame_locked = false;
     return 0;
 }

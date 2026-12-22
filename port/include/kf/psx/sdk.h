@@ -13,15 +13,15 @@
 typedef unsigned char u_char;
 typedef unsigned short u_short;
 typedef unsigned int u_int;
-typedef unsigned long u_long;
+// The console's u_long is 32 bits: u_int here, since a host's own u_long may be 64.
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 // ---------------------------------------------------------------- geometry
-typedef struct { short m[3][3]; long t[3]; } MATRIX;
-typedef struct { long vx, vy, vz, pad; } VECTOR;
+typedef struct { short m[3][3]; int t[3]; } MATRIX;
+typedef struct { int vx, vy, vz, pad; } VECTOR;
 typedef struct { short vx, vy, vz, pad; } SVECTOR;
 typedef struct { u_char r, g, b, cd; } CVECTOR;
 typedef struct { short vx, vy; } DVECTOR;
@@ -31,51 +31,51 @@ typedef struct {
     DVECTOR sxy;
     CVECTOR rgb;
     short txuv, pad;
-    long chx, chy;
+    int chx, chy;
 } EVECTOR;
 
 #define ONE 4096
 
 void InitGeom(void);
-void SetGeomOffset(long ofx, long ofy);
-void SetGeomScreen(long h);
+void SetGeomOffset(int ofx, int ofy);
+void SetGeomScreen(int h);
 void SetRotMatrix(MATRIX *m);
 void SetTransMatrix(MATRIX *m);
 void SetLightMatrix(MATRIX *m);
 void SetColorMatrix(MATRIX *m);
-void SetBackColor(long rbk, long gbk, long bbk);
-void SetFarColor(long rfc, long gfc, long bfc);
-void SetFogNear(long a, long h);
-long RotTransPers(SVECTOR *v0, long *sxy, long *p, long *flag);
-void RotTrans(SVECTOR *v0, VECTOR *v1, long *flag);
-long NormalClip(long sxy0, long sxy1, long sxy2);
-void DpqColor(CVECTOR *v0, long p, CVECTOR *v1);
+void SetBackColor(int rbk, int gbk, int bbk);
+void SetFarColor(int rfc, int gfc, int bfc);
+void SetFogNear(int a, int h);
+int RotTransPers(SVECTOR *v0, int *sxy, int *p, int *flag);
+void RotTrans(SVECTOR *v0, VECTOR *v1, int *flag);
+int NormalClip(int sxy0, int sxy1, int sxy2);
+void DpqColor(CVECTOR *v0, int p, CVECTOR *v1);
 void NormalColorCol(SVECTOR *v0, CVECTOR *v1, CVECTOR *v2);
 void NormalColorCol3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, CVECTOR *v3,
                      CVECTOR *v4, CVECTOR *v5, CVECTOR *v6);
-void NormalColorDpq(SVECTOR *v0, CVECTOR *v1, long p, CVECTOR *v2);
+void NormalColorDpq(SVECTOR *v0, CVECTOR *v1, int p, CVECTOR *v2);
 void NormalColorDpq3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, CVECTOR *v3,
-                     long p, CVECTOR *v4, CVECTOR *v5, CVECTOR *v6);
+                     int p, CVECTOR *v4, CVECTOR *v5, CVECTOR *v6);
 MATRIX *ScaleMatrix(MATRIX *m, VECTOR *v);
 MATRIX *MulMatrix0(MATRIX *m0, MATRIX *m1, MATRIX *m2);
 MATRIX *MulMatrix(MATRIX *m0, MATRIX *m1);
 MATRIX *MulMatrix2(MATRIX *m0, MATRIX *m1);
 MATRIX *RotMatrix(SVECTOR *r, MATRIX *m);
 VECTOR *ApplyMatrix(MATRIX *m, SVECTOR *v0, VECTOR *v1);
-void InitClip(EVECTOR *evbfad, long hw, long vw, long h, long near_z, long far_z);
-long Clip3FTP(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2,
+void InitClip(EVECTOR *evbfad, int hw, int vw, int h, int near_z, int far_z);
+int Clip3FTP(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2,
               short *uv0, short *uv1, short *uv2, EVECTOR **evmx);
-long Clip4FTP(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3,
+int Clip4FTP(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3,
               short *uv0, short *uv1, short *uv2, short *uv3, EVECTOR **evmx);
 int rsin(int a);
 int rcos(int a);
 int catan(int a);
-long SquareRoot0(long a);
-long SquareRoot12(long a);
+int SquareRoot0(int a);
+int SquareRoot12(int a);
 
 // ----------------------------------------------------------------- graphics
 typedef struct { short x, y, w, h; } RECT;
-typedef struct { u_long tag; u_long code[15]; } DR_ENV;
+typedef struct { u_int tag; u_int code[15]; } DR_ENV;
 typedef struct {
     RECT clip;
     short ofs[2];
@@ -98,17 +98,17 @@ typedef struct {
     u_char r0, g0, b0, code;
 } P_TAG;
 
-typedef struct { u_long tag; u_char r0, g0, b0, code; short x0, y0, x1, y1, x2, y2; } POLY_F3;
-typedef struct { u_long tag; u_char r0, g0, b0, code; short x0, y0, x1, y1, x2, y2, x3, y3; } POLY_F4;
+typedef struct { u_int tag; u_char r0, g0, b0, code; short x0, y0, x1, y1, x2, y2; } POLY_F3;
+typedef struct { u_int tag; u_char r0, g0, b0, code; short x0, y0, x1, y1, x2, y2, x3, y3; } POLY_F4;
 typedef struct {
-    u_long tag;
+    u_int tag;
     u_char r0, g0, b0, code;
     short x0, y0; u_char u0, v0; u_short clut;
     short x1, y1; u_char u1, v1; u_short tpage;
     short x2, y2; u_char u2, v2; u_short pad1;
 } POLY_FT3;
 typedef struct {
-    u_long tag;
+    u_int tag;
     u_char r0, g0, b0, code;
     short x0, y0; u_char u0, v0; u_short clut;
     short x1, y1; u_char u1, v1; u_short tpage;
@@ -116,41 +116,41 @@ typedef struct {
     short x3, y3; u_char u3, v3; u_short pad2;
 } POLY_FT4;
 typedef struct {
-    u_long tag;
+    u_int tag;
     u_char r0, g0, b0, code; short x0, y0;
     u_char r1, g1, b1, pad1; short x1, y1;
     u_char r2, g2, b2, pad2; short x2, y2;
 } POLY_G3;
 typedef struct {
-    u_long tag;
+    u_int tag;
     u_char r0, g0, b0, code; short x0, y0;
     u_char r1, g1, b1, pad1; short x1, y1;
     u_char r2, g2, b2, pad2; short x2, y2;
     u_char r3, g3, b3, pad3; short x3, y3;
 } POLY_G4;
 typedef struct {
-    u_long tag;
+    u_int tag;
     u_char r0, g0, b0, code; short x0, y0; u_char u0, v0; u_short clut;
     u_char r1, g1, b1, p1; short x1, y1; u_char u1, v1; u_short tpage;
     u_char r2, g2, b2, p2; short x2, y2; u_char u2, v2; u_short pad2;
 } POLY_GT3;
 typedef struct {
-    u_long tag;
+    u_int tag;
     u_char r0, g0, b0, code; short x0, y0; u_char u0, v0; u_short clut;
     u_char r1, g1, b1, p1; short x1, y1; u_char u1, v1; u_short tpage;
     u_char r2, g2, b2, p2; short x2, y2; u_char u2, v2; u_short pad2;
     u_char r3, g3, b3, p3; short x3, y3; u_char u3, v3; u_short pad3;
 } POLY_GT4;
-typedef struct { u_long tag; u_char r0, g0, b0, code; short x0, y0; u_char u0, v0; u_short clut; short w, h; } SPRT;
-typedef struct { u_long tag; u_char r0, g0, b0, code; short x0, y0; short w, h; } TILE;
-typedef struct { u_long tag; u_long code[2]; } DR_MODE;
+typedef struct { u_int tag; u_char r0, g0, b0, code; short x0, y0; u_char u0, v0; u_short clut; short w, h; } SPRT;
+typedef struct { u_int tag; u_char r0, g0, b0, code; short x0, y0; short w, h; } TILE;
+typedef struct { u_int tag; u_int code[2]; } DR_MODE;
 
 typedef struct {
-    u_long mode;
+    u_int mode;
     RECT *crect;
-    u_long *caddr;
+    u_int *caddr;
     RECT *prect;
-    u_long *paddr;
+    u_int *paddr;
 } TIM_IMAGE;
 
 #define setVector(v, _x, _y, _z) (v)->vx = (_x), (v)->vy = (_y), (v)->vz = (_z)
@@ -194,15 +194,15 @@ DRAWENV *SetDefDrawEnv(DRAWENV *env, int x, int y, int w, int h);
 DISPENV *SetDefDispEnv(DISPENV *env, int x, int y, int w, int h);
 DRAWENV *PutDrawEnv(DRAWENV *env);
 DISPENV *PutDispEnv(DISPENV *env);
-u_long *ClearOTag(u_long *ot, int n);
-u_long *ClearOTagR(u_long *ot, int n);
+u_int *ClearOTag(u_int *ot, int n);
+u_int *ClearOTagR(u_int *ot, int n);
 void AddPrim(void *ot, void *p);
-void DrawOTag(u_long *p);
+void DrawOTag(u_int *p);
 int ClearImage(RECT *rect, u_char r, u_char g, u_char b);
-int LoadImage(RECT *rect, u_long *p);
-int StoreImage(RECT *rect, u_long *p);
+int LoadImage(RECT *rect, u_int *p);
+int StoreImage(RECT *rect, u_int *p);
 int MoveImage(RECT *rect, int x, int y);
-int OpenTIM(u_long *addr);
+int OpenTIM(u_int *addr);
 TIM_IMAGE *ReadTIM(TIM_IMAGE *timimg);
 u_short GetTPage(int tp, int abr, int x, int y);
 u_short GetClut(int x, int y);
@@ -232,7 +232,7 @@ void ResetCallback(void);
 typedef struct { u_char minute, second, sector, track; } CdlLOC;
 typedef struct {
     CdlLOC pos;
-    u_long size;
+    u_int size;
     char name[16];
 } CdlFILE;
 typedef struct {
@@ -240,8 +240,8 @@ typedef struct {
     u_short type;
     u_short secCount;
     u_short nSectors;
-    u_long frameCount;
-    u_long frameSize;
+    u_int frameCount;
+    u_int frameSize;
     u_short width;
     u_short height;
 } StHEADER;
@@ -284,22 +284,22 @@ int CdControl(u_char com, u_char *param, u_char *result);
 int CdControlB(u_char com, u_char *param, u_char *result);
 int CdReady(int mode, u_char *result);
 int CdGetSector(void *madr, int size);
-int CdRead(int sectors, u_long *buf, int mode);
-int CdRead2(long mode);
+int CdRead(int sectors, u_int *buf, int mode);
+int CdRead2(int mode);
 int CdReadSync(int mode, u_char *result);
-u_long CdReadyCallback(void (*func)());
+u_int CdReadyCallback(void (*func)());
 int CdDataCallback(void (*func)());
-void StSetRing(u_long *ring_addr, u_long ring_size);
-void StSetStream(u_long mode, u_long start_frame, u_long end_frame,
+void StSetRing(u_int *ring_addr, u_int ring_size);
+void StSetStream(u_int mode, u_int start_frame, u_int end_frame,
                  void (*func1)(), void (*func2)());
-u_long StFreeRing(u_long *base);
-u_long StGetNext(u_long **addr, u_long **header);
+u_int StFreeRing(u_int *base);
+u_int StGetNext(u_int **addr, u_int **header);
 
 // ---------------------------------------------------------- image decoder
 void DecDCTReset(int mode);
-void DecDCTvlc(u_long *bs, u_long *buf);
-void DecDCTin(u_long *buf, int mode);
-void DecDCTout(u_long *buf, int size);
+void DecDCTvlc(u_int *bs, u_int *buf);
+void DecDCTin(u_int *buf, int mode);
+void DecDCTout(u_int *buf, int size);
 int DecDCToutCallback(void (*func)());
 
 // ------------------------------------------------------------------ sound
@@ -313,7 +313,7 @@ int DecDCToutCallback(void (*func)());
 #define SS_SEQ_TABSIZ 172
 
 void SsInit(void);
-void SsSetTickMode(long mode);
+void SsSetTickMode(int mode);
 void SsSetTableSize(char *table, short s_max, short t_max);
 void SsStart2(void);
 void SsEnd(void);
@@ -327,7 +327,7 @@ void SsSetMVol(short left, short right);
 #define SS_SON 1
 void SsSetSerialAttr(short serial, short attr, short on);
 void SsSetSerialVol(short serial, short voll, short volr);
-short SsSeqOpen(unsigned long *addr, short vab_id);
+short SsSeqOpen(unsigned int *addr, short vab_id);
 void SsSeqPlay(short seq_access_num, char play_mode, short l_count);
 void SsSeqStop(short seq_access_num);
 void SsSeqClose(short seq_access_num);
@@ -337,7 +337,7 @@ void SsSeqReplay(short seq_access_num);
 void SsSeqCalledTbyT(void);
 short SsVabOpenHead(unsigned char *addr, short vab_id);
 short SsVabTransBody(unsigned char *addr, short vab_id);
-short SsVabTransBodyPartly(unsigned char *addr, unsigned long bufsize, short vab_id);
+short SsVabTransBodyPartly(unsigned char *addr, unsigned int bufsize, short vab_id);
 short SsVabTransCompleted(short immediate_flag);
 void SsVabClose(short vab_id);
 short SsUtKeyOn(short vab_id, short prog, short tone, short note, short fine,
@@ -347,48 +347,48 @@ void SpuGetAllKeysStatus(char *status);
 
 // ------------------------------------------------------- kernel and BIOS
 struct EXEC {
-    unsigned long pc0;
-    unsigned long gp0;
-    unsigned long t_addr;
-    unsigned long t_size;
-    unsigned long d_addr;
-    unsigned long d_size;
-    unsigned long b_addr;
-    unsigned long b_size;
-    unsigned long s_addr;
-    unsigned long s_size;
-    unsigned long sp, fp, gp, ret, base;
+    unsigned int pc0;
+    unsigned int gp0;
+    unsigned int t_addr;
+    unsigned int t_size;
+    unsigned int d_addr;
+    unsigned int d_size;
+    unsigned int b_addr;
+    unsigned int b_size;
+    unsigned int s_addr;
+    unsigned int s_size;
+    unsigned int sp, fp, gp, ret, base;
 };
 
 struct DIRENTRY {
     char name[20];
-    long attr;
-    long size;
+    int attr;
+    int size;
     struct DIRENTRY *next;
-    long head;
+    int head;
     char system[4];
 };
 
-long OpenEvent(unsigned long descriptor, long spec, long mode, void (*handler)(void));
-long EnableEvent(long event);
-long DisableEvent(long event);
-long TestEvent(long event);
-long UnDeliverEvent(long event);
-long CloseEvent(long event);
+int OpenEvent(unsigned int descriptor, int spec, int mode, void (*handler)(void));
+int EnableEvent(int event);
+int DisableEvent(int event);
+int TestEvent(int event);
+int UnDeliverEvent(int event);
+int CloseEvent(int event);
 void EnterCriticalSection(void);
 void ExitCriticalSection(void);
-void InitHeap(void *head, long size);
-void InitCARD(long pad_enable);
-long StartCARD(void);
-long StopCARD(void);
-void ChangeClearPAD(long value);
+void InitHeap(void *head, int size);
+void InitCARD(int pad_enable);
+int StartCARD(void);
+int StopCARD(void);
+void ChangeClearPAD(int value);
 void _bu_init(void);
-long _card_info(long channel);
-long _96_init(void);
-long _96_remove(void);
-long Load(const char *name, struct EXEC *header);
-long Exec(struct EXEC *header, long argc, char **argv);
-void SetMem(long megabytes);
+int _card_info(int channel);
+int _96_init(void);
+int _96_remove(void);
+int Load(const char *name, struct EXEC *header);
+int Exec(struct EXEC *header, int argc, char **argv);
+void SetMem(int megabytes);
 
 // Reports, once, that the port skipped retail behavior it cannot run yet.
 void kf_psx_note_unported(const char *what);
@@ -403,18 +403,18 @@ void StopCallback(void);
 // Returns the region's dispatch table after restoring the module's initialized data
 // and clearing its BSS, as reading the module over rsc_hook_list did; NULL when the
 // region has no module. Main thread.
-void (**kf_psx_load_area_module(long region))();
+void (**kf_psx_load_area_module(int region))();
 
 // PSX.EXE's overlay request byte (retail 0x800102f0), shared by every program.
 extern u_char kf_psx_overlay_request;
 // PSX.EXE's flag byte (retail 0x800102f8): OPEN skips its movies when it is 1.
 extern u_char kf_psx_overlay_mailbox_flag;
 
-u_long PadInit(long identifier);
+u_int PadInit(int identifier);
 #ifdef __cplusplus
-u_long PadRead(long identifier = 0);
+u_int PadRead(int identifier = 0);
 #else
-u_long PadRead(long identifier);
+u_int PadRead(int identifier);
 #endif
 void PadStop(void);
 

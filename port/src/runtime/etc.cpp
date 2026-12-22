@@ -21,11 +21,11 @@ std::uint64_t vblank_count;
 
 // KF_PAD_SCRIPT="TICK:MASK,..." holds hexadecimal pad masks from each listed
 // 60 Hz host-clock tick, for repeatable diagnostic runs without a keyboard.
-u_long scripted_pad() {
+u_int scripted_pad() {
     static const char *script = std::getenv("KF_PAD_SCRIPT");
     if (!script)
         return 0;
-    u_long mask = 0;
+    u_int mask = 0;
     const char *cursor = script;
     while (*cursor) {
         char *end = nullptr;
@@ -75,15 +75,15 @@ int VSync(int mode) {
 
 void ResetCallback(void) {}
 
-u_long PadInit(long) { return 1; }
+u_int PadInit(int) { return 1; }
 
-u_long PadRead(long) {
+u_int PadRead(int) {
     // Some original waits spin on the pad without a vertical-blank wait.
     if (++pad_reads_since_vblank > busy_pad_read_threshold)
         kf::host_idle_ns(1'000'000);
-    const u_long buttons = kf::host_read_pad() | kf::map_key_buttons() | kf::agent_buttons() | kf::fuzz_buttons() | scripted_pad();
+    const u_int buttons = kf::host_read_pad() | kf::map_key_buttons() | kf::agent_buttons() | kf::fuzz_buttons() | scripted_pad();
     static const bool trace = std::getenv("KF_TRACE") != nullptr;
-    static u_long previous;
+    static u_int previous;
     if (trace && buttons != previous)
         std::fprintf(stderr, "kf2: pad %04lx\n", buttons);
     previous = buttons;

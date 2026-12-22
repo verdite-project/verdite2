@@ -509,7 +509,7 @@ bool host_write_picture(const char *path) {
 } // namespace kf
 
 // Game thread: GAME's player update, once per axis per update.
-extern "C" int kf_hook_player_axis(enum KfPlayerAxis axis, long limit, long step, long *velocity) {
+extern "C" int kf_hook_player_axis(enum KfPlayerAxis axis, int limit, int step, int *velocity) {
     using namespace kf;
     host.player_steered_ns = std::max<std::uint64_t>(host_clock_ns(), 1);
     constexpr AnalogAxis axes[] = {AnalogAxis::forward, AnalogAxis::strafe, AnalogAxis::turn, AnalogAxis::pitch};
@@ -536,4 +536,4 @@ extern "C" int kf_hook_player_axis(enum KfPlayerAxis axis, long limit, long step
 }
 
 // Game thread: GAME's full-screen overlays.
-extern "C" long kf_hook_picture_margin(void) { return kf::host.renderer.margin; }
+extern "C" int kf_hook_picture_margin(void) { return kf::host.renderer.margin; }

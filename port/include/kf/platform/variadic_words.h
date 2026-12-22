@@ -17,12 +17,12 @@ enum { VARIADIC_WORDS_CAPACITY = 8 };
 
 typedef struct VariadicWords {
     va_list *list;
-    long words[VARIADIC_WORDS_CAPACITY];
-    long fetched; /* words[0..fetched] are read */
+    int words[VARIADIC_WORDS_CAPACITY];
+    int fetched; /* words[0..fetched] are read */
 } VariadicWords;
 
 /* Starts the view; list must already be va_start-ed after last_named. */
-static inline void variadic_words_start(VariadicWords *view, va_list *list, long last_named) {
+static inline void variadic_words_start(VariadicWords *view, va_list *list, int last_named) {
     view->list = list;
     view->words[0] = last_named;
     view->fetched = 0;
@@ -30,12 +30,12 @@ static inline void variadic_words_start(VariadicWords *view, va_list *list, long
 
 /* Word index (1 is the first variable argument). An index past the capacity
  * reads as 0 rather than past the array. */
-static inline long variadic_word(VariadicWords *view, long index) {
+static inline int variadic_word(VariadicWords *view, int index) {
     if (index < 0 || index >= VARIADIC_WORDS_CAPACITY)
         return 0;
     while (view->fetched < index) {
         view->fetched++;
-        view->words[view->fetched] = va_arg(*view->list, long);
+        view->words[view->fetched] = va_arg(*view->list, int);
     }
     return view->words[index];
 }

@@ -22,14 +22,14 @@ enum {
     KF_GEAR_STAT_COUNT = 19
 };
 typedef struct KfGearStats {
-    long values[KF_GEAR_STAT_COUNT];
+    int values[KF_GEAR_STAT_COUNT];
 } KfGearStats;
 
 enum { KF_GEAR_ROW_STAT, KF_GEAR_ROW_OFFENSE, KF_GEAR_ROW_DEFENSE, KF_GEAR_ROW_TOTAL };
 typedef struct KfGearRow {
     int kind;
     int stat; /* KF_GEAR_ROW_STAT: the stat's index */
-    long before, after;
+    int before, after;
 } KfGearRow;
 
 /* The rows to show: each stat that changes, power and magic first, then the

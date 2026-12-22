@@ -20,19 +20,19 @@ LineClose line_close_from(u32 buttons, u32 interact_mask, u32 cancel_mask) {
 
 extern "C" void kf_hook_talk_begin(void) { kf::last_close = kf::LineClose::other; }
 
-extern "C" void kf_hook_talk_line_closed(unsigned long buttons, unsigned long interact_mask,
-                                         unsigned long cancel_mask) {
+extern "C" void kf_hook_talk_line_closed(unsigned int buttons, unsigned int interact_mask,
+                                         unsigned int cancel_mask) {
     kf::last_close = kf::line_close_from(static_cast<kf::u32>(buttons), static_cast<kf::u32>(interact_mask),
                                          static_cast<kf::u32>(cancel_mask));
 }
 
-extern "C" long kf_hook_talk_next_line(void) {
+extern "C" int kf_hook_talk_next_line(void) {
     if (!kf::options.enabled || kf::last_close != kf::LineClose::interact)
         return 0;
     kf::last_close = kf::LineClose::other; // the next line has to close with Interact again
     return 1;
 }
 
-extern "C" long kf_hook_talk_ended_by_cancel(void) {
+extern "C" int kf_hook_talk_ended_by_cancel(void) {
     return kf::options.enabled && kf::last_close == kf::LineClose::cancel ? 1 : 0;
 }

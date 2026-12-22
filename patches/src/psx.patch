@@ -1,0 +1,13 @@
+diff --git a/src/psx/main.cpp b/src/psx/main.cpp
+index 03b1fae613d6159e42247a52d92cd02edc001f02..cdb8179b16cf336f9ac7ba16a5e62cdc1d7b3c66 100644
+--- a/src/psx/main.cpp
++++ b/src/psx/main.cpp
+@@ -9,7 +9,7 @@ const char *overlay_path_table[3] = {
+     "cdrom:END.EXE;1",
+ };
+ 
+-long overlay_index = OVERLAY_OPEN;
++int overlay_index = OVERLAY_OPEN;
+ 
+ u8 *overlay_next_request = OVERLAY_MAILBOX;
+ 

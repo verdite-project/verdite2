@@ -24,17 +24,17 @@ TurnRates enemy_turn_rates(TurnRates rates, float multiplier) {
     if (!(multiplier > 1.0f))
         return rates;
     const auto scaled = [](s32 value, float factor) {
-        return static_cast<s32>(std::clamp(std::lround(value * factor), long(-max_step), long(max_step)));
+        return static_cast<s32>(std::clamp(std::lround(value * factor), long{-max_step}, long{max_step}));
     };
     return {scaled(rates.max_speed, multiplier), scaled(rates.acceleration, multiplier * multiplier)};
 }
 } // namespace kf
 
 // Game thread: actor_turn_toward_angle, for a turn at the player.
-extern "C" long kf_hook_enemy_turn_speed(long max_speed) {
+extern "C" int kf_hook_enemy_turn_speed(int max_speed) {
     return kf::enemy_turn_rates({static_cast<kf::s32>(max_speed), 0}, kf::options.multiplier).max_speed;
 }
 
-extern "C" long kf_hook_enemy_turn_acceleration(long acceleration) {
+extern "C" int kf_hook_enemy_turn_acceleration(int acceleration) {
     return kf::enemy_turn_rates({0, static_cast<kf::s32>(acceleration)}, kf::options.multiplier).acceleration;
 }

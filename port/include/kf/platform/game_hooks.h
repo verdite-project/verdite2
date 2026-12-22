@@ -24,7 +24,7 @@ enum KfPlayerAxis {
 // now, the most the D-pad reaches (limit) and its change per update (step).
 // Returns 0, leaving *velocity alone, while the stick is centred: the game's
 // own D-pad branches run then.
-int kf_hook_player_axis(enum KfPlayerAxis axis, long limit, long step, long *velocity);
+int kf_hook_player_axis(enum KfPlayerAxis axis, int limit, int step, int *velocity);
 
 // The death sequence, each update once its animation is over and before the
 // fade: nonzero holds it there (the port will reload the last save), 0 lets
@@ -33,19 +33,19 @@ int kf_hook_player_death_hold(void);
 
 // Widescreen: the console columns the picture adds each side of the original
 // 320 (0 at 4:3). Full-screen overlays reach -margin .. 320 + margin.
-long kf_hook_picture_margin(void);
+int kf_hook_picture_margin(void);
 
 // Widescreen, with the HUD at the edges: how far a HUD model at screen column
 // x moves out, away from the centre column, to keep its place against the
 // picture's edge. The HUD models (render_active_model_rows) are drawn without
 // perspective, their x translation a screen column. 0 at 4:3 or with
 // display.hud_at_edges off.
-long kf_hook_hud_shift(long x);
+int kf_hook_hud_shift(int x);
 
 // A creature's turn at the player (actor_turn_toward_angle, its target within
 // a few units of the player's bearing): the top speed and acceleration it turns
 // with instead (kf/platform/enemy_turn.h).
-long kf_hook_enemy_turn_speed(long max_speed);
+int kf_hook_enemy_turn_speed(int max_speed);
 
 // A program's final idle spin (END.EXE after the ending movies): waits for
 // a frame, so the last picture stays presented and the window answers.
@@ -61,29 +61,29 @@ typedef struct KfMenuCursor {
 } KfMenuCursor;
 // Where the page's list of count ids opens; the cursor is left alone when
 // cursor memory is off.
-void kf_hook_menu_cursor_place(long page, const unsigned char *ids, long count, KfMenuCursor *cursor);
+void kf_hook_menu_cursor_place(int page, const unsigned char *ids, int count, KfMenuCursor *cursor);
 // The page's highlighted id and its row, after a step of the list.
-void kf_hook_menu_cursor_record(long page, long id, long row);
+void kf_hook_menu_cursor_record(int page, int id, int row);
 // Where an Equipment sub menu's list opens: on id (what is equipped), or left
 // alone when it is not in the list or cursor memory is off.
-void kf_hook_menu_cursor_place_on(long id, const unsigned char *ids, long count, KfMenuCursor *cursor);
+void kf_hook_menu_cursor_place_on(int id, const unsigned char *ids, int count, KfMenuCursor *cursor);
 
 // Conversations (kf/platform/conversation.h). A talk begins; a line (a
 // transition image) closed with these buttons down; whether the talk goes on
 // to the NPC's next line now (once per Interact); whether the conversation was
 // ended with Cancel, which is also the menu button.
 void kf_hook_talk_begin(void);
-void kf_hook_talk_line_closed(unsigned long buttons, unsigned long interact_mask, unsigned long cancel_mask);
-long kf_hook_talk_next_line(void);
-long kf_hook_talk_ended_by_cancel(void);
+void kf_hook_talk_line_closed(unsigned int buttons, unsigned int interact_mask, unsigned int cancel_mask);
+int kf_hook_talk_next_line(void);
+int kf_hook_talk_ended_by_cancel(void);
 
 // The menu's item preview turned by hand (kf/platform/item_turn.h): asked
 // each time it is drawn. While holding, yaw_step replaces the spin's step; tilt
 // is added to the drawn x angle.
 typedef struct KfPreviewTurn {
-    long holding;
-    long yaw_step;
-    long tilt;
+    int holding;
+    int yaw_step;
+    int tilt;
 } KfPreviewTurn;
 KfPreviewTurn kf_hook_item_preview_turn(void);
 // The item held up on pickup (event_map_object_interact), each frame it is
@@ -94,16 +94,16 @@ KfPreviewTurn kf_hook_item_pickup_turn(void);
 // The gear comparison, GAME's side (port/game/gear_compare.cpp,
 // kf/platform/gear_compare.h): the equipment page's category while it is open
 // (-1 after), and the panel drawn beside the prompt for this list and item.
-void kf_game_gear_compare_category(long category);
-void kf_game_gear_compare_draw(long render_mode, long item);
-long kf_hook_enemy_turn_acceleration(long acceleration);
+void kf_game_gear_compare_category(int category);
+void kf_game_gear_compare_draw(int render_mode, int item);
+int kf_hook_enemy_turn_acceleration(int acceleration);
 
 // Creatures tracking the player while standing, GAME's side
 // (port/game/enemy_track.cpp): every creature turn reported, whether it was at
 // the player; and, between updates, each creature that has chased, and neither
 // turned nor moved in the update, turned at the player at speed (0: none).
-void kf_game_enemy_turned(const void *actor, long at_player);
-void kf_game_enemy_track(long speed);
+void kf_game_enemy_turned(const void *actor, int at_player);
+void kf_game_enemy_track(int speed);
 
 #ifdef __cplusplus
 }

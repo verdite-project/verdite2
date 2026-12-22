@@ -58,7 +58,7 @@ __attribute__((no_sanitize("address"))) void clear_bytes(char *destination, std:
 }
 } // namespace
 
-void (**kf_psx_load_area_module(long region))() {
+void (**kf_psx_load_area_module(int region))() {
     if (region < 0 || static_cast<std::size_t>(region) >= modules.size())
         return nullptr;
     AreaModule &module = modules[static_cast<std::size_t>(region)];

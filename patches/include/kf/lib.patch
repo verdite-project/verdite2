@@ -26,3 +26,18 @@ index b0d48e55718fe378bcc85b33fbe4327cea4103b7..6bb61a17d0489407547c7dbae67a7eb7
  #define OVERLAY_RAM_END (0x80000000u + MAIN_RAM_BYTES)
  #define OVERLAY_STACK_BOTTOM (OVERLAY_RAM_END - OVERLAY_STACK_BYTES)
  
+diff --git a/include/kf/lib/types.h b/include/kf/lib/types.h
+index 384d829af3a906afcf9c9424610a7fcf0da4be82..2555fffbf34ab1bf0144b7356652e07e653126f9 100644
+--- a/include/kf/lib/types.h
++++ b/include/kf/lib/types.h
+@@ -5,8 +5,8 @@ typedef signed char s8;
+ typedef unsigned char u8;
+ typedef signed short s16;
+ typedef unsigned short u16;
+-typedef signed long s32;
+-typedef unsigned long u32;
++typedef signed int s32;
++typedef unsigned int u32;
+ 
+ #define COUNTOF(array) ((s32)(sizeof(array) / sizeof((array)[0])))
+ 

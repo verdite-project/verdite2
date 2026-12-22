@@ -10,8 +10,8 @@ namespace {
 CursorMemoryOptions options;
 std::array<std::optional<Remembered>, static_cast<std::size_t>(MenuPage::count)> remembered;
 
-std::optional<MenuPage> page_from(long page) {
-    if (page < 0 || page >= static_cast<long>(MenuPage::count))
+std::optional<MenuPage> page_from(int page) {
+    if (page < 0 || page >= static_cast<int>(MenuPage::count))
         return std::nullopt;
     return static_cast<MenuPage>(page);
 }
@@ -33,7 +33,7 @@ ListCursor cursor_place(std::span<const u8> ids, u8 visible_rows, std::optional<
 }
 } // namespace kf
 
-extern "C" void kf_hook_menu_cursor_place(long page, const unsigned char *ids, long count,
+extern "C" void kf_hook_menu_cursor_place(int page, const unsigned char *ids, int count,
                                           KfMenuCursor *cursor) {
     const auto which = kf::page_from(page);
     if (!kf::options.enabled || !which || !ids || !cursor || count <= 0 || count > 255)
@@ -45,7 +45,7 @@ extern "C" void kf_hook_menu_cursor_place(long page, const unsigned char *ids, l
     cursor->cursor_row = placed.cursor_row;
 }
 
-extern "C" void kf_hook_menu_cursor_place_on(long id, const unsigned char *ids, long count, KfMenuCursor *cursor) {
+extern "C" void kf_hook_menu_cursor_place_on(int id, const unsigned char *ids, int count, KfMenuCursor *cursor) {
     if (!kf::options.enabled || !ids || !cursor || count <= 0 || count > 255 || id < 0 || id > 255)
         return;
     const std::span<const kf::u8> list{ids, static_cast<std::size_t>(count)};
@@ -58,7 +58,7 @@ extern "C" void kf_hook_menu_cursor_place_on(long id, const unsigned char *ids, 
     cursor->cursor_row = placed.cursor_row;
 }
 
-extern "C" void kf_hook_menu_cursor_record(long page, long id, long row) {
+extern "C" void kf_hook_menu_cursor_record(int page, int id, int row) {
     const auto which = kf::page_from(page);
     if (!kf::options.enabled || !which || id < 0 || id > 255 || row < 0 || row > 255)
         return;
