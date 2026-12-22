@@ -174,6 +174,12 @@ public static class GteVertexMap
         if (_map != null && (uint)_map.Length != Runtime.RamSize >> 2) Allocate();
     }
 
+    /// <summary>0134. RAM was replaced: no word in it is one this map saw written.</summary>
+    internal static void Forget()
+    {
+        if (_mark != null) Array.Clear(_mark);
+    }
+
     static int Index(uint phys) => (int)((phys & _ramMask) >> 2);
 
     static bool Marked(int i) => (_mark![i >> 6] & (1UL << (i & 63))) != 0;

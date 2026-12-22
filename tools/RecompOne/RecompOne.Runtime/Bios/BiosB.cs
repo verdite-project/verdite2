@@ -35,6 +35,10 @@ public static class BiosB
 
     private static int _current;
 
+    /// <summary>0134. Whether the game runs, or has waiting, any thread but its first:
+    /// each has a host stack, which no state can hold.</summary>
+    internal static bool Threaded => _current != 0 || _tcbs.Skip(1).Any(t => t.Live);
+
     private static TCB[] Build() //thrd imp
     {
         var all = new TCB[MaxThreads];

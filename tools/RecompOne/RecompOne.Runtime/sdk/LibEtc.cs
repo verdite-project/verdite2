@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Diagnostics;
 using RecompOne.Runtime.Events;
@@ -48,7 +47,6 @@ public static class LibEtc
     //frame). Advance on a wall-clock grid and deliver the vblanks missed since the
     //last call as a burst, which is what the hardware's interrupt would have done
     //across the same gap.
-    private static readonly Stopwatch VBlankClock = Stopwatch.StartNew();
     private static double _nextVBlankMs;
     private static bool _timelineStarted;
 
@@ -165,7 +163,7 @@ public static class LibEtc
 
     private static void AdvanceVBlanksOnGrid(CpuContext c, IMemory m)
     {
-        var now = VBlankClock.Elapsed.TotalMilliseconds;
+        var now = State.GuestClock.NowMs;
         if (!_timelineStarted)
         {
             _timelineStarted = true;

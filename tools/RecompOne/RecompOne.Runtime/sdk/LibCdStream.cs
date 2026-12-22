@@ -11,6 +11,11 @@ public static class LibCdStream
     private const ushort VideoMagic = 0x0160;
 
     public static bool InUse { get; private set; }
+
+    /// <summary>0134. Whether its thread is bringing a movie off the disc. Each flag
+    /// alone is left on by a finished movie or a plain read.</summary>
+    internal static bool Busy => _active && _reading;
+
     private static uint _statusBase;
     private static int _slots;
     private static uint _dataBase;

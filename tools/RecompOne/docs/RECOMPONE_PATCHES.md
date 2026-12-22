@@ -2415,6 +2415,21 @@ Four files in the directory have no entry below:
   drawn, one fault report, one line at the tenth. Render and load are not wrapped:
   Silk calls them from its own managed loop. **No recompile.**
 
+- `0134-machine-state.patch` — the whole emulated machine as bytes and back, for save
+  states. `State/MachineState` captures and restores every field of every class that
+  emulates something (the CPU, the GTE, timers, DMA, the drive, the GPU and VRAM, the
+  sound unit, the BIOS and library state), RAM, scratchpad, hardware registers and the
+  resident overlays; a field is left out only by name, and one it cannot write throws.
+  `Busy()` says when nothing is half done, `Parse` checks a state whole before `Restore`
+  touches anything, and `StateRestoredEvent` tells everything that keeps something
+  derived from the game to drop it. The vblank grid, the root counters and the CD's
+  pacing now read one `GuestClock`, which the state holds, so every deadline is as far
+  off after a load as it was; `GuestClock.Virtual` moves only when the game does, and
+  makes a run repeatable for tests, with `VirtualAudio` mixing in step.
+  **The caller owns the host stack**: restore at the place in the code the state was
+  taken. A class added to the emulation must be added to `MachineState.Parts`.
+  **No recompile.**
+
 ## Package bumps
 
 Not patches, so not numbered: a dependency moved, recorded here so the reason

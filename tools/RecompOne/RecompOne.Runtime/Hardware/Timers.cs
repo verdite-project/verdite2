@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using RecompOne.Runtime.State;
 
 namespace RecompOne.Runtime.Hardware;
 
@@ -13,7 +13,6 @@ public sealed class Timers
     private const double HblankHz = 15780.0;
     private const double DotClock = 5322240.0;
 
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly double[] _resetT = new double[3];
     private readonly ushort[] _mode = new ushort[3];
     private readonly ushort[] _target = new ushort[3];
@@ -49,13 +48,13 @@ public sealed class Timers
         switch ((phys - Base) & 0xFu)
         {
             case 0x0:
-                _resetT[t] = _clock.Elapsed.TotalSeconds;
+                _resetT[t] = GuestClock.NowSeconds;
                 _fired[t] = 0;
                 _nextDue = 0.0;
                 break;
             case 0x4:
                 _mode[t] = (ushort)value;
-                _resetT[t] = _clock.Elapsed.TotalSeconds;
+                _resetT[t] = GuestClock.NowSeconds;
                 _fired[t] = 0;
                 _nextDue = 0.0;
                 break;
@@ -71,7 +70,7 @@ public sealed class Timers
 
     private ushort CurrentValue(int t)
     {
-        var elapsed = _clock.Elapsed.TotalSeconds - _resetT[t];
+        var elapsed = GuestClock.NowSeconds - _resetT[t];
         var ticks = (long)(elapsed * Rate(t));
         return (ushort)(ticks % Period(t));
     }
@@ -84,7 +83,7 @@ public sealed class Timers
 
     public void Poll(Action<int> raise)
     {
-        var now = _clock.Elapsed.TotalSeconds;
+        var now = GuestClock.NowSeconds;
         if (now < _nextDue) return;
 
         var due = double.MaxValue;

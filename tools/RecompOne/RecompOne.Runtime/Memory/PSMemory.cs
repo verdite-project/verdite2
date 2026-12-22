@@ -41,6 +41,15 @@ public sealed class PSMemory : IMemory
 
     internal byte[] RamBuffer => _ram;
 
+    /// <summary>0134. A copy of RAM.</summary>
+    public byte[] Snapshot() => (byte[])_ram.Clone();
+
+    //0134. What a save state holds of memory besides RAM.
+    internal byte[] ScratchpadBuffer => _scratchpad;
+    internal byte[] HwRegsBuffer => _hwregs;
+    internal Dma DmaUnit => _dma;
+    internal Sio0 SioUnit => _sio;
+
     /// <summary>0095. DMA channel 6's clear, the words <c>Dma</c>'s loop writes through
     /// <see cref="WriteU32"/> -- entry <paramref name="madr"/> down to the table's head,
     /// each linked to the one below it and the last ending the list -- stored into RAM
