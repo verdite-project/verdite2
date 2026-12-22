@@ -3,6 +3,7 @@
 #include <kf/platform/binding_rows.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <initializer_list>
 #include <memory>
@@ -442,6 +443,20 @@ OptionSection stick_section(const RowMaker &rows) {
                      [](Settings &s) -> bool & { return s.analog.invert_turn; })}};
 }
 
+// The buttons the game reads nothing from, and Select. The touchpad opens the game's own map.
+constexpr std::array<const char *, 4> map_buttons = {"leftstick", "rightstick", "back", ""};
+OptionRow map_button(const RowMaker &rows) {
+    return rows.choice({"map.pad_button", "Open the full-screen map with",
+                        "The pad button that opens the map. G on the keyboard always does too."},
+                       {{0, "L3 (left stick click)"}, {1, "R3 (right stick click)"}, {2, "Select / Back"}, {3, "None"}},
+                       [](const Settings &s) {
+                           const auto found = std::ranges::find(map_buttons, s.map.pad_button);
+                           return static_cast<int>(std::min<std::ptrdiff_t>(found - map_buttons.begin(), 3));
+                       },
+                       [](Settings &s, int value) { s.map.pad_button = map_buttons.at(static_cast<std::size_t>(value)); },
+                       {[](const Settings &s) { return s.map.enabled; }, "Needs the Map, on the Gameplay page."});
+}
+
 OptionPage gamepad_page(const RowMaker &rows) {
     OptionSection controls{"Pad buttons", rows.bindings(BindingList::buttons)};
     controls.rows.push_back(rows.change({"reset.buttons", "Reset to defaults", "A PlayStation pad's layout."},
@@ -460,6 +475,7 @@ OptionPage gamepad_page(const RowMaker &rows) {
                    [](Settings &s, int value) { s.analog.mode = value == 1 ? StickMode::tank : StickMode::twin; }),
                rows.toggle({"controls.rumble", "Rumble", "The pad rumbles as you draw a bow and let the arrow fly."},
                            [](Settings &s) -> bool & { return s.bow_rumble.enabled; }),
+               map_button(rows),
                rows.toggle({"controls.gyro_aim", "Gyro aims a drawn bow",
                             "While a bow or the arbalest is drawn, turn and tip the "
                             "pad to aim. Needs a pad with a gyroscope, "
@@ -516,6 +532,17 @@ OptionSection play_section(const RowMaker &rows) {
              rows.toggle({"gameplay.reload_on_death", "Reload the last save on death",
                           "Puts you back at your last save instead of the menus."},
                          [](Settings &s) -> bool & { return s.death_reload.enabled; }),
+             rows.choice({"map.enabled", "Map",
+                          "A map of the area you are in: the whole floor plan, or only what you "
+                          "have seen. G opens it, and the world stops while it is up; N shows a "
+                          "small one in the corner."},
+                         {{0, "Off"}, {1, "Whole area"}, {2, "Fill in as you go"}},
+                         [](const Settings &s) { return !s.map.enabled ? 0 : s.map.fill_in ? 2 : 1; },
+                         [](Settings &s, int value) {
+                             s.map.enabled = value != 0;
+                             if (value != 0)
+                                 s.map.fill_in = value == 2;
+                         }),
              rows.toggle({"gameplay.gear_compare", "Compare gear",
                           "Choosing equipment or browsing a shop shows every stat the item "
                           "would change, now and after."},

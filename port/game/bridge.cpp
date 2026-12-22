@@ -260,18 +260,35 @@ extern "C" const char *kf_game_ready_spell(int spell) {
     return nullptr;
 }
 
-extern "C" int kf_game_find_pickups(KfTalker *pickups, int capacity) {
+// The interaction asks the object's template (event_world_dispatch_interaction).
+static int find_objects(MapObjectOperation kind, KfTalker *found_objects, int capacity) {
     int found = 0;
     int index = 0;
     for (const MapObject &object : map_objects_slots.objects) {
-        // The interaction asks the object's template (event_world_dispatch_interaction).
         if (found < capacity && object.object_id != OBJECT_NONE &&
-            map_objects_slots.templates[enum_encode<u16>(object.object_id)].collision_kind == MAP_OBJECT_OP_ITEM_PICKUP)
-            pickups[found++] = {index, static_cast<int>(object.position.vx), static_cast<int>(object.position.vy),
-                                static_cast<int>(object.position.vz)};
+            map_objects_slots.templates[enum_encode<u16>(object.object_id)].collision_kind == kind)
+            found_objects[found++] = {index, static_cast<int>(object.position.vx), static_cast<int>(object.position.vy),
+                                      static_cast<int>(object.position.vz)};
         ++index;
     }
     return found;
+}
+
+extern "C" int kf_game_find_pickups(KfTalker *pickups, int capacity) {
+    return find_objects(MAP_OBJECT_OP_ITEM_PICKUP, pickups, capacity);
+}
+
+extern "C" int kf_game_find_save_points(KfTalker *points, int capacity) {
+    return find_objects(MAP_OBJECT_OP_SAVE_POINT, points, capacity);
+}
+
+extern "C" void kf_game_map_cells(unsigned char *model_and_elevation) {
+    for (const auto &row : pl_ext_7540.map_cells)
+        for (const MapOccupancyCell &cell : row)
+            for (const MapOccupancyLayer &layer : cell.layer) {
+                *model_and_elevation++ = layer.object_index;
+                *model_and_elevation++ = layer.elevation;
+            }
 }
 
 extern "C" const char *kf_game_hold_item(int item) {

@@ -111,7 +111,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | default | status |
 |---|---|---|
-| Map: full map, minimap, fog of war, markers | off | to do |
+| Map: full map, minimap, fog of war, save points | off | in ("The map of the area" in the port doc); `main`'s creature and object markers, off there too, are not |
 | Debug: character, items, warp, noclip, invincibility | off | in, with the panel on Shift+F2 ("Debug tools" in the port doc) |
 
 ## Around the game

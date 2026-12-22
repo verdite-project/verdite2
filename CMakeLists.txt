@@ -282,6 +282,8 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/interface/commands.cpp
   port/src/interface/debug_pages.cpp
   port/src/interface/debug_panel.cpp
+  port/src/interface/map_drawing.cpp
+  port/src/interface/map_window.cpp
   port/src/interface/menu_input.cpp
   port/src/interface/notices.cpp
   port/src/interface/rml.cpp
@@ -307,7 +309,10 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/controls.cpp
   port/src/platform/agent.cpp
   port/src/platform/analog.cpp
+  port/src/platform/area_map.cpp
+  port/src/platform/area_plan.cpp
   port/src/platform/area_warp.cpp
+  port/src/platform/map_seen.cpp
   port/src/platform/binding_rows.cpp
   port/src/platform/mouse_look.cpp
   port/src/platform/death_reload.cpp
@@ -646,6 +651,13 @@ if(doctest_FOUND)
   target_link_libraries(settings_options_test PRIVATE verdite cjson doctest::doctest)
   target_compile_options(settings_options_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME settings_options COMMAND settings_options_test)
+
+  add_executable(area_map_test tests/area_map_test.cpp port/src/platform/area_plan.cpp
+    port/src/platform/map_seen.cpp)
+  target_include_directories(area_map_test PRIVATE port/include)
+  target_link_libraries(area_map_test PRIVATE doctest::doctest)
+  target_compile_options(area_map_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME area_map COMMAND area_map_test)
 
   # The panel's pages over the real debug tools; the test stands in for the game and the host.
   add_executable(debug_pages_test tests/debug_pages_test.cpp port/src/interface/debug_pages.cpp

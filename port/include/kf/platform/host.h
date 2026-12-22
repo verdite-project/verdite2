@@ -6,12 +6,14 @@
 #include <kf/platform/item_turn.h>
 #include <kf/platform/types.h>
 
+#include <optional>
 #include <string>
 
 namespace kf {
 struct GameFrame;
 struct Settings;
 class MenuPointer;
+struct PictureRect;
 
 // user_folder: where compiled shader pipelines are kept between runs; "" keeps none.
 bool host_start(const char *title, const std::string &user_folder);
@@ -24,6 +26,8 @@ struct HostWindow {
     bool fullscreen, borderless;
 };
 HostWindow host_window();
+// Where the game's picture is in the window, in its pixels; nothing while there is none.
+std::optional<PictureRect> host_picture_place();
 // Takes the display and mouse options as they are now; before host_start
 // nothing, as the start reads them itself.
 void host_apply_settings(const Settings &settings);

@@ -667,6 +667,29 @@ Checked 2026-12-02: no map, a message; after `give 67` (a new agent command), M 
 with the player's marker for 3.5 s and a second M closed it, the world moving again after; under the
 sanitizers only the known reports. `tests/map_key_test.cpp`.
 
+## The map of the area
+
+`main`'s map mod, built in and off by default: "Map" on the settings window's Gameplay page, Off, Whole area or Fill in
+as you go. G or R3 (the Gamepad page has the button) opens the whole area over the picture, and the world stands still;
+G, the button, Escape or Circle closes it. N shows the tiles around the player in the top right corner until N again or
+the game is quit. Save points are an S. It is drawn as `main` draws it, after the game's own map item.
+
+- **The plan** (`kf/platform/area_plan.h`) is the game's grid of 80 by 80 tiles, two layers each. The player's layer is
+  outlined; what only the other layer has is a darker patch.
+- **What was seen** (`kf/platform/map_seen.h`) comes from the 24 by 24 window of tiles the game picks to draw, which
+  reaches through walls, so a tile counts only if a line of sight on the plan gets there too (`PlanSight`). It is noted
+  while the setting is on, whichever choice it has.
+- **Kept** in `map.fog` beside the memory card, for each slot and area. What a new game saw goes to the slot it is first
+  saved to. Save states carry their slot's tiles; loading one adds them and forgets nothing.
+- **Not as `main`**: a tile is marked seen on one layer, not on both, as `main`'s single mark drew rooms seen from the
+  other floor. `main`'s file is read, with both layers marked. The game's sound stops under the full map. The small map
+  slides between the game's updates. Left out: `main`'s other drawing styles, its creature and object markers and its
+  tile readout, none of which its settings offer.
+
+Checked 2026-12-22: `tests/area_map_test.cpp`; in the game: both maps by key and pad, areas 0, 3 and 5, the world still
+under one and moving under the other, tiles filling in on turning, the tiles after a restart, a save state, a save to
+the card and a reload after death; save points found in areas 0 to 6. Not checked: beside `main`, a real pad.
+
 ## The End stays up
 
 Verdite2's EndingHold, carried 2026-12-02 (`patches/src/end.patch`). END.EXE's `main` plays the two
@@ -1255,7 +1278,7 @@ port of the RecompOne patch.
 - **Gameplay**: area warp (the agent has a warp), the
   mouse's drag of the item preview. Enemy turn speed, the map key,
   cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
-- **Mods** and the **remaster** tools: not wanted here. `main`'s map mod is to be built in.
+- **Mods** and the **remaster** tools: not wanted here. `main`'s debug and map mods are built in as features.
 - **Tools and launcher**: the
   launcher's language step and check for a newer release.
 - **Text**: Japanese text and the retranslation (`docs/JAPANESE.md`, `patches/japanese`, `patches/text`).

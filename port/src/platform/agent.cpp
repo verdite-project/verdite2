@@ -453,7 +453,8 @@ std::string places_json(int (*find)(KfTalker *, int)) {
 
 std::string do_npcs(verdite::AgentArgs) {
     return verdite::json_ok("npcs", ",\"npcs\":" + places_json(kf_game_find_talkers) +
-                                        ",\"pickups\":" + places_json(kf_game_find_pickups));
+                                        ",\"pickups\":" + places_json(kf_game_find_pickups) +
+                                        ",\"saves\":" + places_json(kf_game_find_save_points));
 }
 
 std::string do_gold(verdite::AgentArgs) {

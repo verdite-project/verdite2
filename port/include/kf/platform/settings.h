@@ -12,6 +12,7 @@
 
 #include <kf/audio/sound_options.h>
 #include <kf/platform/analog.h>
+#include <kf/platform/area_map.h>
 #include <kf/platform/bow_rumble.h>
 #include <kf/platform/conversation.h>
 #include <kf/platform/cursor_memory.h>
@@ -99,6 +100,7 @@ struct Settings {
     HitFlashOptions hit_flash;
     GoldPickupOptions gold_pickup;
     ShortcutOptions shortcuts;
+    AreaMapOptions map;
     InterfaceOptions interface;
     bool pause_in_background = true; // gameplay.pause_in_background: still and silent without the focus
     SaveStateOptions save_states;

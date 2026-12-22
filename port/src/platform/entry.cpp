@@ -1,4 +1,5 @@
 #include <kf/platform/agent.h>
+#include <kf/platform/area_map.h>
 #include <kf/platform/crash_report.h>
 #include <kf/platform/debug_tools.h>
 #include <kf/platform/disc_choice.h>
@@ -157,6 +158,7 @@ int main(int argc, char **argv) {
     kf::debug_tools_start(kf::settings().debug, folder.path);
     kf::psx::set_saves_directory(card_folder.c_str());
     kf::shortcuts_start(card_folder);
+    kf::area_map_start(card_folder);
     std::printf("kf2: memory card directory %s\n", card_folder.c_str());
     kf::fuzz_configure();
     if (!kf::host_start("King's Field II", folder.path))

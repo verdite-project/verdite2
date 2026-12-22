@@ -1,4 +1,5 @@
 #include <kf/platform/agent.h>
+#include <kf/platform/area_map.h>
 #include <kf/platform/analog.h>
 #include <kf/platform/debug_tools.h>
 #include <kf/platform/game_bridge.h>
@@ -297,6 +298,14 @@ std::optional<Picture> shown_picture() {
     return Picture{shape, rect};
 }
 
+} // namespace
+
+std::optional<PictureRect> host_picture_place() {
+    const auto picture = shown_picture();
+    return picture ? std::optional(picture->rect) : std::nullopt;
+}
+
+namespace {
 // The mouse is at x, y in the window's coordinates (pixels less its density).
 void point_at(float x, float y) {
     const float density = SDL_GetWindowPixelDensity(host.window);
@@ -748,6 +757,7 @@ HostWindow host_window() {
 }
 
 void host_shutdown() {
+    area_map_stop();
     sound_shutdown();
     interface_stop();
     if (host.gamepad)
@@ -1009,6 +1019,7 @@ extern "C" int kf_hook_picture_margin(void) { return kf::renderer_extra_columns(
 using namespace kf;
 
 extern "C" void kf_hook_find_far_cells(const KfFarView *view) {
+    area_map_world_viewed(*view);
     constexpr float half_width = 160;
     static_assert(FarCells::window_side == KF_VIEW_WINDOW_SIDE);
     const ViewCone cone{view->eye_x,      view->eye_z,     view->forward_x, view->forward_z,

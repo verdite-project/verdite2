@@ -32,6 +32,7 @@ void apply_settings(const Settings &settings) {
     sound_set_options(settings.sound);
     positional_set_mode(settings.sound.positional);
     save_states_set_options(settings.save_states);
+    area_map_set_options(settings.map);
     debug_tools_set_options(settings.debug);
     host_apply_settings(settings);
 }

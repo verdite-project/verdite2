@@ -96,6 +96,8 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"gameplay.shortcuts_fade", [](Settings &s) -> bool & { return s.shortcuts.fades; }},
     {"gameplay.gold_pickup", [](Settings &s) -> bool & { return s.gold_pickup.enabled; }},
     {"gameplay.pause_in_background", [](Settings &s) -> bool & { return s.pause_in_background; }},
+    {"map.enabled", [](Settings &s) -> bool & { return s.map.enabled; }},
+    {"map.fill_in", [](Settings &s) -> bool & { return s.map.fill_in; }},
     {"debug.enabled", [](Settings &s) -> bool & { return s.debug.enabled; }},
     {"debug.hotkeys", [](Settings &s) -> bool & { return s.debug.hotkeys; }},
     {"debug.noclip_invert_vertical", [](Settings &s) -> bool & { return s.debug.flight.invert_rise; }},
@@ -195,7 +197,8 @@ struct TextOption {
     const char *key;
     std::string &(*field)(Settings &);
 };
-constexpr std::array<TextOption, 2> text_options = {{
+constexpr std::array<TextOption, 3> text_options = {{
+    {"map.pad_button", [](Settings &s) -> std::string & { return s.map.pad_button; }},
     {"controls.map_key", [](Settings &s) -> std::string & { return s.map_key; }},
     {"disc.image", [](Settings &s) -> std::string & { return s.disc_image; }},
 }};

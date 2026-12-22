@@ -62,6 +62,11 @@ int kf_game_find_talkers(struct KfTalker *talkers, int capacity);
 // For testing: the map objects that are items to pick up, the same way
 // (actor is the object's index in map_objects_slots.objects).
 int kf_game_find_pickups(struct KfTalker *pickups, int capacity);
+// For the map (kf/platform/area_map.h): the area's save points, the same way, and
+// the floor plan: a model and an elevation for each of the 80 rows of z, 80 tiles
+// and 2 layers, 25,600 bytes.
+int kf_game_find_save_points(struct KfTalker *points, int capacity);
+void kf_game_map_cells(unsigned char *model_and_elevation);
 // For testing: the area's gold, up to capacity; returns how many were written.
 struct KfGold {
     int object; // index in map_objects_slots.objects
