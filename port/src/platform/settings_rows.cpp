@@ -170,6 +170,7 @@ constexpr std::array rows = {
                 [](const Settings &s) -> double { return s.display.hud_at_edges; },
                 [](Settings &s, double value) { s.display.hud_at_edges = value != 0; },
                 [](const Settings &s) { return s.display.margin_columns != 0; }},
+    SettingsRow{SettingsTopic::display, "RUN SETUP", {}, nullptr, nullptr, nullptr, nullptr, "setup"},
 
     SettingsRow{SettingsTopic::graphics, "TEXTURE FILTER", texture_filters, texture_filter_text,
                 [](const Settings &s) -> double { return s.graphics.mipmaps ? s.graphics.anisotropy : 0; },
@@ -334,7 +335,7 @@ bool SettingsPages::step(StepDirection direction) {
         return false;
     const SettingsRow &row = *rows()[row_];
     Settings wanted = settings();
-    if (row.usable && !row.usable(wanted))
+    if (row.window || (row.usable && !row.usable(wanted)))
         return false;
     const double from = row.get(wanted), to = settings_next_step(row, from, direction);
     if (same(from, to))

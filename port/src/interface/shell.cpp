@@ -281,6 +281,9 @@ void take_scale_from_environment() {
 void interface_start(SDL_Window *window) {
     shell = std::make_unique<Shell>(window);
     take_scale_from_environment();
+    for (const auto &each : shell->windows)
+        if (each->opens_at_start())
+            each->open();
 }
 
 void interface_stop() { shell.reset(); }

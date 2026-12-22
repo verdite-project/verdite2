@@ -37,7 +37,7 @@ namespace kf {
 struct DisplayOptions {
     // The window: covering the screen or not, and how. borderless alone does
     // nothing, and is kept for the next time fullscreen is turned on.
-    bool fullscreen = false;
+    bool fullscreen = true; // as main starts
     bool borderless = false; // a window over the desktop, not a display mode of its own
     // Pictures shown a second. The world updates 15 times a second whatever this is: more are
     // drawn between two updates, from where things are on the way from one to the next.

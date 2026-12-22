@@ -39,6 +39,7 @@ def environment(exe, seed, run_dir, ticks, extra):
     env.update({
         "SDL_VIDEO_DRIVER": "offscreen",
         "SDL_AUDIO_DRIVER": "dummy",
+        "KF_SETUP": "0",
         "KF_FUZZ_TICKS": str(ticks),
         "KF_FUZZ_OUT": str(run_dir / "fuzz-input.log"),
         "KF_TRACE": str(run_dir / "trace.txt"),
@@ -102,7 +103,7 @@ def run_one(args, seed, run_dir, extra=None):
     exe = binary(args.preset)
     env = environment(exe, seed, run_dir, args.ticks, extra or {})
     # The run's own settings: the console's resolution, since nobody watches.
-    (run_dir / "settings.json").write_text('{"display": {"resolution_scale": 1}}')
+    (run_dir / "settings.json").write_text('{"display": {"resolution_scale": 1, "fullscreen": false}}')
     started = time.time()
     with open(run_dir / "run.log", "w") as log:
         try:

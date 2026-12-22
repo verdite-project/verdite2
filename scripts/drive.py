@@ -34,7 +34,9 @@ class Game:
         card = self.folder / "card"
         card.mkdir(parents=True, exist_ok=True)
         settings_path = self.folder / "settings.json"
-        settings_path.write_text(json.dumps(settings or {"display": {"resolution_scale": 1}}))
+        settings = dict(settings or {"display": {"resolution_scale": 1}})
+        settings["display"] = {"fullscreen": False} | settings.get("display", {})
+        settings_path.write_text(json.dumps(settings))
         self._log = open(self.folder / "game.log", "w+")
         self._socket = self._reader = None
         self.binary = binary
@@ -49,6 +51,7 @@ class Game:
             "XDG_DATA_HOME": str(self.folder),  # SDL's pref path: the user folder
             "SDL_VIDEO_DRIVER": "offscreen",
             "SDL_AUDIO_DRIVER": "dummy",
+            "KF_SETUP": "0",  # the first run's setup would hold the game
             # LeakSanitizer reports one allocation from an uninstrumented library (docs/verdite-port.md).
             "ASAN_OPTIONS": "abort_on_error=0:detect_leaks=0",
             "UBSAN_OPTIONS": "print_stacktrace=1",

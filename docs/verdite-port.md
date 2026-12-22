@@ -475,8 +475,9 @@ precision is a separate step. `KF_CAPTURE` writes the picture as drawn, at its o
 ## Display mode
 
 Windowed, fullscreen or borderless: DISPLAY on the settings page, and **F11** to cover the screen or go back,
-saved at once. Two keys, as in `main`: `display.fullscreen` and `display.borderless`, both off by default.
-Windowed leaves `borderless` as it was, so F11 covers the screen the way it last was. Borderless is a window
+saved at once. Two keys, as in `main`: `display.fullscreen` (on by default, as `main` starts) and `display.borderless` (off).
+The window opens small and covers the screen once it has the focus: KWin gives no keyboard, and SDL then no pad, to
+one that covers it sooner (seen 2026-12-22 on Wayland). Windowed leaves `borderless` as it was, so F11 covers the screen the way it last was. Borderless is a window
 over the desktop; fullscreen asks for the display at the desktop's own size and rate. Both stay on the
 monitor the window is on. `apply_window_mode` in `port/src/platform/host.cpp`; the agent's `window` says
 what the window system made of it. F11 is taken before the pad's keys, so `controls.keys` cannot bind it.
@@ -1040,8 +1041,8 @@ words. SYSTEM.CNF must boot `SLUS_001.58`; King's Field II (`SLUS-00255`) and th
 `main`'s messages; and each file the port reads must end inside the image, so a dump cut short is refused at
 once. The Japanese disc used to be let through with a warning at most.
 
-`main`'s language step would sit before the question, and its first-run setup after it, both in `main` of
-`entry.cpp` around `open_disc`. Neither is here yet, nor are the check for a newer release, `.chd`, and the
+`main`'s language step would sit before the question. The first run's setup comes after it, over the game's window
+("The first run's setup"). To do: the check for a newer release, `.chd`, and the
 window's icon read off the disc.
 
 Checked 2026-12-22: `tests/disc_test.cpp` (images made in the test: each refusal, a damaged directory, the
@@ -1190,6 +1191,30 @@ The Windows build under Wine: the window opened, a key rebound and saved. Not ch
 To do, from `main`'s: the interface's colours, a language, mute and separate volumes, the save slot for the reload on
 death, the parts of Cursor memory and NPC dialogue `main` splits into rows, choosing the gamepad, HD rumble.
 
+## The first run's setup
+
+Before the first game the setup opens over a black picture, with `main`'s pages and words: a welcome with four
+starting points (Modern, Balanced, Original, Custom), then Display, Controls, Presentation, Gameplay, and Turning and
+difficulty, then every answer on one page. Nothing changes until Finish, which makes it all as one change; Skip only
+marks it seen (`interface.setup_seen`). RUN SETUP, the last row of the menu's DISPLAY page, runs it again.
+`KF_SETUP=1` shows it whatever was seen and `KF_SETUP=0` never does; `scripts/drive.py` and `scripts/fuzz.py` set 0.
+
+- `port/src/interface/setup_spec.cpp` is all of its content: the pages, the words, what each choice writes. Every
+  value is one of the settings window's options, so a choice only writes ordinary settings. `setup_version` raised
+  asks everyone again.
+- On a first run with the display never set, Modern, Balanced and Custom start from the monitor: its shape, the most
+  lines it holds whole, the rate nearest its own. Original is always 240 lines, 4:3 and 15 pictures a second.
+- `libverdite`'s `setup.h` is the walk through it, carried from Verdite1 with one addition, `SetupChoice::suggests`:
+  values set with a choice that the player may still change (the enemy turn speed that suits the controls).
+
+Checked 2026-12-22: `tests/setup_spec_test.cpp`; a first run by keys, and by pad in a fullscreen window on a virtual
+Wayland display, whose size it took up; then from the game's menu, left with Escape and finished as Original, seen
+in the menu's picture at once.
+
+Not as `main`: turning does not follow the Gameplay page's style once past the welcome; the enemy turn speed for
+accelerated turning is x2.25, a step of its row, where `main` writes x2.2; there is no Motion row, as the frame rate is
+the one switch for it here; HD rumble and the lettering wait for their features; English only.
+
 ## Checking a feature
 
 [PARITY.md](PARITY.md) lists `main`'s features and where each stands here. The pieces, 2026-12-22:
@@ -1220,7 +1245,7 @@ port of the RecompOne patch.
   cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods** and the **remaster** tools: not wanted here. `main`'s map mod is to be built in.
 - **Tools and launcher**: the
-  launcher's language step, first-run setup and check for a newer release.
+  launcher's language step and check for a newer release.
 - **Text**: Japanese text and the retranslation (`docs/JAPANESE.md`, `patches/japanese`, `patches/text`).
 
 ## Order

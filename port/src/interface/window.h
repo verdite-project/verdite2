@@ -31,6 +31,8 @@ public:
     virtual InputClaim claim() const = 0; // while it is open
     // An SDL_GamepadButton that opens and closes it, or -1.
     virtual int pad_button() const { return -1; }
+    // Whether it opens by itself as the game starts.
+    virtual bool opens_at_start() const { return false; }
 
     bool is_open() const { return open_; }
     void open();

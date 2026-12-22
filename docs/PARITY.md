@@ -28,7 +28,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | main's setting | default | status |
 |---|---|---|
-| Display mode: windowed, fullscreen, borderless; F11 | windowed | in |
+| Display mode: windowed, fullscreen, borderless; F11 | fullscreen | in |
 | Resolution 240P to 1920P | 960P (x4) | in |
 | Screen filter: downsample, CRT | off | in; the CRT is Lottes' shader as Verdite1 has it; not seen in a real window |
 | Aspect 4/3, 16/10, 16/9, 21/9 | 16/9 | in |
@@ -100,10 +100,10 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: RUN SETUP; LANGUAGE, FONT; RUMBLE's HD |
+| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: LANGUAGE, FONT; RUMBLE's HD |
 | The settings window | in, F1 (`verdite-port.md`, "The settings window"); the game stands still behind it, which `main`'s does not. To do: colour presets, and rows waiting for their feature |
 | Show FPS | in, off |
-| First-run setup with its tiers | to do |
+| First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: its rows for lettering and HD rumble, other languages |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | to do |
 | Languages: English, Retranslation, Japanese | to do |
 
@@ -118,7 +118,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| Launcher | in, inside the game: it asks for the disc, checks it and remembers it; to do: the language step, the first-run setup, the check for a newer release, the icon off the disc |
+| Launcher | in, inside the game: it asks for the disc, checks it and remembers it; to do: the language step, the check for a newer release, the icon off the disc |
 | Packages: Linux, Windows; the release scripts | in: both were built from this branch and played, the Windows zip under Wine without a window; the installer and the workflows have never been run (`verdite-port.md`, "Packages") |
 | Portable install (`portable.txt`) | in |
 | MCP server over the command channel | in (`scripts/mcp_server.py`) without `kf2_nearby` and `kf2_load_save`, whose commands the agent does not have |
@@ -136,4 +136,4 @@ On local branches only, none pushed or reviewed:
 | branch | worktree | state |
 |---|---|---|
 | `parity/wip-text` | `v2d-text` | fonts and the Retranslation done; Japanese in part, with uncommitted changes; `.chd` images to do |
-| `parity/wip-interface` | `v2d-ui` | the debug panel and the first-run setup in part; the interface layer under them is in |
+| `parity/wip-interface` | `v2d-ui` | the debug panel in part |

@@ -41,8 +41,10 @@ void every_row_is_sound() {
     for (const SettingsRow &row : settings_rows()) {
         const std::string label = row.label;
         expect(drawable(label, settings_label_chars), label + ": the label fits the box and the font");
-        expect(std::ranges::is_sorted(row.steps) && row.steps.size() > 1, label + ": ascending steps");
         ++on_page[static_cast<std::size_t>(row.topic)];
+        if (row.window)
+            continue;
+        expect(std::ranges::is_sorted(row.steps) && row.steps.size() > 1, label + ": ascending steps");
         for (const double step : row.steps) {
             Settings changed;
             row.set(changed, step);

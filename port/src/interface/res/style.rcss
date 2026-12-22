@@ -533,3 +533,96 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc {
 	width: 0;
 	height: 0;
 }
+
+/* ---- The first-run setup (body.setup: port/src/interface/setup_window.cpp) ------------------------------------------------------
+   The same window: the step in the sidebar in place of the pages, the page's title and its few words, its rows (the
+   Welcome's cards, then Back, Next, Finish as buttons). */
+body.setup #shade {
+	background-color: #000000c8;
+	decorator: none;
+}
+
+body.setup #help {
+	max-width: 320dp;
+}
+
+#steps {
+	padding: 0 18dp 0 26dp;
+	color: #8f8b9c;
+	font-size: 15dp;
+	letter-spacing: 1dp;
+}
+
+body.setup #heading {
+	font-size: 17dp;
+	letter-spacing: 0;
+	color: #e6e0cc;
+	margin-bottom: 10dp;
+}
+
+#heading h1 {
+	font-size: 28dp;
+	letter-spacing: 2dp;
+	color: #e8cc8a;
+	margin-bottom: 10dp;
+}
+
+#heading p {
+	font-size: 15dp;
+	line-height: 1.4;
+	color: #c4beaa;
+	margin-bottom: 6dp;
+}
+
+#heading .dim, #heading p.prompt {
+	color: #8f8b9c;
+}
+
+/* a welcome card: the preset's name, what it does, the display it picks */
+row.card {
+	display: block;
+	border: 1dp #262a3e;
+	border-left-width: 3dp;
+	padding: 10dp 16dp;
+	margin-bottom: 6dp;
+}
+
+row.card label {
+	display: block;
+	color: #e8cc8a;
+	font-size: 20dp;
+	letter-spacing: 1dp;
+	margin-bottom: 4dp;
+}
+
+row.card.focused {
+	border-color: #545a7a;
+	border-left-color: #e8cc8a;
+}
+
+row.card note.dim {
+	color: #6f6c80;
+}
+
+/* Back, Next, Finish, Skip: the last rows, as buttons */
+row.way {
+	display: inline-block;
+	min-height: 0;
+	margin: 14dp 10dp 0 0;
+	padding: 6dp 22dp;
+	border: 1dp #545a7a;
+	color: #e8cc8a;
+}
+
+row.way label {
+	min-width: 0;
+	letter-spacing: 1dp;
+}
+
+row.way.focused {
+	border-color: #e8cc8a;
+}
+
+body.wide #help {
+	display: none;
+}

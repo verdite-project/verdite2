@@ -33,6 +33,9 @@ void kf_settings_page_move_topic(int delta);
 void kf_settings_page_select_row(int row);
 /* The selected row's value a step back (-1) or on (1); 0 when it cannot change. */
 int kf_settings_page_step(int direction);
+/* The selected row opened, if it is one that opens a window: what was tried is
+   put back first. 0 when it is a value. */
+int kf_settings_page_open_row();
 int kf_settings_page_changed(); /* something would be lost by leaving */
 void kf_settings_page_save();
 void kf_settings_page_discard();

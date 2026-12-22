@@ -173,7 +173,8 @@ bool take_input(u32 buttons) {
         kf_settings_page_move_topic((buttons & pad_strafe_right_mask) ? 1 : -1);
         moved();
     } else if (buttons & (pad_action_mask | pad_turn_right_mask | pad_turn_left_mask)) {
-        if (kf_settings_page_step((buttons & pad_turn_left_mask) ? -1 : 1) != 0)
+        const bool opened = (buttons & pad_action_mask) != 0 && kf_settings_page_open_row() != 0;
+        if (opened || kf_settings_page_step((buttons & pad_turn_left_mask) ? -1 : 1) != 0)
             menu_play_sound_cue(MENU_SOUND_CONFIRM);
     } else if (buttons & (pad_menu_mask | pad_start_mask)) {
         return !leave();

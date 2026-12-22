@@ -31,6 +31,8 @@ struct SettingsRow {
     double (*get)(const Settings &settings);
     void (*set)(Settings &settings, double value);
     bool (*usable)(const Settings &settings) = nullptr; // false: drawn dark, steps refused; null: always
+    // Instead of a value (no steps, text, get or set): the interface's window it opens (kf/platform/interface.h).
+    const char *window = nullptr;
 };
 inline constexpr std::size_t settings_label_chars = 16; // what the row's box holds
 inline constexpr std::size_t settings_value_chars = 18; // from the value column to the frame's edge

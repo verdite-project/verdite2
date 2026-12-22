@@ -1,5 +1,6 @@
 // The settings page's C face for GAME (kf/platform/settings_page.h) over the
 // rows and pages in settings_rows.h.
+#include <kf/platform/interface.h>
 #include <kf/platform/settings_page.h>
 #include <kf/platform/settings_rows.h>
 
@@ -39,6 +40,10 @@ extern "C" void kf_settings_page_view(KfSettingsPageView *view) {
     for (std::size_t i = 0; i < static_cast<std::size_t>(view->row_count); ++i) {
         const kf::SettingsRow &row = *rows[i];
         kf::copy_text(view->rows[i].label, row.label);
+        if (row.window) {
+            view->rows[i].usable = 1;
+            continue;
+        }
         kf::copy_text(view->rows[i].value, row.text(row.get(now)).substr(0, kf::settings_value_chars));
         view->rows[i].usable = !row.usable || row.usable(now) ? 1 : 0;
     }
@@ -55,6 +60,15 @@ extern "C" void kf_settings_page_select_row(int row) {
 
 extern "C" int kf_settings_page_step(int direction) {
     return kf::pages().step(direction < 0 ? kf::StepDirection::back : kf::StepDirection::forward) ? 1 : 0;
+}
+
+extern "C" int kf_settings_page_open_row(void) {
+    const kf::SettingsPages &pages = kf::pages();
+    const char *window = pages.rows()[pages.selected()]->window;
+    if (!window)
+        return 0;
+    kf::settings_put_back();
+    return kf::interface_open(window) ? 1 : 0;
 }
 
 extern "C" int kf_settings_page_changed(void) { return kf::settings_unsaved() ? 1 : 0; }

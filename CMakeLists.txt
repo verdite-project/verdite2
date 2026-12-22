@@ -169,7 +169,7 @@ target_include_directories(cjson SYSTEM PUBLIC third_party/cjson)
 
 add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/menu_model.cpp
   libverdite/src/option_menu.cpp libverdite/src/options.cpp libverdite/src/quick_history.cpp
-  libverdite/src/rml_text.cpp libverdite/src/state_file.cpp libverdite/src/state_store.cpp
+  libverdite/src/rml_text.cpp libverdite/src/setup.cpp libverdite/src/state_file.cpp libverdite/src/state_store.cpp
   libverdite/src/state_trace.cpp libverdite/src/stick.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
 find_package(Threads REQUIRED) # the save states' writer
@@ -284,6 +284,9 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/interface/notices.cpp
   port/src/interface/settings_options.cpp
   port/src/interface/settings_window.cpp
+  port/src/interface/setup_list.cpp
+  port/src/interface/setup_spec.cpp
+  port/src/interface/setup_window.cpp
   port/src/interface/shell.cpp
   port/src/interface/windows.cpp
   port/src/audio/codec.cpp
@@ -619,7 +622,7 @@ find_package(doctest CONFIG QUIET)
 if(doctest_FOUND)
   add_executable(verdite_tests libverdite/tests/main.cpp libverdite/tests/agent.cpp
     libverdite/tests/fuzz.cpp libverdite/tests/menu_model.cpp libverdite/tests/option_menu.cpp
-    libverdite/tests/options.cpp libverdite/tests/quick_history.cpp libverdite/tests/state_file.cpp
+    libverdite/tests/options.cpp libverdite/tests/quick_history.cpp libverdite/tests/setup.cpp libverdite/tests/state_file.cpp
     libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp libverdite/tests/ui.cpp
     libverdite/tests/ui_keycaps.cpp)
   target_link_libraries(verdite_tests PRIVATE verdite verdite_ui verdite_rmlui doctest::doctest)
@@ -640,6 +643,15 @@ if(doctest_FOUND)
   target_link_libraries(settings_options_test PRIVATE verdite cjson doctest::doctest)
   target_compile_options(settings_options_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME settings_options COMMAND settings_options_test)
+
+  add_executable(setup_spec_test tests/setup_spec_test.cpp port/src/interface/settings_options.cpp
+    port/src/interface/setup_list.cpp port/src/interface/setup_spec.cpp
+    port/src/platform/binding_rows.cpp port/src/platform/key_bindings.cpp port/src/platform/settings.cpp
+    port/src/platform/settings_file.cpp port/src/platform/shortcut_keys.cpp)
+  target_include_directories(setup_spec_test PRIVATE port/include port/src/interface)
+  target_link_libraries(setup_spec_test PRIVATE verdite cjson doctest::doctest)
+  target_compile_options(setup_spec_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME setup_spec COMMAND setup_spec_test)
 
   add_executable(renderer_test tests/renderer_test.cpp)
   target_include_directories(renderer_test PRIVATE port/src/renderer)

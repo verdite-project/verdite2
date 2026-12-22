@@ -57,6 +57,7 @@ struct HostState {
     InputState input;
     std::array<SDL_Keycode, SDL_SCANCODE_COUNT> pressed_keys;
     bool fullscreen = false, borderless = false; // as last asked of the window
+    Uint64 covers_screen_by_ms = 0; // starting: the window waits this long for the focus before its mode; 0: started
     SDL_Keycode map_key = SDLK_UNKNOWN; // controls.map_key, resolved
     Uint64 epoch, paused_ns, pause_start;
     bool focused;
@@ -91,6 +92,7 @@ constexpr Uint64 ns_per_millisecond = 1000000;
 constexpr Uint64 clock_ticks_per_second = 60;
 constexpr Uint64 paused_poll_interval_ns = 16 * ns_per_millisecond;
 constexpr Uint64 change_shown_within_ms = 250;
+constexpr Uint64 first_focus_within_ms = 500;
 constexpr Uint64 maximum_wait_slice_ns = 8 * ns_per_millisecond;
 constexpr u32 gamepad_axis_control_first = 100;
 constexpr u32 gamepad_axis_positive_first = gamepad_axis_control_first + 1;
@@ -261,6 +263,18 @@ void apply_window_mode(const DisplayOptions &wanted) {
                                       : nullptr;
     if (!SDL_SetWindowFullscreenMode(host.window, mode) || !SDL_SetWindowFullscreen(host.window, wanted.fullscreen))
         std::fprintf(stderr, "kf2: the window mode did not change: %s\n", SDL_GetError());
+}
+
+// KWin never gives the keyboard, and so SDL never gives the pad, to a window that covers the screen before it
+// has had the focus (seen 2026-12-22 on Wayland): the window opens small, and takes its mode once it has it.
+void apply_first_window_mode() {
+    if (!host.covers_screen_by_ms)
+        return;
+    const bool has_focus = (SDL_GetWindowFlags(host.window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    if (!has_focus && SDL_GetTicks() < host.covers_screen_by_ms)
+        return;
+    host.covers_screen_by_ms = 0;
+    apply_window_mode(settings().display);
 }
 
 // The menus (and loading) have the mouse while it is not the view.
@@ -664,7 +678,7 @@ bool host_start(const char *title, const std::string &user_folder) {
     interface_start(host.window);
     host.epoch = SDL_GetTicksNS();
     host.focused = true;
-    apply_window_mode(settings().display);
+    host.covers_screen_by_ms = SDL_GetTicks() + first_focus_within_ms;
     if (!sound_start()) {
         host_shutdown();
         return false;
@@ -683,7 +697,8 @@ void host_apply_settings(const Settings &wanted) {
         clear_held_input();
         bind_inputs();
     }
-    apply_window_mode(display);
+    if (!host.covers_screen_by_ms)
+        apply_window_mode(display);
     if (host.covered) {
         host.change_shown_by_ms = SDL_GetTicks() + change_shown_within_ms;
         // In a menu the first is the world drawn again for behind it (settings shown behind an open menu).
@@ -789,6 +804,7 @@ void host_poll() {
         SDL_Event event;
         while (SDL_PollEvent(&event))
             process_event(event);
+        apply_first_window_mode();
         sound_poll();
         agent_poll();
         fuzz_poll();

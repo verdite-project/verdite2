@@ -1,0 +1,35 @@
+<rml>
+<head>
+	<title>Setup</title>
+	<link type="text/rcss" href="style.rcss"/>
+</head>
+<!-- The setup (port/src/interface/setup_window.cpp fills #steps, #heading, #rows, #help and #prompts) -->
+<body class="setup">
+	<div id="shade"></div>
+	<div id="window">
+		<div id="rule-outer">
+			<div id="rule-inner">
+				<div id="main">
+					<div id="sidebar">
+						<div id="crest">
+							<div id="wordmark"><img id="logo" src="logo.alpha"/><div id="logo-two">2</div></div>
+							<div id="subtitle">Setup</div>
+						</div>
+						<div id="steps"></div>
+					</div>
+					<div id="content">
+						<div id="heading"></div>
+						<div id="page"><div id="rows"></div></div>
+					</div>
+					<div id="help"></div>
+				</div>
+				<div id="prompts"></div>
+			</div>
+		</div>
+		<img class="corner" id="corner-tl" src="corner_tl.alpha"/>
+		<img class="corner" id="corner-tr" src="corner_tr.alpha"/>
+		<img class="corner" id="corner-bl" src="corner_bl.alpha"/>
+		<img class="corner" id="corner-br" src="corner_br.alpha"/>
+	</div>
+</body>
+</rml>
