@@ -10,6 +10,7 @@
 #include <kf/platform/settings_apply.h>
 #include <kf/platform/host.h>
 #include <kf/platform/user_folder.h>
+#include <kf/text/lettering.h>
 
 #include <SDL3/SDL.h>
 
@@ -154,6 +155,7 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "kf2: %s\n", problem.c_str());
     if (!open_disc(options.disc))
         return 1;
+    kf::lettering_start(std::filesystem::path(settings_file).parent_path() / "fonts");
     kf::settings_on_change(kf::apply_settings);
     kf::debug_tools_start(kf::settings().debug, folder.path);
     kf::psx::set_saves_directory(card_folder.c_str());

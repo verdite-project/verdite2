@@ -690,6 +690,29 @@ Checked 2026-12-22: `tests/area_map_test.cpp`; in the game: both maps by key and
 under one and moving under the other, tiles filling in on turning, the tiles after a restart, a save state, a save to
 the card and a reload after death; save points found in areas 0 to 6. Not checked: beside `main`, a real pad.
 
+## The text's fonts
+
+`main`'s fonts: menus, names and short messages in upper and lower case, and every sign, line of dialogue, description
+and place card lettered again, spaced by the letters' shapes. `text.font` chooses modern (the default) or classic, the
+disc's own letters; the finer switches are under Text on the settings window's Video page.
+
+- **The words come from the player's disc.** `main` has the whole US script as a table. This repository must not carry
+  game content, so `picture_reader.h` reads the words out of the disc's pictures as they are shown (3 ms at most), by a
+  code for the shape of each letter (`disc_letters.cpp`). A letter with one or two wrong pixels is still read. A picture
+  that cannot be read stays as it is. **Do not add a table of the game's text here.**
+- **Letter case** is a rule (`letter_case.h`), not `main`'s table of labels.
+- **No renderer change**: the letters go in the pages of video memory the game draws from, after each area's load
+  (`kf_hook_text_pages_uploaded`) and at once when an option changes. Labels are recognised as they are drawn
+  (`kf_hook_menu_label`), so the game's strings are never changed.
+- **The fonts are files** (`port/fonts/`, built into the program), written to `fonts/` beside settings.json, where a
+  player can redraw them. One that cannot be read falls back to the port's own.
+- The agent's `message <archive> <entry>` and `notice <id> [amount]` show any picture or short message.
+
+Checked 2026-12-22: all 655 pictures and 36 short messages of the US disc read, against `main`'s table: every
+difference left is the disc's own text where the table has a slip (lost full stops, "Hage's" for "Mage's"). All 204 of
+its labels come out the same by the rule. `tests/text_test.cpp`. In the game: dialogue, a sign, two messages, the menu
+in both fonts and with shadows. Not checked: beside `main`, state traces in both fonts.
+
 ## The End stays up
 
 Verdite2's EndingHold, carried 2026-12-02 (`patches/src/end.patch`). END.EXE's `main` plays the two
@@ -1248,7 +1271,7 @@ in the menu's picture at once.
 
 Not as `main`: turning does not follow the Gameplay page's style once past the welcome; the enemy turn speed for
 accelerated turning is x2.25, a step of its row, where `main` writes x2.2; there is no Motion row, as the frame rate is
-the one switch for it here; HD rumble and the lettering wait for their features; English only.
+the one switch for it here; HD rumble waits for its feature; English only.
 
 ## Checking a feature
 

@@ -288,6 +288,35 @@ OptionSection water_section(const RowMaker &rows) {
                      [](Settings &s) -> bool & { return s.graphics.waves; })}};
 }
 
+OptionSection text_section(const RowMaker &rows) {
+    constexpr Condition modern{[](const Settings &s) { return s.text.font == TextFont::modern; }, "Needs the Modern font."};
+    return {"Text",
+            {rows.choice({"text.font", "Font",
+                          "Modern: the port's lettering, with lower case, even spacing and redrawn signs and "
+                          "dialogue. Classic: the game's own letters."},
+                         {{0, "Classic"}, {1, "Modern"}},
+                         [](const Settings &s) { return s.text.font == TextFont::modern ? 1 : 0; },
+                         [](Settings &s, int value) { s.text.font = value != 0 ? TextFont::modern : TextFont::classic; }),
+             rows.toggle({"text.pictures", "Signs and dialogue in the new fonts",
+                          "Signs, dialogue, descriptions and place cards redrawn. Off shows the disc's own."},
+                         [](Settings &s) -> bool & { return s.text.pictures; }, modern),
+             rows.toggle({"text.normal_case", "Normal capitalisation",
+                          "Menus, names and messages as Use Item, Short Sword, Level up. Off keeps the game's capitals."},
+                         [](Settings &s) -> bool & { return s.text.normal_case; }, modern),
+             rows.toggle({"text.proportional_pictures", "Proportional spacing in signs and dialogue",
+                          "Letters placed by their shape and lines wrapped by their width. Applies to the next sign shown."},
+                         [](Settings &s) -> bool & { return s.text.proportional_pictures; }, modern),
+             rows.toggle({"text.proportional_menus", "Proportional spacing in menus",
+                          "The same for menu labels. Numbers stay in their columns."},
+                         [](Settings &s) -> bool & { return s.text.proportional_menus; }, modern),
+             rows.toggle({"text.shadow_pictures", "Shadow under signs and dialogue",
+                          "A dark shadow a pixel down and right of the letters, fading with them."},
+                         [](Settings &s) -> bool & { return s.text.shadow_pictures; }, modern),
+             rows.toggle({"text.shadow_menus", "Shadow under menu text",
+                          "The same for menu labels, numbers and the short messages in play."},
+                         [](Settings &s) -> bool & { return s.text.shadow_menus; }, modern)}};
+}
+
 OptionSection experimental_section(const RowMaker &rows) {
     OptionRow render =
         rows.number({"graphics.render_distance", "Render distance",
@@ -638,7 +667,7 @@ std::vector<OptionPage> settings_option_pages(SettingsAccess access) {
     pages.push_back({"Gameplay", {play_section(rows), shortcuts_section(rows), save_states_section(rows, shared)}});
     pages.push_back(
         {"Video",
-         {picture_section(rows), enhancements_section(rows), water_section(rows), experimental_section(rows)}});
+         {picture_section(rows), enhancements_section(rows), water_section(rows), text_section(rows), experimental_section(rows)}});
     pages.push_back(audio_page(rows));
     pages.push_back(keyboard_page(rows));
     pages.push_back(gamepad_page(rows));

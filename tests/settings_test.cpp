@@ -52,6 +52,14 @@ void bad_values_keep_defaults() {
     expect(read.settings.analog.turn_sensitivity == 1.0f, "out of range: default");
 }
 
+void text_options() {
+    const SettingsRead read = settings_parse(R"({"text": {"font": "classic", "shadow_menus": true}})");
+    expect(read.problems.empty() && read.settings.text.font == TextFont::classic, "a named choice");
+    expect(read.settings.text.shadow_menus && !read.settings.text.shadow_pictures, "one shadow");
+    const SettingsRead odd = settings_parse(R"({"text": {"font": "gothic"}})");
+    expect(odd.problems.size() == 1 && odd.settings.text.font == TextFont::modern, "not one of the names");
+}
+
 void whole_numbers() {
     expect(settings_parse(R"({"display": {"resolution_scale": 3}})").settings.display.resolution_scale == 3,
            "a whole number is read");
@@ -204,6 +212,7 @@ void every_kind_reads_back() {
     wanted.death_reload.enabled = false;
     wanted.map_key = "F5";
     wanted.sound = {Interpolation::gaussian, ReverbMode::legacy, PositionalMode::speakers, 0.25f};
+    wanted.text.font = TextFont::classic;
     wanted.keys["cross"] = {"F", "\\"};
     settings_try(wanted);
     expect(!settings_keep(), "saved");
@@ -211,6 +220,7 @@ void every_kind_reads_back() {
     const Settings &read = settings();
     expect(read.enemy_turn.multiplier == 1.25f && read.analog.turn_sensitivity == 0.7f, "numbers");
     expect(read.analog.mode == StickMode::tank && read.display.margin_columns == 32, "choices");
+    expect(read.text.font == TextFont::classic, "a named choice");
     expect(!read.death_reload.enabled && read.map_key == "F5", "a toggle and a name");
     expect(read.keys == wanted.keys, "a list of names");
     expect(read.sound.interpolation == Interpolation::gaussian && read.sound.reverb == ReverbMode::legacy &&
@@ -270,6 +280,7 @@ int main() {
     reads_each_kind();
     bad_values_keep_defaults();
     whole_numbers();
+    text_options();
     aspects();
     sound_choices();
     keys();

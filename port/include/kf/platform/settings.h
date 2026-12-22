@@ -27,6 +27,7 @@
 #include <kf/platform/item_turn.h>
 #include <kf/platform/key_bindings.h>
 #include <kf/platform/mouse_look.h>
+#include <kf/text/lettering.h>
 #include <kf/platform/save_states.h>
 
 #include <functional>
@@ -101,6 +102,7 @@ struct Settings {
     GoldPickupOptions gold_pickup;
     ShortcutOptions shortcuts;
     AreaMapOptions map;
+    TextOptions text;
     InterfaceOptions interface;
     bool pause_in_background = true; // gameplay.pause_in_background: still and silent without the focus
     SaveStateOptions save_states;
@@ -111,7 +113,7 @@ struct Settings {
 };
 
 // Before host_start: reads path, the file later changes are saved to, then the
-// environment variables that override it for this run (KF_SPU_INTERP, KF_REVERB,
+// environment variables that override it for this run (KF_FONT, KF_SPU_INTERP, KF_REVERB,
 // KF_POSAUDIO). Returns
 // what it could not use, one line each ("settings.json: not JSON"), for the log.
 std::vector<std::string> settings_load(const std::string &path);

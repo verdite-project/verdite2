@@ -95,6 +95,13 @@ const char *kf_game_play_sound_at(int sound, int x, int z);
 // For testing: stops the area's music, so an effect can be measured alone.
 void kf_game_stop_music(void);
 
+// For testing the text: a message picture as reading a sign shows it (archive 3
+// TALK.T or 6 ITEM.T), returning when it is dismissed; and a short message in
+// play, with the amount for the one that has one (21, GOLD). Only from
+// kf_hook_game_between_updates. NULL, or why not.
+const char *kf_game_show_message(int archive, int entry);
+const char *kf_game_show_notice(int id, int amount);
+
 // Kills the player as a hit that takes the last HP does (player_death_begin).
 // Only from kf_hook_game_between_updates. Returns NULL, or why it could not.
 const char *kf_game_kill_player(void);

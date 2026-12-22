@@ -196,6 +196,26 @@ index 6e6b04c0ef979d2f2a003d42d3b256057e1d6368..73bbb40c899bbb2a7a20d19f1d5ccf80
              ExitCriticalSection();
              VSync(0);
          } else {
+diff --git a/src/game/cd_stream.cpp b/src/game/cd_stream.cpp
+index 53033b6322d31de67f67a8b6983287b652e6d6fb..18497b4f7ff6771a075b6aba313208a81885ee36 100644
+--- a/src/game/cd_stream.cpp
++++ b/src/game/cd_stream.cpp
+@@ -3,6 +3,7 @@
+ #include <kf/game/cd.h>
+ #include <kf/game/memory.h>
+ #include <kf/game/menu.h>
++#include <kf/text/text_hooks.h>
+ #include <psyq/kernel.h>
+ #include <psyq/libc.h>
+ #include <psyq/pad.h>
+@@ -97,6 +98,7 @@ void cd_request_service_stream(void)
+         consumed += CD_IMAGE_RECORD_HEADER_BYTES;
+         if (source[0] == CD_IMAGE_RECORD_END_MARKER) {
+             DrawSync(0);
++            kf_hook_text_pages_uploaded(); /* PC extension: the port's fonts */
+             request->sector_count = 0;
+             cd_request_advance(request);
+             return;
 diff --git a/src/game/display.cpp b/src/game/display.cpp
 index d56a9387dd13764291954f30323a0d91ad997311..ff16f6d6c55f36813a560eac52ee2c9231f38404 100644
 --- a/src/game/display.cpp
@@ -217,19 +237,37 @@ index d56a9387dd13764291954f30323a0d91ad997311..ff16f6d6c55f36813a560eac52ee2c92
  }
  
 diff --git a/src/game/display_pool_fade.cpp b/src/game/display_pool_fade.cpp
-index a5b367da760ec2a9eba31345235cc59ec8c9f21c..8ca14304c8d16f190f9776cc9ac1692917809d1c 100644
+index a5b367da760ec2a9eba31345235cc59ec8c9f21c..d3b253cc4be05cea821f5a27d98a7ca2fc353e75 100644
 --- a/src/game/display_pool_fade.cpp
 +++ b/src/game/display_pool_fade.cpp
-@@ -26,6 +26,8 @@
+@@ -26,6 +26,9 @@
  #include <kf/game/menu.h>
  #include <kf/game/notification_quad.h>
  #include <kf/game/notify.h>
 +#include <kf/platform/game_hooks.h>
++#include <kf/text/text_hooks.h>
 +#include <kf/game/game.h>
  
  enum {
      MENU_FADE_NEUTRAL_SHADE = 128
-@@ -216,6 +218,10 @@ s32 menu_fade_transition(s32 level, s32 step)
+@@ -212,10 +215,27 @@ s32 menu_fade_transition(s32 level, s32 step)
+             setTPage(quad, 0, 2, 960, 256);
+             setRGB0(quad, level, level, level);
+             AddPrim((void *)(scene_display_sys.display_state.ordering_table + 1), (void *)quad);
++
++            /* PC extension: the letters' shadow, a pixel down and right and
++               twice as strong, taken from the picture before they are */
++            if (kf_hook_picture_shadow() != 0) {
++                MENU_FADE_NEXT_QUAD();
++                SetSemiTrans((void *)quad, 1);
++                setXYWH(quad, 33, 11, 255, 255);
++                setUVWH(quad, 0, 0, 255, 255);
++                setClut(quad, 576, 511);
++                setTPage(quad, 0, 2, 960, 256);
++                setRGB0(quad, level * 2, level * 2, level * 2);
++                AddPrim((void *)(scene_display_sys.display_state.ordering_table + 1), (void *)quad);
++            }
+         } while (0);
  
          DrawSync(0);
          display_present_frame();
@@ -240,7 +278,16 @@ index a5b367da760ec2a9eba31345235cc59ec8c9f21c..8ca14304c8d16f190f9776cc9ac16929
          level += step;
          if (level <= 0 || level >= 120) {
              break;
-@@ -288,6 +294,8 @@ void menu_show_transition_image(u16 archive_slot, u16 archive_entry)
+@@ -254,6 +274,8 @@ void menu_show_transition_image(u16 archive_slot, u16 archive_entry)
+     DrawSync(0);
+     cd_archive_read(archive_slot, archive_entry,
+                     (u_long *)scene_display_sys.display_state.asset_load_buffer);
++    /* PC extension: the port's fonts */
++    kf_hook_message_picture(archive_slot, archive_entry, scene_display_sys.display_state.asset_load_buffer);
+     tim_upload_images(scene_display_sys.display_state.asset_load_buffer);
+     DrawSync(0);
+ 
+@@ -288,6 +310,8 @@ void menu_show_transition_image(u16 archive_slot, u16 archive_entry)
              break;
          }
      }
@@ -1278,10 +1325,10 @@ index 900bea7af02a799640702607b9ae29f06dae511c..b073ca8812c7e29b5894baece490bfcc
  }
  
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2c66c0ddd 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35a6ee3b51 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
-@@ -23,6 +23,10 @@
+@@ -23,6 +23,11 @@
  #include <psyq/kernel.h>
  #include <kf/game/tmd.h>
  #include <kf/game/pool.h>
@@ -1289,10 +1336,11 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
 +#include <kf/platform/game_hooks.h>
 +#include <kf/platform/settings_page.h>
 +#include <kf/platform/menu_pointer_hooks.h>
++#include <kf/text/text_hooks.h>
  
  static POLY_FT4 *current_poly_ft4;
  
-@@ -66,7 +70,7 @@ enum {
+@@ -66,7 +71,7 @@ enum {
      MENU_PRIMITIVE_BUFFER_BYTES = 0x6400
  };
  
@@ -1301,7 +1349,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
  
  enum {
      CARD_MENU_ROW_CAPACITY = CARD_DIRECTORY_CAPACITY / CARD_FILE_BLOCKS + 1,
-@@ -320,6 +324,12 @@ s32 menu_run_root_controller(void)
+@@ -320,6 +325,12 @@ s32 menu_run_root_controller(void)
  
          cursor = menu_poll_choice_input(cursor, MENU_ROOT_CANCEL_ROW,
              &selection, &confirmed, &outcome);
@@ -1314,7 +1362,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          buttons = PadRead(1);
          for (frame = 0; frame < 2; frame++) {
              menu_frame_begin();
-@@ -394,6 +404,15 @@ s32 menu_item_selection_controller(void)
+@@ -394,6 +405,15 @@ s32 menu_item_selection_controller(void)
      menu.rows = rows;
      menu.values = values;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1330,7 +1378,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
      if (menu.list.entry_count != 0
         && menu_load_item_model(indices[menu.list.selected_index]) != 0) {
          return MENU_RESULT_CANCELLED;
-@@ -419,6 +438,9 @@ s32 menu_item_selection_controller(void)
+@@ -419,6 +439,9 @@ s32 menu_item_selection_controller(void)
  
          menu_update_list_input(&menu.list, indices, &confirmed, &outcome);
          selected_item = indices[menu.list.selected_index];
@@ -1340,7 +1388,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          if (confirmed == TRUE) {
              menu_play_sound_cue(MENU_SOUND_CONFIRM);
              if (selected_item == MENU_MAP_ITEM_FIRST
-@@ -710,6 +732,15 @@ s32 menu_choose_magic_action(void)
+@@ -710,6 +733,15 @@ s32 menu_choose_magic_action(void)
      menu.values = values;
      menu.list.list_y = MENU_MAGIC_LIST_Y;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1356,7 +1404,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
-@@ -730,6 +761,10 @@ s32 menu_choose_magic_action(void)
+@@ -730,6 +762,10 @@ s32 menu_choose_magic_action(void)
          }
  
          menu_update_list_input(&menu.list, NULL, &confirmed, &outcome);
@@ -1367,7 +1415,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          if (confirmed == TRUE) {
              menu_play_sound_cue(MENU_SOUND_CONFIRM);
          }
-@@ -797,6 +832,7 @@ void menu_equipment_list_controller(void)
+@@ -797,6 +833,7 @@ void menu_equipment_list_controller(void)
      u32 choice;
  
      memcpy((void *)initial_rows, (const void *)menu_equipment_category_labels, sizeof initial_rows);
@@ -1375,7 +1423,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
      menu_build_equipped_label_rows(current_rows);
      menu_list_init(&menu.list, MENU_WINDOW_ROOT, MENU_ROOT_EQUIPMENT);
      menu.list.entry_count = MENU_CATEGORY_COUNT;
-@@ -894,29 +930,36 @@ void menu_equipment_category_controller(s32 category)
+@@ -894,29 +931,36 @@ void menu_equipment_category_controller(s32 category)
      s32 frame;
      u8 selected_item;
      u8 other_slot_item_id;
@@ -1412,7 +1460,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          first = ITEM_SHIELD_FIRST;
          last = ITEM_SHIELD_LAST;
          break;
-@@ -926,6 +969,8 @@ void menu_equipment_category_controller(s32 category)
+@@ -926,6 +970,8 @@ void menu_equipment_category_controller(s32 category)
                                          ? cur_avatar_status.equipped_extra_id
                                          : cur_avatar_status.equipped_accessory_id);
          first = ITEM_ACCESSORY_FIRST;
@@ -1421,7 +1469,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          if (other_slot_item_id != EQUIPMENT_NONE) {
              event_item_counters_table[other_slot_item_id]--;
          }
-@@ -933,6 +978,7 @@ void menu_equipment_category_controller(s32 category)
+@@ -933,6 +979,7 @@ void menu_equipment_category_controller(s32 category)
          break;
      }
  
@@ -1429,7 +1477,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
      count = menu_collect_masked_item_rows(event_item_counters_table, rows, values, item_ids,
          first, last);
      memcpy((void *)rows[count].codes, (const void *)menu_none_option_glyphs.codes,
-@@ -946,9 +992,19 @@ void menu_equipment_category_controller(s32 category)
+@@ -946,9 +993,19 @@ void menu_equipment_category_controller(s32 category)
      menu.rows = rows;
      menu.values = values;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1449,7 +1497,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          return;
      }
  
-@@ -986,10 +1042,14 @@ void menu_equipment_category_controller(s32 category)
+@@ -986,10 +1043,14 @@ void menu_equipment_category_controller(s32 category)
      }
  
      menu_release_item_model();
@@ -1465,7 +1513,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
              break;
          case MENU_CATEGORY_ARM:
              player_set_equipment_slot(enum_decode<ObjectId>(outcome),
-@@ -1052,6 +1112,15 @@ void menu_choose_primary_magic_shortcut(void)
+@@ -1052,6 +1113,15 @@ void menu_choose_primary_magic_shortcut(void)
      menu.values = values;
      menu.list.list_y = MENU_MAGIC_LIST_Y;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1481,7 +1529,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
-@@ -1082,7 +1151,8 @@ void menu_choose_primary_magic_shortcut(void)
+@@ -1082,7 +1152,8 @@ void menu_choose_primary_magic_shortcut(void)
          }
      }
  
@@ -1491,7 +1539,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          player_set_primary_magic_shortcut_id(enum_decode<EffectKind>(outcome));
      }
  }
-@@ -1130,6 +1200,22 @@ void menu_item_magic_controller(void)
+@@ -1130,6 +1201,22 @@ void menu_item_magic_controller(void)
      menu.byte_values = counts;
      menu.number_values = numbers;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1514,7 +1562,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
  
      if (menu.list.entry_count != 0
         && menu_load_item_model(item_ids[menu.list.selected_index]) != 0) {
-@@ -1170,7 +1256,8 @@ void menu_item_magic_controller(void)
+@@ -1170,7 +1257,8 @@ void menu_item_magic_controller(void)
          }
      }
  
@@ -1524,7 +1572,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          player_set_secondary_magic_shortcut_id(enum_decode<EffectKind>(magic_ids[outcome]));
          player_set_secondary_item_shortcut_id(enum_decode<ObjectId>(item_ids[outcome]));
      }
-@@ -1565,6 +1652,7 @@ void menu_options_controller(void)
+@@ -1565,6 +1653,7 @@ void menu_options_controller(void)
  
          input_wait_brief_release();
          buttons = input_read_mark_active();
@@ -1532,7 +1580,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          confirmed = FALSE;
          if (buttons & pad_move_forward_mask) {
              menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
-@@ -1603,6 +1691,7 @@ void menu_options_controller(void)
+@@ -1603,6 +1692,7 @@ void menu_options_controller(void)
              menu_draw_window(MENU_WINDOW_OPTIONS, MENU_OPTION_CANCEL_ROW + 1,
                  choice, confirmed);
              menu_draw_options_rows(&labels[0], &labels[1], selected);
@@ -1540,7 +1588,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
              menu_present_frame();
          }
      }
-@@ -1684,6 +1773,7 @@ s32 menu_card_browser(void)
+@@ -1684,6 +1774,7 @@ s32 menu_card_browser(void)
  
          input_wait_brief_release();
          buttons = input_read_mark_active();
@@ -1548,7 +1596,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          if ((buttons & pad_move_forward_mask) || (buttons & pad_move_back_mask)) {
              menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
              menu_play_sound_cue(MENU_SOUND_CURSOR);
-@@ -2229,7 +2319,8 @@ MenuWindowLayout menu_window_layouts[MENU_WINDOW_COUNT] = {
+@@ -2229,7 +2320,8 @@ MenuWindowLayout menu_window_layouts[MENU_WINDOW_COUNT] = {
              { {
                    31, 201
                }, { {
@@ -1558,7 +1606,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
                     } } },
          },
      },
-@@ -3791,6 +3882,7 @@ s32 menu_poll_choice_input(s32 index, s32 last, s32 *selection, b32 *confirmed,
+@@ -3791,6 +3883,7 @@ s32 menu_poll_choice_input(s32 index, s32 last, s32 *selection, b32 *confirmed,
      *confirmed = FALSE;
      input_wait_brief_release();
      buttons = input_read_mark_active();
@@ -1566,7 +1614,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
      if (buttons & pad_move_forward_mask) {
          menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
          menu_play_sound_cue(MENU_SOUND_CURSOR);
-@@ -3830,6 +3922,13 @@ u32 menu_update_list_input(MenuList *list, const u8 *item_ids,
+@@ -3830,6 +3923,13 @@ u32 menu_update_list_input(MenuList *list, const u8 *item_ids,
      *confirmed = FALSE;
      input_wait_brief_release();
      buttons = input_read_mark_active();
@@ -1580,7 +1628,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
  
      if (list->entry_count == 0) {
          if (buttons != 0) {
-@@ -4423,6 +4522,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+@@ -4423,6 +4523,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
          }
          input_wait_brief_release();
          buttons = input_read_mark_active();
@@ -1588,7 +1636,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
          confirmed = FALSE;
          if ((buttons & pad_move_forward_mask) || (buttons & pad_move_back_mask)) {
              menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
-@@ -4446,6 +4546,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+@@ -4446,6 +4547,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
              menu_update_item_preview(item_id);
              menu_render_list(list, render_mode);
              menu_draw_two_option(&labels[0], &labels[1], choice, confirmed);
@@ -1596,7 +1644,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
              menu_present_frame();
          }
      }
-@@ -4460,6 +4561,7 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
+@@ -4460,6 +4562,7 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
  
      s16 frame_reserve[4];
  
@@ -1604,7 +1652,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
      if (layout->title.position.x != 0) {
          menu_blit_sprite_translucent(&menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND], &layout->title.position);
          menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &layout->title);
-@@ -4476,6 +4578,10 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
+@@ -4476,6 +4579,10 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
                  menu_blit_sprite(&menu_sprite_defs[MENU_SPRITE_SELECTION_CURSOR], &row->position);
              }
              menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], row);
@@ -1615,7 +1663,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
              row++;
              index++;
          } while (index < count);
-@@ -4497,6 +4603,10 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
+@@ -4497,6 +4604,10 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
      s32 code;
      s32 shown_number;
  
@@ -1626,7 +1674,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
      if (list->title.position.x != 0) {
          menu_blit_sprite_translucent(&menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND], &list->title.position);
          menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &list->title);
-@@ -4511,6 +4621,9 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
+@@ -4511,6 +4622,9 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
          for (row = 0; row < list->visible_rows && row < list->entry_count; row++) {
              text.position.x = list->list_x + 5;
              text.position.y = list->list_y + 5 + row * 14;
@@ -1636,7 +1684,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
              out_codes = text.glyphs.codes;
              for (code = 0; code < list->glyphs_per_entry; code++) {
                  *out_codes++ = *row_glyphs++;
-@@ -4659,6 +4772,14 @@ enum {
+@@ -4659,6 +4773,14 @@ enum {
  void menu_draw_two_option(const MenuGlyphString *accept_label,
                            const MenuGlyphString *decline_label, s32 selected_choice, b32 confirmation)
  {
@@ -1651,7 +1699,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
      if (selected_choice == MENU_CHOICE_ACCEPT) {
          menu_blit_sprite(&menu_sprite_defs[MENU_SPRITE_SELECTION_CURSOR],
              &accept_label->position);
-@@ -4704,11 +4825,20 @@ void menu_update_item_preview(s32 item_id)
+@@ -4704,11 +4826,20 @@ void menu_update_item_preview(s32 item_id)
      rotation.t[0] = menu_item_preview_translation.vx;
      rotation.t[1] = menu_item_preview_translation.vy;
      rotation.t[2] = menu_item_preview_translation.vz;
@@ -1677,7 +1725,48 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
  
      light.m[0][0] = FIXED12_ONE / 2;
      light.m[0][1] = FIXED12_ONE / 2;
-@@ -4986,6 +5116,7 @@ void menu_render_list_mode_8_9_noop(void)
+@@ -4859,6 +4990,30 @@ void menu_blit_sprite_fixed_clut(const MenuSpriteDef *sprite, const MenuPoint *p
+     primitive_buffer_commit_poly_ft4(MENU_WIDGET_OT_DEPTH);
+ }
+ 
++/* PC extension: the label in the port's letters (kf/text/text_hooks.h). FALSE:
++   it is drawn the game's way. */
++static b32 menu_draw_port_letters(const MenuSpriteDef *font, const MenuGlyphString *string)
++{
++    KfMenuLetter letters[KF_MENU_LETTERS];
++    const u8 *label = (const u8 *)string;
++    b32 own_label = label >= (const u8 *)menu_window_layouts &&
++        label < (const u8 *)(menu_window_layouts + MENU_WINDOW_COUNT);
++    s32 count = kf_hook_menu_label(string->glyphs.codes,
++        own_label ? KF_LABEL_ALIGN_RIGHT : KF_LABEL_INDENT, letters);
++    s32 i;
++
++    for (i = 0; i < count; i++) {
++        primitive_buffer_begin_poly_ft4();
++        current_poly_ft4->tpage = font->tpage;
++        current_poly_ft4->clut = font->clut;
++        setXYWH(current_poly_ft4, string->position.x + letters[i].x, string->position.y,
++            letters[i].width, letters[i].height);
++        setUVWH(current_poly_ft4, letters[i].u, letters[i].v, letters[i].width, letters[i].height);
++        primitive_buffer_commit_poly_ft4(MENU_CONTENT_OT_DEPTH);
++    }
++    return count >= 0;
++}
++
+ void menu_draw_string(const MenuSpriteDef *font, const MenuGlyphString *string)
+ {
+     enum {
+@@ -4872,6 +5027,9 @@ void menu_draw_string(const MenuSpriteDef *font, const MenuGlyphString *string)
+     if (*code == MENU_TEXT_END) {
+         return;
+     }
++    if (menu_draw_port_letters(font, string) == TRUE) { /* PC extension */
++        return;
++    }
+     x_offset = 0;
+     do {
+         primitive_buffer_begin_poly_ft4();
+@@ -4986,6 +5144,7 @@ void menu_render_list_mode_8_9_noop(void)
  
  void menu_frame_begin(void)
  {
@@ -1685,7 +1774,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
      scene_display_sys.display_state.buffer_index =
          display_next_buffer(scene_display_sys.display_state.buffer_index);
      scene_display_sys.display_state.primitive_buffer =
-@@ -5026,6 +5157,7 @@ void menu_frame_begin(void)
+@@ -5026,6 +5185,7 @@ void menu_frame_begin(void)
  
  void menu_present_frame(void)
  {
@@ -1693,7 +1782,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
      DrawSync(0);
      VSync(0);
      PutDrawEnv(&scene_display_sys.display_draw_environments[
-@@ -5033,8 +5165,10 @@ void menu_present_frame(void)
+@@ -5033,8 +5193,10 @@ void menu_present_frame(void)
      PutDispEnv(&scene_display_sys.display_disp_environments[
                     enum_encode<u8>(scene_display_sys.display_state.buffer_index)]);
      LoadImage(&menu_frame_upload_rect, menu_frame_upload_pixels);
@@ -1704,6 +1793,83 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..1368926aac75dffce98c3e0966a7b4a2
  }
  
  void menu_enter_display_state(s32 mode)
+@@ -5121,10 +5283,33 @@ void primitive_buffer_begin_poly_ft4(void)
+         MENU_PRIMITIVE_BRIGHTNESS);
+ }
+ 
++/* PC extension: under the letter or digit just linked, the same one near black
++   a pixel down and right. Linked after it, so drawn before it. */
++static void menu_letter_shadow(s32 depth)
++{
++    const POLY_FT4 *letter = current_poly_ft4 - 1;
++    const MenuSpriteDef *text = &menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS];
++    const MenuSpriteDef *digits = &menu_sprite_defs[MENU_SPRITE_NUMBER_ATLAS];
++
++    if (kf_hook_menu_shadow() == 0 ||
++        ((letter->tpage != text->tpage || letter->clut != text->clut) &&
++         (letter->tpage != digits->tpage || letter->clut != digits->clut)) ||
++        (u8 *)(current_poly_ft4 + 1) > scene_display_sys.display_state.primitive_buffer->end) {
++        return;
++    }
++    *current_poly_ft4 = *letter;
++    setRGB0(current_poly_ft4, KF_MENU_SHADOW_GREY, KF_MENU_SHADOW_GREY, KF_MENU_SHADOW_GREY);
++    setXYWH(current_poly_ft4, letter->x0 + 1, letter->y0 + 1,
++        letter->x1 - letter->x0, letter->y2 - letter->y0);
++    AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)current_poly_ft4);
++    current_poly_ft4++;
++}
++
+ void primitive_buffer_commit_poly_ft4(s32 depth)
+ {
+     AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)current_poly_ft4);
+     current_poly_ft4++;
++    menu_letter_shadow(depth); /* PC extension */
+     scene_display_sys.display_state.primitive_buffer->cursor = (u8 *)current_poly_ft4;
+ }
+ 
+diff --git a/src/game/notifications.cpp b/src/game/notifications.cpp
+index 563e44644dbd7211c478b2fc52079ad55e84ae57..bfd5609a2e06b792509cd1f64a9276df3bbb9282 100644
+--- a/src/game/notifications.cpp
++++ b/src/game/notifications.cpp
+@@ -7,6 +7,7 @@
+ #include <kf/game/render_types.h>
+ #include <kf/lib/enum.h>
+ #include <kf/lib/types.h>
++#include <kf/text/text_hooks.h>
+ #include <psyq/sdk.h>
+ 
+ void notification_draw_quad(const NotificationQuad *source, u16 tpage_flags, const u8 *color)
+@@ -35,6 +36,20 @@ void notification_draw_quad(const NotificationQuad *source, u16 tpage_flags, con
+     AddPrim((void *)(scene_display_sys.display_state.ordering_table + 1), (void *)quad);
+ }
+ 
++/* PC extension: the message's shadow, a pixel down and right and twice as
++   strong, taken from the picture before the message is. */
++static void notification_draw_shadow(const NotificationQuad *source, u8 brightness)
++{
++    NotificationQuad shadow = *source;
++    u8 strength = brightness > 127 ? 255 : brightness * 2;
++    u8 color[3];
++
++    shadow.x++;
++    shadow.y++;
++    color[0] = color[1] = color[2] = strength;
++    notification_draw_quad(&shadow, GPU_TPAGE_ABR(RENDER_QUEUE_BLEND_SUBTRACT), color);
++}
++
+ void notification_draw(void)
+ {
+     NotificationQuad *quad = notification_quads;
+@@ -48,6 +63,9 @@ void notification_draw(void)
+         if (quad->kind != SPRITE_HIDDEN) {
+             notification_draw_quad(quad, GPU_TPAGE_ABR(RENDER_QUEUE_BLEND_ADD), color);
+             notification_draw_quad(quad, GPU_TPAGE_ABR(RENDER_QUEUE_BLEND_SUBTRACT), color);
++            if (kf_hook_menu_shadow() != 0) {
++                notification_draw_shadow(quad, color[0]); /* PC extension */
++            }
+         }
+         quad++;
+     } while (quad->kind != SPRITE_END);
 diff --git a/src/game/player_combat_stats.cpp b/src/game/player_combat_stats.cpp
 index 8ffe8a2e2a39f02dedb71e13f6c30798d63ef508..103b3f694e407c21b70951307a26a7a94de3273a 100644
 --- a/src/game/player_combat_stats.cpp

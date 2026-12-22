@@ -218,6 +218,20 @@ SetupGroup water_group() {
               true}}};
 }
 
+SetupGroup lettering_group() {
+    return {"lettering",
+            "Lettering",
+            "",
+            {{"Classic font",
+              "The game's own capital letters, as the PlayStation drew them.",
+              {original, balanced},
+              {number("text.font", 0)}},
+             {"Modern font",
+              "New fonts with lower case and even spacing, and the signs and dialogue redrawn in them.",
+              {modern},
+              {number("text.font", 1)}}}};
+}
+
 SetupGroup sound_group() {
     const auto values = [](Interpolation interpolation, ReverbMode reverb, PositionalMode positional) -> Values {
         return {number("sound.interpolation", static_cast<double>(interpolation)),
@@ -259,7 +273,7 @@ SetupPage presentation_page() {
     return {"presentation",
             "Presentation",
             tiers_text,
-            {image_group(), lighting_group(), water_group(), sound_group(), view_group()},
+            {image_group(), lettering_group(), lighting_group(), water_group(), sound_group(), view_group()},
             verdite::SetupPageTiers::Offered};
 }
 

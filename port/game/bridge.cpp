@@ -10,6 +10,7 @@ namespace kf_game {
 #include <kf/game/audio.h>
 #include <kf/game/callback.h>
 #include <kf/game/card.h>
+#include <kf/game/cd.h>
 #include <kf/game/event_counter.h>
 #include <kf/game/item.h>
 #include <kf/game/effect.h>
@@ -18,6 +19,9 @@ namespace kf_game {
 #include <kf/game/menu.h>
 #include <kf/game/event_state.h>
 #include <kf/game/event_stream.h>
+#include <kf/game/graphics.h>
+#include <kf/game/notify.h>
+#include <kf/game/notify_types.h>
 #include <kf/game/player.h>
 #include <kf/game/resources.h>
 
@@ -176,6 +180,27 @@ extern "C" const char *kf_game_open_save_menu(void) {
     event_world_state_save_slot(asset_status.active_resource_ids[RESOURCE_SLOT_MAP_REGION]);
     player_render_frame_and_release_pool();
     menu_card_save_browser();
+    return nullptr;
+}
+
+extern "C" const char *kf_game_show_message(int archive, int entry) {
+    constexpr s32 item_entries = 548, talk_entries = 755; // the disc's
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    const bool in_talk = archive == RESOURCE_ARCHIVE_TALK && entry < talk_entries;
+    const bool in_item = archive == RESOURCE_ARCHIVE_ITEM && entry < item_entries;
+    if (!in_talk && !in_item)
+        return "no such message";
+    if (cd_archive_entry_extent(static_cast<u16>(archive), static_cast<u16>(entry), NULL) == 0)
+        return "that message is empty";
+    menu_show_transition_image(static_cast<u16>(archive), static_cast<u16>(entry));
+    return nullptr;
+}
+
+extern "C" const char *kf_game_show_notice(int id, int amount) {
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    notify_enqueue(enum_decode<NotificationId>(static_cast<u8>(id)), static_cast<s32>(amount));
     return nullptr;
 }
 

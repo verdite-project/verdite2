@@ -96,6 +96,12 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"gameplay.shortcuts_fade", [](Settings &s) -> bool & { return s.shortcuts.fades; }},
     {"gameplay.gold_pickup", [](Settings &s) -> bool & { return s.gold_pickup.enabled; }},
     {"gameplay.pause_in_background", [](Settings &s) -> bool & { return s.pause_in_background; }},
+    {"text.pictures", [](Settings &s) -> bool & { return s.text.pictures; }},
+    {"text.normal_case", [](Settings &s) -> bool & { return s.text.normal_case; }},
+    {"text.proportional_pictures", [](Settings &s) -> bool & { return s.text.proportional_pictures; }},
+    {"text.proportional_menus", [](Settings &s) -> bool & { return s.text.proportional_menus; }},
+    {"text.shadow_pictures", [](Settings &s) -> bool & { return s.text.shadow_pictures; }},
+    {"text.shadow_menus", [](Settings &s) -> bool & { return s.text.shadow_menus; }},
     {"map.enabled", [](Settings &s) -> bool & { return s.map.enabled; }},
     {"map.fill_in", [](Settings &s) -> bool & { return s.map.fill_in; }},
     {"debug.enabled", [](Settings &s) -> bool & { return s.debug.enabled; }},
@@ -162,6 +168,10 @@ constexpr std::array<Choice, 3> pad_scheme_choices = {{
     {"modern", choice(PadScheme::modern)},
     {"modern_triggers", choice(PadScheme::modern_triggers)},
 }};
+constexpr std::array<Choice, 2> font_choices = {{
+    {"classic", choice(TextFont::classic)},
+    {"modern", choice(TextFont::modern)},
+}};
 constexpr std::array<Choice, 2> shortcut_label_choices = {{{"keyboard", 1}, {"controller", 0}}};
 struct ChoiceOption {
     const char *key;
@@ -170,7 +180,9 @@ struct ChoiceOption {
     int (*get)(const Settings &);
     void (*set)(Settings &, int);
 };
-constexpr std::array<ChoiceOption, 7> choice_options = {{
+constexpr std::array<ChoiceOption, 8> choice_options = {{
+    {"text.font", "KF_FONT", font_choices, [](const Settings &s) { return choice(s.text.font); },
+     [](Settings &s, int value) { s.text.font = static_cast<TextFont>(value); }},
     {"gameplay.shortcuts_pad", "KF_SHORTCUTS_PAD", pad_scheme_choices,
      [](const Settings &s) { return choice(s.shortcuts.pad); },
      [](Settings &s, int value) { s.shortcuts.pad = static_cast<PadScheme>(value); }},

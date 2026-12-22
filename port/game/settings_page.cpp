@@ -5,6 +5,7 @@
 #include <kf/platform/menu_font.h>
 #include <kf/platform/menu_pointer_hooks.h>
 #include <kf/platform/settings_page.h>
+#include <kf/text/text_hooks.h>
 
 #pragma clang section bss = "kf_game_bss" data = "kf_game_data"
 namespace kf_game {
@@ -50,7 +51,8 @@ void draw_text_dark(const MenuGlyphString &string) {
     draw_text(string);
     const POLY_FT4 *end = reinterpret_cast<POLY_FT4 *>(scene_display_sys.display_state.primitive_buffer->cursor);
     for (; letter < end; letter++)
-        setRGB0(letter, dark, dark, dark);
+        if (letter->r0 != KF_MENU_SHADOW_GREY) // its shadow is dark already
+            setRGB0(letter, dark, dark, dark);
 }
 
 void draw_box(const MenuGlyphString &string) {

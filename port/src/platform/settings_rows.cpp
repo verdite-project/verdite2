@@ -238,6 +238,11 @@ constexpr std::array rows = {
     SettingsRow{SettingsTopic::controls, "CONTROLS", stick_modes,
                 [](double value) { return named(std::array{"2D", "2D ACCEL", "3D"}, value); },
                 stick_mode, set_stick_mode},
+    SettingsRow{SettingsTopic::gameplay, "FONT", off_on,
+                [](double value) -> std::string { return value != 0 ? "MODERN" : "CLASSIC"; },
+                [](const Settings &s) -> double { return s.text.font == TextFont::modern; },
+                [](Settings &s, double value) { s.text.font = value != 0 ? TextFont::modern : TextFont::classic; }},
+
     SettingsRow{SettingsTopic::controls, "INVERTED CAMERA", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.analog.invert_pitch; },
                 [](Settings &s, double value) { s.analog.invert_pitch = value != 0; },

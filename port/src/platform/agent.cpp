@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstdio>
 #include <cmath>
 #include <cstdlib>
@@ -90,6 +91,10 @@ std::uint64_t held_until_ns(long hold_ms) { return SDL_GetTicksNS() + static_cas
 
 bool quit_requested;
 bool game_updating; // GAME has reached its update loop since its program started
+struct NumberPair {
+    int first, second;
+};
+std::optional<NumberPair> message_request; // an archive and entry, shown between updates
 bool save_menu_request;          // the save point's menu, opened between updates
 std::optional<int> hold_request; // an item held up as a pickup holds it, between updates
 bool kill_request;               // the player dies between updates
@@ -556,6 +561,37 @@ std::string do_give(verdite::AgentArgs args) {
     return verdite::json_ok("give");
 }
 
+// Two whole numbers, the second 0 when left out.
+std::optional<NumberPair> number_pair(verdite::AgentArgs args) {
+    std::array<int, 2> numbers{};
+    if (args.empty() || args.size() > numbers.size())
+        return std::nullopt;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const char *end = args[i].data() + args[i].size();
+        const auto read = std::from_chars(args[i].data(), end, numbers.at(i));
+        if (read.ec != std::errc() || read.ptr != end || numbers.at(i) < 0)
+            return std::nullopt;
+    }
+    return NumberPair{numbers[0], numbers[1]};
+}
+
+std::string do_message(verdite::AgentArgs args) {
+    const auto wanted = number_pair(args);
+    if (!wanted || args.size() != 2)
+        return verdite::json_error("message <archive: 3 or 6> <entry>");
+    message_request = wanted;
+    return verdite::json_ok("message");
+}
+
+std::string do_notice(verdite::AgentArgs args) {
+    const auto wanted = number_pair(args);
+    if (!wanted)
+        return verdite::json_error("notice <id> [amount]");
+    if (const char *why = kf_game_show_notice(wanted->first, wanted->second))
+        return verdite::json_error(why);
+    return verdite::json_ok("notice");
+}
+
 std::string do_save_menu(verdite::AgentArgs) {
     if (!in_area())
         return verdite::json_error("no area is loaded");
@@ -734,6 +770,8 @@ void agent_start() {
         {"stopmusic", "stopmusic - stop the area's music until the next area (testing)", do_stop_music},
         {"crash", "crash - die of an illegal instruction now, to test the crash report", do_crash},
         {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},
+        {"message", "message <archive> <entry> - show a sign (6, ITEM.T) or a line of dialogue (3, TALK.T) before the next update; a press closes it (testing)", do_message},
+        {"notice", "notice <id> [amount] - show a short message in play, 0 to 35; 21 is GOLD, with the amount (testing)", do_notice},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
         {"hold", "hold <item id> - hold an item up as a pickup does, before the next update; cross takes it (testing)", do_hold},
         {"hands", "hands [weapon|spell|next|previous|use] - what Shortcuts holds, or one of its presses; hands put weapon|spell <id> or put <hotkey 2..5> <spell> <item> fills a place, 255 for none (testing)", do_hands},
@@ -820,6 +858,12 @@ extern "C" void kf_hook_game_between_updates(void) {
                                 : "{\"kill\":\"done\"}");
     }
     kf::map_key_between_updates();
+    if (kf::message_request) {
+        const kf::NumberPair message = *kf::message_request;
+        kf::message_request.reset();
+        if (const char *why = kf_game_show_message(message.first, message.second))
+            verdite::agent_note("{\"message\":\"refused\",\"error\":" + verdite::json_quote(why) + "}");
+    }
     if (kf::save_menu_request) {
         kf::save_menu_request = false;
         const char *why = kf_game_open_save_menu();

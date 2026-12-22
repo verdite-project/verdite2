@@ -386,7 +386,20 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/runtime/sound.cpp
   port/src/runtime/water.cpp
   port/src/runtime/water_field.cpp
-  port/src/runtime/mirror_plane.cpp)
+  port/src/runtime/mirror_plane.cpp
+  port/src/text/character_map.cpp
+  port/src/text/disc_letters.cpp
+  port/src/text/disc_text.cpp
+  port/src/text/font.cpp
+  port/src/text/font_files.cpp
+  port/src/text/hud_text.cpp
+  port/src/text/letter_case.cpp
+  port/src/text/lettering.cpp
+  port/src/text/menu_text.cpp
+  port/src/text/picture_reader.cpp
+  port/src/text/picture_text.cpp)
+# The port's fonts are part of the program (#embed, a C23 directive Clang has in C++ too).
+set_source_files_properties(port/src/text/font_files.cpp PROPERTIES COMPILE_OPTIONS -Wno-c23-extensions)
 target_include_directories(kf_port PUBLIC port/include)
 target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite verdite_ui cjson kf_frontend kf_vulkan)
 target_compile_options(kf_port PRIVATE -Wall -Wextra -Werror)
@@ -651,6 +664,14 @@ if(doctest_FOUND)
   target_link_libraries(settings_options_test PRIVATE verdite cjson doctest::doctest)
   target_compile_options(settings_options_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME settings_options COMMAND settings_options_test)
+
+  add_executable(text_test tests/text_test.cpp port/src/text/character_map.cpp port/src/text/disc_letters.cpp
+    port/src/text/disc_text.cpp port/src/text/font.cpp port/src/text/hud_text.cpp port/src/text/letter_case.cpp
+    port/src/text/menu_text.cpp port/src/text/picture_reader.cpp port/src/text/picture_text.cpp)
+  target_include_directories(text_test PRIVATE port/include)
+  target_link_libraries(text_test PRIVATE cjson)
+  target_compile_options(text_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME text COMMAND text_test)
 
   add_executable(area_map_test tests/area_map_test.cpp port/src/platform/area_plan.cpp
     port/src/platform/map_seen.cpp)

@@ -100,11 +100,11 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: LANGUAGE, FONT; RUMBLE's HD |
+| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: LANGUAGE; RUMBLE's HD |
 | The settings window | in, F1 (`verdite-port.md`, "The settings window"); the game stands still behind it, which `main`'s does not. To do: colour presets, and rows waiting for their feature |
 | Show FPS | in, off |
-| First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: its rows for lettering and HD rumble, other languages |
-| Fonts: classic, modern (menus, signs, dialogue, HUD messages) | to do |
+| First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: its row for HD rumble, other languages |
+| Fonts: classic, modern (menus, signs, dialogue, HUD messages) | in, modern by default, with `main`'s finer switches ("The text's fonts" in the port doc); to do: its two buttons, restore the fonts and rebuild them from the disc |
 | Languages: English, Retranslation, Japanese | to do |
 
 ## main's own mods, as features
