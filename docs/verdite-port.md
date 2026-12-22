@@ -715,6 +715,8 @@ and Left Shift are up, down and fast (R1, L1, L3 on a pad).
   death, plus HP refilled each update for whatever else lowers it. Flight refuses the death as well.
 - **Peaceful** tells `actor_select_best_target` the player is 0x20000 away, past every 16-bit range, so a
   creature picks what it does when nobody is near. Tracking while standing stops too.
+- **Inside a slanted wall** the walk (`player_move_horizontal`) looked for a free axis for ever, which a
+  flight into one reaches and retail does not. It now leaves the player where they are.
 - **Flight** (`kf/platform/noclip.h`) keeps its own position, in units a second. It is held a tile inside the
   80x80 map: on `main` flying out of the map crashed. If something else moves the player (a load, a warp)
   the flight goes on from there.

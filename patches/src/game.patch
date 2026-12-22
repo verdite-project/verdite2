@@ -1502,7 +1502,7 @@ index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..adfb6d35771cc3e1510a7ba0d10bc136
  
  enum {
 diff --git a/src/game/player_runtime.cpp b/src/game/player_runtime.cpp
-index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..340e7cbff78eae866d24446c57cadbdc474c226f 100644
+index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..9dc1590446ea21077e620f116acb032d3aabf816 100644
 --- a/src/game/player_runtime.cpp
 +++ b/src/game/player_runtime.cpp
 @@ -23,6 +23,8 @@
@@ -1562,7 +1562,19 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..340e7cbff78eae866d24446c57cadbdc
  }
  
  void player_sample_weapon_world_vertex(s32 vertex_index, VECTOR *output)
-@@ -1853,7 +1857,16 @@ enum {
+@@ -1542,6 +1546,11 @@ axis_retry:
+         if ((flags & COLLISION_HIT_DIAGONAL) != COLLISION_HIT_NONE) {
+             do {
+                 if (diagonal_retry) {
++                    /* Port: standing inside a slanted wall there is no axis left to try;
++                     * retail goes round here for ever. The player stays where they are. */
++                    if (dx == 0 && dz == 0) {
++                        goto done;
++                    }
+                     goto axis_retry;
+                 }
+                 diagonal_retry = TRUE;
+@@ -1853,7 +1862,16 @@ enum {
  
  void player_update_camera_rotation(void)
  {
@@ -1580,7 +1592,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..340e7cbff78eae866d24446c57cadbdc
          cur_avatar_status.yaw_step += cur_avatar_status.turn_step_limit >> PLAYER_YAW_ACCEL_SHIFT;
          if (cur_avatar_status.yaw_step > cur_avatar_status.turn_step_limit) {
              cur_avatar_status.yaw_step = cur_avatar_status.turn_step_limit;
-@@ -1879,7 +1892,10 @@ void player_update_camera_rotation(void)
+@@ -1879,7 +1897,10 @@ void player_update_camera_rotation(void)
          (cur_avatar_status.camera_rotation_target.angles[1] + cur_avatar_status.yaw_step)
          & ANGLE_WRAP_MASK;
  
@@ -1592,7 +1604,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..340e7cbff78eae866d24446c57cadbdc
          cur_avatar_status.pitch_step += PLAYER_PITCH_STEP;
          if (cur_avatar_status.pitch_step > PLAYER_PITCH_STEP_LIMIT) {
              cur_avatar_status.pitch_step = PLAYER_PITCH_STEP_LIMIT;
-@@ -1927,8 +1943,13 @@ void player_update_horizontal_motion(void)
+@@ -1927,8 +1948,13 @@ void player_update_horizontal_motion(void)
      s32 forward_square;
      s32 strafe_square;
      s16 magnitude;
@@ -1607,7 +1619,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..340e7cbff78eae866d24446c57cadbdc
          forward = cur_avatar_status.forward_velocity + (cur_avatar_status.movement_step_limit >> 2);
          if (forward > cur_avatar_status.movement_step_limit) {
              cur_avatar_status.forward_velocity = cur_avatar_status.movement_step_limit;
-@@ -1954,7 +1975,11 @@ void player_update_horizontal_motion(void)
+@@ -1954,7 +1980,11 @@ void player_update_horizontal_motion(void)
          }
      }
  
@@ -1620,7 +1632,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..340e7cbff78eae866d24446c57cadbdc
          strafe = cur_avatar_status.strafe_velocity + (cur_avatar_status.movement_step_limit >> 2);
          if (strafe > cur_avatar_status.movement_step_limit) {
              cur_avatar_status.strafe_velocity = cur_avatar_status.movement_step_limit;
-@@ -2334,6 +2359,10 @@ enum {
+@@ -2334,6 +2364,10 @@ enum {
  
  void player_death_begin(const SVECTOR *rotation)
  {
@@ -1631,7 +1643,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..340e7cbff78eae866d24446c57cadbdc
      if (cur_avatar_status.death_state != PLAYER_REACTION_DEATH) {
          cur_avatar_status.death_state = PLAYER_REACTION_DEATH;
          audio_play_sound(PLAYER_DEATH_SOUND, PLAYER_DEATH_VOLUME);
-@@ -2387,7 +2416,7 @@ void player_adjust_hp(s32 delta)
+@@ -2387,7 +2421,7 @@ void player_adjust_hp(s32 delta)
  {
      s32 value = cur_avatar_status.vitals.current_hp;
  
@@ -1640,7 +1652,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..340e7cbff78eae866d24446c57cadbdc
  
      if (value <= 0) {
          cur_avatar_status.vitals.current_hp = 0;
-@@ -2676,6 +2705,10 @@ void player_update_frame(void)
+@@ -2676,6 +2710,10 @@ void player_update_frame(void)
              player_reset_status();
              render_frames_with_color_overlay(COLOR_OVERLAY_ADD, FIXED12_ONE, 0, -512);
          }
@@ -1651,7 +1663,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..340e7cbff78eae866d24446c57cadbdc
          if (cur_avatar_status.death_transition_frame > 31) {
              if (cur_avatar_status.death_transition_frame < 65) {
                  s32 shade = fixed_lerp_q12(0, 255,
-@@ -2783,6 +2816,7 @@ void player_update_frame(void)
+@@ -2783,6 +2821,7 @@ void player_update_frame(void)
          cur_avatar_status.camera_rotation_target.angles[2]
          + cur_avatar_status.reaction_rotation_offset[2] + cur_avatar_status.view_rotation_offset.components[2]
          + cur_avatar_status.camera_yaw_roll_offsets[1];
