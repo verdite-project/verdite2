@@ -84,7 +84,7 @@ struct SceneFace {
     std::optional<Whole> whole;
     bool hidden = false;
     bool flat = false;      // placed on the screen without a projection
-    bool one_sided = false; // it turns its back to the eye in some pictures between updates
+    bool one_sided = false; // it turns its back to the eye in some pictures between updates, or shows only in the water
     PartOwner owner{};      // what it is of
     std::optional<TilePlace> tile; // and the map tile it is of
 };
@@ -99,6 +99,7 @@ struct Scene {
     std::vector<PartMove> parts;
     std::vector<LightSet> light_sets;
     WaterTime water;
+    std::optional<float> mirror_height; // GameFrame's
 };
 
 // Who a thing GAME draws is, by its kind and its slot among them; and the kind again.
@@ -111,7 +112,12 @@ public:
     void set_enabled(bool enabled);
     [[nodiscard]] bool enabled() const { return enabled_; }
     void judge_faces(FaceJudging judging) { judging_ = judging; }
-    [[nodiscard]] FaceJudging judging() const { return judging_; }
+    // The pictures begun from here on are seen in water at this height too: what faces the eye's
+    // mirror image is kept. None: in none.
+    void mirror_at(std::optional<float> height) { mirror_height_ = height; }
+    // Whether what the game's own view does not reach is drawn: the view turns to it between
+    // updates, or water shows it.
+    [[nodiscard]] bool draws_beyond_view() const { return judging_.between_updates || mirrored_eye_.has_value(); }
 
     // GAME's side. A picture of the world begins, seen from camera.
     void begin(const CameraPose &camera);
@@ -175,6 +181,8 @@ private:
     // The corner from the last update's eye, along this one's camera's axes or the world's: all of a face's alike.
     [[nodiscard]] std::array<double, 3> from_last_eye(const Corner &corner, const CameraPose &last, const CameraPose &now) const;
     [[nodiscard]] std::optional<bool> judge(std::span<const Corner> corners);
+    // Whether the face shows its front to the eye's image in the water.
+    [[nodiscard]] bool faces_mirror(std::span<const Corner> corners) const;
     [[nodiscard]] std::array<float, 3> way_back(const SVECTOR &vertex) const;
 
     struct Clipped {
@@ -189,6 +197,8 @@ private:
     bool flat_ = false;      // the vertices were placed without a projection
     bool one_sided_ = false; // the face last judged
     std::optional<CameraPose> camera_;
+    std::optional<float> mirror_height_;
+    std::optional<std::array<double, 3>> mirrored_eye_; // the eye's image, in camera_'s space
     DrawnSpace space_ = DrawnSpace::view;
     PartOwner owner_{};
     FogCurve curve_ = FogCurve::none;

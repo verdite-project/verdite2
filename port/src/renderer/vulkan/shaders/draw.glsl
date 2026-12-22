@@ -12,7 +12,10 @@ layout(push_constant) uniform DrawConstants {
     float anisotropy;           // smooth_pages' samples along the long axis, 1: none
     float enhanced_depth;       // past this camera depth, the game's own look; 0: nowhere
     vec4 world_x, world_z;      // the shown camera's space to the world's, across the ground
+    vec4 world_y;               // and its height, down is more
     float water_seconds;        // how far the water's waves have run
+    float mirror_height;        // of the water that mirrors, at rest: draw_mirror, draw_reflections
+    float murk_distance;        // through water, to 63% of the murk; 0: clear
 } draw;
 
 const uint draw_reproject = 1u;
@@ -42,6 +45,16 @@ const uint draw_ripples = 8192u;
 // FogCurve in frontend.h.
 const uint fog_curve_bent = 1u;
 const uint fog_curve_shifted = 2u;
+
+// The world as the water mirrors it is being drawn (vulkan_water.h).
+const uint draw_mirror = 16384u;
+// Level water at mirror_height shows the mirror.
+const uint draw_reflections = 32768u;
+
+// WaterRole, faces.h.
+const uint water_none = 0u;
+const uint water_surface = 1u;
+const uint water_reflected = 2u;
 
 const uint blend_opaque = 0u;
 const uint blend_average = 1u;

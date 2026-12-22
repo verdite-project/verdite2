@@ -50,6 +50,7 @@ extern "C" void kf_game_find_far_cells(const short *shape, int sine, int cosine)
         static_cast<float>(shape[3]) / shape_unit,
         static_cast<float>(shape[5] - shape[4]) / 2 / shape_unit,
         static_cast<float>(shape[2] - shape[1]) / 2 / shape_unit,
+        static_cast<float>(render.view_matrix.m[2][1]) / angle_one,
         reinterpret_cast<const unsigned char *>(grid.map_cell_layer_masks),
         grid.map_scan_start_x,
         grid.map_scan_start_z,

@@ -121,6 +121,7 @@ struct FrameView {
     std::array<float, 3> camera_world;      // world units
     std::span<const ShownLightSet> light_sets;   // [n - 1]: GpuVertex::light_set n
     float water_seconds = 0;                 // how far the water's waves have run
+    std::optional<float> mirror_height = std::nullopt;   // GameFrame's
 };
 
 // Pictures kept at once (RenderBackend::keep): a menu's, one opened over it, and to spare.

@@ -374,8 +374,8 @@ int clip_polygon(const SVECTOR *const *vertices, const short *const *uvs, int co
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z * slope_x + p.x; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z * slope_y - p.y; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z * slope_y + p.y; });
-    // The view may turn to what is outside before the next update. The recorder draws it whole.
-    if (polygon.size() < 3 && scene_recorder().judging().between_updates)
+    // The view may turn to what is outside before the next update, and the water shows it. The recorder draws it whole.
+    if (polygon.size() < 3 && scene_recorder().draws_beyond_view())
         polygon = whole;
     const std::size_t output_count = std::min<std::size_t>(polygon.size(), 16);
     for (std::size_t i = 0; i < output_count; ++i) {
@@ -738,7 +738,7 @@ int kf_hook_clipped_face_away(int xy0, int xy1, int xy2) {
 int kf_hook_model_depth(int depth, int bias) {
     if (depth > 0)
         return depth + bias;
-    return scene_recorder().judging().between_updates ? std::max(bias, 0) : -1;
+    return scene_recorder().draws_beyond_view() ? std::max(bias, 0) : -1;
 }
 
 void kf_hook_face(const void *packet, const void *a, const void *b, const void *c, const void *d) {

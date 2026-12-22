@@ -35,7 +35,11 @@ layout(location = 11) flat in uint in_one_sided;   // 1: not drawn seen from beh
 
 layout(location = 12) flat in uint in_scroll;      // rows its texture moved since the update before
 
-layout(location = 13) flat in uint in_water;       // 1: the game's moving water
+layout(location = 13) flat in uint in_water;       // water_*
+
+// What the water shows (vulkan_water.h): the world it mirrors, and the surfaces under it.
+layout(set = 2, binding = 0) uniform sampler2D mirror;
+layout(set = 2, binding = 1) uniform sampler2D surfaces;   // normal xyz, camera depth (0: none)
 
 layout(location = 0) out vec4 out_color;
 
@@ -215,6 +219,7 @@ vec2 ripple_slope(vec2 place) {
 struct Ripple {
     vec2 uv;
     float light;
+    vec2 slope; // across the ground
 };
 // The slope pushes the texel in the world, taken into the texture through the face's own mapping, so
 // tiles agree however each is turned. It fades before a pixel spans too much of a wave to show it.
@@ -223,14 +228,14 @@ Ripple ripple_here(vec2 uv_dx, vec2 uv_dy) {
     vec2 place = vec2(dot(draw.world_x, camera), dot(draw.world_z, camera));
     vec2 dx = dFdx(place), dy = dFdy(place);
     float area = dx.x * dy.y - dx.y * dy.x;
-    if (in_water == 0u || (draw.flags & draw_ripples) == 0u || in_camera.z <= 0.0 || plain() || abs(area) <= 1e-6)
-        return Ripple(in_uv, 1.0);
+    if (in_water != water_surface || (draw.flags & draw_ripples) == 0u || in_camera.z <= 0.0 || plain() || abs(area) <= 1e-6)
+        return Ripple(in_uv, 1.0, vec2(0.0));
     float footprint = max(length(dx), length(dy));
     vec2 slope = ripple_slope(place) * (1.0 - smoothstep(ripple_length * 0.03, ripple_length * 0.09, footprint));
     vec2 push = slope * ripple_push;
     vec2 on_screen = vec2(dy.y * push.x - dy.x * push.y, dx.x * push.y - dx.y * push.x) / area;
     return Ripple(wrapped(in_uv + uv_dx * on_screen.x + uv_dy * on_screen.y),
-                  max(1.0 + ripple_shade * dot(slope, vec2(0.6, 0.8)), 0.05));
+                  max(1.0 + ripple_shade * dot(slope, vec2(0.6, 0.8)), 0.05), slope);
 }
 
 // The light ambient occlusion leaves this fragment: the measured texels around
@@ -333,6 +338,26 @@ float fog_at(Blend blend, float measured) {
     return fog;
 }
 
+// Whether the fog is worked out at this pixel. The corners' own is for the way straight to the eye,
+// not the longer one over the water.
+bool fogged_here() {
+    bool per_pixel = (draw.flags & (draw_fog_depth | draw_fog_distance | draw_mirror)) != 0u && !plain();
+    return per_pixel && in_fogged != 0u && in_camera.z > 0.0;
+}
+
+// The depth or distance the fog goes by. The game draws the map as far as its fog reaches looking
+// level, so what the water shows, seen looking up, is fogged by no less than that: the map would
+// end in plain sight.
+float fog_reach() {
+    if ((draw.flags & draw_fog_distance) != 0u)
+        return length(in_camera);
+    if ((draw.flags & draw_mirror) == 0u)
+        return in_camera.z;
+    vec2 ahead = vec2(draw.world_x.z, draw.world_z.z);
+    vec2 across = vec2(dot(draw.world_x.xyz, in_camera), dot(draw.world_z.xyz, in_camera));
+    return max(in_camera.z, dot(across, ahead) / max(length(ahead), 1e-3));
+}
+
 // The game's colour bytes at this fragment. Fog is black, and drawn per pixel
 // takes its share of the clear colour at this pixel's depth or distance. Lit per
 // pixel, the clear colour is this pixel's own, and fog at the corners moves it
@@ -341,12 +366,8 @@ vec3 shade() {
     bool lit = lit_per_pixel();
     Blend blend = in_light.x != 0u ? blend_here() : Blend(uvec4(1u), vec4(0.0));
     vec3 clear = lit ? lit_clear(blend) : in_clear;
-    bool fog_per_pixel = (draw.flags & (draw_fog_depth | draw_fog_distance)) != 0u && in_fogged != 0u &&
-                         in_camera.z > 0.0 && !plain();
-    if (fog_per_pixel) {
-        float measured = (draw.flags & draw_fog_distance) != 0u ? length(in_camera) : in_camera.z;
-        return clear * (1.0 - fog_at(blend, measured));
-    }
+    if (fogged_here())
+        return clear * (1.0 - fog_at(blend, fog_reach()));
     if (!lit)
         return in_shade;
     return in_shade + (clear - in_clear) * (1.0 - corner_cue());
@@ -411,12 +432,100 @@ vec4 blend_output(vec3 color, bool stp) {
     }
 }
 
+// main's water (its SurfaceMaterial, WaterMurk and PlanarReflections), as judged there.
+const float mirrored_straight_down = 0.12, mirrored_at_a_glance = 0.6;
+const float mirror_bend = 4.0;            // game pixels a ripple's slope of 1 moves the image
+const float mirror_within = 48.0;         // world units off mirror_height that still mirror
+const float highest_swell = 338.0;        // water_field.cpp
+const float clear_of_water = 8.0;         // above it, for its own floor not to show in it
+const vec3 murk_color = vec3(0.03, 0.05, 0.06);
+const float level_cosine = 0.75;
+
+float world_height(vec3 camera) { return dot(draw.world_y, vec4(camera, 1.0)); }
+
+// Where this pixel is on the target, 0..1.
+vec2 on_target() { return gl_FragCoord.xy / (vec2(draw.view_columns.y * 2.0, 240.0) * float(draw.pixel_scale)); }
+
+// The share of the mirror this pixel of the water shows (Schlick's), and its colour.
+vec4 mirrored(vec3 normal, vec2 slope) {
+    float within = mirror_within + ((draw.flags & draw_ripples) != 0u ? highest_swell : 0.0);
+    if ((draw.flags & draw_reflections) == 0u || abs(world_height(in_camera) - draw.mirror_height) > within)
+        return vec4(0.0);
+    float facing = clamp(abs(dot(normalize(in_camera), normal)), 0.0, 1.0);
+    float share = mirrored_straight_down + (mirrored_at_a_glance - mirrored_straight_down) * pow(1.0 - facing, 5.0);
+    vec2 ahead = vec2(draw.world_x.z, draw.world_z.z);
+    ahead /= max(length(ahead), 1e-3);
+    vec2 bend = vec2(dot(slope, vec2(draw.world_x.x, draw.world_z.x)), dot(slope, ahead)) * mirror_bend;
+    vec2 at = on_target() + bend / vec2(draw.view_columns.y * 2.0, 240.0);
+    return vec4(texture(mirror, clamp(at, 0.0, 1.0)).rgb, share);
+}
+
+// The camera depth of the floor under this pixel of the water; 0: none. A hairline crack between two
+// of the floor's tiles takes the depth beside it, but not that of what stands in front of the water.
+float floor_depth() {
+    ivec2 size = textureSize(surfaces, 0);
+    ivec2 at = ivec2(on_target() * vec2(size));
+    float here = texelFetch(surfaces, clamp(at, ivec2(0), size - 1), 0).w;
+    if (here > 0.0)
+        return here;
+    const ivec2 beside[4] = ivec2[4](ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1));
+    float nearest = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        float depth = texelFetch(surfaces, clamp(at + beside[i], ivec2(0), size - 1), 0).w;
+        if (depth > in_camera.z && (nearest == 0.0 || depth < nearest))
+            nearest = depth;
+    }
+    return nearest;
+}
+
+// How much the water between this pixel and the floor hides it, 0..1. No floor is all water.
+float murk() {
+    if (draw.murk_distance <= 0.0 || plain())
+        return 0.0;
+    float depth = floor_depth();
+    if (depth <= 0.0)
+        return 1.0;
+    float through = max(depth - in_camera.z, 0.0) * length(in_camera) / in_camera.z;
+    return 1.0 - exp(-through / draw.murk_distance);
+}
+
+float fog_here() {
+    if (in_fogged == 0u || in_light.x == 0u)
+        return 0.0;
+    return fogged_here() ? fog_at(blend_here(), fog_reach()) : corner_cue();
+}
+
+// A water face's output (blend_output's) with the murk over what is seen through it, and what it
+// mirrors over both.
+vec4 over_water(vec4 drawn, vec2 slope) {
+    bool averaged = draw.blend == blend_average || draw.blend == blend_opaque;
+    vec3 normal = cross(dFdx(in_camera), dFdy(in_camera));
+    float size = length(normal);
+    if (size <= 0.0 || draw.blend == blend_subtract)
+        return drawn;
+    normal /= size;
+    float murky = abs(dot(normal, draw.world_y.xyz)) >= level_cosine ? murk() : 0.0;
+    vec4 image = mirrored(normal, slope);
+    // What the face adds, and how much of what is behind it stays.
+    vec3 added = averaged ? drawn.rgb * drawn.a : drawn.rgb;
+    float kept = averaged ? 1.0 - drawn.a : drawn.a;
+    added = mix(added, murk_color * (1.0 - fog_here()), murky);
+    added = mix(added, image.rgb, image.a);
+    kept *= (1.0 - murky) * (1.0 - image.a);
+    return averaged ? vec4(added / max(1.0 - kept, 1e-3), 1.0 - kept) : vec4(added, kept);
+}
+
 void main() {
     // Taken before any fragment discards.
     vec2 uv_dx = dFdx(in_uv), uv_dy = dFdy(in_uv);
     Ripple ripple = ripple_here(uv_dx, uv_dy);
     // The game's front faces are clockwise on the screen, the pipeline's counter-clockwise.
-    if (in_one_sided != 0u && gl_FrontFacing)
+    // In the mirror they go round the other way, and nothing shows its back.
+    bool in_mirror = (draw.flags & draw_mirror) != 0u;
+    if (in_mirror ? !gl_FrontFacing : in_one_sided != 0u && gl_FrontFacing)
+        discard;
+    // The image of what is under the water, its floor, is above it.
+    if (in_mirror && world_height(in_camera) < draw.mirror_height + clear_of_water)
         discard;
     uint texturing = in_flags.y;
     vec4 texel_color = vec4(1.0);
@@ -439,4 +548,6 @@ void main() {
         return;
     }
     out_color = blend_output(color, stp);
+    if (in_water == water_surface && in_camera.z > 0.0)
+        out_color = over_water(out_color, ripple.slope);
 }

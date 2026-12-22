@@ -98,3 +98,32 @@ TEST_CASE("far cells: a wall hides what the view can turn to") {
     CHECK(far.turned().mask_at(40, 39) != 0);
     CHECK(far.turned().mask_at(40, 36) == 0);
 }
+
+TEST_CASE("far cells: water shows what walls hide from the eye, ahead and on its layer") {
+    GameWindow walled;
+    constexpr std::size_t first_dark = std::size_t{45 - 35} * FarCells::window_side; // the row z = 45
+    for (std::size_t i = first_dark; i < walled.masks.size(); ++i)
+        walled.masks[i] &= FarCells::in_view;
+    FarView view;
+    view.mirror_slope = 0.5f;
+    FarCells far;
+    far.find(cone, view, walled.view(), eye_layer, open);
+    CHECK(far.shown().cells().empty());
+    CHECK(far.turned().mask_at(40, 47) == eye_layer);
+    CHECK(far.turned().mask_at(40, 30) == 0); // behind
+    CHECK(far.turned().mask_at(40, 44) == 0); // the game has it
+    far.find(cone, view, walled.view(), eye_layer, [](int, int) { return CellLayers{2, false}; });
+    CHECK(far.turned().cells().empty()); // the other layer's
+}
+
+TEST_CASE("far cells: a pitched view's water shows more to the sides, and all round when steep") {
+    const float level = mirror_slope_for(0, 0.8f, 0.6f), down = mirror_slope_for(-0.5f, 0.8f, 0.6f);
+    CHECK(level == doctest::Approx(0.8f));
+    CHECK(down > level);
+    CHECK(down == doctest::Approx(mirror_slope_for(0.5f, 0.8f, 0.6f)));
+    FarView view;
+    view.mirror_slope = mirror_slope_for(-0.95f, 0.8f, 0.6f);
+    FarCells far;
+    far.find(cone, view, GameWindow{}.view(), eye_layer, open);
+    CHECK(far.turned().mask_at(40, 33) == eye_layer); // behind
+}

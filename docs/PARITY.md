@@ -51,8 +51,8 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Render distance | original | in; also draws the cells a wide picture shows at its sides |
 | Enhancement distance | everywhere | in, settings.json only (`graphics.enhancement_distance`); does not fade in over the tile before it as `main`'s does |
 | Fog: corners, pixel depth, distance; even fog | distance | in; with light per pixel off, colours at the corners are not blended between tiles |
-| Water waves (swell and ripples) | on | in; own row WATER WAVES until the other two are in |
-| Murky water, planar reflections | off, on | to do |
+| Water waves (swell and ripples) | on | in, ripples on level water only |
+| Murky water, planar reflections | off, on | in; both at `main`'s judged strengths, without its sliders; with the waves off the reflection is not bent |
 | Projectile lights | on | to do |
 
 ## Gameplay

@@ -15,6 +15,7 @@
 #include "vulkan_swapchain.h"
 #include "vulkan_ui.h"
 #include "vulkan_wait.h"
+#include "vulkan_water.h"
 #include "../texture_mips.h"
 
 #include <SDL3/SDL_video.h>
@@ -55,6 +56,9 @@ std::vector<BlendPass> blend_passes(BlendMode mode) {
     }
     return {};
 }
+
+// How far a look through murky water goes to be 63% of the way to its colour, in world units: main's.
+constexpr float murk_distance = 1886;
 
 // The PS1 cleared in 15-bit colour.
 float clear_channel(u8 value) { return static_cast<float>(value >> color5_color8_shift) / color5_max; }
@@ -122,7 +126,9 @@ private:
     void bind_pages(const FrameSlot &slot);
     bool make_frame_slots();
     void fit_downsample();
+    void fit_surfaces();
     void fit_occlusion();
+    void fit_water();
     bool flush_layers();
     bool wait_for_frames();
     bool write_storage(VkDescriptorSet descriptors, uint32_t binding, GpuBuffer &buffer,
@@ -134,9 +140,13 @@ private:
     void draw_kept(VkCommandBuffer commands, const GpuImage &kept);
     uint32_t fog_flags() const;
     DrawConstants draw_constants(const FrameView &view) const;
-    void measure_occlusion(VkCommandBuffer commands, const DrawConstants &constants, const FrameSlot &slot);
+    void measure_surfaces(VkCommandBuffer commands, const DrawConstants &constants, const FrameSlot &slot);
+    void draw_mirrored(VkCommandBuffer commands, DrawConstants constants, const FrameSlot &slot);
     void draw_world(VkCommandBuffer commands, const FrameView &view, const FrameSlot &slot);
     void draw_runs(VkCommandBuffer commands, DrawConstants constants, const FrameSlot &slot);
+    void draw_run(VkCommandBuffer commands, DrawConstants constants, const DrawRun &run, DrawState state);
+    void bind_world(VkCommandBuffer commands, const FrameSlot &slot, VkDescriptorSet water);
+    VkExtent2D shown_size() const;
     PictureRect window_rect(VkExtent2D extent) const;
     const GpuImage &shown_picture(VkCommandBuffer commands, VkImageLayout layout);
     void show_picture(VkCommandBuffer commands, const SwapchainImage &image);
@@ -157,7 +167,10 @@ private:
     std::unique_ptr<ScreenPass> screen_;       // window only
     std::unique_ptr<SurfaceBuffer> surfaces_;
     std::unique_ptr<AmbientOcclusion> occlusion_;
-    bool occlusion_ready_ = false;             // surfaces_ and occlusion_ fit the target
+    std::unique_ptr<WaterPictures> water_;
+    bool surfaces_ready_ = false;              // surfaces_ is wanted, and fits the target
+    bool occlusion_ready_ = false;             // so does occlusion_
+    bool mirror_ready_ = false;                // so does water_'s mirror
     GpuImage target_, depth_;
     Framebuffer world_framebuffer_;   // target_ and depth_ in pipelines_'s pass
     VkImageLayout target_layout_ = VK_IMAGE_LAYOUT_UNDEFINED;
@@ -225,6 +238,7 @@ VulkanBackend::~VulkanBackend() {
     }
     pipelines_.reset();
     occlusion_.reset();
+    water_.reset();
     surfaces_.reset();
     screen_.reset();
     if (descriptor_pool_)
@@ -268,6 +282,11 @@ bool VulkanBackend::start(std::string &error) {
         error = "ambient occlusion pipelines";
         return false;
     }
+    water_ = WaterPictures::create(*device_, depth_format_);
+    if (!water_) {
+        error = "water pictures";
+        return false;
+    }
     if (!make_target()) {
         error = "render target";
         return false;
@@ -305,7 +324,7 @@ bool VulkanBackend::make_target() {
     if (!new_target || !new_depth)
         return false;
     if (!pipelines_ || pipelines_->color_format() != format) {
-        const std::array<VkDescriptorSetLayout, 2> sets = {set_layout_, occlusion_->set_layout()};
+        const std::array<VkDescriptorSetLayout, 3> sets = {set_layout_, occlusion_->set_layout(), water_->set_layout()};
         auto made = WorldPipelines::create(*device_, sets, format, depth_format_);
         if (!made)
             return false;
@@ -333,7 +352,7 @@ bool VulkanBackend::make_target() {
     target_layout_ = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     frame_drawn_ = false;
     fit_downsample();
-    fit_occlusion();
+    fit_surfaces();
     return true;
 }
 
@@ -345,16 +364,44 @@ void VulkanBackend::fit_downsample() {
     downsampled_ = downsample_ && target_ && factor > 1 && downsample_->fit(target_, factor);
 }
 
-// Occlusion is measured once per shown pixel: the target's, or the averaged
-// picture's when supersampling. The frames in flight are done with the old buffers.
+// The target's pixels, or the averaged picture's when supersampling.
+VkExtent2D VulkanBackend::shown_size() const {
+    const uint32_t factor = downsampled_ ? static_cast<uint32_t>(options_.supersample) : 1;
+    return {target_.shape().width / factor, target_.shape().height / factor};
+}
+
+// The surfaces are measured once per shown pixel, for the occlusion and the murk. The frames in
+// flight are done with the old buffers.
+void VulkanBackend::fit_surfaces() {
+    surfaces_ready_ = false;
+    if ((options_.ambient_occlusion > 0.0f || options_.murk) && target_) {
+        const VkExtent2D size = shown_size();
+        surfaces_ready_ = surfaces_->fit(size.width, size.height);
+        if (!surfaces_ready_)
+            std::fprintf(stderr, "[vulkan] cannot make the surface buffer\n");
+    }
+    fit_occlusion();
+    fit_water();
+}
+
+void VulkanBackend::fit_water() {
+    water_->read_surfaces(surfaces_ready_ ? &surfaces_->surfaces() : nullptr);
+    mirror_ready_ = false;
+    if (!options_.reflections || !target_) {
+        water_->drop_mirror();
+        return;
+    }
+    const VkExtent2D size = shown_size();
+    mirror_ready_ = water_->fit_mirror(size.width, size.height, target_.shape().format);
+    if (!mirror_ready_)
+        std::fprintf(stderr, "[vulkan] cannot make the water's mirror\n");
+}
+
 void VulkanBackend::fit_occlusion() {
     occlusion_ready_ = false;
-    if (options_.ambient_occlusion <= 0.0f || !target_)
+    if (options_.ambient_occlusion <= 0.0f || !surfaces_ready_)
         return;
-    const uint32_t factor = downsampled_ ? static_cast<uint32_t>(options_.supersample) : 1;
-    const ImageShape &shape = target_.shape();
-    occlusion_ready_ = surfaces_->fit(shape.width / factor, shape.height / factor) &&
-                       occlusion_->fit(surfaces_->surfaces(), logical_width_, scale_, options_.occlusion_quality);
+    occlusion_ready_ = occlusion_->fit(surfaces_->surfaces(), logical_width_, scale_, options_.occlusion_quality);
     if (!occlusion_ready_)
         std::fprintf(stderr, "[vulkan] cannot make the ambient occlusion buffers\n");
 }
@@ -500,6 +547,7 @@ void VulkanBackend::set_options(const PictureOptions &options) {
     const bool supersample_changed = options.supersample != options_.supersample;
     const bool occlusion_changed = (options.ambient_occlusion > 0.0f) != (options_.ambient_occlusion > 0.0f) ||
                                    options.occlusion_quality != options_.occlusion_quality;
+    const bool water_changed = options.reflections != options_.reflections || options.murk != options_.murk;
     const int old_anisotropy = options_.anisotropy;
     options_ = options;
     if (options.anisotropy != old_anisotropy && smooth_ && wait_for_frames()) {
@@ -515,9 +563,9 @@ void VulkanBackend::set_options(const PictureOptions &options) {
             std::fprintf(stderr, "[vulkan] cannot remake the render target\n");
         return;
     }
-    if ((supersample_changed || occlusion_changed) && wait_for_frames()) {
+    if ((supersample_changed || occlusion_changed || water_changed) && wait_for_frames()) {
         fit_downsample();
-        fit_occlusion();
+        fit_surfaces();
     }
 }
 
@@ -667,21 +715,42 @@ DrawConstants VulkanBackend::draw_constants(const FrameView &view) const {
     };
     constants.world_x = to_world(0);
     constants.world_z = to_world(2);
+    constants.world_y = to_world(1);
     constants.water_seconds = view.water_seconds;
+    constants.murk_distance = options_.murk && surfaces_ready_ ? murk_distance : 0.0f;
+    // Seen from under it, water does not mirror; the world's y is down.
+    if (mirror_ready_ && view.mirror_height && view.camera_world[1] < *view.mirror_height) {
+        constants.mirror_height = *view.mirror_height;
+        constants.flags |= draw_reflections;
+    }
     return constants;
 }
 
 // The surfaces as this frame shows them, and the occlusion measured over them.
-void VulkanBackend::measure_occlusion(VkCommandBuffer commands, const DrawConstants &constants, const FrameSlot &slot) {
+void VulkanBackend::measure_surfaces(VkCommandBuffer commands, const DrawConstants &constants, const FrameSlot &slot) {
     const SurfaceFrame frame{vertices_ ? vertices_.buffer() : VK_NULL_HANDLE, runs_, slot.descriptors, constants};
     surfaces_->record(commands, frame);
-    occlusion_->record(commands, constants, options_.ambient_occlusion);
+    if (occlusion_ready_)
+        occlusion_->record(commands, constants, options_.ambient_occlusion);
+}
+
+// The world as the water mirrors it. Every face is tested by depth here, whatever the picture's own
+// order: that one is the eye's.
+void VulkanBackend::draw_mirrored(VkCommandBuffer commands, DrawConstants constants, const FrameSlot &slot) {
+    constants.flags = (constants.flags & ~(draw_occlusion | draw_ripples | draw_reflections)) | draw_mirror;
+    water_->begin_mirror(commands);
+    bind_world(commands, slot, water_->nothing());
+    for (const DrawRun &run : runs_)
+        draw_run(commands, constants, run, {run.state.blend, true, run.state.blend == BlendMode::opaque});
+    water_->end_mirror(commands);
 }
 
 void VulkanBackend::draw_world(VkCommandBuffer commands, const FrameView &view, const FrameSlot &slot) {
     const DrawConstants constants = draw_constants(view);
-    if (occlusion_ready_)
-        measure_occlusion(commands, constants, slot);
+    if (surfaces_ready_)
+        measure_surfaces(commands, constants, slot);
+    if ((constants.flags & draw_reflections) != 0 && !runs_.empty() && vertices_)
+        draw_mirrored(commands, constants, slot);
     const GpuImage *kept = style_.kept && *style_.kept < kept_.size() && kept_[*style_.kept] ? &kept_[*style_.kept] : nullptr;
     if (kept)
         draw_kept(commands, *kept);
@@ -733,27 +802,35 @@ void VulkanBackend::draw_kept(VkCommandBuffer commands, const GpuImage &kept) {
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
 }
 
-void VulkanBackend::draw_runs(VkCommandBuffer commands, DrawConstants constants, const FrameSlot &slot) {
+// What every run draws with. water: water_'s pictures, or nothing.
+void VulkanBackend::bind_world(VkCommandBuffer commands, const FrameSlot &slot, VkDescriptorSet water) {
     const VkDeviceSize offset = 0;
     VkBuffer buffer = vertices_.buffer();
     vkCmdBindVertexBuffers(commands, 0, 1, &buffer, &offset);
-    const std::array<VkDescriptorSet, 2> sets = {slot.descriptors, occlusion_->occlusion_set()};
+    const std::array<VkDescriptorSet, 3> sets = {slot.descriptors, occlusion_->occlusion_set(), water};
     vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelines_->layout(), 0,
                             static_cast<uint32_t>(sets.size()), sets.data(), 0, nullptr);
+}
+
+void VulkanBackend::draw_runs(VkCommandBuffer commands, DrawConstants constants, const FrameSlot &slot) {
+    bind_world(commands, slot, water_->pictures());
+    for (const DrawRun &run : runs_)
+        draw_run(commands, constants, run, run.state);
+}
+
+// The run's faces in state, which may not be its own.
+void VulkanBackend::draw_run(VkCommandBuffer commands, DrawConstants constants, const DrawRun &run, DrawState state) {
+    constants.blend = static_cast<uint32_t>(state.blend);
     const uint32_t base_flags = constants.flags;
-    for (const DrawRun &run : runs_) {
-        constants.blend = static_cast<uint32_t>(run.state.blend);
-        for (const BlendPass &pass : blend_passes(run.state.blend)) {
-            VkPipeline pipeline =
-                pipelines_->pipeline({pass.equation, run.state.depth_test, run.state.depth_write});
-            if (!pipeline)
-                continue;
-            constants.flags = base_flags | pass.flags;
-            vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-            vkCmdPushConstants(commands, pipelines_->layout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-                               0, sizeof constants, &constants);
-            vkCmdDraw(commands, run.vertex_count, 1, run.first_vertex, 0);
-        }
+    for (const BlendPass &pass : blend_passes(state.blend)) {
+        VkPipeline pipeline = pipelines_->pipeline({pass.equation, state.depth_test, state.depth_write});
+        if (!pipeline)
+            continue;
+        constants.flags = base_flags | pass.flags;
+        vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+        vkCmdPushConstants(commands, pipelines_->layout(), VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+                           0, sizeof constants, &constants);
+        vkCmdDraw(commands, run.vertex_count, 1, run.first_vertex, 0);
     }
 }
 

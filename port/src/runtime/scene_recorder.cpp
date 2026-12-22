@@ -62,6 +62,14 @@ void SceneRecorder::begin(const CameraPose &camera) {
     camera_ = camera;
     carry_.begin_update();
     carry_.seen_from(camera);
+    mirrored_eye_.reset();
+    // The world's y is down: an eye above the water is less.
+    const auto eye_height = static_cast<double>(camera.position.vy);
+    if (!mirror_height_ || eye_height >= *mirror_height_)
+        return;
+    constexpr double rotation_unity = 4096;
+    const double down = 2 * (*mirror_height_ - eye_height) / rotation_unity;
+    mirrored_eye_ = {down * camera.view.m[0][1], down * camera.view.m[1][1], down * camera.view.m[2][1]};
 }
 
 void SceneRecorder::drawing(DrawnSpace space, PartOwner owner) {
@@ -259,6 +267,17 @@ std::array<double, 3> SceneRecorder::from_last_eye(const Corner &corner, const C
     return out;
 }
 
+bool SceneRecorder::faces_mirror(std::span<const Corner> corners) const {
+    if (!mirrored_eye_)
+        return false;
+    std::array<std::array<double, 3>, 4> seen{};
+    for (std::size_t i = 0; i < corners.size(); ++i)
+        for (std::size_t axis = 0; axis < 3; ++axis)
+            seen[i][axis] = static_cast<double>(corners[i].point.camera[axis]) - (*mirrored_eye_)[axis];
+    const double both = facing(seen[0], seen[1], seen[2]) + (corners.size() > 3 ? facing(seen[1], seen[3], seen[2]) : 0);
+    return both > 0;
+}
+
 std::optional<bool> SceneRecorder::judge(std::span<const Corner> corners) {
     // A quad's halves: 0 1 2 and 1 3 2.
     const auto both = [&](const auto &half) {
@@ -281,6 +300,8 @@ std::optional<bool> SceneRecorder::judge(std::span<const Corner> corners) {
         });
         one_sided_ = (now > 0) != (before > 0);
     }
+    if (now <= 0 && !one_sided_ && !flat_ && space_ == DrawnSpace::world)
+        one_sided_ = faces_mirror(corners);
     return now <= 0 && !one_sided_;
 }
 
@@ -475,6 +496,7 @@ DrawFace placed_face(DrawFace face, const SceneFace &scene, std::span<const Scen
             face.tint = light->tint;
     }
     face.part = scene.part;
+    face.water = scene.space == DrawnSpace::world ? WaterRole::reflected : WaterRole::none;
     face.one_sided = scene.one_sided;
     face.depth_tested = scene.space != DrawnSpace::backdrop;
     if (lit) {

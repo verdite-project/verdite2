@@ -87,6 +87,8 @@ struct PictureOptions {
     int anisotropy = 1;           // samples along a slanted texture's long axis (1: none);
                                   // mipmapped nearest or bilinear filtering only
     bool waves = false;           // ripples on the faces that are water (DrawFace::water)
+    bool reflections = false;     // level water at GameFrame::mirror_height mirrors the world
+    bool murk = false;            // the deeper level water is, the less is seen through it
     // Camera depth (world units) past which world faces are drawn the game's
     // way: nearest texels, no ambient occlusion, fog at the corners. 0: nowhere.
     float enhanced_depth = 0;
@@ -184,6 +186,8 @@ struct GameFrame {
     // smoothed view keeps showing it while blending towards this update.
     SVECTOR look_applied{};
     WaterTime water;
+    // The height at rest, in the world (down is more), of the water that mirrors; none: none does.
+    std::optional<float> mirror_height;
 };
 
 // Run every few milliseconds while a backend waits for the GPU or the display, so work that must

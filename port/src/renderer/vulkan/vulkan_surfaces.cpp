@@ -137,7 +137,7 @@ void SurfaceBuffer::record(VkCommandBuffer commands, const SurfaceFrame &frame) 
         vkCmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_);
         vkCmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, layout_, 0, 1, &frame.world_set, 0, nullptr);
         DrawConstants constants = frame.constants;
-        constants.flags = (constants.flags & ~draw_occlusion) | draw_surface_pass;
+        constants.flags = (constants.flags & ~(draw_occlusion | draw_reflections)) | draw_surface_pass;
         constants.blend = static_cast<uint32_t>(BlendMode::opaque);
         vkCmdPushConstants(commands, layout_, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                            sizeof constants, &constants);

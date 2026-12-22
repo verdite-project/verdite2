@@ -73,6 +73,8 @@ struct GraphicsOptions {
     float enhancement_distance = 0; // map cells of view depth past which the world is drawn the original way; 0: nowhere
     bool even_fog = true;         // a map tile's light and fog blend into its neighbours'
     bool waves = true;            // the water's swell and ripples
+    bool reflections = true;      // level water mirrors the world
+    bool murk = false;            // the deeper the water, the less is seen through it
     bool subpixel = true;         // corners keep their fractions
     bool depth_buffer = true;     // needs perspective
 };

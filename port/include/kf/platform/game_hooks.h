@@ -71,6 +71,7 @@ enum { KF_VIEW_WINDOW_SIDE = 24, KF_CELL_SEE_THROUGH = 4 };
 struct KfFarView {
     float eye_x, eye_z, forward_x, forward_z;
     float near_depth, far_depth, near_half, far_half;
+    float pitch_sine;            // how far the view looks up or down
     const unsigned char *window; // the game's masks, rows of z
     int window_x, window_z;      // the map cell of the first
     unsigned char eye_layer;     // the layer bit the eye is in
@@ -81,7 +82,7 @@ void kf_hook_find_far_cells(const struct KfFarView *view);
 int kf_hook_far_cell(int index, int *x, int *z);
 unsigned char kf_hook_far_cell_mask(int x, int z, int radius);
 // The same for the cells the view can turn to before the next update (none unless pictures are
-// drawn between updates). They are for the picture alone: nothing they show may change the game.
+// drawn between updates), and those the water shows (none unless it mirrors). They are for the picture alone: nothing they show may change the game.
 int kf_hook_turned_cell(int index, int *x, int *z);
 unsigned char kf_hook_turned_cell_mask(int x, int z, int radius);
 // The game's side, in port/game/far_cells.cpp: found once the

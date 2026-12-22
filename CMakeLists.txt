@@ -233,6 +233,7 @@ add_library(kf_vulkan STATIC
   port/src/renderer/vulkan/vulkan_resources.cpp
   port/src/renderer/vulkan/vulkan_screen_pass.cpp
   port/src/renderer/vulkan/vulkan_surfaces.cpp
+  port/src/renderer/vulkan/vulkan_water.cpp
   port/src/renderer/vulkan/vulkan_swapchain.cpp
   port/src/renderer/vulkan/vulkan_ui.cpp
   port/src/renderer/vulkan/vulkan_wait.cpp
@@ -317,7 +318,8 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/runtime/scrolling_textures.cpp
   port/src/runtime/sound.cpp
   port/src/runtime/water.cpp
-  port/src/runtime/water_field.cpp)
+  port/src/runtime/water_field.cpp
+  port/src/runtime/mirror_plane.cpp)
 target_include_directories(kf_port PUBLIC port/include)
 target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite cjson kf_frontend kf_vulkan)
 target_compile_options(kf_port PRIVATE -Wall -Wextra -Werror)
@@ -577,6 +579,11 @@ if(doctest_FOUND)
   target_compile_options(scrolling_textures_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME scrolling_textures COMMAND scrolling_textures_test)
 
+  add_executable(mirror_plane_test tests/mirror_plane_test.cpp port/src/runtime/mirror_plane.cpp)
+  target_include_directories(mirror_plane_test PRIVATE port/src/runtime port/include)
+  target_link_libraries(mirror_plane_test PRIVATE doctest::doctest)
+  target_compile_options(mirror_plane_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME mirror_plane COMMAND mirror_plane_test)
   add_executable(water_field_test tests/water_field_test.cpp port/src/runtime/water_field.cpp)
   target_include_directories(water_field_test PRIVATE port/src/runtime port/include)
   target_link_libraries(water_field_test PRIVATE doctest::doctest)

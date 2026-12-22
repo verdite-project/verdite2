@@ -26,7 +26,14 @@ struct FarView {
     float far_cells = 0;  // looking level, the furthest cell drawn; the game's own if less
     // The view may turn any way before the cells are found again: those it can turn to are found too.
     bool turns = false;
+    // Water in the view mirrors the world. Its image is seen from below, over the walls that hide a
+    // cell from the eye: every cell of the eye's layer ahead is found, out to a side by this much
+    // for each cell ahead if that is more than the view's own. Infinite: every way. 0: no water.
+    float mirror_slope = 0;
 };
+// FarView::mirror_slope for a view pitched by this sine, half_width and half_height over the
+// projection's distance to its sides and its top.
+[[nodiscard]] float mirror_slope_for(float pitch_sine, float half_width, float half_height);
 
 // What stands in a cell, a bit a layer (1 and 2).
 struct CellLayers {
@@ -75,7 +82,7 @@ public:
               const std::function<CellLayers(int x, int z)> &layers);
     // What the view shows beside the game's window.
     const CellSet &shown() const { return shown_; }
-    // What it does not, but can turn to.
+    // What it does not, but can turn to, or shows in the water.
     const CellSet &turned() const { return turned_; }
 
 private:

@@ -10,7 +10,7 @@ layout(location = 2) in vec2 in_uv;
 layout(location = 3) in uvec4 in_uv_bounds;
 layout(location = 4) in uvec4 in_color;
 layout(location = 5) in uvec4 in_flags;     // layer, texturing, dither, one-sided
-layout(location = 6) in uvec2 in_part;      // GameFrame::parts index + 1, 0: none; the rows its texture scrolled, and above them whether it is water
+layout(location = 6) in uvec2 in_part;      // GameFrame::parts index + 1, 0: none; the rows its texture scrolled, and above them its WaterRole
 layout(location = 7) in vec3 in_local;      // a model part's vertex, model space
 layout(location = 8) in vec3 in_back;       // way back: model space, screen x, y when camera-fixed, or camera space
 layout(location = 9) in uvec4 in_clear;     // colour before the depth cue, whether it was fogged
@@ -93,8 +93,20 @@ void main() {
         if (w > 0.0)
             w = depth;
     }
+    bool mirror = (draw.flags & draw_mirror) != 0u;
+    uint water = in_part.y >> 8;
+    bool measured = (draw.flags & draw_surface_pass) != 0u;
+    // The sky is no surface: its dome stands nearer than what it is behind.
+    if (mirror ? water != water_reflected || fixed_to_camera : measured && water == water_none) {
+        gl_Position = vec4(0.0, 0.0, 0.0, 1.0); // all three corners: nothing is drawn
+        return;
+    }
+    if (mirror) {
+        // Its image, as far below the water as it stands above.
+        camera += 2.0 * (draw.mirror_height - dot(draw.world_y, vec4(camera, 1.0))) * draw.world_y.xyz;
+    }
     // Surfaces are measured in perspective even where the picture is affine.
-    bool surface = (draw.flags & draw_surface_pass) != 0u;
+    bool surface = measured || mirror;
     if (surface && camera.z > 0.0)
         w = max(camera.z, near_w);
     // Perspective world corners the batch left unclipped (frame_batch.cpp):
@@ -102,7 +114,7 @@ void main() {
     bool reprojected = (draw.flags & draw_reproject) != 0u;
     bool whole_pixels = (draw.flags & draw_whole_pixels) != 0u;
     bool perspective_world = !fixed_to_camera && (in_screen.z > 0.0 || surface);
-    if (perspective_world && ((reprojected && !whole_pixels) || camera.z < near_w || saturated(in_screen.xy)))
+    if (perspective_world && ((reprojected && !whole_pixels) || mirror || camera.z < near_w || saturated(in_screen.xy)))
         gl_Position = clip_of_camera(camera);
     else
         gl_Position = to_clip(screen, w);
@@ -117,7 +129,7 @@ void main() {
     out_keep = in_tint.a;
     out_one_sided = in_flags.w;
     out_scroll = in_part.y & 255u;
-    out_water = in_part.y >> 8;
+    out_water = water;
     out_tile = in_local.xz / map_tile_side;
     // Only world surfaces (perspective) are filtered.
     out_flags = uvec4(in_flags.xyz, in_screen.z > 0.0 && !fixed_to_camera ? 1u : 0u);

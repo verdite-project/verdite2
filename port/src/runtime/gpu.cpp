@@ -1,4 +1,5 @@
 #include "machine_part.h"
+#include "mirror_plane.h"
 #include "scrolling_textures.h"
 #include "runtime.h"
 #include "state_memory.h"
@@ -62,6 +63,7 @@ struct GpuState {
     std::vector<ScreenCopy> copies; // the latest last
     const u8 *tim_cursor;
     DrawingOptions options;
+    MirrorPlane mirror;
 };
 GpuState gpu;
 
@@ -108,6 +110,7 @@ void submit(const DisplayPicture &picture) {
     frame.parts = scene.parts;
     frame.light_sets = scene.light_sets;
     frame.water = scene.water;
+    frame.mirror_height = scene.mirror_height;
     host_submit(frame);
 }
 
@@ -235,6 +238,27 @@ std::optional<ScrollingTexture> scrolling_texture_of(const DrawFace &face) {
     return scrolling_textures().at(face.material.source, u * scale, v * scale);
 }
 
+// How high a point of camera's space is in the world (down is more).
+float world_height(const CameraPose &camera, const std::array<float, 3> &point) {
+    constexpr float unity = 4096;
+    float along = 0;
+    for (std::size_t axis = 0; axis < point.size(); ++axis)
+        along += static_cast<float>(camera.view.m[axis][1]) * point[axis];
+    return static_cast<float>(camera.position.vy) + along / unity;
+}
+
+// The water face, as it rests, for the plane the next picture mirrors in.
+void add_to_mirror(const DrawFace &face, const SceneFace &scene, const CameraPose &camera) {
+    std::array<float, 4> heights{};
+    const std::span corners = std::span(scene.points).first(scene.corners);
+    if (std::ranges::none_of(corners, [](const ScenePoint &corner) { return corner.camera[2] >= render_near_depth; }))
+        return; // behind the eye
+    std::ranges::transform(corners, heights.begin(), [&](const ScenePoint &corner) {
+        return scene.tile ? static_cast<float>(scene.tile->in_world(corner.local)[1]) : world_height(camera, corner.camera);
+    });
+    gpu.mirror.add(face, std::span(heights).first(corners.size()));
+}
+
 // packet's face as GAME placed it in the world, if it told. colors: where each corner's colour is.
 void draw_polygon(const DrawFace &face, const void *packet, const std::array<const void *, 4> &colors) {
     const SceneFace *scene = scene_recorder().face_of(packet);
@@ -249,9 +273,12 @@ void draw_polygon(const DrawFace &face, const void *packet, const std::array<con
     const SceneDetail detail = {gpu.options.perspective, gpu.options.subpixel};
     DrawFace placed = placed_face(face, *scene, lights, detail);
     const std::optional<CameraPose> &camera = scene_recorder().camera();
-    if (gpu.options.waves && camera && water().shows(placed, *scene)) {
-        placed.water = true;
-        water().swell(placed, *scene, *camera, detail);
+    if (gpu.options.tell_water && camera && water().shows(placed, *scene)) {
+        placed.water = WaterRole::surface;
+        if (gpu.options.reflections)
+            add_to_mirror(placed, *scene, *camera);
+        if (gpu.options.waves)
+            water().swell(placed, *scene, *camera, detail);
     }
     draw_face(placed);
 }
@@ -461,6 +488,8 @@ void start_pictures_afresh() {
     gpu.copies.clear(); // the loaded game's own words of one still draw it, a texture now
     scene_recorder().start_afresh();
     scrolling_textures().picture_done(); // what the game before had moved
+    gpu.mirror = {};
+    scene_recorder().mirror_at(std::nullopt);
 }
 
 std::function<void()> read_graphics(verdite::ByteReader &in) {
@@ -528,6 +557,8 @@ void kf::drawing_set_options(const DrawingOptions &options) {
     scene_recorder().judge_faces({options.subpixel, options.between_updates});
     gpu.options = options;
 }
+
+std::optional<float> kf::drawing_mirror_height() { return gpu.mirror.height(); }
 
 extern "C" void kf_hook_texture_scrolled(int x, int y, int width, int height, int rows) {
     scrolling_textures().moved({x, y, width, height}, rows);
@@ -614,8 +645,13 @@ void DrawOTag(u_int *p) {
         packet = gpu.handles[next];
     }
     scrolling_textures().picture_done();
+    const bool of_world = scene_recorder().camera().has_value();
     Scene scene = scene_recorder().finish();
     scene.water = water().time();
+    if (of_world) {
+        scene.mirror_height = gpu.mirror.choose();
+        scene_recorder().mirror_at(scene.mirror_height);
+    }
     if (!gpu.drawn)
         return;
     gpu.drawn->set_scene(std::move(scene));

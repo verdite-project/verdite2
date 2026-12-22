@@ -24,6 +24,7 @@ struct UpdateExtras {
     std::vector<PartMove> parts;
     TextureWords textures;
     WaterTime water;
+    std::optional<float> mirror_height;
 };
 
 struct Frontend {
@@ -38,6 +39,7 @@ struct Frontend {
     ViewSmoothing smoothing;
     std::vector<LightSet> light_sets;
     WaterTime water;
+    std::optional<float> mirror_height;
     std::vector<u16> light_set_parts;   // light_set_parts of the last update
     int logical_width = render_width;
     int scale = 1;
@@ -89,6 +91,7 @@ void show_update(const BatchResult &result, std::uint64_t at_ns) {
     frontend.light_sets = extras.light_sets;
     frontend.light_set_parts = result.light_set_parts;
     frontend.water = extras.water;
+    frontend.mirror_height = extras.mirror_height;
 }
 
 // Shows the batched update once it is ready: received now, as the frames shown keep their rhythm.
@@ -186,6 +189,7 @@ void renderer_submit(const GameFrame &frame, std::uint64_t at_ns) {
     extras.look_applied = frame.look_applied;
     extras.textures = frame.textures;
     extras.water = frame.water;
+    extras.mirror_height = frame.mirror_height;
     extras.light_sets.assign(frame.light_sets.begin(), frame.light_sets.end());
     extras.parts.assign(frame.parts.begin(), frame.parts.end());
     frontend.batching.start({frame.faces, frame.parts, rules, std::move(texture_changes)});
@@ -202,7 +206,7 @@ template <typename Draw> void with_view(const PictureOptions &options, const Sho
     const std::vector<ShownLightSet> light_sets = shown_light_sets(frontend.light_sets, parts, shown.motions);
     draw(FrameView{shown.motions, shown.carry, shown.reproject, !options.subpixel, shown.projection_distance,
                    shown.center_x, shown.center_y, shown.camera_to_world, shown.camera_world, light_sets,
-                   frontend.water.seconds - shown.carry * frontend.water.since_update});
+                   frontend.water.seconds - shown.carry * frontend.water.since_update, frontend.mirror_height});
 }
 } // namespace
 

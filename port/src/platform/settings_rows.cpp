@@ -49,6 +49,20 @@ void set_window_mode(Settings &s, double mode) {
         s.display.borderless = mode == borderless;
 }
 
+// ENHANCED is the surface, the waves and the murk; FULL adds the reflections, which cost a second view.
+constexpr double original_water = 0, enhanced_water = 1, full_water = 2;
+constexpr std::array<double, 3> waters = {original_water, enhanced_water, full_water};
+double water_look(const Settings &s) {
+    const GraphicsOptions &look = s.graphics;
+    if (look.waves != look.murk || (look.reflections && !look.waves))
+        return custom_pair;
+    return look.reflections ? full_water : look.waves ? enhanced_water : original_water;
+}
+void set_water_look(Settings &s, double value) {
+    s.graphics.waves = s.graphics.murk = value >= enhanced_water;
+    s.graphics.reflections = value >= full_water;
+}
+
 constexpr std::array<double, 8> scales = {1, 2, 3, 4, 5, 6, 7, 8};
 constexpr int console_lines = 240;
 
@@ -181,9 +195,11 @@ constexpr std::array rows = {
                 [](double value) { return named(std::array{"CORNERS", "PIXEL DEPTH", "DISTANCE"}, value); },
                 [](const Settings &s) { return static_cast<double>(s.graphics.fog); },
                 [](Settings &s, double value) { s.graphics.fog = static_cast<FogMeasure>(static_cast<int>(value)); }},
-    SettingsRow{SettingsTopic::world, "WATER WAVES", off_on, off_on_text,
-                [](const Settings &s) -> double { return s.graphics.waves; },
-                [](Settings &s, double value) { s.graphics.waves = value != 0; }},
+    SettingsRow{SettingsTopic::world, "WATER", waters,
+                [](double value) {
+                    return same(value, custom_pair) ? "CUSTOM" : named(std::array{"ORIGINAL", "ENHANCED", "FULL"}, value);
+                },
+                water_look, set_water_look},
 
     SettingsRow{SettingsTopic::gameplay, "RELOAD ON DEATH", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.death_reload.enabled; },

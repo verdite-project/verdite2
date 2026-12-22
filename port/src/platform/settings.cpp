@@ -75,6 +75,8 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"graphics.pixel_lighting", [](Settings &s) -> bool & { return s.graphics.pixel_lighting; }},
     {"graphics.even_fog", [](Settings &s) -> bool & { return s.graphics.even_fog; }},
     {"graphics.waves", [](Settings &s) -> bool & { return s.graphics.waves; }},
+    {"graphics.reflections", [](Settings &s) -> bool & { return s.graphics.reflections; }},
+    {"graphics.murk", [](Settings &s) -> bool & { return s.graphics.murk; }},
     {"graphics.perspective", [](Settings &s) -> bool & { return s.graphics.perspective; }},
     {"graphics.subpixel", [](Settings &s) -> bool & { return s.graphics.subpixel; }},
     {"graphics.depth_buffer", [](Settings &s) -> bool & { return s.graphics.depth_buffer; }},

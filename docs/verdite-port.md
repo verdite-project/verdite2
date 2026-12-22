@@ -482,7 +482,7 @@ Checked 2026-12-22 under a virtual KWin (Wayland, 1600x900): F11 on and off, bor
 back to borderless, the size each time (960x720 and 1600x900) and the keys in the file. Not checked: a real
 display, X11, Windows, two monitors.
 
-**Water waves** (`graphics.waves`, WATER WAVES, on by default; `main`'s Waves, its judged sizes): the water GAME draws as
+**Water waves** (`graphics.waves`, part of the WATER row, on by default; `main`'s Waves, its judged sizes): the water GAME draws as
 one repeated 64 x 64 texture on tiles of 2048 units.
 
 - *Water* is a see-through averaging face whose texture GAME scrolls, through a palette with at least as much blue as red
@@ -494,6 +494,26 @@ one repeated 64 x 64 texture on tiles of 2048 units.
   that adds go with the ends of the line they halve, so near and far tiles meet. Between updates it moves like everything else.
 - *The ripples* (`world.frag`) push the texture and shade it at each pixel by four short waves in the world.
 - Both run on the world's time, a step a world picture, so they stop with it; the count is in the save states.
+
+**Reflections and murk** (`graphics.reflections`, on; `graphics.murk`, off; with the waves, the WATER row: ENHANCED is the
+waves and the murk, FULL adds the reflections; the defaults are none of its looks and read CUSTOM, as on `main`).
+
+- *The plane* is the height, at rest, of the level water that takes up most of the picture (`runtime/mirror_plane.h`). One
+  pool mirrors at a time. The picture after is recorded for it, and shows it.
+- *The mirror* is the update's faces drawn a second time, each corner taken to its image below the plane in the vertex
+  shader (`vulkan_water.h`). From the same eye, a thing's image stands on the very pixel of the water that shows it, so the
+  water reads the mirror at its own place, moved up to 4 game pixels by the ripples. The share is Schlick's, 0.12 to 0.6.
+- *What only the water sees* is recorded too: faces that show their front to the eye's image below the water (the underside
+  of a pier), and, with the depth buffer on, the cells ahead that walls hide from the eye (`far_cells.h`, `main`'s own rule).
+  They are drawn in the view as well, behind what hides them. The state trace is the same with and without.
+- *The fog* in the mirror is worked out at each pixel, by no less than the depth looking level, or the map's end would show.
+- *The murk* covers what is under level water by how far the look runs through it, 63% at 1,886 units, from the surface
+  buffer. Water with no floor under it is all murk: `main` tried filling it and went back to this look.
+- The sky is not reflected, as on `main`; nor is it a surface now, for the murk or for ambient occlusion: its dome stands
+  nearer than what it is behind.
+
+2026-12-22, resolution 720p: 6 to 19% fewer pictures a second uncapped (3,300 or more either way); the packet buffer at
+most 48% full at render distance 15, from 45%.
 
 **Even fog** (`graphics.even_fog`, on by default): GAME lights and fogs each map tile by its own record, so
 neighbours differed at their edge, most plainly on water. A tile's `LightSet` names the sets of the eight around it, and

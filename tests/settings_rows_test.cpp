@@ -50,6 +50,8 @@ void every_row_is_sound() {
             expect(drawable(row.text(step), settings_value_chars), label + ": the value fits and is in the font");
         }
         const Settings defaults;
+        if (label == "WATER") // main's defaults are none of its looks: no murk
+            continue;
         const double value = row.get(defaults);
         expect(std::ranges::any_of(row.steps, [&](double step) { return std::abs(step - value) < 1e-4; }),
                label + ": the default is a step");
@@ -93,6 +95,10 @@ void pairs_set_apart() {
     expect(stick.text(stick.get(apart)) == "CUSTOM", "two sensitivities");
     stick.set(apart, settings_next_step(stick, stick.get(apart), StepDirection::forward));
     expect(apart.analog.turn_sensitivity == 0.5f && apart.analog.pitch_sensitivity == 0.5f, "a step sets both");
+    const SettingsRow &water = row_labelled("WATER");
+    expect(water.text(water.get(apart)) == "CUSTOM", "waves and reflections, no murk");
+    water.set(apart, settings_next_step(water, water.get(apart), StepDirection::forward));
+    expect(apart.graphics.waves && apart.graphics.murk && !apart.graphics.reflections, "Right: enhanced");
     apart.item_turn.gyro = false;
     const SettingsRow &gyro = row_labelled("GYRO");
     expect(gyro.text(gyro.get(apart)) == "CUSTOM", "two gyro switches");

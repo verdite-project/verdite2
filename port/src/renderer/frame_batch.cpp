@@ -190,8 +190,8 @@ FaceAttributes face_attributes(const DrawFace &face, u8 layer, const BatchRules 
         const auto bottom = static_cast<u16>(scrolling->y + scrolling->height);
         out.uv_bounds = {scrolling->x, scrolling->y, right, bottom};
         out.scroll_rows = scrolling->rows_moved;
-        out.water = face.water ? 1 : 0;
     }
+    out.water = static_cast<u8>(face.water);
     out.color_unity = textured ? texture_color_unity : color8_scale;
     out.layer = layer;
     out.texturing = !textured ? VertexTexturing::Solid : modulated ? VertexTexturing::Modulated : VertexTexturing::Raw;

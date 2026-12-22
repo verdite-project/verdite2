@@ -39,6 +39,7 @@ namespace {
 struct HostState {
     FarCells far_cells;
     float render_distance = FarCells::game_far_cells; // map cells
+    bool hides_by_depth = false; // the picture has a depth buffer
     SDL_Window *window;
     SDL_Gamepad *gamepad;
     InputState input;
@@ -499,6 +500,8 @@ PictureOptions picture_options(const Settings &settings) {
     out.pixel_lighting = graphics.pixel_lighting;
     out.fog = fog_mode(graphics.fog);
     out.waves = graphics.waves;
+    out.reflections = graphics.reflections;
+    out.murk = graphics.murk;
     out.enhanced_depth = graphics.enhancement_distance * map_tile_side;
     if (graphics.ambient_occlusion != AmbientOcclusion::off) {
         out.ambient_occlusion = 1;
@@ -519,9 +522,11 @@ DrawingOptions drawing_options(const Settings &settings) {
     out.perspective = graphics.perspective;
     out.blend_tiles = graphics.even_fog;
     out.waves = graphics.waves;
+    out.reflections = graphics.reflections;
+    out.tell_water = graphics.waves || graphics.reflections || graphics.murk;
     out.subpixel = graphics.subpixel;
     out.between_updates = draws_between_updates();
-    out.in_world = out.between_updates || graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps || graphics.waves ||
+    out.in_world = out.between_updates || graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps || out.tell_water ||
                    graphics.fog != FogMeasure::corners || graphics.ambient_occlusion != AmbientOcclusion::off;
     out.dither = settings.display.dither;
     return out;
@@ -537,6 +542,7 @@ void apply_picture_options(const Settings &settings) {
     renderer_set_options(picture_options(settings));
     drawing_set_options(drawing_options(settings));
     host.render_distance = settings.graphics.render_distance;
+    host.hides_by_depth = settings.graphics.perspective && settings.graphics.depth_buffer;
 }
 
 // The window and what draws in it. KF_RENDERER=null draws nothing, for runs only the game's state matters in.
@@ -886,7 +892,13 @@ extern "C" void kf_hook_find_far_cells(const KfFarView *view) {
     static_assert(FarCells::window_side == KF_VIEW_WINDOW_SIDE);
     const ViewCone cone{view->eye_x,      view->eye_z,     view->forward_x, view->forward_z,
                         view->near_depth, view->far_depth, view->near_half, view->far_half};
-    const FarView wanted{(half_width + static_cast<float>(renderer_extra_columns())) / half_width, host.render_distance, draws_between_updates()};
+    const float half_picture = half_width + static_cast<float>(renderer_extra_columns());
+    FarView wanted{half_picture / half_width, host.render_distance, draws_between_updates()};
+    // Without the depth buffer the walls would not hide them in the view itself.
+    if (host.hides_by_depth && drawing_mirror_height()) {
+        constexpr float projection_distance = 200, half_height = render_height / 2.0f;
+        wanted.mirror_slope = mirror_slope_for(view->pitch_sine, half_picture / projection_distance, half_height / projection_distance);
+    }
     using Masks = std::span<const u8, FarCells::window_side * FarCells::window_side>;
     host.far_cells.find(cone, wanted, {Masks(view->window, Masks::extent), view->window_x, view->window_z}, view->eye_layer,
                         [view](int x, int z) {

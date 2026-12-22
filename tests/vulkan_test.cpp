@@ -88,7 +88,7 @@ FrameStyle cleared_to(Rgb5 color) {
 }
 
 FrameView unmoved_view(const std::vector<Motion> &motions) {
-    return {motions, 0, false, false, 200, 160, 120, {1, 0, 0, 0, 1, 0, 0, 0, 1}, {0, 0, 0}, {}};
+    return {motions, 0, false, false, 200, 160, 120, {1, 0, 0, 0, 1, 0, 0, 0, 1}, {0, 0, 0}, {}, 0, std::nullopt};
 }
 
 // Presents the uploaded frame again and returns the picture.
@@ -296,6 +296,7 @@ GpuVertex world_corner(float cx, float cy, float cz) {
     out.cz = cz;
     out.color = {200, 200, 200, 255};
     out.texturing = VertexTexturing::Solid;
+    out.water = static_cast<u8>(WaterRole::reflected);
     return out;
 }
 
@@ -660,7 +661,7 @@ TEST_CASE("vulkan: past the enhanced depth the game's look is drawn") {
 namespace {
 // Presents the uploaded frame through motions, each vertex carrying this much of its way back.
 Image present_moved(const std::vector<Motion> &motions, float carry) {
-    const FrameView view{motions, carry, true, false, 200, 160, 120, {1, 0, 0, 0, 1, 0, 0, 0, 1}, {0, 0, 0}, {}};
+    const FrameView view{motions, carry, true, false, 200, 160, 120, {1, 0, 0, 0, 1, 0, 0, 0, 1}, {0, 0, 0}, {}, 0, std::nullopt};
     backend->present(view, 0, 0, nullptr);
     std::optional<Image> picture = backend->capture();
     if (!picture) {
@@ -748,6 +749,94 @@ TEST_CASE("vulkan: a floor reaching behind the camera is clipped at the shown ca
     CHECK(pixel(shown, 310, 239) == Rgb5{31, 31, 31});
     CHECK(pixel(shown, 160, 120) == background);
     CHECK(pixel(shown, 10, 10) == background);
+}
+
+namespace {
+constexpr float water_height = 100, back_wall_depth = 1000;
+constexpr std::array<u8, 4> red = {255, 0, 0, 255}, black = {0, 0, 0, 255};
+
+// The game's front faces go round clockwise on the screen: a, b, c and b, d, c of a quad do.
+void add_world_quad(std::vector<GpuVertex> &vertices, const std::array<std::array<float, 3>, 4> &corners,
+                    std::array<u8, 4> color, WaterRole water) {
+    for (const std::size_t i : {0, 1, 2, 1, 3, 2}) {
+        GpuVertex vertex = world_corner(corners[i][0], corners[i][1], corners[i][2]);
+        vertex.color = color;
+        vertex.texturing = VertexTexturing::Solid;
+        vertex.water = static_cast<u8>(water);
+        vertices.push_back(vertex);
+    }
+}
+
+// Water below the eye with a wall standing 200 high behind it, drawn with these options.
+Image draw_water(bool wall_faces_us, const PictureOptions &options) {
+    backend->set_options(options);
+    std::vector<GpuVertex> vertices;
+    const float left = wall_faces_us ? -900 : 900, right = -left;
+    const float foot = water_height, top = foot - 200;
+    add_world_quad(vertices, {{{left, top, back_wall_depth}, {right, top, back_wall_depth}, {left, foot, back_wall_depth},
+                               {right, foot, back_wall_depth}}}, red, WaterRole::reflected);
+    // The floor, 200 under the water.
+    add_world_quad(vertices, {{{-900, 300, 990}, {900, 300, 990}, {-900, 300, 200}, {900, 300, 200}}}, red,
+                   WaterRole::reflected);
+    const std::size_t solid = vertices.size();
+    add_world_quad(vertices, {{{-900, water_height, 990}, {900, water_height, 990}, {-900, water_height, 100},
+                               {900, water_height, 100}}}, black, WaterRole::surface);
+    const std::vector<DrawRun> runs = {{{BlendMode::opaque, true, true}, 0, static_cast<u32>(solid)},
+                                       {{BlendMode::average, true, false}, static_cast<u32>(solid), 6}};
+    backend->upload_frame(vertices, runs, cleared_to({0, 0, 0}), {});
+    const std::vector<Motion> motions(1, Motion{{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}});
+    FrameView view = unmoved_view(motions);
+    view.mirror_height = water_height;
+    backend->present(view, 0, 0, nullptr);
+    std::optional<Image> picture = backend->capture();
+    backend->set_options({});
+    if (!picture) {
+        FAIL("nothing captured");
+        return {};
+    }
+    return std::move(*picture);
+}
+PictureOptions depth_only() {
+    PictureOptions options;
+    options.true_color = true;
+    options.depth_buffer = true;
+    return options;
+}
+} // namespace
+
+TEST_CASE("vulkan: water mirrors what stands over it, by Schlick's share") {
+    PictureOptions options = depth_only();
+    const Image clear = draw_water(true, options);
+    options.reflections = true;
+    const Image mirrored = draw_water(true, options);
+    // The wall's image reaches from its foot, row 140, down to 200 under it, row 180. The red floor,
+    // seen through half the water, begins under that.
+    const auto red_at = [](const Image &image, int row) { return int{image.rgba[(std::size_t{image.width} * static_cast<unsigned>(row) + 160) * 4]}; };
+    CHECK(red_at(clear, 160) == 0);
+    CHECK(red_at(clear, 200) == doctest::Approx(128).epsilon(0.02));
+    // At row 160 the look meets the water at a sine of 40 / hypot(40, 200).
+    constexpr double share = 0.12 + 0.48 * 0.3364;
+    CHECK(red_at(mirrored, 160) == doctest::Approx(255 * share).epsilon(0.03));
+    // Nothing over the water there: black takes its share.
+    CHECK(red_at(mirrored, 200) < red_at(clear, 200));
+    // A wall whose back is to us is not in the water either.
+    const Image away = draw_water(false, options);
+    CHECK(red_at(away, 160) == 0);
+}
+
+TEST_CASE("vulkan: murky water hides the floor by how much water is looked through") {
+    PictureOptions options = depth_only();
+    options.murk = true;
+    const Image murky = draw_water(true, options);
+    const auto red_at = [&](int row) { return int{murky.rgba[(std::size_t{murky.width} * static_cast<unsigned>(row) + 160) * 4]}; };
+    // The floor is three times as far as the water along any look.
+    const auto expected = [](int row) {
+        const double drop = row - 120, through = 200 * std::hypot(drop, 200.0) / drop;
+        return 255 * 0.5 * std::exp(-through / 1886);
+    };
+    // The murk's own red, 0.03, comes in as the floor goes.
+    CHECK(red_at(220) == doctest::Approx(expected(220)).epsilon(0.05));
+    CHECK(red_at(190) == doctest::Approx(expected(190)).epsilon(0.05));
 }
 
 TEST_CASE("vulkan: a saved pipeline cache is used only on the GPU and driver that made it") {

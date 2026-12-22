@@ -26,14 +26,17 @@ struct DrawConstants {
     float anisotropy;                    // the trilinear sampler's, 1: none
     float enhanced_depth;                // PictureOptions::enhanced_depth
     std::array<float, 4> world_x, world_z;   // rows of the shown camera's space to the world's
+    std::array<float, 4> world_y;        // and its height, down is more
     float water_seconds;                 // FrameView's
+    float mirror_height;                 // FrameView's, with draw_mirror and draw_reflections
+    float murk_distance;                 // 0: the water is clear
 };
-static_assert(sizeof(DrawConstants) == 84);
+static_assert(sizeof(DrawConstants) == 108);
 constexpr uint32_t draw_reproject = 1, draw_whole_pixels = 2, draw_true_color = 4, draw_subtract_stp_pass = 8,
                    draw_filter_bilinear = 16, draw_filter_three_point = 32, draw_occlusion = 64,
                    draw_surface_pass = 128, draw_fog_depth = 256, draw_fog_distance = 512, draw_mipmaps = 1024,
                    draw_filter_sharp = 2048, draw_pixel_lighting = 4096,
-                   draw_ripples = 8192;
+                   draw_ripples = 8192, draw_mirror = 16384, draw_reflections = 32768;
 
 // The fixed blend equations world.frag's outputs are written for.
 enum class BlendEquation : std::uint8_t {
@@ -89,7 +92,7 @@ class WorldPipelines {
 
 public:
     WorldPipelines(Key, VkDevice device) : device_(device) {}
-    // sets: the world set, then the occlusion set (vulkan_ambient_occlusion.h).
+    // sets: the world set, then the occlusion set (vulkan_ambient_occlusion.h) and the water's (vulkan_water.h).
     // The pass they draw in keeps the colour target's contents. Null on failure.
     static std::unique_ptr<WorldPipelines> create(const VulkanDevice &device,
                                                   std::span<const VkDescriptorSetLayout> sets, VkFormat color,

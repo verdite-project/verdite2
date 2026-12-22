@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 
 namespace kf {
 namespace {
@@ -39,6 +40,17 @@ bool in_cone(const ViewCone &cone, const FarView &view, float x, float z) {
     return depth >= cone.near_depth && depth <= far + 0.5f && across <= half + 1;
 }
 
+// Whether the water shows the cell whose middle is at (x, z) from the eye: the cone, wider at a pitch.
+bool in_mirror(const ViewCone &cone, const FarView &view, float x, float z) {
+    if (view.mirror_slope <= 0)
+        return false;
+    if (std::isinf(view.mirror_slope) || in_cone(cone, view, x, z))
+        return true;
+    const float depth = x * cone.forward_x + z * cone.forward_z;
+    const float across = std::abs(x * cone.forward_z - z * cone.forward_x);
+    return depth >= cone.near_depth && across <= cone.near_half + (depth - cone.near_depth) * view.mirror_slope + 1;
+}
+
 u8 near_bits(int x, int z) {
     if (std::abs(x) > 1 || std::abs(z) > 1)
         return 0;
@@ -64,6 +76,14 @@ private:
     std::array<u8, std::size_t{box_side} * box_side> lit_{};
 };
 } // namespace
+
+float mirror_slope_for(float pitch_sine, float half_width, float half_height) {
+    // A corner's ray goes (half_width, half_height, 1); pitched, this far ahead over the ground.
+    constexpr float reaches_behind = 0.2f, to_spare = 1.1f; // for the ripples' bend
+    const float sine = std::min(std::abs(pitch_sine), 1.0f);
+    const float ahead = std::sqrt(1 - sine * sine) - to_spare * half_height * sine;
+    return ahead < reaches_behind ? std::numeric_limits<float>::infinity() : half_width / ahead;
+}
 
 void CellSet::clear() {
     for (const FarCell &cell : cells_)
@@ -93,7 +113,7 @@ void FarCells::find(const ViewCone &cone, const FarView &view, const Window &win
     shown_.clear();
     turned_.clear();
     const bool wider = view.widening > 1 || view.far_cells > game_far_cells;
-    if (!wider && !view.turns)
+    if (!wider && !view.turns && view.mirror_slope <= 0)
         return;
 
     static const std::vector<Step> order = outward();
@@ -118,10 +138,13 @@ void FarCells::find(const ViewCone &cone, const FarView &view, const Window &win
             if (here)
                 shown_.add({static_cast<u8>(x), static_cast<u8>(z), static_cast<u8>(here | near_bits(step.x, step.z))});
         }
-        if (!view.turns || std::hypot(from_x, from_z) > furthest)
+        if (std::hypot(from_x, from_z) > furthest)
             continue;
-        const u8 reached = here | flooded(around.before(step), cell, eye_layer);
-        around.at(step.x, step.z) = reached;
+        u8 reached = here;
+        if (view.turns)
+            around.at(step.x, step.z) = reached |= flooded(around.before(step), cell, eye_layer);
+        if (in_mirror(cone, view, from_x, from_z))
+            reached |= cell.standing & eye_layer;
         if (const u8 more = reached & static_cast<u8>(~here))
             turned_.add({static_cast<u8>(x), static_cast<u8>(z), static_cast<u8>(more | near_bits(step.x, step.z))});
     }

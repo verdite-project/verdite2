@@ -73,6 +73,13 @@ struct ScrollingTexture {
     u8 rows_moved;
 };
 
+// What a face is to the water. Values are shared with the shaders.
+enum class WaterRole : u8 {
+    none,      // the sky, what moves with the view, the picture's flat parts
+    surface,   // moving water; scrolling is its texture
+    reflected, // stands in the world: seen in the water, where that mirrors
+};
+
 // Quads are drawn as corners (0, 1, 2) and (1, 3, 2).
 struct DrawFace {
     std::array<Vertex, 4> vertices;
@@ -97,7 +104,7 @@ struct DrawFace {
     // drew it). Below 255 its own translucency is set aside.
     u8 keep = 255;
     std::optional<ScrollingTexture> scrolling; // its material's texture is one
-    bool water = false; // drawn as moving water, with PictureOptions::waves; scrolling is its texture
+    WaterRole water = WaterRole::none;
 };
 
 } // namespace kf
