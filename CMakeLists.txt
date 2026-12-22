@@ -176,6 +176,9 @@ add_library(kf_port STATIC
   port/src/platform/settings.cpp
   port/src/platform/settings_apply.cpp
   port/src/platform/settings_file.cpp
+  port/src/platform/menu_pointer.cpp
+  port/src/platform/menu_pointer_hooks.cpp
+  port/src/renderer/picture_rect.cpp
   port/src/platform/settings_page.cpp
   port/src/platform/settings_rows.cpp
   port/src/platform/fuzz.cpp
@@ -247,6 +250,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/enemy_track.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/settings_page.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/menu_pointer.cpp")
   endif()
   add_library(kf_program_${program} OBJECT ${program_wrappers})
   target_include_directories(kf_program_${program} PRIVATE
@@ -285,6 +289,14 @@ target_include_directories(settings_test PRIVATE port/include)
 target_link_libraries(settings_test PRIVATE verdite cjson)
 target_compile_options(settings_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME settings COMMAND settings_test)
+add_executable(menu_pointer_test tests/menu_pointer_test.cpp port/src/platform/menu_pointer.cpp)
+target_include_directories(menu_pointer_test PRIVATE port/include)
+target_compile_options(menu_pointer_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME menu_pointer COMMAND menu_pointer_test)
+add_executable(picture_rect_test tests/picture_rect_test.cpp port/src/renderer/picture_rect.cpp)
+target_include_directories(picture_rect_test PRIVATE port/include)
+target_compile_options(picture_rect_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME picture_rect COMMAND picture_rect_test)
 add_executable(settings_rows_test tests/settings_rows_test.cpp port/src/platform/settings_rows.cpp
   port/src/platform/settings.cpp port/src/platform/settings_file.cpp port/src/platform/key_bindings.cpp)
 target_include_directories(settings_rows_test PRIVATE port/include)

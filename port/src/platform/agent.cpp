@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <cmath>
 #include <csignal>
 #include <cstdlib>
 #include <optional>
@@ -324,6 +325,20 @@ std::string do_click(verdite::AgentArgs args) {
     return verdite::json_ok("click");
 }
 
+std::string do_point(verdite::AgentArgs args) {
+    std::array<float, 2> at{};
+    if (args.size() != at.size())
+        return verdite::json_error("point <x> <y>");
+    for (std::size_t i = 0; i < at.size(); ++i) {
+        char *end = nullptr;
+        at[i] = std::strtof(args[i].c_str(), &end);
+        if (end == args[i].c_str() || *end || !std::isfinite(at[i]))
+            return verdite::json_error("point <x> <y>, in the game's pixels");
+    }
+    host_point(at[0], at[1]);
+    return verdite::json_ok("point");
+}
+
 std::string do_window(verdite::AgentArgs) {
     const HostWindow window = host_window();
     return verdite::json_ok("window", ",\"width\":" + std::to_string(window.width) +
@@ -465,6 +480,7 @@ void agent_start() {
         {"bow", "bow - whether a bow is drawn (testing)", do_bow},
         {"rumble", "rumble - the virtual gamepad's rumble: the last asked, the strongest since the last rumble", do_rumble},
         {"click", "click <left|right|wheelup|wheeldown> - a mouse click or a wheel notch, as SDL events", do_click},
+        {"point", "point <x> <y> - move the mouse to a place in the picture, in the game's pixels (320x240), as an SDL event; click clicks there", do_point},
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},

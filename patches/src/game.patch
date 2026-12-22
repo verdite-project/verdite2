@@ -970,20 +970,38 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..34eb05aec5fc3d25022bc902e86198d6
      memset((void *)occupied, 0, sizeof(occupied));
      memset((void *)entries, 0, sizeof(entries));
      card_full = memory_card_scan_save_entries(entries, &matching_count);
+diff --git a/src/game/menu_input_helpers.cpp b/src/game/menu_input_helpers.cpp
+index 900bea7af02a799640702607b9ae29f06dae511c..b073ca8812c7e29b5894baece490bfcc660578f9 100644
+--- a/src/game/menu_input_helpers.cpp
++++ b/src/game/menu_input_helpers.cpp
+@@ -1,3 +1,4 @@
++#include <kf/platform/menu_pointer_hooks.h>
+ #include <kf/game/callback.h>
+ #include <kf/game/game.h>
+ #include <kf/lib/null.h>
+@@ -54,6 +55,7 @@ u32 input_read_mark_active(void)
+     if (buttons != 0) {
+         input_press_pending = TRUE;
+     }
++    buttons |= kf_game_menu_pointer_buttons(buttons); /* PC extension: the menu pointer's clicks */
+     return buttons;
+ }
+ 
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe19157845622a8ef 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..66d54d6a303259bead8dad49aeb7775395709bca 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
-@@ -23,6 +23,8 @@
+@@ -23,6 +23,9 @@
  #include <psyq/kernel.h>
  #include <kf/game/tmd.h>
  #include <kf/game/pool.h>
 +#include <kf/platform/game_hooks.h>
 +#include <kf/platform/settings_page.h>
++#include <kf/platform/menu_pointer_hooks.h>
  
  static POLY_FT4 *current_poly_ft4;
  
-@@ -66,7 +68,7 @@ enum {
+@@ -66,7 +69,7 @@ enum {
      MENU_PRIMITIVE_BUFFER_BYTES = 0x6400
  };
  
@@ -992,7 +1010,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
  
  enum {
      CARD_MENU_ROW_CAPACITY = CARD_DIRECTORY_CAPACITY / CARD_FILE_BLOCKS + 1,
-@@ -320,6 +322,12 @@ s32 menu_run_root_controller(void)
+@@ -320,6 +323,12 @@ s32 menu_run_root_controller(void)
  
          cursor = menu_poll_choice_input(cursor, MENU_ROOT_CANCEL_ROW,
              &selection, &confirmed, &outcome);
@@ -1005,7 +1023,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
          buttons = PadRead(1);
          for (frame = 0; frame < 2; frame++) {
              menu_frame_begin();
-@@ -394,6 +402,15 @@ s32 menu_item_selection_controller(void)
+@@ -394,6 +403,15 @@ s32 menu_item_selection_controller(void)
      menu.rows = rows;
      menu.values = values;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1021,7 +1039,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
      if (menu.list.entry_count != 0
         && menu_load_item_model(indices[menu.list.selected_index]) != 0) {
          return MENU_RESULT_CANCELLED;
-@@ -419,6 +436,9 @@ s32 menu_item_selection_controller(void)
+@@ -419,6 +437,9 @@ s32 menu_item_selection_controller(void)
  
          menu_update_list_input(&menu.list, indices, &confirmed, &outcome);
          selected_item = indices[menu.list.selected_index];
@@ -1031,7 +1049,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
          if (confirmed == TRUE) {
              menu_play_sound_cue(MENU_SOUND_CONFIRM);
              if (selected_item == MENU_MAP_ITEM_FIRST
-@@ -710,6 +730,15 @@ s32 menu_choose_magic_action(void)
+@@ -710,6 +731,15 @@ s32 menu_choose_magic_action(void)
      menu.values = values;
      menu.list.list_y = MENU_MAGIC_LIST_Y;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1047,7 +1065,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
-@@ -730,6 +759,10 @@ s32 menu_choose_magic_action(void)
+@@ -730,6 +760,10 @@ s32 menu_choose_magic_action(void)
          }
  
          menu_update_list_input(&menu.list, NULL, &confirmed, &outcome);
@@ -1058,7 +1076,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
          if (confirmed == TRUE) {
              menu_play_sound_cue(MENU_SOUND_CONFIRM);
          }
-@@ -894,29 +927,36 @@ void menu_equipment_category_controller(s32 category)
+@@ -894,29 +928,36 @@ void menu_equipment_category_controller(s32 category)
      s32 frame;
      u8 selected_item;
      u8 other_slot_item_id;
@@ -1095,7 +1113,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
          first = ITEM_SHIELD_FIRST;
          last = ITEM_SHIELD_LAST;
          break;
-@@ -926,6 +966,8 @@ void menu_equipment_category_controller(s32 category)
+@@ -926,6 +967,8 @@ void menu_equipment_category_controller(s32 category)
                                          ? cur_avatar_status.equipped_extra_id
                                          : cur_avatar_status.equipped_accessory_id);
          first = ITEM_ACCESSORY_FIRST;
@@ -1104,7 +1122,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
          if (other_slot_item_id != EQUIPMENT_NONE) {
              event_item_counters_table[other_slot_item_id]--;
          }
-@@ -933,6 +975,7 @@ void menu_equipment_category_controller(s32 category)
+@@ -933,6 +976,7 @@ void menu_equipment_category_controller(s32 category)
          break;
      }
  
@@ -1112,7 +1130,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
      count = menu_collect_masked_item_rows(event_item_counters_table, rows, values, item_ids,
          first, last);
      memcpy((void *)rows[count].codes, (const void *)menu_none_option_glyphs.codes,
-@@ -946,9 +989,19 @@ void menu_equipment_category_controller(s32 category)
+@@ -946,9 +990,19 @@ void menu_equipment_category_controller(s32 category)
      menu.rows = rows;
      menu.values = values;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1132,7 +1150,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
          return;
      }
  
-@@ -986,6 +1039,7 @@ void menu_equipment_category_controller(s32 category)
+@@ -986,6 +1040,7 @@ void menu_equipment_category_controller(s32 category)
      }
  
      menu_release_item_model();
@@ -1140,7 +1158,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
      if (outcome != MENU_RESULT_CANCELLED) {
          switch (category) {
          case MENU_CATEGORY_WEAPON:
-@@ -1052,6 +1106,15 @@ void menu_choose_primary_magic_shortcut(void)
+@@ -1052,6 +1107,15 @@ void menu_choose_primary_magic_shortcut(void)
      menu.values = values;
      menu.list.list_y = MENU_MAGIC_LIST_Y;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1156,7 +1174,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
  
      for (;;) {
          if (confirmed || outcome != MENU_RESULT_PENDING) {
-@@ -1130,6 +1193,22 @@ void menu_item_magic_controller(void)
+@@ -1130,6 +1194,22 @@ void menu_item_magic_controller(void)
      menu.byte_values = counts;
      menu.number_values = numbers;
      menu.list.glyphs_per_entry = MENU_GLYPHS_PER_ROW;
@@ -1179,7 +1197,31 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
  
      if (menu.list.entry_count != 0
         && menu_load_item_model(item_ids[menu.list.selected_index]) != 0) {
-@@ -2229,7 +2308,8 @@ MenuWindowLayout menu_window_layouts[MENU_WINDOW_COUNT] = {
+@@ -1565,6 +1645,7 @@ void menu_options_controller(void)
+ 
+         input_wait_brief_release();
+         buttons = input_read_mark_active();
++        choice = kf_game_menu_pointer_row(choice, last_row + 1); /* PC extension: the menu pointer */
+         confirmed = FALSE;
+         if (buttons & pad_move_forward_mask) {
+             menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
+@@ -1603,6 +1684,7 @@ void menu_options_controller(void)
+             menu_draw_window(MENU_WINDOW_OPTIONS, MENU_OPTION_CANCEL_ROW + 1,
+                 choice, confirmed);
+             menu_draw_options_rows(&labels[0], &labels[1], selected);
++            kf_hook_menu_area(174, 39, 128, 154); /* PC extension: a click on ON or OFF is not off the menu */
+             menu_present_frame();
+         }
+     }
+@@ -1684,6 +1766,7 @@ s32 menu_card_browser(void)
+ 
+         input_wait_brief_release();
+         buttons = input_read_mark_active();
++        cursor = kf_game_menu_pointer_row(cursor, MENU_CARD_BROWSER_ROW_COUNT); /* PC extension: the menu pointer */
+         if ((buttons & pad_move_forward_mask) || (buttons & pad_move_back_mask)) {
+             menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
+             menu_play_sound_cue(MENU_SOUND_CURSOR);
+@@ -2229,7 +2312,8 @@ MenuWindowLayout menu_window_layouts[MENU_WINDOW_COUNT] = {
              { {
                    31, 201
                }, { {
@@ -1189,7 +1231,37 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
                     } } },
          },
      },
-@@ -4446,6 +4526,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+@@ -3791,6 +3875,7 @@ s32 menu_poll_choice_input(s32 index, s32 last, s32 *selection, b32 *confirmed,
+     *confirmed = FALSE;
+     input_wait_brief_release();
+     buttons = input_read_mark_active();
++    index = kf_game_menu_pointer_row(index, last + 1); /* PC extension: the menu pointer */
+     if (buttons & pad_move_forward_mask) {
+         menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
+         menu_play_sound_cue(MENU_SOUND_CURSOR);
+@@ -3830,6 +3915,13 @@ u32 menu_update_list_input(MenuList *list, const u8 *item_ids,
+     *confirmed = FALSE;
+     input_wait_brief_release();
+     buttons = input_read_mark_active();
++    /* PC extension: the menu pointer's row, and the wheel's page. */
++    if (kf_game_menu_pointer_list({ &list->scroll_offset, &list->selected_index, &list->cursor_row },
++            list->entry_count, list->visible_rows)
++       && item_ids != NULL && menu_load_item_model(item_ids[list->selected_index]) != 0) {
++        *outcome = MENU_RESULT_CANCELLED;
++        return 0;
++    }
+ 
+     if (list->entry_count == 0) {
+         if (buttons != 0) {
+@@ -4423,6 +4515,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+         }
+         input_wait_brief_release();
+         buttons = input_read_mark_active();
++        choice = kf_game_menu_pointer_row(choice, 2); /* PC extension: the menu pointer */
+         confirmed = FALSE;
+         if ((buttons & pad_move_forward_mask) || (buttons & pad_move_back_mask)) {
+             menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
+@@ -4446,6 +4539,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
              menu_update_item_preview(item_id);
              menu_render_list(list, render_mode);
              menu_draw_two_option(&labels[0], &labels[1], choice, confirmed);
@@ -1197,7 +1269,62 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
              menu_present_frame();
          }
      }
-@@ -4704,11 +4785,20 @@ void menu_update_item_preview(s32 item_id)
+@@ -4460,6 +4554,7 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
+ 
+     s16 frame_reserve[4];
+ 
++    kf_hook_menu_widget(); /* PC extension: the menu pointer */
+     if (layout->title.position.x != 0) {
+         menu_blit_sprite_translucent(&menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND], &layout->title.position);
+         menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &layout->title);
+@@ -4476,6 +4571,10 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
+                 menu_blit_sprite(&menu_sprite_defs[MENU_SPRITE_SELECTION_CURSOR], &row->position);
+             }
+             menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], row);
++            /* PC extension: the menu pointer */
++            kf_hook_menu_row(index, row->position.x - MENU_TRANSLUCENT_SPRITE_OFFSET,
++                row->position.y - MENU_TRANSLUCENT_SPRITE_OFFSET,
++                menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND].width, menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND].height);
+             row++;
+             index++;
+         } while (index < count);
+@@ -4497,6 +4596,10 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
+     s32 code;
+     s32 shown_number;
+ 
++    kf_hook_menu_widget(); /* PC extension: the menu pointer */
++    if (list->entry_count == 0) { /* no rows to be off of */
++        kf_hook_menu_area(list->list_x, list->list_y, menu_sprite_defs[MENU_SPRITE_LIST_ROW].width, 10 + list->visible_rows * 14);
++    }
+     if (list->title.position.x != 0) {
+         menu_blit_sprite_translucent(&menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND], &list->title.position);
+         menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &list->title);
+@@ -4511,6 +4614,9 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
+         for (row = 0; row < list->visible_rows && row < list->entry_count; row++) {
+             text.position.x = list->list_x + 5;
+             text.position.y = list->list_y + 5 + row * 14;
++            /* PC extension: the menu pointer */
++            kf_hook_menu_row(list->scroll_offset + row, list->list_x, list->list_y + 5 + row * 14,
++                menu_sprite_defs[MENU_SPRITE_LIST_ROW].width, 14);
+             out_codes = text.glyphs.codes;
+             for (code = 0; code < list->glyphs_per_entry; code++) {
+                 *out_codes++ = *row_glyphs++;
+@@ -4659,6 +4765,14 @@ enum {
+ void menu_draw_two_option(const MenuGlyphString *accept_label,
+                           const MenuGlyphString *decline_label, s32 selected_choice, b32 confirmation)
+ {
++    /* PC extension: the menu pointer */
++    kf_hook_menu_widget();
++    kf_hook_menu_row(MENU_CHOICE_ACCEPT, accept_label->position.x - MENU_TRANSLUCENT_SPRITE_OFFSET,
++        accept_label->position.y - MENU_TRANSLUCENT_SPRITE_OFFSET,
++        menu_sprite_defs[MENU_SPRITE_OPTION_BACKGROUND].width, menu_sprite_defs[MENU_SPRITE_OPTION_BACKGROUND].height);
++    kf_hook_menu_row(MENU_CHOICE_DECLINE, decline_label->position.x - MENU_TRANSLUCENT_SPRITE_OFFSET,
++        decline_label->position.y - MENU_TRANSLUCENT_SPRITE_OFFSET,
++        menu_sprite_defs[MENU_SPRITE_OPTION_BACKGROUND].width, menu_sprite_defs[MENU_SPRITE_OPTION_BACKGROUND].height);
+     if (selected_choice == MENU_CHOICE_ACCEPT) {
+         menu_blit_sprite(&menu_sprite_defs[MENU_SPRITE_SELECTION_CURSOR],
+             &accept_label->position);
+@@ -4704,11 +4818,20 @@ void menu_update_item_preview(s32 item_id)
      rotation.t[0] = menu_item_preview_translation.vx;
      rotation.t[1] = menu_item_preview_translation.vy;
      rotation.t[2] = menu_item_preview_translation.vz;
@@ -1223,6 +1350,22 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c87386d9053fbefef21881dfe1915784
  
      light.m[0][0] = FIXED12_ONE / 2;
      light.m[0][1] = FIXED12_ONE / 2;
+@@ -4986,6 +5109,7 @@ void menu_render_list_mode_8_9_noop(void)
+ 
+ void menu_frame_begin(void)
+ {
++    kf_hook_menu_frame_begin(); /* PC extension: the menu pointer */
+     scene_display_sys.display_state.buffer_index =
+         display_next_buffer(scene_display_sys.display_state.buffer_index);
+     scene_display_sys.display_state.primitive_buffer =
+@@ -5035,6 +5159,7 @@ void menu_present_frame(void)
+     LoadImage(&menu_frame_upload_rect, menu_frame_upload_pixels);
+     DrawOTag(scene_display_sys.display_state.ordering_table
+              + (GAME_ORDERING_TABLE_LENGTH - 1));
++    kf_hook_menu_frame_shown(); /* PC extension: the menu pointer */
+ }
+ 
+ void menu_enter_display_state(s32 mode)
 diff --git a/src/game/player_damage.cpp b/src/game/player_damage.cpp
 index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..6af18efdbd7de4ea00c5de167c31f8eb4a4a8167 100644
 --- a/src/game/player_damage.cpp

@@ -388,13 +388,46 @@ loading) the mouse is not the view, and its own controls apply: the left button 
 right backs out as Circle, and each wheel notch is a 100 ms Up or Down press followed by a 60 ms gap,
 since the game's list steppers do not edge-detect (Verdite2's finding). A trackpad's fractions of a
 notch add up, at most four notches queue, and a turn the other way drops the queue. In play the
-buttons stay mouse look's. Not carried: Verdite2's pointer (pointing at a row), which needs each of the
-three menu widgets' layouts (Verdite2's INPUT.md, "There are three menus, not one").
+buttons stay mouse look's. Since 2026-12-22 this is only for screens with no rows to point at (the title, a
+message, a map); where there are rows, the pointer has the buttons and the wheel (next section).
 
 `tests/menu_mouse_test.cpp`. The agent's `click <left|right|wheelup|wheeldown>` pushes the SDL events.
 Checked 2026-12-02: left clicks passed the title; in the menu two notches down went Use Item, Use Magic,
 Equipment, a left click opened it, a right click backed out, a notch up went to Use Magic; under the
 sanitizers only the known reports.
+
+## The menu pointer
+
+`main`'s MenuMouse: the cursor goes to the row the mouse is over, a left click confirms that row, a right
+click anywhere over the picture backs out, and so does a left click more than 8 pixels clear of the widget.
+Between two rows, or on a page's values or title, a click does nothing. The wheel turns a scrolling list's
+page a row a notch, the selection keeping its place in the window; other menus have no page, and it does
+nothing there. Whichever device moved last has the cursor: a mouse left alone for 2 s, or a pad press, lets
+go of it.
+
+- `MenuPointer` (`kf/platform/menu_pointer.h`) knows only rectangles, time and what the mouse did. The
+  menus report each row's rectangle as they draw it (`kf_hook_menu_*` in `menu_draw_window`,
+  `menu_render_list`, `menu_draw_two_option`, and the settings page), so a page with a new layout needs
+  nothing more. The last widget drawn has the pointer: a prompt over its list.
+- GAME's side is `port/game/menu_pointer.cpp`. A click is the game's own confirm or cancel button in the
+  menu's one pad read (`input_read_mark_active`); each menu's cursor takes the row in one patched line after
+  it. An answer, from any device, forgets the rows until the next frame, so a prompt is never moved by the
+  rows of the list that opened it.
+- Window to game pixels is `kf/renderer/picture_rect.h`, which presents the picture too: whatever replaces
+  the renderer keeps using it, or the pointer drifts from the picture.
+- Pages `main` leaves without hover have it here: OPTION and the memory card's first menu.
+- The agent's `point <x> <y>` moves the mouse through SDL's events, in the game's pixels; `click` then
+  clicks there.
+
+Checked 2026-12-22: `tests/menu_pointer_test.cpp`, `tests/picture_rect_test.cpp`; in the game by pictures, at
+4:3 and 21:9: hover and click in the system menu, the settings page and its question, USE ITEM with the wheel,
+OPTION, the weapon list with its models, and YES and NO (a sword equipped by mouse alone); a click off a list
+backing out; a pad press taking the cursor back. Not checked: the shops, the save menu, a real mouse, a
+display with scaling.
+
+Found on the way, there before this: in widescreen the menus flicker at the sides. The game puts its stored
+320-column picture back each frame, and the margins keep what each of the two buffers last held, one with
+the HUD and one without.
 
 ## Key bindings
 

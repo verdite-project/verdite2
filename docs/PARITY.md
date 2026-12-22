@@ -79,7 +79,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Gyro: held item, drawn bow | on | in |
 | Rumble; HD rumble | on; on | in without HD |
 | Item turned by hand on pickup and in the preview | on | in without the mouse and the pickup's tip |
-| Menu pointer: pointing at a row | on | to do |
+| Menu pointer: pointing at a row, clicks, the wheel | on | in |
 | Rebinding from a page | | to do |
 | Map key | M | in |
 

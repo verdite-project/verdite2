@@ -1,13 +1,12 @@
 #ifndef KF_PLATFORM_MENU_MOUSE_H
 #define KF_PLATFORM_MENU_MOUSE_H
 
-// The mouse in the menus, while it is not the view (the player is not being
-// steered): the left button confirms as Cross, the right backs out as Circle,
-// and each wheel notch steps the cursor a row as a short Up or Down press.
-// The game's list steppers do not edge-detect, so a notch is a press of
-// press_ms and then a gap of gap_ms before the next one; a trackpad's
-// fractions of a notch add up. Verdite2's MenuMouse, without its pointer
-// (pointing at a row needs each of the three menu widgets' layouts).
+// The mouse on the screens with no rows to point at (the title, a message, a
+// map; menu_pointer.h has the rest), while it is not the view: the left button
+// confirms as Cross, the right backs out as Circle, and each wheel notch is a
+// short Up or Down press. The game's list steppers do not edge-detect, so a
+// notch is a press of press_ns and then a gap of gap_ns before the next one; a
+// trackpad's fractions of a notch add up.
 // Host thread (the one that owns SDL's events).
 
 #include <kf/platform/controls.h>

@@ -8,6 +8,7 @@
 namespace kf {
 struct Renderer;
 struct Settings;
+class MenuPointer;
 
 bool host_start(const char *title);
 void host_shutdown();
@@ -41,6 +42,12 @@ bool host_turbo();
 // Mouse look motion in pixels, right and down positive, as if the captured
 // mouse had moved: for the agent. Ignored while mouse look is off.
 void host_mouse_motion(float dx, float dy);
+// The mouse on the game's menus (menu_pointer.h): moved and pressed by the
+// window's events, and told what the menus draw by GAME.
+MenuPointer &host_menu_pointer();
+// Moves the mouse to a place in the picture, in the game's pixels, through the
+// window's events: for the agent.
+void host_point(float x, float y);
 // Held PlayStation digital pad buttons, active-high, in the documented bit layout.
 u32 host_read_pad();
 // The gamepad's sticks (or the agent's), -1 to 1, right and down positive.

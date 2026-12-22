@@ -3,6 +3,7 @@
 // the game's own menus are.
 #include <kf/psx/libc.h>
 #include <kf/platform/menu_font.h>
+#include <kf/platform/menu_pointer_hooks.h>
 #include <kf/platform/settings_page.h>
 
 #pragma clang section bss = "kf_game_bss" data = "kf_game_data"
@@ -56,12 +57,22 @@ void draw_box(const MenuGlyphString &string) {
     menu_blit_sprite_translucent(&menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND], &string.position);
 }
 
+// A row's box, which the mouse can point at.
+void draw_row_box(s32 row, const MenuGlyphString &string) {
+    const MenuSpriteDef &box = menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND];
+    draw_box(string);
+    kf_hook_menu_row(row, string.position.x - MENU_TRANSLUCENT_SPRITE_OFFSET,
+                     string.position.y - MENU_TRANSLUCENT_SPRITE_OFFSET, box.width, box.height);
+}
+
 void draw_cursor(const MenuGlyphString &string) {
     menu_blit_sprite(&menu_sprite_defs[MENU_SPRITE_SELECTION_CURSOR], &string.position);
 }
 
 void draw_page(const KfSettingsPageView &view) {
     const MenuGlyphString title = string_at(title_x, title_y, view.title);
+    kf_hook_menu_widget();
+    kf_hook_menu_area(0, 0, DISPLAY_WIDTH, first_row_y + view.row_count * row_step); // values and title
     draw_box(title);
     draw_text(title);
     for (s32 i = 0; i < view.row_count; i++) {
@@ -69,7 +80,7 @@ void draw_page(const KfSettingsPageView &view) {
         const s32 y = first_row_y + i * row_step;
         const MenuGlyphString label = string_at(row_x, y, row.label);
         const MenuGlyphString value = string_at(value_x, y, row.value);
-        draw_box(label);
+        draw_row_box(i, label);
         if (i == view.selected)
             draw_cursor(label);
         if (row.usable != 0) {
@@ -95,9 +106,10 @@ void show_page() {
 void show_question(s32 cursor) {
     for (s32 frame = 0; frame < frames_per_read; frame++) {
         menu_frame_begin();
+        kf_hook_menu_widget();
         for (s32 i = 0; i < ANSWER_COUNT; i++) {
             const MenuGlyphString label = string_at(answer_x, first_answer_y + i * row_step, answer_labels[i]);
-            draw_box(label);
+            draw_row_box(i, label);
             if (i == cursor)
                 draw_cursor(label);
             draw_text(label);
@@ -126,6 +138,13 @@ Answer ask() {
 void moved() {
     menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
     menu_play_sound_cue(MENU_SOUND_CURSOR);
+}
+
+// After a read of the pad: the row the mouse is over.
+void point_at_row() {
+    KfSettingsPageView view;
+    kf_settings_page_view(&view);
+    kf_settings_page_select_row(kf_game_menu_pointer_row(view.selected, view.row_count));
 }
 
 // Whether the page closes: at once with nothing changed, else as answered.
@@ -168,11 +187,14 @@ using namespace kf_game;
 
 extern "C" void kf_game_settings_page(void) {
     using namespace settings_page;
+    u32 buttons;
     kf_settings_page_open();
     input_wait_release();
     do {
         show_page();
         input_wait_brief_release();
-    } while (take_input(input_read_mark_active()));
+        buttons = input_read_mark_active();
+        point_at_row();
+    } while (take_input(buttons));
     input_wait_release(); // so the button that left does not close the menu
 }

@@ -1,3 +1,4 @@
+#include <kf/renderer/picture_rect.h>
 #include <kf/renderer/renderer.h>
 
 #include <GLES3/gl3.h>
@@ -15,8 +16,6 @@
 
 namespace kf {
 namespace {
-constexpr int display_aspect_width = 4;
-constexpr int display_aspect_height = 3;
 constexpr GLint shader_texture_solid = 0;
 constexpr GLint shader_texture_modulated = 1;
 constexpr GLint shader_texture_raw = 2;
@@ -613,16 +612,10 @@ void renderer_present(const Renderer *renderer, int width, int height) {
     glViewport(0, 0, width, height);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
-    // The console's 4:3 over its display width, widened with the margins.
-    const int picture_columns = std::max(display.width, 1) + 2 * renderer->margin;
-    const long aspect_width = long(display_aspect_width) * picture_columns;
-    const long aspect_height = long(display_aspect_height) * std::max(display.width, 1);
-    int target_width = width, target_height = static_cast<int>(width * aspect_height / aspect_width);
-    if (target_height > height) {
-        target_height = height;
-        target_width = static_cast<int>(height * aspect_width / aspect_height);
-    }
-    const int x = (width - target_width) / 2, y = (height - target_height) / 2;
+    const auto [x, y, target_width, target_height] =
+        picture_rect({display.width, display.height, renderer->margin}, width, height);
+    if (target_width <= 0 || target_height <= 0)
+        return;
     const int source_x = std::clamp(display.x, 0, vram_width);
     const int source_y = std::clamp(display.y, 0, vram_height);
     const int source_right = std::clamp(display.x + display.width, source_x, vram_width);
@@ -635,7 +628,7 @@ void renderer_present(const Renderer *renderer, int width, int height) {
                           y + target_height, x + target_width, y, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     } else {
         // A picture: the original columns in the middle, the margins left black.
-        const int inset = static_cast<int>(long(target_width) * renderer->margin / picture_columns);
+        const int inset = static_cast<int>(long(target_width) * renderer->margin / (display.width + 2 * renderer->margin));
         glBlitFramebuffer(target_x(renderer, source_x), target_y(renderer, source_y), target_x(renderer, source_right),
                           target_y(renderer, source_bottom), x + inset, y + target_height, x + target_width - inset, y,
                           GL_COLOR_BUFFER_BIT, GL_NEAREST);

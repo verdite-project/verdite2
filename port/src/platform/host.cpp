@@ -10,6 +10,8 @@
 #include <kf/platform/host.h>
 #include <kf/platform/map_key.h>
 #include <kf/platform/menu_mouse.h>
+#include <kf/platform/menu_pointer.h>
+#include <kf/renderer/picture_rect.h>
 #include <kf/renderer/renderer.h>
 
 #include <SDL3/SDL.h>
@@ -40,6 +42,7 @@ struct HostState {
     std::uint64_t player_steered_ns; // when the player update last asked for an axis
     MouseLook mouse_look;
     bool mouse_captured;
+    MenuPointer menu_pointer;
     WheelSteps menu_wheel; // the wheel in the menus (menu_mouse.h)
     GyroAccumulator gyro;
     GyroAim gyro_aim;
@@ -190,6 +193,60 @@ void apply_window_mode(const DisplayOptions &wanted) {
 // The menus (and loading) have the mouse while it is not the view.
 bool in_menus() { return host.focused && !player_steering(); }
 
+struct Picture {
+    PictureShape shape;
+    PictureRect rect; // in the window's pixels
+};
+
+// Where the picture was last shown; empty while there is none.
+std::optional<Picture> shown_picture() {
+    int width = 0, height = 0;
+    if (!SDL_GetWindowSizeInPixels(host.window, &width, &height))
+        return std::nullopt;
+    const PictureShape shape{host.renderer.display.width, host.renderer.display.height, host.renderer.margin};
+    const PictureRect rect = picture_rect(shape, width, height);
+    if (rect.width <= 0 || rect.height <= 0)
+        return std::nullopt;
+    return Picture{shape, rect};
+}
+
+// The mouse is at x, y in the window's coordinates (pixels less its density).
+void point_at(float x, float y) {
+    const float density = SDL_GetWindowPixelDensity(host.window);
+    std::optional<MenuPoint> at;
+    if (const auto picture = shown_picture())
+        if (const auto point = picture_from_window(picture->shape, picture->rect, {x * density, y * density}))
+            at = MenuPoint{point->x, point->y};
+    host.menu_pointer.move(at, host_clock_ns());
+}
+
+// A mouse button while the mouse is not the view: the menu's pointer has it
+// while there is a menu to point at, else it is the pad button it stands for.
+void menu_mouse_button_event(const SDL_MouseButtonEvent &event) {
+    const u32 button = event.button;
+    if (!event.down) {
+        input_button(&host.input, {InputDevice::mouse, menu_mouse_button_first + button}, false);
+        return;
+    }
+    if (!in_menus())
+        return;
+    if (!host.menu_pointer.active(host_clock_ns()))
+        input_button(&host.input, {InputDevice::mouse, menu_mouse_button_first + button}, true);
+    else if (button == SDL_BUTTON_LEFT || button == SDL_BUTTON_RIGHT)
+        host.menu_pointer.press(button == SDL_BUTTON_LEFT ? MenuPointer::Button::left : MenuPointer::Button::right,
+                                host_clock_ns());
+}
+
+void menu_wheel_event(const SDL_MouseWheelEvent &event) {
+    if (host.mouse_captured || !in_menus())
+        return;
+    const float notches = event.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.y : event.y;
+    if (host.menu_pointer.active(host_clock_ns()))
+        host.menu_pointer.scroll(notches);
+    else
+        host.menu_wheel.add(notches);
+}
+
 void process_event(const SDL_Event &event) {
     static const bool trace = std::getenv("KF_TRACE") != nullptr;
     if (trace && (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
@@ -241,18 +298,21 @@ void process_event(const SDL_Event &event) {
     case SDL_EVENT_MOUSE_MOTION:
         if (host.mouse_captured)
             host.mouse_look.add_motion(event.motion.xrel, event.motion.yrel);
+        else
+            point_at(event.motion.x, event.motion.y);
+        break;
+    case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+        host.menu_pointer.move(std::nullopt, host_clock_ns());
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (host.mouse_captured)
             input_button(&host.input, {InputDevice::mouse, event.button.button}, event.button.down);
-        else if (!event.button.down || in_menus())
-            input_button(&host.input, {InputDevice::mouse, menu_mouse_button_first + event.button.button},
-                         event.button.down);
+        else
+            menu_mouse_button_event(event.button);
         break;
     case SDL_EVENT_MOUSE_WHEEL:
-        if (!host.mouse_captured && in_menus())
-            host.menu_wheel.add(event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y);
+        menu_wheel_event(event.wheel);
         break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         if (host.focused && host.gamepad && event.gaxis.which == SDL_GetGamepadID(host.gamepad)) {
@@ -360,6 +420,23 @@ void host_toggle_fullscreen() {
     const bool fullscreen = !settings().display.fullscreen;
     if (const auto problem = settings_change([fullscreen](Settings &s) { s.display.fullscreen = fullscreen; }))
         std::fprintf(stderr, "kf2: fullscreen was not saved: %s\n", problem->c_str());
+}
+
+MenuPointer &host_menu_pointer() { return host.menu_pointer; }
+
+void host_point(float x, float y) {
+    const auto picture = shown_picture();
+    const float density = SDL_GetWindowPixelDensity(host.window);
+    if (!picture || density <= 0)
+        return;
+    const PicturePoint at = window_from_picture(picture->shape, picture->rect, {x, y});
+    SDL_Event event{};
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.windowID = SDL_GetWindowID(host.window);
+    event.motion.x = at.x / density;
+    event.motion.y = at.y / density;
+    if (!SDL_PushEvent(&event))
+        std::fprintf(stderr, "kf2: the mouse did not move: %s\n", SDL_GetError());
 }
 
 HostWindow host_window() {
