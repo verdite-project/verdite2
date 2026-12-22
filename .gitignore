@@ -1,5 +1,6 @@
 # Build output and the editable copy patches.py makes: generated, never committed.
 /build/
+/dist/
 /work/
 
 # Copyrighted game data: the player's own disc and anything extracted from it. Never commit these.

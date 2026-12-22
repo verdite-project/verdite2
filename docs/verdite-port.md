@@ -113,12 +113,12 @@ What Windows needed:
 - `EnterCriticalSection` is also a Windows function, which the C++ runtime calls, so the PlayStation's one
   has another name in the link.
 
-Checked 2026-12-22 under Wine 11.21, from a folder named `Vérdite 魔`: the 27 unit tests; with the real disc,
-the movies, title and first area, warps through five areas, the save menu (the card file was written), an
-option saved, `crash` (a whole report) and `quit` (exit 0). After the last edits to
-`crash_handler_windows.cpp` and `linked_section_windows.cpp` (for lint) the unit tests passed, but the drive
-ending in `crash` ran past 90 s and was not explained: run it again first. Not checked: Windows itself, any picture, sound,
-real pads, the file dialog.
+Checked 2026-12-22 under Wine 11.21 on a virtual display, the Vulkan renderer on llvmpipe (Wine could not show
+the real GPU's picture there: that needs DRI3, which the display lacks): the unit tests that build without
+doctest; with the real disc, the movies, title and first area, the window's own picture looked at, warps
+through five areas, the save menu (the card file was written), an option saved, `crash` (a whole report) and
+`quit` (exit 0). A folder named `Vérdite 魔` worked, before the Vulkan renderer. Not checked: Windows itself, a
+real GPU there, sound, real pads, the file dialog, the Vulkan and renderer tests (they need doctest).
 
 ### 64-bit and 32-bit
 
@@ -351,7 +351,7 @@ state trace; of 198 pictures 34 are the same and 138 more differ by over 8 of 25
 rest differ by one 15-bit step, except the title in its fade: it is drawn 320 columns wide per unit of scale
 now, where the display buffer had 640. By eye at 16:9: the company movies, the title, the main menu and play. Under
 ASan, UBSan and the validation layers: no report but the known ones. The Vulkan tests run on the GPU and on llvmpipe.
-Not checked: another vendor's GPU, the 32-bit build, Windows.
+Not checked: another vendor's GPU, the 32-bit build.
 
 ## The world in the picture
 
@@ -926,13 +926,15 @@ the Windows zip, each in a container (`packaging/`). `packaging/windows/make-ins
 installer from the zip, with `main`'s installer id. The version is the newest `vMAJOR.MINOR.PATCH` tag
 (`scripts/version.sh`), so 0.0.0 here; `--version` adds the commit. `scripts/release.sh` tags and never
 pushes; `scripts/prerelease.sh` and `.github/workflows/` publish, and are `main`'s cut to this build.
-While `no_renderer.cpp` exists the zip is named `-norenderer`, which the release workflow does not take.
 
 Before any release, the owner decides whether one may be made: `main`'s PACKAGING.md says a compiled game
 cannot be distributed, and these packages hold compiled game code.
 
-Checked 2026-12-22: the AppImage with a `portable.txt` beside it, to an area and a warp, a picture, a crash
-report in `data/`; the Windows zip under Wine, played and quit. Not run: the installer, the workflows,
+Each package carries the licences of what it links: SDL3, cJSON, volk, VMA, vk-bootstrap, the Vulkan headers,
+and on Windows the mingw-w64 runtime. The Vulkan loader and driver are the player's own.
+
+Checked 2026-12-22: the AppImage with a `portable.txt` beside it, on a Radeon, to an area and a warp, a picture, a
+crash report in `data/`; the Windows zip under Wine, to an area and quit. Not run: the installer, the workflows,
 `prerelease.sh`, and `release.sh` past its refusal of a bad version.
 
 ## The MCP server
@@ -1027,6 +1029,9 @@ checked: the sounds by ear.
 - **`scripts/drive.py`** starts the game with no window on its own folder and drives it: `reach_area`,
   `warp`, `command`, `wait_ms`. `smoke.py` uses it, and so can a feature's check. Runs side by side take
   different `--port`s.
+- **`inArea`** in the agent's `state` is true only once GAME updates in the area. The player has HP and a place
+  before that, in the load screen a save on the card brings up and during the first area's load; a drive that
+  took that for play had its warp wait for ever, or its walk end before it began.
 - **`snap <path>`** (agent) writes the picture on display as a PPM; `drive.read_picture` reads it.
 - **The state trace** (`KF_TRACE`) now covers the player, creatures, map objects, effects, held items,
   script control and the map cells (`port/game/trace.cpp`), with no pointers in it, so a 32-bit and a

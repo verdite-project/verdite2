@@ -1,0 +1,206 @@
+# Builds the packages: the AppImage and the Windows zip in containers, the Windows installer from the
+# zip. Game data never enters CI: the packages hold the game's code and ask the player for their own
+# disc. A `v*` tag opens a draft release; started by hand with preview=true
+# (scripts/prerelease.sh), the build replaces the rolling `preview` prerelease. See docs/verdite-port.md.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: 'Publish the build as the rolling "preview" prerelease (scripts/prerelease.sh)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  packages: write  # the builder images, kept on ghcr.io (scripts/builder-image.sh)
+
+# Compiler caches, kept between runs by actions/cache; small enough that both fit GitHub's 10 GB.
+env:
+  CCACHE_MAXSIZE: 500M
+
+jobs:
+  # The tag is the version. A tag that is not MAJOR.MINOR.PATCH could never be announced, so it is
+  # refused here; a run by hand is the newest tag's number and its commit.
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#v}"
+            echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH"; exit 1; }
+          else
+            version="$(scripts/version.sh)"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      # The builder image is pulled, and built and pushed only when its recipe changed.
+      - name: Log in to the image registry
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "KF_BUILDER_REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: build/ccache/appimage
+          key: ccache-appimage-${{ github.sha }}
+          restore-keys: ccache-appimage-
+      - name: Package
+        run: scripts/package-linux.sh "${{ needs.version.outputs.version }}"
+      - name: Assert it carries the version
+        run: |
+          app="dist/Verdite2-${{ needs.version.outputs.version }}-x86_64.AppImage"
+          chmod +x "$app"
+          got="$(APPIMAGE_EXTRACT_AND_RUN=1 "$app" --version)"
+          echo "$got"
+          case "$got" in "Verdite2 ${{ needs.version.outputs.version }}+"*) ;; *) exit 1 ;; esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verdite2-linux
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  windows:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      # The builder image is pulled, and built and pushed only when its recipe changed.
+      - name: Log in to the image registry
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "KF_BUILDER_REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: build/ccache/windows
+          key: ccache-windows-${{ github.sha }}
+          restore-keys: ccache-windows-
+      - name: Package
+        run: scripts/package-windows.sh "${{ needs.version.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verdite2-windows-zip
+          path: dist/*-win-x64.zip
+          if-no-files-found: error
+
+  # iscc runs on Windows.
+  windows-installer:
+    needs: [version, windows]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: verdite2-windows-zip
+          path: dist
+      - name: Install Inno Setup, where the runner image has none
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - name: Make the installer
+        shell: pwsh
+        run: ./packaging/windows/make-installer.ps1 -Version "${{ needs.version.outputs.version }}"
+      - name: Try it, silently, and uninstall
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path dist\*setup.exe).Path
+          $folder = "$env:RUNNER_TEMP\v2"
+          Start-Process $setup -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$folder" -Wait
+          $got = & "$folder\Verdite2.exe" --version | Out-String
+          Write-Host $got
+          if (-not $got.StartsWith("Verdite2 ${{ needs.version.outputs.version }}+")) { throw "the installed game says '$got'" }
+          Start-Process "$folder\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verdite2-windows-installer
+          path: dist/*setup.exe
+          if-no-files-found: error
+
+  release:
+    needs: [linux, windows, windows-installer]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write SHA256SUMS
+        run: cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          draft: true
+          name: Verdite2 ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            **Verdite2 ships no game data.** You need your own dump of King's Field (NTSC-U, `SLUS-00158`) as a `.cue` / `.bin` pair.
+
+            - **Windows:** `...-setup.exe` installs it (no administrator needed), or unpack the `.zip` anywhere.
+            - **Linux:** make the `.AppImage` executable and run it.
+
+            The game asks for your disc on its first start. The US-boxed *King's Field II* (`SLUS-00255`) is a different game and will be refused.
+
+  # One prerelease under the tag `preview`, a build handed to testers, replaced whole on every run, so
+  # its links never change. Each package is zipped with the PREVIEW_PASSWORD secret (AES-256). A
+  # prerelease is never GitHub's "latest", so the update check never announces it, and the tag is no
+  # version and starts no workflow. preview-cleanup.yml deletes it when a release is published.
+  preview:
+    concurrency:
+      group: preview
+      cancel-in-progress: false
+    needs: [linux, windows, windows-installer]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.preview
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PREVIEW_PASSWORD: ${{ secrets.PREVIEW_PASSWORD }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Zip each package with the password
+        run: |
+          test -n "$PREVIEW_PASSWORD" || { echo "the PREVIEW_PASSWORD secret is not set"; exit 1; }
+          command -v 7z >/dev/null || { sudo apt-get update && sudo apt-get install -y p7zip-full; }
+          sha="${GITHUB_SHA::9}"
+          mkdir -p out stage/linux stage/setup stage/win
+          cp dist/*.AppImage "stage/linux/Verdite2-preview-$sha-x86_64.AppImage"
+          chmod +x stage/linux/*.AppImage
+          cp dist/*setup.exe "stage/setup/Verdite2-preview-$sha-win-x64-setup.exe"
+          unzip -q dist/*-win-x64.zip -d stage/win
+          (cd stage/linux && 7z a -tzip -mem=AES256 "-p$PREVIEW_PASSWORD" ../../out/Verdite2-preview-linux-x86_64.zip . >/dev/null)
+          (cd stage/setup && 7z a -tzip -mem=AES256 "-p$PREVIEW_PASSWORD" ../../out/Verdite2-preview-win-x64-setup.zip . >/dev/null)
+          (cd stage/win && 7z a -tzip -mem=AES256 "-p$PREVIEW_PASSWORD" ../../out/Verdite2-preview-win-x64.zip . >/dev/null)
+          for f in out/*.zip; do 7z t "-p$PREVIEW_PASSWORD" "$f" >/dev/null; done
+          ls -la out
+      - name: Replace the preview prerelease
+        run: |
+          cat > notes.md <<'NOTES'
+          **Preview builds are password protected.** Join the [Verdite Project Discord](https://discord.gg/R4EKCs8RWH) for access.
+
+          **Always back up your saves before installing a preview build!** They are in the `card` folder in `%APPDATA%\KingsField2\SLUS00158` on Windows and `~/.local/share/KingsField2/SLUS00158` on Linux.
+          NOTES
+          gh release delete preview --cleanup-tag --yes 2>/dev/null || true
+          gh release create preview out/*.zip --target "$GITHUB_SHA" --prerelease \
+            --title "Verdite2 preview (${GITHUB_SHA::9})" --notes-file notes.md

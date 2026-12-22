@@ -116,7 +116,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | feature | status |
 |---|---|
 | Launcher | in, inside the game: it asks for the disc, checks it and remembers it; to do: the language step, the first-run setup, the check for a newer release, the icon off the disc |
-| Packages: Linux, Windows; the release scripts | in: the AppImage was built and played; the Windows zip is marked `-norenderer` until it draws; the installer and the workflows have never been run (`verdite-port.md`, "Packages") |
+| Packages: Linux, Windows; the release scripts | in: the AppImage was built and played; the Windows zip was played under Wine; the installer and the workflows have never been run (`verdite-port.md`, "Packages") |
 | Portable install (`portable.txt`) | in |
 | MCP server over the command channel | in (`scripts/mcp_server.py`) without `kf2_nearby` and `kf2_load_save`, whose commands the agent does not have |
 | Disc images: `.cue`/`.bin`, `.iso`, `.chd` | in without `.chd` |

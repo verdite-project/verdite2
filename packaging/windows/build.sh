@@ -1,0 +1,37 @@
+#!/bin/sh
+# Builds the Windows package inside the builder image (scripts/package-windows.sh runs it):
+#   build.sh REPO VERSION
+#   REPO   this repository, read-only, at its own path
+#   /out   the build directory and the finished zip
+set -eu
+repo=$1
+version=$2
+. "$repo/packaging/package.env"
+build=/out/build
+folder="$NAME-$version-win-x64"
+stage="/out/$folder"
+
+# Line tables stay in, so a crash report's offsets can be read against the shipped exe.
+cmake -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE="$repo/packaging/windows/toolchain.cmake" \
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_FLAGS=-gline-tables-only
+cmake --build "$build" --target verdite2
+
+rm -rf "$stage"
+mkdir -p "$stage/licenses"
+cp "$build/$NAME.exe" "$build/SDL3.dll" "$stage/"
+cp "$repo/LICENSE" "$stage/licenses/$NAME.txt"
+cp "$repo/third_party/cjson/LICENSE" "$stage/licenses/cJSON.txt"
+cp /opt/win-deps/SDL3-LICENSE.txt "$stage/licenses/SDL3.txt"
+cp -r /opt/win-deps/licenses/* "$stage/licenses/"
+# Linked into the exe with the C runtime.
+cp /opt/llvm-mingw/x86_64-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.txt "$stage/licenses/mingw-w64-runtime.txt"
+
+# Nothing but SDL3.dll and Windows' own libraries may be needed.
+if x86_64-w64-mingw32-objdump -p "$stage/$NAME.exe" | grep 'DLL Name' \
+    | grep -iE 'libc\+\+|libunwind|libwinpthread|libgcc|vulkan'; then
+  echo "$NAME.exe links a library the package does not carry" >&2
+  exit 1
+fi
+(cd /out && rm -f "$folder.zip" && zip -qr "$folder.zip" "$folder")
+echo "Created $folder.zip"

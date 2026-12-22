@@ -27,14 +27,15 @@ RUN mkdir -p /opt/win-deps && curl -fsSL \
     && curl -fsSL -o /opt/win-deps/SDL3-LICENSE.txt \
       https://raw.githubusercontent.com/libsdl-org/SDL/release-3.4.16/LICENSE.txt
 
-# cmake_win NAME URL [CMAKE ARGS...]: cross-builds a source tarball into /opt/win-deps.
+# cmake_win NAME URL [CMAKE ARGS...]: cross-builds a source tarball into /opt/win-deps, and keeps its licence.
 COPY toolchain.cmake /opt/toolchain.cmake
 RUN printf '%s\n' '#!/bin/sh' 'set -eu' 'name=$1 url=$2; shift 2' \
       'mkdir -p /src/$name && curl -fsSL "$url" | tar -xz -C /src/$name --strip-components=1' \
       'cmake -S /src/$name -B /src/$name/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=/opt/toolchain.cmake -DCMAKE_INSTALL_PREFIX=/opt/win-deps "$@"' \
-      'cmake --build /src/$name/build && cmake --install /src/$name/build && rm -rf /src/$name' \
+      'cmake --build /src/$name/build && cmake --install /src/$name/build' \
+      'mkdir -p /opt/win-deps/licenses/$name && cp -r /src/$name/LICENSE* /opt/win-deps/licenses/$name/ && rm -rf /src/$name' \
       > /usr/local/bin/cmake_win && chmod +x /usr/local/bin/cmake_win
-# For the Vulkan renderer. The Vulkan loader itself is the player's.
+# The Vulkan renderer's libraries. The Vulkan loader itself is the player's.
 RUN cmake_win vulkan-headers https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/v1.4.341.tar.gz
 RUN cmake_win volk https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.4.341.0.tar.gz -DVOLK_INSTALL=ON
 RUN cmake_win vma https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/refs/tags/v3.3.0.tar.gz
