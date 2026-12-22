@@ -1,0 +1,122 @@
+# Parity with main
+
+What `main` has at `1a03aa0` (2026-12-22) and where this branch stands. The target is the same
+features, defaults and behaviour; enhanced graphics are not matched pixel for pixel. A row is **in**
+once it works here and its check has passed; the write-up is in [verdite-port.md](verdite-port.md).
+Defaults are `main`'s, from `patches/PortSettings.cs`.
+
+## Left out on purpose
+
+| what | why |
+|---|---|
+| the remaster editor and packs (`patches/remaster`) | dropped by the owner, 2026-12-22 |
+| the mod system (C# mods, `ModCompiler`) | no mod system here, by the owner, 2026-12-22; `main`'s own two mods are built in as features |
+| crash and race guards the recompilation needs (`StreamGuard`, `DiscRace`, `WallGuard`, `PrimBuffer`) | each is checked against this build's own code; a real defect is a fix in `patches/` |
+| `PolyAssembler*`, `ModelWalk`, `TileWalk`, `PacketMatch`, `Pgxp`, `MoPose`, `RetainedMap/Models`, `GpuWorld` | ways round the emulated GPU; here the renderer is given the real vertices |
+
+## Foundation
+
+| feature | status | check |
+|---|---|---|
+| recorded inputs replay to an identical state (player, creatures, objects, effects, events, map) | in | `scripts/fuzz.py --check-determinism`, `scripts/trace_diff.py` |
+| 64-bit build | to do | a recording replays with the 32-bit build's trace; saves load both ways |
+| Vulkan renderer (from Verdite1) | to do | pictures against the GLES renderer's |
+| Windows build | to do | |
+
+## Display
+
+| main's setting | default | status |
+|---|---|---|
+| Display mode: windowed, fullscreen, borderless | windowed | to do |
+| Resolution 240P to 1920P | 960P (x4) | in |
+| Screen filter: downsample, CRT | off | to do |
+| Aspect 4/3, 16/10, 16/9, 21/9 | 16/9 | in; the default here is 4/3 |
+| HUD at edges | off | in; the default here is on |
+| Frame rate: original, 30 to 360, uncapped | 60 | to do |
+| Smooth motion (view, objects, animation, fluids, menus, loading figure, flames, compass, gauges) | on | to do |
+| UI scale | | to do |
+
+## Graphics
+
+| main's setting | default | status |
+|---|---|---|
+| Mipmaps; anisotropic filtering to 16x | on; 16x | to do |
+| Per-pixel lighting | on | to do |
+| Ambient occlusion: low, medium, high | on, medium | to do |
+| No dither; 24-bit colour | on; on | in |
+| Perspective-correct textures | on | to do |
+| Sub-pixel vertices | on | to do |
+| Z-buffer | on | to do |
+| Render distance, enhancement distance | original | to do |
+| Fog: corners, pixel depth, distance; even fog | distance | to do |
+| Murky water, water waves, planar reflections | off, on, on | to do |
+| Projectile lights | on | to do |
+
+## Gameplay
+
+| main's setting | default | status |
+|---|---|---|
+| Reload on death | on | in |
+| Compare gear | on | in; a shop's page is not checked |
+| Cursor memory | off | in |
+| NPC dialogue | off | in |
+| Enemy turn speed, tracking while standing | original | in; the default here is x1.5 |
+| Enemies flash when hit | off | to do |
+| Gold picked up without a press | off | to do |
+| Pause in the background | on | in, always on; no switch |
+| Message fade length | x1 | to do |
+| Save states: F2, F4, ten slots, history | on | to do |
+| Shortcuts: hands, hotkeys, the cross on the HUD | off | to do |
+| Menus and messages draw the world live | on | to do |
+
+## Controls
+
+| main's setting | default | status |
+|---|---|---|
+| 2D, 2D with acceleration, 3D | 2D | in without the acceleration |
+| Inverted camera; stick and mouse sensitivity | off; x1 | in, from `settings.json` |
+| Gyro: held item, drawn bow | on | in |
+| Rumble; HD rumble | on; on | in without HD |
+| Item turned by hand on pickup and in the preview | on | in without the mouse and the pickup's tip |
+| Menu pointer: pointing at a row | on | to do |
+| Rebinding from a page | | to do |
+| Map key | M | in |
+
+## Sound
+
+| main's setting | default | status |
+|---|---|---|
+| Positional audio: original, speakers, headphones | headphones | to do |
+| Enhanced reverb, voice interpolation, XA resampling | | to do |
+
+## Menus, text, language
+
+| feature | status |
+|---|---|
+| The port's settings in the game's own menu (six pages) | to do |
+| The settings window | to do |
+| First-run setup with its tiers | to do |
+| Fonts: classic, modern (menus, signs, dialogue, HUD messages) | to do |
+| Languages: English, Retranslation, Japanese | to do |
+
+## main's own mods, as features
+
+| feature | default | status |
+|---|---|---|
+| Map: full map, minimap, fog of war, markers | off | to do |
+| Debug: character, items, warp, noclip, invincibility | off | to do |
+
+## Around the game
+
+| feature | status |
+|---|---|
+| Launcher | to do |
+| Packages: Linux, Windows; the release scripts | to do |
+| Portable install (`portable.txt`) | to do |
+| MCP server over the command channel | to do |
+| Disc images: `.cue`/`.bin`, `.iso`, `.chd` | in without `.chd` |
+
+## Only a person can judge
+
+Real pads (gyro direction, rumble's feel), sound by ear, NVIDIA cards, and whether an enhanced
+picture looks right.

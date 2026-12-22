@@ -1,5 +1,6 @@
 #include <kf/platform/fuzz.h>
 #include <kf/platform/game_bridge.h>
+#include <kf/platform/game_trace.h>
 #include <kf/platform/host.h>
 #include <kf/psx/sdk.h>
 
@@ -181,6 +182,18 @@ std::string status_fields() {
     std::exit(exit_code);
 }
 
+// One of GAME's trace functions as a region of the trace.
+verdite::TraceRegion game_region(const char *name, void (*write)(const KfTraceSink *)) {
+    return {name, [write](std::vector<std::byte> &out) {
+                const KfTraceSink sink = {&out, [](void *into, const void *bytes, unsigned size) {
+                                              const auto *first = static_cast<const std::byte *>(bytes);
+                                              auto &all = *static_cast<std::vector<std::byte> *>(into);
+                                              all.insert(all.end(), first, first + size);
+                                          }};
+                write(&sink);
+            }};
+}
+
 // Pointer-free state only, so two runs of one build compare.
 std::vector<verdite::TraceRegion> trace_regions() {
     return {
@@ -194,6 +207,12 @@ std::vector<verdite::TraceRegion> trace_regions() {
              const auto *bytes = reinterpret_cast<const std::byte *>(&state);
              out.insert(out.end(), bytes, bytes + sizeof state);
          }},
+        game_region("character", kf_game_trace_character),
+        game_region("creatures", kf_game_trace_creatures),
+        game_region("objects", kf_game_trace_objects),
+        game_region("effects", kf_game_trace_effects),
+        game_region("events", kf_game_trace_events),
+        game_region("map", kf_game_trace_map),
     };
 }
 

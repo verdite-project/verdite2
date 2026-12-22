@@ -41,6 +41,9 @@ void host_rumble(u16 low, u16 high);
 Renderer *host_renderer();
 // Shows the renderer's current display area and swaps the window.
 void host_present();
+// Writes the display as drawn, at the renderer's resolution, as a PPM; false
+// when nothing is displayed or path cannot be written.
+bool host_write_picture(const char *path);
 [[noreturn]] void host_fail(const char *message);
 }
 

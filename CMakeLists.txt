@@ -244,6 +244,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/bridge.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/gear_compare.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/enemy_track.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
   endif()
   add_library(kf_program_${program} OBJECT ${program_wrappers})
   target_include_directories(kf_program_${program} PRIVATE

@@ -236,18 +236,9 @@ void capture_display() {
     static unsigned presented;
     if (!directory || presented++ % interval != 0)
         return;
-    // As drawn, at the renderer's resolution: frame-buffer rows run top down.
-    const Image image = renderer_read_display(host_renderer());
-    if (image.rgba.empty())
-        return;
     char path[512];
     std::snprintf(path, sizeof path, "%s/frame%05u.ppm", directory, presented / interval);
-    if (std::FILE *file = std::fopen(path, "wb")) {
-        std::fprintf(file, "P6\n%u %u\n255\n", image.width, image.height);
-        for (std::size_t i = 0; i < image.rgba.size(); i += 4)
-            std::fwrite(&image.rgba[i], 1, 3, file);
-        std::fclose(file);
-    }
+    host_write_picture(path);
 }
 
 void gpu_present() {

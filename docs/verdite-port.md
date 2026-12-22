@@ -66,14 +66,10 @@ tools/         patches.py: apply and save the patches
 
 | where | remote | repo | role |
 |---|---|---|---|
-| this repo | `origin` | Voicedrew11/verdite2 | `main` (RecompOne, shipping) and `decomp` (this branch, orphan, not pushed) |
+| this repo | `origin` | Voicedrew11/verdite2 | `main` (RecompOne, shipping) and `decomp` (this branch, orphan; pushed 2026-12-22) |
 | `decomp/` | `origin` | Voicedrew11/kings-field-2-decomp | the decomp's fork; branch `us-port-native` |
 
-**The pin needs `us-port-native` and `us-source` pushed first.** The submodule is pinned at `3331f97`
-and the base is `9fd216d`, both local-only. `us-source` is regenerated as a new root on each export,
-so `us-port-native` was rebuilt on it (the previous branch is kept locally as
-`us-port-native-pre-fdat`); pushing it replaces the remote branch. Until then, a checkout fetches the
-submodule from the local decomp (`git -C decomp remote add local <path>`).
+`us-port-native` was pushed on 2026-12-22 (`7decba6`), so a fresh clone can fetch the pin.
 
 ## Build and run (Linux)
 
@@ -573,6 +569,22 @@ Checked 2026-12-02: with `turn_sensitivity` 2 the right stick turned 1,260 in 0.
 D-pad's 630, and `"sticks": "both"` was reported and left at twin. Fuzz runs get their own
 (absent) settings file.
 
+## Checking a feature
+
+[PARITY.md](PARITY.md) lists `main`'s features and where each stands here. The pieces, 2026-12-22:
+
+- **`scripts/drive.py`** starts the game with no window on its own folder and drives it: `reach_area`,
+  `warp`, `command`, `wait_ms`. `smoke.py` uses it, and so can a feature's check. Runs side by side take
+  different `--port`s.
+- **`snap <path>`** (agent) writes the picture on display as a PPM; `drive.read_picture` reads it.
+- **The state trace** (`KF_TRACE`) now covers the player, creatures, map objects, effects, held items,
+  script control and the map cells (`port/game/trace.cpp`), with no pointers in it, so a 32-bit and a
+  64-bit run compare. `scripts/trace_diff.py` names the first update each region differs at. Left out:
+  the object tail and action scratch and the effect payload (unions that can hold pointers), and the
+  effect vectors' pad words, which the game copies unset from its stack: that was the only difference
+  between two runs of a seed (checked with three seeds, 19,600 updates).
+- **`scripts/check.sh`** runs its tests, smoke runs and lint side by side.
+
 ## Not yet carried from Verdite2 (`main`)
 
 Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
@@ -611,7 +623,7 @@ still advances exactly as before.
 
 ## Order
 
-1. Push `us-port-native` to GitHub, so that a fresh clone of this branch can fetch the pin.
+1. Done 2026-12-22: `us-port-native` is on GitHub.
 2. Done 2026-12-02: the FDAT area modules are reconstructed in the decomp and linked here, and the
    agent's warp runs all eight.
 3. Done 2026-12-02: movie decoding, movie sound (there is no CD-DA), END.EXE runs.

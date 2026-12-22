@@ -492,6 +492,20 @@ void host_present() {
         SDL_GL_SwapWindow(host.window);
     }
 }
+
+bool host_write_picture(const char *path) {
+    const Image image = renderer_read_display(&host.renderer);
+    if (image.rgba.empty())
+        return false;
+    std::FILE *file = std::fopen(path, "wb");
+    if (!file)
+        return false;
+    std::fprintf(file, "P6\n%u %u\n255\n", image.width, image.height);
+    std::size_t written = 0;
+    for (std::size_t i = 0; i < image.rgba.size(); i += 4)
+        written += std::fwrite(&image.rgba[i], 1, 3, file);
+    return std::fclose(file) == 0 && written == image.rgba.size() / 4 * 3;
+}
 } // namespace kf
 
 // Game thread: GAME's player update, once per axis per update.

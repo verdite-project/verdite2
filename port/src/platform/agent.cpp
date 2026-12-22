@@ -412,6 +412,14 @@ std::string do_kill(verdite::AgentArgs) {
     return verdite::json_ok("kill");
 }
 
+std::string do_snap(verdite::AgentArgs args) {
+    if (args.size() != 1)
+        return verdite::json_error("snap <path.ppm>");
+    if (!host_write_picture(args[0].c_str()))
+        return verdite::json_error("nothing is displayed, or " + args[0] + " cannot be written");
+    return verdite::json_ok("snap", ",\"path\":" + verdite::json_quote(args[0]));
+}
+
 std::string do_quit(verdite::AgentArgs) {
     quit_requested = true;
     return verdite::json_ok("quit");
@@ -449,6 +457,7 @@ void agent_start() {
         {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
         {"kill", "kill - the player dies before the next update, as a hit taking the last HP kills", do_kill},
+        {"snap", "snap <path.ppm> - write the picture on display, as drawn, with no spaces in the path", do_snap},
         {"quit", "quit - exit the game", do_quit},
     });
 }

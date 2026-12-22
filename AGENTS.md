@@ -45,8 +45,7 @@ order of the next steps. Then `decomp/docs/port-notes.md` (the decomp's own note
 
 ## Build and run
 
-- `git submodule update --init decomp` after cloning. The pin needs `us-port-native` pushed to
-  GitHub before a fresh clone can fetch it.
+- `git submodule update --init decomp` after cloning.
 - Build: `nix develop -c cmake --preset linux && nix develop -c cmake --build --preset linux`.
   The sanitizer build is `--preset sanitize`.
 - Run: `scripts/run-linux.sh --disc "<image>.cue"` (the game is i686; the script puts the host's
