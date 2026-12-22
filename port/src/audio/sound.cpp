@@ -17,6 +17,7 @@
 #include <limits>
 #include <memory>
 #include <new>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -94,6 +95,9 @@ struct Voice {
     VolumeRegisters volume;
     u8 program, note, priority;
     std::uint64_t age;
+    // Set while the voice is heard from a place; the scale takes its levels to the mix's.
+    std::optional<SpatialVoice> spatial;
+    float spatial_scale;
 };
 struct SoundState {
     SDL_AudioStream *stream;
@@ -353,6 +357,8 @@ static float voice_sample(Voice &voice) {
 
 static StereoFrame voice_frame(Voice &voice) {
     const float sample = voice_sample(voice);
+    if (voice.spatial)
+        return voice.spatial->process(sample * voice.spatial_scale);
     return {sample * static_cast<float>(voice.volume.left) / volume_register_scale,
         sample * static_cast<float>(voice.volume.right) / volume_register_scale};
 }
@@ -645,6 +651,37 @@ SoundVoice sound_voice_play(SoundBank *bank, s16 program, s16 tone, s16 note, s1
     sound_poll();
     const auto id = play_tone(bank, program, tone, note, note_level(left, right));
     return id;
+}
+
+static Voice *playing_voice(SoundVoice id) {
+    const int index = sound_voice_index(id);
+    if (index < 0 || sound.voices[index].envelope.phase == EnvelopePhase::Off)
+        return nullptr;
+    return &sound.voices[index];
+}
+
+bool sound_voice_place(SoundVoice id, const SpatialTarget &target, int asked_volume) {
+    Voice *voice = playing_voice(id);
+    if (!voice || asked_volume <= 0)
+        return false;
+    // What the bank made of the volumes asked for, so its own scaling is kept.
+    voice->spatial_scale = static_cast<float>(voice->volume.left + voice->volume.right) /
+        (static_cast<float>(asked_volume) * volume_register_scale);
+    voice->spatial.emplace(target);
+    return true;
+}
+
+bool sound_voice_aim(SoundVoice id, const SpatialTarget &target) {
+    Voice *voice = playing_voice(id);
+    if (!voice || !voice->spatial)
+        return false;
+    voice->spatial->aim(target);
+    return true;
+}
+
+void sound_voice_unplace(SoundVoice id) {
+    if (Voice *voice = playing_voice(id))
+        voice->spatial.reset();
 }
 
 void sound_voice_release(SoundVoice id) {

@@ -68,6 +68,9 @@ constexpr std::array<double, 9> stick_steps = {0.5, 0.75, 1, 1.25, 1.5, 1.75, 2,
 constexpr std::array<double, 11> mouse_steps = {0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5};
 std::string sensitivity_text(double value) { return value < 0 ? "CUSTOM" : "X" + number(value); }
 double together(double turn, double look) { return same(turn, look) ? turn : custom_sensitivity; }
+constexpr std::array<double, 3> positional_modes = {static_cast<double>(PositionalMode::original),
+                                                   static_cast<double>(PositionalMode::speakers),
+                                                   static_cast<double>(PositionalMode::headphones)};
 // X1 for the mouse is the turn a pixel gives by default.
 constexpr float mouse_unit = MouseLookOptions{}.turn_per_pixel;
 
@@ -144,6 +147,15 @@ constexpr std::array rows = {
     SettingsRow{SettingsTopic::controls, "RUMBLE", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.bow_rumble.enabled; },
                 [](Settings &s, double value) { s.bow_rumble.enabled = value != 0; }},
+
+    SettingsRow{SettingsTopic::sound, "3D AUDIO", positional_modes,
+                [](double value) {
+                    return named(std::array{"ORIGINAL", "SPEAKERS", "HEADPHONES"}, value);
+                },
+                [](const Settings &s) { return static_cast<double>(s.sound.positional); },
+                [](Settings &s, double value) {
+                    s.sound.positional = static_cast<PositionalMode>(static_cast<int>(value));
+                }},
 };
 
 constexpr std::array<const char *, static_cast<std::size_t>(SettingsTopic::count)> topic_names = {

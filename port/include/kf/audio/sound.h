@@ -28,6 +28,14 @@ SoundBank *sound_bank_load(const u8 *header, std::size_t header_size,
 void sound_bank_release(SoundBank *bank);
 SoundVoice sound_voice_play(SoundBank *bank, s16 program, s16 tone, s16 note, s16 left, s16 right);
 void sound_voice_release(SoundVoice voice);
+// Plays the voice from a direction (kf/audio/spatial_voice.h) in place of its two
+// volumes. asked_volume is the left plus right it was keyed on with, which the
+// target's levels stand in for. False when the voice is over, or nothing was asked.
+bool sound_voice_place(SoundVoice voice, const SpatialTarget &target, int asked_volume);
+// Moves a placed voice. False when it is over or was never placed.
+bool sound_voice_aim(SoundVoice voice, const SpatialTarget &target);
+// Hands the voice back to its volumes.
+void sound_voice_unplace(SoundVoice voice);
 // Hardware voice numbers, as the original key-on and key-status calls use them.
 int sound_voice_index(SoundVoice voice);
 bool sound_voice_index_active(int index);

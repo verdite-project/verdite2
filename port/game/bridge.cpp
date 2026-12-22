@@ -7,6 +7,7 @@
 #pragma clang section bss = "kf_game_bss" data = "kf_game_data"
 namespace kf_game {
 #include <kf/game/actor.h>
+#include <kf/game/audio.h>
 #include <kf/game/callback.h>
 #include <kf/game/card.h>
 #include <kf/game/event_counter.h>
@@ -270,6 +271,20 @@ extern "C" const char *kf_game_teleport(int x, int z, int yaw) {
     player_sync_position_to_map();
     return nullptr;
 }
+
+extern "C" const char *kf_game_play_sound_at(int sound, int x, int z) {
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    if (sound < 0 || sound >= AUDIO_SOUND_NONE)
+        return "no such sound (0 to 254)";
+    VECTOR position = cur_avatar_status.camera_position;
+    position.vx = x;
+    position.vz = z;
+    return audio_play_spatial_default_range(sound, &position, AUDIO_VOLUME_MAX, 0) == AUDIO_PLAYED ? nullptr
+                                                                                                  : "too far to hear";
+}
+
+extern "C" void kf_game_stop_music(void) { audio_stop_sequence(); }
 
 extern "C" int kf_game_death_reload_slot(void) {
     // The game's own revival (player_update_frame's death arm) comes first.

@@ -99,6 +99,12 @@ constexpr std::array<Choice, 4> reverb_choices = {{
     {"enhanced", choice(ReverbMode::enhanced)},
     {"legacy", choice(ReverbMode::legacy)},
 }};
+constexpr std::array<Choice, 4> positional_choices = {{
+    {"original", choice(PositionalMode::original)},
+    {"off", choice(PositionalMode::original)},
+    {"speakers", choice(PositionalMode::speakers)},
+    {"headphones", choice(PositionalMode::headphones)},
+}};
 struct ChoiceOption {
     const char *key;
     const char *environment; // overrides the file for a run
@@ -106,12 +112,15 @@ struct ChoiceOption {
     int (*get)(const Settings &);
     void (*set)(Settings &, int);
 };
-constexpr std::array<ChoiceOption, 2> choice_options = {{
+constexpr std::array<ChoiceOption, 3> choice_options = {{
     {"sound.interpolation", "KF_SPU_INTERP", interpolation_choices,
      [](const Settings &s) { return choice(s.sound.interpolation); },
      [](Settings &s, int value) { s.sound.interpolation = static_cast<Interpolation>(value); }},
     {"sound.reverb", "KF_REVERB", reverb_choices, [](const Settings &s) { return choice(s.sound.reverb); },
      [](Settings &s, int value) { s.sound.reverb = static_cast<ReverbMode>(value); }},
+    {"sound.positional", "KF_POSAUDIO", positional_choices,
+     [](const Settings &s) { return choice(s.sound.positional); },
+     [](Settings &s, int value) { s.sound.positional = static_cast<PositionalMode>(value); }},
 }};
 
 constexpr const char *stick_mode_key = "controls.analog.sticks";

@@ -1,5 +1,6 @@
 #include "runtime.h"
 
+#include <kf/audio/positional.h>
 #include <kf/audio/sound.h>
 #include <kf/psx/sdk.h>
 
@@ -250,6 +251,7 @@ short SsUtKeyOn(short vab_id, short prog, short tone, short note, short, short v
     if (!bank || !bank->loaded)
         return -1;
     const auto voice = sound_voice_play(bank->loaded, prog, tone, note, voll, volr);
+    positional_voice_keyed(voice, voll, volr);
     return static_cast<short>(sound_voice_index(voice));
 }
 

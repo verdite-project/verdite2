@@ -73,6 +73,9 @@ void sound_choices() {
            "sound: main's originals");
     expect(settings_parse(R"({"sound": {"reverb": "hardware", "volume": 0.25}})").settings.sound.volume == 0.25f,
            "sound: the volume");
+    expect(defaults.sound.positional == PositionalMode::headphones, "sound: headphones by default");
+    expect(settings_parse(R"({"sound": {"positional": "speakers"}})").settings.sound.positional == PositionalMode::speakers,
+           "sound: speakers");
     const SettingsRead odd = settings_parse(R"({"sound": {"interpolation": "best", "reverb": 1}})");
     expect(odd.problems.size() == 2 && odd.settings.sound.reverb == ReverbMode::enhanced,
            "sound: unknown choices are problems");
@@ -183,6 +186,7 @@ void every_kind_reads_back() {
     wanted.display.margin_columns = 32;
     wanted.death_reload.enabled = false;
     wanted.map_key = "F5";
+    wanted.sound = {Interpolation::gaussian, ReverbMode::legacy, PositionalMode::speakers, 0.25f};
     wanted.keys["cross"] = {"F", "\\"};
     settings_try(wanted);
     expect(!settings_keep(), "saved");
@@ -192,6 +196,9 @@ void every_kind_reads_back() {
     expect(read.analog.mode == StickMode::tank && read.display.margin_columns == 32, "choices");
     expect(!read.death_reload.enabled && read.map_key == "F5", "a toggle and a name");
     expect(read.keys == wanted.keys, "a list of names");
+    expect(read.sound.interpolation == Interpolation::gaussian && read.sound.reverb == ReverbMode::legacy &&
+               read.sound.positional == PositionalMode::speakers && read.sound.volume == 0.25f,
+           "the sound's choices");
     wanted.keys.clear();
     settings_try(wanted);
     expect(!settings_keep() && settings_parse(file.read()).settings.keys.empty(), "a list taken away");

@@ -61,6 +61,11 @@ int kf_game_find_pickups(struct KfTalker *pickups, int capacity);
 // For testing: the player moved to (x, z), facing yaw, and placed on the map
 // as an area load places them; null, or why not.
 const char *kf_game_teleport(int x, int z, int yaw);
+// For testing: a sound effect (0 to 254) played as one from (x, z) at the
+// player's height is, at full volume; null, or why not.
+const char *kf_game_play_sound_at(int sound, int x, int z);
+// For testing: stops the area's music, so an effect can be measured alone.
+void kf_game_stop_music(void);
 
 // Kills the player as a hit that takes the last HP does (player_death_begin).
 // Only from kf_hook_game_between_updates. Returns NULL, or why it could not.

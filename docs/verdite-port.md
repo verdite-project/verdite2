@@ -662,6 +662,41 @@ Two fuzz seeds of 4 game minutes gave the same trace as the mixer before this ch
 probe line (clamps, underruns). Vibrato is not played: the library starts it from a tone flag, and the
 bank decoder would reject a bank that sets it; none was rejected in these runs.
 
+## Positional audio
+
+Verdite2's PositionalAudio, 2026-12-22 (`kf/audio/positional.h`). `sound.positional` "headphones" (the
+default), "speakers" or "original"; `KF_POSAUDIO` overrides. The game pans a sound effect once, when
+it starts, and folds the angle, so behind sounds like in front. Here a creature, door or spell sound keeps
+its place for as long as it plays, and is re-aimed each world update from the camera.
+
+- **The hooks**, all in `audio_voices.cpp`: `audio_play_spatial` says where the sound it keys on is, and
+  `audio_update_listener` where the player is. `SsUtKeyOn` ties the place to the mixer's voice. Voice ids
+  are never reused, so a voice taken for something else loses its place by itself. Music and sounds with no
+  place are untouched, and so are the object ambients, as on `main`.
+- **The aim** (`kf/audio/spatial_aim.h`) is the game's distance law and `main`'s geometry and head model;
+  **the rendering** (`kf/audio/spatial_voice.h`) is `main`'s chain: a low-pass for behind, then a delay, a
+  shelf and a level for each ear, smoothed over 15 ms. The reverb hears the placed sound, as on `main`.
+- As on `main`, the pan is wider than the game's for near sounds, which it narrows toward the centre.
+- **For testing**: `KF_POSAUDIO_PROBE=1` prints each placed sound beside the game's own pan; the agent's
+  `soundat <sound> <x> <z>` plays one and `stopmusic` leaves it alone in the capture.
+
+Measured 2026-12-22 in the first area, music off, sound 37 played 3,000 units to one side while the right
+stick turned the player a full circle. Left minus right in the mix, reverb included, over 100 ms:
+
+| bearing | original | speakers | headphones |
+|---|---|---|---|
+| right (-95) | -3.3 dB | -7.1 dB | -4.4 dB |
+| ahead (+3) | -4.9 dB | 0.0 dB | -0.3 dB |
+| left (+83 to +86) | -5.8 dB | +6.0 dB | +3.8 dB |
+| behind (-175 to -178) | -3.6 dB | 0.0 dB | -0.3 dB |
+
+Moved from 3,000 to about 9,000 units away as it played, the sound was 2 to 4 dB quieter than in
+Original over the next second (the law gives 2.9). In two fuzz seeds 142 sounds were placed, and the
+side agreed with the game's on all 126 that had one. Those seeds' traces are identical with it on, with it
+off, and in the build before the audio work.
+`tests/spatial_sound_test.cpp` covers the aim and the rendering. **Nobody has listened**, on headphones
+or speakers. Not checked: more than a few placed voices at once, by measurement.
+
 ## Settings
 
 `settings.json` in the user folder (beside `card/`), or `--settings FILE`, read at start
@@ -675,7 +710,7 @@ has it. The options so far:
              "true_color": true},
  "gameplay": {"reload_on_death": true, "enemy_turn": 1.5, "enemy_track": true,
               "cursor_memory": false, "npc_dialogue": false, "gear_compare": true},
- "sound": {"interpolation": "sinc", "reverb": "enhanced", "volume": 0.5},
+ "sound": {"interpolation": "sinc", "reverb": "enhanced", "positional": "headphones", "volume": 0.5},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
@@ -722,7 +757,7 @@ controls). Changes are live at once; leaving with any asks SAVE CHANGES, DISCARD
   a getter, a setter and when it is usable, over the `Settings` struct (interface: `settings_rows.h`). The
   file's key is a row in `settings.cpp`, apart, because `main`'s combined rows (GYRO, STICK SENS, MOUSE
   SENS) stand for several keys and most keys have no row. A pair the file set apart shows CUSTOM.
-- A topic with no rows is not shown: WORLD and SOUND are empty today, so there are four pages of `main`'s
+- A topic with no rows is not shown: WORLD is empty today, so there are five pages of `main`'s
   six. `docs/PARITY.md` lists `main`'s rows whose feature is not here.
 - GAME's side is `port/game/settings_page.cpp` (loop and drawing, through `settings_page.h`), called from
   `menu_run_root_controller`. The question uses the game's own chooser, `menu_poll_choice_input`.
@@ -762,7 +797,7 @@ port of the RecompOne patch.
   against the port's renderer. Widescreen, the resolution scale and true colour are in.
 - **Frame rate and timing**: 60+ fps, frame pacing and smoothing. The next large piece of work; see
   "Frame rate: what the design must handle" below.
-- **Audio**: positional audio, mute, separate volumes for the game and the movies.
+- **Audio**: mute, separate volumes for the game and the movies.
 - **Input**: pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the

@@ -382,20 +382,41 @@ std::string do_npcs(verdite::AgentArgs) {
                                         ",\"pickups\":" + places_json(kf_game_find_pickups));
 }
 
-std::string do_teleport(verdite::AgentArgs args) {
-    if (args.size() != 3)
-        return verdite::json_error("teleport <x> <z> <yaw>");
-    std::array<long, 3> values{};
-    for (std::size_t i = 0; i < 3; ++i) {
+// Exactly three whole numbers, or nothing.
+std::optional<std::array<int, 3>> three_numbers(verdite::AgentArgs args) {
+    std::array<int, 3> numbers{};
+    if (args.size() != numbers.size())
+        return std::nullopt;
+    for (std::size_t i = 0; i < numbers.size(); ++i) {
         char *end = nullptr;
-        values[i] = std::strtol(args[i].c_str(), &end, 10);
+        numbers[i] = static_cast<int>(std::strtol(args[i].c_str(), &end, 10));
         if (*end)
-            return verdite::json_error("teleport takes whole numbers");
+            return std::nullopt;
     }
-    if (const char *why = kf_game_teleport(static_cast<int>(values[0]), static_cast<int>(values[1]),
-                                           static_cast<int>(values[2])))
+    return numbers;
+}
+
+std::string do_teleport(verdite::AgentArgs args) {
+    const auto place = three_numbers(args);
+    if (!place)
+        return verdite::json_error("teleport <x> <z> <yaw>, whole numbers");
+    if (const char *why = kf_game_teleport((*place)[0], (*place)[1], (*place)[2]))
         return verdite::json_error(why);
     return verdite::json_ok("teleport");
+}
+
+std::string do_sound_at(verdite::AgentArgs args) {
+    const auto sound = three_numbers(args);
+    if (!sound)
+        return verdite::json_error("soundat <sound> <x> <z>, whole numbers");
+    if (const char *why = kf_game_play_sound_at((*sound)[0], (*sound)[1], (*sound)[2]))
+        return verdite::json_error(why);
+    return verdite::json_ok("soundat");
+}
+
+std::string do_stop_music(verdite::AgentArgs) {
+    kf_game_stop_music();
+    return verdite::json_ok("stopmusic");
 }
 
 std::string do_crash(verdite::AgentArgs) {
@@ -486,6 +507,8 @@ void agent_start() {
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
         {"npcs", "npcs - the actors with a talk script and the items lying to pick up, with their positions (testing)", do_npcs},
         {"teleport", "teleport <x> <z> <yaw> - move the player there, facing yaw (testing)", do_teleport},
+        {"soundat", "soundat <sound 0..254> <x> <z> - play a sound effect as one from there is, at the player's height (testing)", do_sound_at},
+        {"stopmusic", "stopmusic - stop the area's music until the next area (testing)", do_stop_music},
         {"crash", "crash - die of SIGSEGV now, to test the crash report", do_crash},
         {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},

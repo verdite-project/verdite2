@@ -105,6 +105,15 @@ int kf_hook_enemy_turn_acceleration(int acceleration);
 void kf_game_enemy_turned(const void *actor, int at_player);
 void kf_game_enemy_track(int speed);
 
+// Positional sound effects (kf/audio/positional.h). A sound keyed on between
+// begin and end plays from this place: its world position, the volume before
+// distance, the distance it fades to nothing at, and whether it is on the other
+// half of a stacked map from the player.
+void kf_hook_spatial_sound_begin(int x, int y, int z, int volume, int fade_distance, int other_layer);
+void kf_hook_spatial_sound_end(void);
+// The listener's place and yaw, once an update.
+void kf_hook_listener_moved(int x, int y, int z, int yaw);
+
 #ifdef __cplusplus
 }
 #endif

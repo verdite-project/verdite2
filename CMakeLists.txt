@@ -159,7 +159,10 @@ add_library(kf_port STATIC
   port/src/audio/cd_input.cpp
   port/src/audio/interpolation.cpp
   port/src/audio/note.cpp
+  port/src/audio/positional.cpp
   port/src/audio/reverb.cpp
+  port/src/audio/spatial_aim.cpp
+  port/src/audio/spatial_voice.cpp
   port/src/platform/controls.cpp
   port/src/platform/agent.cpp
   port/src/platform/analog.cpp
@@ -288,6 +291,10 @@ add_executable(sound_dsp_test tests/sound_dsp_test.cpp port/src/audio/cd_input.c
 target_include_directories(sound_dsp_test PRIVATE port/include)
 target_compile_options(sound_dsp_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME sound_dsp COMMAND sound_dsp_test)
+add_executable(spatial_sound_test tests/spatial_sound_test.cpp port/src/audio/spatial_aim.cpp port/src/audio/spatial_voice.cpp)
+target_include_directories(spatial_sound_test PRIVATE port/include)
+target_compile_options(spatial_sound_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME spatial_sound COMMAND spatial_sound_test)
 add_executable(analog_test tests/analog_test.cpp port/src/platform/analog.cpp)
 target_include_directories(analog_test PRIVATE port/include)
 target_link_libraries(analog_test PRIVATE verdite)

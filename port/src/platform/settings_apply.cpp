@@ -1,5 +1,6 @@
 #include <kf/platform/settings_apply.h>
 
+#include <kf/audio/positional.h>
 #include <kf/audio/sound.h>
 #include <kf/platform/host.h>
 
@@ -14,6 +15,7 @@ void apply_settings(const Settings &settings) {
     bow_rumble_set_options(settings.bow_rumble);
     gear_compare_set_options(settings.gear_compare);
     sound_set_options(settings.sound);
+    positional_set_mode(settings.sound.positional);
     host_apply_settings(settings);
 }
 } // namespace kf

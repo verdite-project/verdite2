@@ -105,6 +105,38 @@ index cff2af7c4b035111e7243127dc26545b7e9d7c6e..a54f68813dee2a429332a55f9a6fa9a7
  }
  
  b32 animation_sample_vertex(s32 asset_index, AnimationClip clip, s32 phase,
+diff --git a/src/game/audio_voices.cpp b/src/game/audio_voices.cpp
+index bef814e3c6640fe708d0c6bef37e029b3deef482..6a5d0d966e1142da9a23bed5ed74e8f2761a80e1 100644
+--- a/src/game/audio_voices.cpp
++++ b/src/game/audio_voices.cpp
+@@ -5,6 +5,7 @@
+ #include <kf/game/player.h>
+ #include <kf/lib/audio.h>
+ #include <kf/lib/math.h>
++#include <kf/platform/game_hooks.h>
+ #include <psyq/audio.h>
+ #include <psyq/kernel.h>
+ extern "C" {
+@@ -74,7 +75,10 @@ AudioPlaybackResult audio_play_spatial(s32 sound, const VECTOR *position, s32 vo
+     if (right > AUDIO_VOLUME_MAX) {
+         right = AUDIO_VOLUME_MAX;
+     }
++    // PC extension: the sound keeps its place in the world while it plays.
++    kf_hook_spatial_sound_begin(position->vx, position->vy, position->vz, volume, attenuation_distance, COLLISION_CACHE_LAYER != sound_status.listener_layer);
+     audio_key_on(sound, left, right, note_offset);
++    kf_hook_spatial_sound_end();
+     return AUDIO_PLAYED;
+ }
+ 
+@@ -111,6 +115,8 @@ void audio_update_listener(const VECTOR *position, const SVECTOR *rotation)
+     if (rotation != NULL) {
+         sound_status.listener_rotation = *rotation;
+     }
++    // PC extension: the placed sounds are heard from here now.
++    kf_hook_listener_moved(sound_status.listener_position.vx, sound_status.listener_position.vy, sound_status.listener_position.vz, sound_status.listener_rotation.vy);
+ }
+ 
+ void audio_play_sound(s32 sound, s32 volume)
 diff --git a/src/game/display_pool_fade.cpp b/src/game/display_pool_fade.cpp
 index a5b367da760ec2a9eba31345235cc59ec8c9f21c..8cc2589a82f50befce4bc6efc83a881cc7e5f4cc 100644
 --- a/src/game/display_pool_fade.cpp
