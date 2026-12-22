@@ -1,3 +1,100 @@
+diff --git a/include/kf/lib/display.h b/include/kf/lib/display.h
+index 4ea940eb3e9b06c81f806f612931d4a865d42d93..9a5578e7f3a37a6c1b7a8eaab08bdc4f1c5da50a 100644
+--- a/include/kf/lib/display.h
++++ b/include/kf/lib/display.h
+@@ -17,7 +17,7 @@ typedef struct {
+     POLY_FT4 *primitives;
+ } DisplayBuffer;
+ 
+-typedef char display_buffer_size[sizeof(DisplayBuffer) == 0x1074 ? 1 : -1];
++typedef char display_buffer_size[KF_HOST_LAYOUT || sizeof(DisplayBuffer) == 0x1074 ? 1 : -1];
+ 
+ #ifdef KF_END
+ #define display_current ed_cdb
+diff --git a/include/kf/lib/image_pointer.h b/include/kf/lib/image_pointer.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..db16751bbf798d6d486bda85b50a3b6e51dcfab7
+--- /dev/null
++++ b/include/kf/lib/image_pointer.h
+@@ -0,0 +1,65 @@
++#pragma once
++#include <kf/lib/null.h>
++#include <kf/lib/types.h>
++
++/* PC extension: a pointer kept in 32 bits on every host, for records whose
++ * retail layout is read from the disc or written to a save. Where a pointer is
++ * wider it holds the distance from the program's own data, so it can only point
++ * into the program's globals; the stack or the heap may be too far, and stops the
++ * program. 0 is NULL. */
++
++extern u8 kf_image_anchor[1];
++
++template <typename Target>
++class ImagePointer {
++public:
++    ImagePointer() = default;
++
++    ImagePointer &operator=(Target *pointer)
++    {
++        word_ = encode(pointer);
++        return *this;
++    }
++
++    operator Target *() const
++    {
++        if (sizeof(void *) == sizeof(u32)) {
++            return (Target *)(__UINTPTR_TYPE__)word_;
++        }
++        return word_ == 0 ? NULL : (Target *)((__UINTPTR_TYPE__)kf_image_anchor + (__INTPTR_TYPE__)(s32)word_);
++    }
++
++    Target *operator->() const
++    {
++        return *this;
++    }
++
++    /* The stored bits, for a field that also carries a saved offset. */
++    u32 word() const
++    {
++        return word_;
++    }
++
++    void set_word(u32 word)
++    {
++        word_ = word;
++    }
++
++private:
++    static u32 encode(Target *pointer)
++    {
++        if (sizeof(void *) == sizeof(u32)) {
++            return (u32)(__UINTPTR_TYPE__)pointer;
++        }
++        if (pointer == NULL) {
++            return 0;
++        }
++        __INTPTR_TYPE__ distance = (__INTPTR_TYPE__)((__UINTPTR_TYPE__)pointer - (__UINTPTR_TYPE__)kf_image_anchor);
++        if (distance != (s32)distance || distance == 0) {
++            __builtin_trap();
++        }
++        return (u32)distance;
++    }
++
++    u32 word_;
++};
+diff --git a/include/kf/lib/movie_stream.h b/include/kf/lib/movie_stream.h
+index 6ebf5bd0e4ec1d76120cc6d3df7102ac2616abe4..1d1115fb98fe3f4ae0e1cf468dad6a45cb532883 100644
+--- a/include/kf/lib/movie_stream.h
++++ b/include/kf/lib/movie_stream.h
+@@ -19,7 +19,7 @@ enum {
+     STR_FRAME_ANY = 0x0fffffff
+ };
+ 
+-typedef char decenv_size[sizeof(DECENV) == 0x30 ? 1 : -1];
++typedef char decenv_size[KF_HOST_LAYOUT || sizeof(DECENV) == 0x30 ? 1 : -1];
+ 
+ void strSetDefDecEnv(void);
+ void strInit(CdlLOC *loc);
 diff --git a/include/kf/lib/overlay.h b/include/kf/lib/overlay.h
 index b0d48e55718fe378bcc85b33fbe4327cea4103b7..6bb61a17d0489407547c7dbae67a7eb71601cfc3 100644
 --- a/include/kf/lib/overlay.h
@@ -27,17 +124,25 @@ index b0d48e55718fe378bcc85b33fbe4327cea4103b7..6bb61a17d0489407547c7dbae67a7eb7
  #define OVERLAY_STACK_BOTTOM (OVERLAY_RAM_END - OVERLAY_STACK_BYTES)
  
 diff --git a/include/kf/lib/types.h b/include/kf/lib/types.h
-index 384d829af3a906afcf9c9424610a7fcf0da4be82..2555fffbf34ab1bf0144b7356652e07e653126f9 100644
+index 384d829af3a906afcf9c9424610a7fcf0da4be82..17ac4cf205aa05ea0d7afc032babba9642d29162 100644
 --- a/include/kf/lib/types.h
 +++ b/include/kf/lib/types.h
-@@ -5,8 +5,8 @@ typedef signed char s8;
+@@ -5,8 +5,16 @@ typedef signed char s8;
  typedef unsigned char u8;
  typedef signed short s16;
  typedef unsigned short u16;
 -typedef signed long s32;
 -typedef unsigned long u32;
++/* PC extension: 32 bits on every host. */
 +typedef signed int s32;
++/* An integer as wide as a pointer: the game's argument word. */
++typedef __INTPTR_TYPE__ sptr;
 +typedef unsigned int u32;
++
++/* PC extension: a record that holds pointers has the retail layout only where a
++ * pointer is 32 bits; its layout checks pass elsewhere. Data that comes from the
++ * disc or a save keeps the retail layout everywhere. */
++#define KF_HOST_LAYOUT (sizeof(void *) != 4)
  
  #define COUNTOF(array) ((s32)(sizeof(array) / sizeof((array)[0])))
  

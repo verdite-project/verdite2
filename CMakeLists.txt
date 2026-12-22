@@ -16,12 +16,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_compile_options(-fno-rtti)
 
-# The original sources and their static layout checks assume 32-bit pointers and longs, and the
-# runtime's structures match that. Until resource and runtime structures have host representations,
-# the port targets i686 Linux (the nix shell builds it; run it with the 32-bit GL driver).
-if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-  message(FATAL_ERROR "verdite2 currently requires an ILP32 target (i686): use the linux preset in nix develop.")
-endif()
+# The game builds for 64-bit and 32-bit hosts. Records read from the disc or written to a save keep
+# the retail layout on both (kf/lib/image_pointer.h); the others grow with the pointers they hold.
+# The 32-bit build (preset linux32) is the reference the 64-bit one is compared with.
 
 option(KF_SANITIZE "Enable address and undefined behavior sanitizers" OFF)
 if(KF_SANITIZE)
@@ -353,4 +350,10 @@ if(doctest_FOUND)
     libverdite/tests/fuzz.cpp libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp)
   target_link_libraries(verdite_tests PRIVATE verdite doctest::doctest)
   add_test(NAME libverdite COMMAND verdite_tests)
+
+  add_executable(word_size_test tests/word_size_test.cpp)
+  target_include_directories(word_size_test PRIVATE port/include ${KF_SRC}/include)
+  target_link_libraries(word_size_test PRIVATE doctest::doctest)
+  target_compile_options(word_size_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME word_size COMMAND word_size_test)
 endif()

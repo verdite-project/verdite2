@@ -16,6 +16,13 @@ import time
 from pathlib import Path
 
 
+def driver_folder(binary):
+    """The host's library folder with the graphics driver of the binary's word size."""
+    with open(binary, "rb") as program:
+        elf_class = program.read(5)[4]
+    return "/usr/lib64" if elf_class == 2 else "/usr/lib"
+
+
 class Game:
     """One run; leaving the block stops it. output() is what it printed."""
 
@@ -30,6 +37,7 @@ class Game:
         settings_path.write_text(json.dumps(settings or {"display": {"resolution_scale": 1}}))
         self._log = open(self.folder / "game.log", "w+")
         self._socket = self._reader = None
+        self.binary = binary
         self.process = subprocess.Popen(
             [str(binary), "--disc", str(disc), "--saves", str(card), "--settings", str(settings_path)],
             env=self._environment(env or {}), stdout=self._log, stderr=subprocess.STDOUT)
@@ -45,7 +53,7 @@ class Game:
             "ASAN_OPTIONS": "abort_on_error=0:detect_leaks=0",
             "UBSAN_OPTIONS": "print_stacktrace=1",
             "__EGL_VENDOR_LIBRARY_DIRS": env.get("__EGL_VENDOR_LIBRARY_DIRS", "/usr/share/glvnd/egl_vendor.d"),
-            "LD_LIBRARY_PATH": "/usr/lib" + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""),
+            "LD_LIBRARY_PATH": driver_folder(self.binary) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""),
         })
         env.update(extra)
         return env

@@ -1,5 +1,5 @@
 diff --git a/src/game/actor_runtime.cpp b/src/game/actor_runtime.cpp
-index 996314dae7abd716ac6464c71f3f494ca7fb6683..ba11d271f044da9c09b2330280e348664d633ce8 100644
+index 996314dae7abd716ac6464c71f3f494ca7fb6683..facd5e133696b068d094486cf42a0aa790f56665 100644
 --- a/src/game/actor_runtime.cpp
 +++ b/src/game/actor_runtime.cpp
 @@ -11,6 +11,8 @@
@@ -65,8 +65,8 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..ba11d271f044da9c09b2330280e34866
 +     * they lie in the MIPS argument area, and in some modes reads words past the
 +     * ones passed. Copy the words each mode's callers pass into an array of the
 +     * same shape; the words no caller passes read as 0. */
-+    s32 argument_words[6] = {0};
-+    const s32 *arguments = argument_words;
++    sptr argument_words[6] = {0};
++    const sptr *arguments = argument_words;
 +    {
 +        va_list list;
 +        s32 passed = position_mode == ACTOR_EFFECT_POSITION_ROTATED_OFFSET ? 4
@@ -76,13 +76,35 @@ index 996314dae7abd716ac6464c71f3f494ca7fb6683..ba11d271f044da9c09b2330280e34866
 +        argument_words[0] = position_mode;
 +        va_start(list, position_mode);
 +        for (i = 1; i <= passed; i++) {
-+            argument_words[i] = va_arg(list, s32);
++            argument_words[i] = va_arg(list, sptr);
 +        }
 +        va_end(list);
 +    }
      Actor *current = actor_status.current;
      const VECTOR *player = &cur_avatar_status.camera_position;
      s32 first;
+@@ -1722,7 +1764,7 @@ void actor_dispatch_group_effect(EffectKind kind, s32 damage_multiplier_tenths,
+     switch (kind) {
+     case EFFECT_KIND_ACTOR_GROUND_GROWTH_LARGE:
+         kind = EFFECT_KIND_GROUND_GROWTH_LARGE;
+-        if (arguments[2] != 0) {
++        if ((s32)arguments[2] != 0) {
+             goto target_effect;
+         }
+ 
+diff --git a/src/game/animation_sparse.cpp b/src/game/animation_sparse.cpp
+index cff2af7c4b035111e7243127dc26545b7e9d7c6e..a54f68813dee2a429332a55f9a6fa9a7eb19425b 100644
+--- a/src/game/animation_sparse.cpp
++++ b/src/game/animation_sparse.cpp
+@@ -297,7 +297,7 @@ allocate_vertices:
+                    blend_fraction);
+     tmd_set_current_vertices(scene_display_sys.animation_vertex_scratch);
+     cache_slot->state = ANIMATION_CACHE_LIVE;
+-    return (s32)cache_slot;
++    return cache_slot != NULL; /* PC extension: callers only test it. */
+ }
+ 
+ b32 animation_sample_vertex(s32 asset_index, AnimationClip clip, s32 phase,
 diff --git a/src/game/display_pool_fade.cpp b/src/game/display_pool_fade.cpp
 index a5b367da760ec2a9eba31345235cc59ec8c9f21c..8cc2589a82f50befce4bc6efc83a881cc7e5f4cc 100644
 --- a/src/game/display_pool_fade.cpp
@@ -119,7 +141,7 @@ index 1c6cd596b43cf89dabca79f7f3815b6de8d57c17..1b15e7dd949ac7bf12e36979bd346e75
          record->cooldown--;
          return COLLISION_HIT_NONE;
 diff --git a/src/game/effect_runtime.cpp b/src/game/effect_runtime.cpp
-index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0e201ec01 100644
+index 1c5bf452c220695cece4c46b952f62e9be0860fa..626549e588fed1808a05816a9045588d2b6e82a6 100644
 --- a/src/game/effect_runtime.cpp
 +++ b/src/game/effect_runtime.cpp
 @@ -8,6 +8,7 @@
@@ -140,7 +162,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
 +    VariadicWords va;
  
 +    va_start(list, direction);
-+    variadic_words_start(&va, &list, (int)direction);
++    variadic_words_start(&va, &list, (sptr)direction);
      record = effect_pool_find_free();
  
      if (record != NULL) {
@@ -158,7 +180,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_blend_q12 = FIXED12_ONE;
              record->updates_remaining = 45;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->rotation.vz = rand() >> RANDOM_ANGLE_SHIFT;
              record->cache_tail.payload.collision_latch.impact_handled = 0;
@@ -209,7 +231,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->scale_y = 3000;
              record->scale_x = 3000;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              targeting->emissions_remaining = 0;
              record->updates_remaining = 150;
@@ -218,7 +240,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_override_index = LIGHTING_EFFECT;
              record->lighting_blend_q12 = FIXED12_ONE;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              slot = effect_trail_next_slot;
              rows = record->cache_tail.payload.trail.rows = effect_trails_table[slot];
@@ -227,7 +249,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->scale_y = FIXED12_ONE;
              record->scale_x = FIXED12_ONE;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              break;
          }
@@ -281,7 +303,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->render_id = EFFECT_MODEL_IMPACT_BURST;
              record->updates_remaining = EFFECT_KIND_118_UPDATES;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              effect_play_spatial_sound(record, EFFECT_SOUND_KIND_118);
              break;
@@ -303,7 +325,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_override_index = LIGHTING_RELAY_SEEKER;
              record->lighting_blend_q12 = FIXED12_ONE;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->scale_z = 30000;
              record->scale_y = 30000;
@@ -326,7 +348,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_override_index = LIGHTING_EFFECT;
              record->lighting_blend_q12 = FIXED12_ONE;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->rotation.vy += (rand() >> 7) - 128;
              record->rotation.vx += (rand() >> 7) - 128;
@@ -344,7 +366,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_blend_q12 = FIXED12_ONE;
              record->updates_remaining = 45;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->scale_z = 5000;
              record->scale_y = 5000;
@@ -371,7 +393,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
                  const SVECTOR *angles;
  
 -                angles = (const SVECTOR *)va[1];
-+                angles = (const SVECTOR *)variadic_word(&va, 1);
++                angles = (const SVECTOR *)variadic_pointer(&va, 1);
                  record->rotation = *angles;
                  record->cache_tail.payload.collision_latch.impact_handled = 0;
                  effect_play_spatial_sound(record, EFFECT_SOUND_KIND_34);
@@ -380,7 +402,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_blend_q12 = FIXED12_ONE;
              record->updates_remaining = 50;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              effect_play_spatial_sound(record, EFFECT_SOUND_KIND_40);
              break;
@@ -389,7 +411,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->render_id = EFFECT_MODEL_SPRAY;
              record->updates_remaining = 50;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->rotation.vy += (rand() >> 6) - 256;
              random_x = rand();
@@ -398,7 +420,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_blend_q12 = FIXED12_ONE;
              record->updates_remaining = 45;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->cache_tail.payload.collision_latch.impact_handled = 0;
              effect_play_spatial_sound(record, EFFECT_SOUND_KIND_34);
@@ -407,7 +429,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_blend_q12 = FIXED12_ONE;
              record->updates_remaining = 45;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->cache_tail.payload.collision_latch.impact_handled = 0;
              effect_play_spatial_sound(record, EFFECT_SOUND_KIND_34);
@@ -449,7 +471,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_override_index = LIGHTING_NONE;
              record->render_id = record->base_render_id;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->rotation.vz = 0;
              record->cache_tail.payload.ballistic.age = 0;
@@ -458,7 +480,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_override_index = LIGHTING_NONE;
              record->render_id = record->base_render_id;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->rotation.vz = 0;
              record->cache_tail.payload.ballistic.age = 0;
@@ -467,7 +489,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_override_index = LIGHTING_NONE;
              record->render_id = record->base_render_id;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->rotation.vz = 0;
              record->cache_tail.payload.ballistic.age = 0;
@@ -476,7 +498,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
              record->lighting_override_index = LIGHTING_NONE;
              record->render_id = record->base_render_id;
 -            angles = (const SVECTOR *)va[1];
-+            angles = (const SVECTOR *)variadic_word(&va, 1);
++            angles = (const SVECTOR *)variadic_pointer(&va, 1);
              record->rotation = *angles;
              record->rotation.vz = 0;
              record->cache_tail.payload.ballistic.age = 0;
@@ -510,6 +532,15 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
      return record;
  }
  
+@@ -1143,7 +1149,7 @@ b32 effect_spawn_at_lower_bound(const VECTOR *position, s32 scale, s32 amplitude
+ {
+     s32 lower_bound = pl_ext_7540.collision_cache.heights.lower_bound;
+     VECTOR spawn_position;
+-    SVECTOR direction;
++    SVECTOR direction = {0, 0, 0, 0}; /* Port: retail passes it unset; the ripple never moves. */
+ 
+     if (position->vy < lower_bound) {
+         return FALSE;
 @@ -1170,12 +1176,15 @@ void effect_spawn_motion(EffectRecord *record, s32 position_mode,
                           s32 motion_mode, s32 scale, s32 scale_step, s32 updates_remaining,
                           s32 render_id, s32 vertical_step, ...)
@@ -535,7 +566,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
 -        effect_sample_rotated_vertex(record, args[2], &transformed,
 -                                     (const SVECTOR *)args[3]);
 +        effect_sample_rotated_vertex(record, variadic_word(&args, 2), &transformed,
-+                                     (const SVECTOR *)variadic_word(&args, 3));
++                                     (const SVECTOR *)variadic_pointer(&args, 3));
          copyVector(&motion, &transformed);
 -        motion_mode = args[1];
 +        motion_mode = variadic_word(&args, 1);
@@ -567,8 +598,26 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..f88b7ab2769beb2cb8237c78bf83c0c0
  }
  
  b32 effect_scatter_lower_bound(const VECTOR *origin, s32 count, s32 spread,
+@@ -1235,7 +1246,7 @@ b32 effect_scatter_lower_bound(const VECTOR *origin, s32 count, s32 spread,
+         count--;
+         while (count != -1) {
+             VECTOR position;
+-            SVECTOR direction;
++            SVECTOR direction = {0, 0, 0, 0}; /* Port: retail passes it unset; the ripple never moves. */
+             s32 magnitude;
+ 
+             position.vx = origin->vx + offset_x;
+@@ -2092,7 +2103,7 @@ kind103_spawn:
+     case EFFECT_KIND_PULSE_COLUMN:
+     case EFFECT_KIND_PULSE_COLUMN_ALT_MODEL:
+         if (initial_phase < 3) {
+-            SVECTOR local_direction;
++            SVECTOR local_direction = {0, 0, 0, 0}; /* Port: retail passes it unset; the shock never moves. */
+             s32 size = record->scale_y;
+ 
+             size = SquareRoot12(size * ((size * size) >> 12));
 diff --git a/src/game/event_pose_interpolate.cpp b/src/game/event_pose_interpolate.cpp
-index 6517212832540461698519f74b74559ab46cf727..526714007d0c612f7eac4260995342a3fd7588b8 100644
+index 6517212832540461698519f74b74559ab46cf727..6b5bfbd4a7865a88ce4b49715cd6cd24deae986b 100644
 --- a/src/game/event_pose_interpolate.cpp
 +++ b/src/game/event_pose_interpolate.cpp
 @@ -23,6 +23,7 @@
@@ -592,27 +641,91 @@ index 6517212832540461698519f74b74559ab46cf727..526714007d0c612f7eac4260995342a3
          hold_steps = hold_steps < EVENT_POSE_HOLD_LIMIT ? hold_steps + EVENT_POSE_HOLD_STEP : hold_steps;
          cd_request_service_vab();
          cd_request_service_stream();
-@@ -1010,7 +1015,8 @@ void event_arena_owner_pointers_add_delta(s32 delta)
+@@ -952,6 +957,10 @@ enum {
+     EVENT_WORLD_SAVE_LIST_END = 0xff
+ };
+ 
++enum {
++    EVENT_SAVED_OWNER_BYTES = 4 /* PC extension: a retail pointer, as the save counts them. */
++};
++
+ EventState cur_evt_state;
+ 
+ void event_state_initialize(void)
+@@ -1001,7 +1010,7 @@ void event_saved_offsets_decode(u8 **pointers)
+     }
+ }
+ 
+-void event_arena_owner_pointers_add_delta(s32 delta)
++void event_arena_owner_pointers_add_delta(u8 **pointers)
+ {
+     MemoryBlock *block = &cur_evt_state.arena.first_block;
+ 
+@@ -1010,7 +1019,8 @@ void event_arena_owner_pointers_add_delta(s32 delta)
          u32 step;
          if (kind < MEMORY_BLOCK_KIND_COUNT) {
              if (kind != MEMORY_BLOCK_FREE) {
 -                block->owner = (u8 **)((u8 *)block->owner + delta);
-+                /* Port: the saved offset becomes a pointer again; integer arithmetic. */
-+                block->owner = (u8 **)((unsigned int)block->owner + (unsigned int)delta);
++                /* Port: the saved offset, 4 bytes a slot, becomes a pointer again. */
++                block->owner = pointers + (s32)block->owner.word() / EVENT_SAVED_OWNER_BYTES;
              }
          }
          step = block->size + sizeof(*block);
-@@ -1044,7 +1050,9 @@ void event_arena_owner_pointers_subtract_delta(s32 delta)
+@@ -1035,7 +1045,7 @@ void event_saved_offsets_encode(u8 **pointers)
+     }
+ }
+ 
+-void event_arena_owner_pointers_subtract_delta(s32 delta)
++void event_arena_owner_pointers_subtract_delta(u8 **pointers)
+ {
+     MemoryBlock *block = &cur_evt_state.arena.first_block;
+ 
+@@ -1044,7 +1054,9 @@ void event_arena_owner_pointers_subtract_delta(s32 delta)
          u32 step;
          if (kind < MEMORY_BLOCK_KIND_COUNT) {
              if (kind != MEMORY_BLOCK_FREE) {
 -                block->owner = (u8 **)((u8 *)block->owner - delta);
-+                /* Port: the owner becomes an offset for the save; integer
-+                 * arithmetic, as pointer arithmetic leaving the object is undefined. */
-+                block->owner = (u8 **)((unsigned int)block->owner - (unsigned int)delta);
++                /* Port: the owner becomes an offset for the save, 4 bytes a slot
++                 * whatever the host's pointer size. */
++                block->owner.set_word((block->owner - pointers) * EVENT_SAVED_OWNER_BYTES);
              }
          }
          step = block->size + sizeof(*block);
+@@ -1054,7 +1066,7 @@ void event_arena_owner_pointers_subtract_delta(s32 delta)
+ 
+ void event_world_state_save_slot(s32 save_slot)
+ {
+-    u8 *saved[EVENT_SAVED_SLOT_COUNT];
++    static u8 *saved[EVENT_SAVED_SLOT_COUNT]; /* PC extension: ImagePointer reaches globals only. */
+     u8 payload[3072];
+     u8 *write = payload;
+     Actor *actor = actor_status.actors;
+@@ -1186,18 +1198,22 @@ void event_world_state_save_slot(s32 save_slot)
+     }
+ 
+     event_saved_offsets_decode(saved);
+-    event_arena_owner_pointers_add_delta((s32)saved);
++    event_arena_owner_pointers_add_delta(saved);
+     block = saved[save_slot];
+     if (block != NULL) {
+         memory_block_release(block);
+     }
+-    size = (write - payload + 3) & ~3;
++    /* Port: retail saves the bytes that round the size up as its stack left them. */
++    while ((write - payload) & 3) {
++        *write++ = 0;
++    }
++    size = write - payload;
+     block = memory_arena_allocate_block(&cur_evt_state.arena.first_block,
+                                         size, &saved[save_slot]);
+     if (block != NULL) {
+         resource_copy_words((u32 *)block, (const u32 *)payload, size >> 2);
+         event_saved_offsets_encode(saved);
+-        event_arena_owner_pointers_subtract_delta((s32)saved);
++        event_arena_owner_pointers_subtract_delta(saved);
+     }
+ }
+ 
 diff --git a/src/game/event_target_stream.cpp b/src/game/event_target_stream.cpp
 index f11deec63d07eec1b09e9d2b03873bde20fc50e1..85ee91b707a262a9a87a865d935906505781139e 100644
 --- a/src/game/event_target_stream.cpp
@@ -775,10 +888,20 @@ index 315ea7e3cad9429c75b03793b70e5ffb60b4888c..e5bfb60c3e942a8d154b3cc2d6ddb75e
      }
      va_end(arguments);
 diff --git a/src/game/memory_arena.cpp b/src/game/memory_arena.cpp
-index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..d0feb0690c0b65995572981cf2e8a6dbdf818674 100644
+index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..6731af4bf617370e0532292807a7790127af001a 100644
 --- a/src/game/memory_arena.cpp
 +++ b/src/game/memory_arena.cpp
-@@ -156,6 +156,13 @@ void memory_arena_compact(MemoryBlock *arena)
+@@ -8,6 +8,9 @@
+ #include <psyq/pad.h>
+ #include <psyq/sdk.h>
+ 
++/* PC extension: ImagePointer (kf/lib/image_pointer.h) measures from here. */
++u8 kf_image_anchor[1];
++
+ #define MEMORY_RAM_BASE 0x80000000u
+ 
+ #define NEXT_BLOCK(block) ((MemoryBlock *)((u8 *)((block) + 1) + (block)->size))
+@@ -156,6 +159,13 @@ void memory_arena_compact(MemoryBlock *arena)
          }
          read_block = next;
      }
@@ -792,7 +915,7 @@ index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..d0feb0690c0b65995572981cf2e8a6db
      write_block->kind = MEMORY_BLOCK_FREE;
      write_block->size = (u8 *)read_block - (u8 *)write_block - sizeof(MemoryBlock);
  }
-@@ -244,7 +251,8 @@ u8 *memory_malloc_checked(u32 size)
+@@ -244,7 +254,8 @@ u8 *memory_malloc_checked(u32 size)
  {
      u8 *block = (u8 *)malloc(size);
  
@@ -803,7 +926,7 @@ index 13c0bf02a5ca9c2f0e21d7514d257b9d38695a99..d0feb0690c0b65995572981cf2e8a6db
      }
      return block;
 diff --git a/src/game/memory_card_events.cpp b/src/game/memory_card_events.cpp
-index 2b67d897cbd5d19ac84df3c41915d52e6138971b..a7037fef341dc3874e6be5a5f5de4e950525484f 100644
+index 2b67d897cbd5d19ac84df3c41915d52e6138971b..34eb05aec5fc3d25022bc902e86198d679cb6183 100644
 --- a/src/game/memory_card_events.cpp
 +++ b/src/game/memory_card_events.cpp
 @@ -73,18 +73,21 @@ CardAssets memory_card_assets = {
@@ -838,8 +961,17 @@ index 2b67d897cbd5d19ac84df3c41915d52e6138971b..a7037fef341dc3874e6be5a5f5de4e95
  #define CARD_EVENT_CLASS 0xf4000001
  enum {
      CARD_EVENT_SPEC_IO_END = 0x0004,
+@@ -305,6 +308,8 @@ s32 memory_card_write_slot(s32 slot)
+     s32 attempt = 0;
+     s32 transferred;
+ 
++    /* Port: retail writes the header's unused bytes as its stack left them. */
++    memset((void *)&header, 0, sizeof(header));
+     memset((void *)occupied, 0, sizeof(occupied));
+     memset((void *)entries, 0, sizeof(entries));
+     card_full = memory_card_scan_save_entries(entries, &matching_count);
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..0dbf96d1b2b3b60aa64c57486cf146487200e734 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..85cf5718fb9679658dcac25914b1fadf113d5192 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
 @@ -23,6 +23,7 @@
@@ -850,6 +982,15 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..0dbf96d1b2b3b60aa64c57486cf14648
  
  static POLY_FT4 *current_poly_ft4;
  
+@@ -66,7 +67,7 @@ enum {
+     MENU_PRIMITIVE_BUFFER_BYTES = 0x6400
+ };
+ 
+-typedef char card_directory_entry_size[sizeof(struct DIRENTRY) == 40 ? 1 : -1];
++typedef char card_directory_entry_size[KF_HOST_LAYOUT || sizeof(struct DIRENTRY) == 40 ? 1 : -1];
+ 
+ enum {
+     CARD_MENU_ROW_CAPACITY = CARD_DIRECTORY_CAPACITY / CARD_FILE_BLOCKS + 1,
 @@ -394,6 +395,15 @@ s32 menu_item_selection_controller(void)
      menu.rows = rows;
      menu.values = values;
@@ -1357,6 +1498,102 @@ index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..d9594eb3a9e3d79157ce98944841cb50
  
  void render_enqueue_clipped_tmd_polygon(s32 vertex_count, SVECTOR *normal, u16 clut, u16 tpage,
                                          u32 mode, s32 depth_bias)
+diff --git a/src/game/render_tmd_enqueue.cpp b/src/game/render_tmd_enqueue.cpp
+index a74917b65ff46c7312aada0be67f2059c84292c5..0824252e73b02d1a4af6f0dd8e55c3cc39c70317 100644
+--- a/src/game/render_tmd_enqueue.cpp
++++ b/src/game/render_tmd_enqueue.cpp
+@@ -53,9 +53,9 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             }
+             prim->clut = face->ft3.clut;
+             prim->tpage = (face->ft3.tpage & GPU_TPAGE_WITHOUT_ABR) | blend_bits;
+-            *(long *) &prim->x0 = TMD_XY(va);
+-            *(long *) &prim->x1 = TMD_XY(vb);
+-            *(long *) &prim->x2 = TMD_XY(vc);
++            *(int *) &prim->x0 = TMD_XY(va);
++            *(int *) &prim->x1 = TMD_XY(vb);
++            *(int *) &prim->x2 = TMD_XY(vc);
+             *(u16 *) &prim->u0 = face->ft3.uv0;
+             *(u16 *) &prim->u1 = face->ft3.uv1;
+             *(u16 *) &prim->u2 = face->ft3.uv2;
+@@ -184,10 +184,10 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             }
+             prim->clut = face->ft4.clut;
+             prim->tpage = (face->ft4.tpage & GPU_TPAGE_WITHOUT_ABR) | blend_bits;
+-            *(long *) &prim->x0 = TMD_XY(va);
+-            *(long *) &prim->x1 = TMD_XY(vb);
+-            *(long *) &prim->x2 = TMD_XY(vc);
+-            *(long *) &prim->x3 = TMD_XY(vd);
++            *(int *) &prim->x0 = TMD_XY(va);
++            *(int *) &prim->x1 = TMD_XY(vb);
++            *(int *) &prim->x2 = TMD_XY(vc);
++            *(int *) &prim->x3 = TMD_XY(vd);
+             *(u16 *) &prim->u0 = face->ft4.uv0;
+             *(u16 *) &prim->u1 = face->ft4.uv1;
+             *(u16 *) &prim->u2 = face->ft4.uv2;
+diff --git a/src/game/render_tmd_fixed_depth.cpp b/src/game/render_tmd_fixed_depth.cpp
+index 06b481de9b696e7d4258a6955956ca22339afacb..e61766599ced1d8722427ccb79647c7232f72669 100644
+--- a/src/game/render_tmd_fixed_depth.cpp
++++ b/src/game/render_tmd_fixed_depth.cpp
+@@ -132,9 +132,9 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+                 scene_display_sys.display_state.primitive_buffer->end) {
+                 return;
+             }
+-            *(long *) &prim->x0 = TMD_XY(va);
+-            *(long *) &prim->x1 = TMD_XY(vb);
+-            *(long *) &prim->x2 = TMD_XY(vc);
++            *(int *) &prim->x0 = TMD_XY(va);
++            *(int *) &prim->x1 = TMD_XY(vb);
++            *(int *) &prim->x2 = TMD_XY(vc);
+             NormalColorCol3(TMD_VECTOR(normals, face->g3.normal0),
+                             TMD_VECTOR(normals, face->g3.normal1),
+                             TMD_VECTOR(normals, face->g3.normal2),
+@@ -167,10 +167,10 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+                 scene_display_sys.display_state.primitive_buffer->end) {
+                 return;
+             }
+-            *(long *) &prim->x0 = TMD_XY(va);
+-            *(long *) &prim->x1 = TMD_XY(vb);
+-            *(long *) &prim->x2 = TMD_XY(vc);
+-            *(long *) &prim->x3 = TMD_XY(vd);
++            *(int *) &prim->x0 = TMD_XY(va);
++            *(int *) &prim->x1 = TMD_XY(vb);
++            *(int *) &prim->x2 = TMD_XY(vc);
++            *(int *) &prim->x3 = TMD_XY(vd);
+             NormalColorCol3(TMD_VECTOR(normals, face->g4.normal0),
+                             TMD_VECTOR(normals, face->g4.normal1),
+                             TMD_VECTOR(normals, face->g4.normal2),
+diff --git a/src/game/render_tmd_textured.cpp b/src/game/render_tmd_textured.cpp
+index 06119897b3e97bebe83d7ed7adcbc49369d0281c..d84e6f5b560079096de00bcad090aa310fcbd3e5 100644
+--- a/src/game/render_tmd_textured.cpp
++++ b/src/game/render_tmd_textured.cpp
+@@ -50,9 +50,9 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             }
+             prim->clut = face->ft3.clut;
+             prim->tpage = face->ft3.tpage;
+-            *(long *) &prim->x0 = TMD_XY(va);
+-            *(long *) &prim->x1 = TMD_XY(vb);
+-            *(long *) &prim->x2 = TMD_XY(vc);
++            *(int *) &prim->x0 = TMD_XY(va);
++            *(int *) &prim->x1 = TMD_XY(vb);
++            *(int *) &prim->x2 = TMD_XY(vc);
+             *(u16 *) &prim->u0 = face->ft3.uv0;
+             *(u16 *) &prim->u1 = face->ft3.uv1;
+             *(u16 *) &prim->u2 = face->ft3.uv2;
+@@ -181,10 +181,10 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             }
+             prim->clut = face->ft4.clut;
+             prim->tpage = face->ft4.tpage;
+-            *(long *) &prim->x0 = TMD_XY(va);
+-            *(long *) &prim->x1 = TMD_XY(vb);
+-            *(long *) &prim->x2 = TMD_XY(vc);
+-            *(long *) &prim->x3 = TMD_XY(vd);
++            *(int *) &prim->x0 = TMD_XY(va);
++            *(int *) &prim->x1 = TMD_XY(vb);
++            *(int *) &prim->x2 = TMD_XY(vc);
++            *(int *) &prim->x3 = TMD_XY(vd);
+             *(u16 *) &prim->u0 = face->ft4.uv0;
+             *(u16 *) &prim->u1 = face->ft4.uv1;
+             *(u16 *) &prim->u2 = face->ft4.uv2;
 diff --git a/src/game/resource_startup.cpp b/src/game/resource_startup.cpp
 index e99e520b7b15155e62075a5c6ed36b989bcd9660..a53b0dd30437df1c41590f23b4d86e38856690e9 100644
 --- a/src/game/resource_startup.cpp

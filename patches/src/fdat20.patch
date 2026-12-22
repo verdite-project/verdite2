@@ -1,0 +1,13 @@
+diff --git a/src/fdat20/area.cpp b/src/fdat20/area.cpp
+index fc68f88656798beef0ebd666e8b93c66d1d801ac..b10f3f4dfc703e3c27b9deb19276207dd88ae02c 100644
+--- a/src/fdat20/area.cpp
++++ b/src/fdat20/area.cpp
+@@ -272,7 +272,7 @@ void func_8019fac0(Actor *actor, s32 mode)
+     if (mode == 0) {
+         TargetGroup *group = &actor_status.target_groups[actor->group_index];
+ 
+-        *(u8 *)group->targets[0].pointer = 240;
++        *(u8 *)(TargetCandidate *)group->targets[0].pointer = 240;
+         actor_select_target_type_in_own_group(actor, ACTOR_TARGET_DEATH);
+     }
+ }

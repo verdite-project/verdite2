@@ -19,7 +19,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | feature | status | check |
 |---|---|---|
 | recorded inputs replay to an identical state (player, creatures, objects, effects, events, map) | in | `scripts/fuzz.py --check-determinism`, `scripts/trace_diff.py` |
-| 64-bit build | to do | a recording replays with the 32-bit build's trace; saves load both ways |
+| 64-bit build | in, the default | `verdite-port.md`, "64-bit and 32-bit": same traces, same pictures, same save files |
 | Vulkan renderer (from Verdite1) | to do | pictures against the GLES renderer's |
 | Windows build | to do | |
 

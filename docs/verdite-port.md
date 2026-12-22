@@ -80,18 +80,41 @@ nix develop -c cmake --build --preset linux
 scripts/run-linux.sh --disc "/path/to/King's Field (USA).cue"
 ```
 
-The binary is `build/linux/verdite2` and is i686 (the decomp's sources assume 32-bit pointers and
-longs). `scripts/run-linux.sh` adds the host's 32-bit Mesa EGL vendor files and `/usr/lib` to the
-loader path, which nix's libglvnd needs on Fedora. Options: `--disc IMAGE.cue|bin|iso`, `--saves DIR`
+The binary is `build/linux/verdite2`, 64-bit. `scripts/run-linux.sh` adds the host's Mesa EGL vendor
+files and `/usr/lib64` (`/usr/lib` for `KF_PRESET=linux32`) to the loader path, which nix's libglvnd needs on Fedora. Options: `--disc IMAGE.cue|bin|iso`, `--saves DIR`
 (the memory card files), `KF_DISC` in place of `--disc`.
 
 The sanitizer build: `nix develop -c cmake --preset sanitize`, then the same run with
-`build/sanitize/verdite2` (the script runs the `linux` build only).
+`build/sanitize/verdite2` (or `KF_PRESET=sanitize` with the script).
 
 Headless diagnostics, from the decomp's `port-notes.md` (and `KF_START_PROGRAM=END.EXE`, added here): `KF_CAPTURE=DIR` writes every
 `KF_CAPTURE_INTERVAL`-th presented frame (default 60) as a PPM; `KF_PAD_SCRIPT="TICK:MASK,..."` holds
 pad masks by 60 Hz host tick (Cross is `40`, Start is `800`); `SDL_VIDEO_DRIVER=offscreen` runs with no
 window. `KF_WATCHDOG=SECONDS` prints the stack when a stall is hit.
+
+### 64-bit and 32-bit
+
+The decomp's sources assume 32-bit pointers and longs. The default build is 64-bit; the 32-bit one stays
+as the reference (`nix develop .#ilp32 -c cmake --preset linux32`, then `--build --preset linux32`;
+`sanitize32` likewise). How the game code runs on both:
+
+- The console's `long` is `int` everywhere (`kf/lib/types.h`, `kf/psx/sdk.h`).
+- A record read from the disc or written to a save keeps its retail layout: its pointers are
+  `ImagePointer` (`kf/lib/image_pointer.h`), 32 bits measured from the program's own data. These are the
+  creatures' target lists and the memory block headers, which are inside the save.
+- Other records grow with their pointers; their layout checks carry `KF_HOST_LAYOUT ||` and hold on
+  32-bit only. The three disc payloads copied over a whole state (objects, effects, voices) end exactly
+  where its pointer-free part ends (0x1e00, 0x680, 0xa00 bytes).
+- Variable arguments are read as pointer-wide slots (`VariadicWords`).
+
+Checked 2026-12-22: seven recordings replayed in both builds with equal traces (92,839 updates), 1,167
+captured pictures of four of them identical, and `scripts/save_check.py build/linux32/verdite2
+build/linux/verdite2`: identical save files, each loaded by both. The pictures matter: a missed 8-byte
+write dropped the HUD's numbers and some models while the trace stayed equal. To repeat it, record with
+`fuzz.py --preset linux32`, replay the run directory with each `--preset`, with `KF_CAPTURE` set.
+
+Bytes the game leaves unset (a ripple's direction, a save header's unused bytes) are now zero, so the
+two builds' files and traces compare.
 
 ## What reached
 

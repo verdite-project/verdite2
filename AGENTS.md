@@ -47,9 +47,10 @@ order of the next steps. Then `decomp/docs/port-notes.md` (the decomp's own note
 
 - `git submodule update --init decomp` after cloning.
 - Build: `nix develop -c cmake --preset linux && nix develop -c cmake --build --preset linux`.
-  The sanitizer build is `--preset sanitize`.
-- Run: `scripts/run-linux.sh --disc "<image>.cue"` (the game is i686; the script puts the host's
-  32-bit Mesa EGL driver on the path). `--saves DIR` keeps the memory card files elsewhere.
+  The sanitizer build is `--preset sanitize`. Both are 64-bit; the 32-bit reference build is
+  `nix develop .#ilp32 -c cmake --preset linux32` (see "64-bit and 32-bit" in the port doc).
+- Run: `scripts/run-linux.sh --disc "<image>.cue"` (the script puts the host's Mesa EGL driver on
+  the path). `--saves DIR` keeps the memory card files elsewhere.
 - Never commit disc data or extracted game files (`disc/`, `*.bin`, `*.cue`, `*.iso`, `*.chd`,
   saves). The `.gitignore` covers them; check `git status` before a commit.
 - Commit messages: an imperative subject under 72 characters, a blank line, then a short body with

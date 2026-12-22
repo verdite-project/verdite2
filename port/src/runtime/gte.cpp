@@ -407,9 +407,9 @@ void SetFogNear(int a, int h) {
 
 int RotTransPers(SVECTOR *v0, int *sxy, int *p, int *flag) {
     const auto result = perspective_transform(*v0);
-    *sxy = static_cast<long>((static_cast<u32>(static_cast<u16>(result.y)) << 16) | static_cast<u16>(result.x));
+    *sxy = static_cast<int>((static_cast<u32>(static_cast<u16>(result.y)) << 16) | static_cast<u16>(result.x));
     *p = result.depth_cue;
-    *flag = static_cast<long>(result.flag);
+    *flag = static_cast<int>(result.flag);
     return result.depth >> 2;
 }
 
@@ -419,7 +419,7 @@ void RotTrans(SVECTOR *v0, VECTOR *v1, int *flag) {
     v1->vx = camera[0];
     v1->vy = camera[1];
     v1->vz = camera[2];
-    *flag = static_cast<long>(finish_flags(flags));
+    *flag = static_cast<int>(finish_flags(flags));
 }
 
 int NormalClip(int sxy0, int sxy1, int sxy2) {

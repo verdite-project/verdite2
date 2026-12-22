@@ -1,3 +1,201 @@
+diff --git a/include/kf/game/actor.h b/include/kf/game/actor.h
+index c80465180308be30169cb4f47e0aec2ee9a44ab9..a5dc66cbb2f1c87796db7f45776e08257afb27b8 100644
+--- a/include/kf/game/actor.h
++++ b/include/kf/game/actor.h
+@@ -4,6 +4,7 @@
+ #include <kf/lib/bool.h>
+ #include <kf/lib/math.h>
+ #include <kf/lib/offsetof.h>
++#include <kf/lib/image_pointer.h>
+ #include <kf/lib/types.h>
+ #include <kf/game/render_types.h>
+ #include <kf/game/collision_flags.h>
+@@ -487,7 +488,7 @@ typedef char target_candidate_event_stream_offset[
+ 
+ typedef union TargetReference {
+     s32 relative_offset;
+-    TargetCandidate *pointer;
++    ImagePointer<TargetCandidate> pointer; /* PC extension: 32 bits, as on the disc. */
+ } TargetReference;
+ typedef char target_reference_size[sizeof(TargetReference) == 4 ? 1 : -1];
+ 
+@@ -727,7 +728,7 @@ typedef struct Actor {
+     ActorActionTail action_tail;
+ } Actor;
+ 
+-typedef char actor_size[sizeof(Actor) == 0x7c ? 1 : -1];
++typedef char actor_size[KF_HOST_LAYOUT || sizeof(Actor) == 0x7c ? 1 : -1];
+ typedef char actor_definition_id_offset[
+         offsetof(Actor, definition_id) == 0x01 ? 1 : -1];
+ typedef char actor_current_map_layer_offset[
+@@ -787,25 +788,25 @@ typedef char actor_motion_offset[offsetof(Actor, motion) == 0x50 ? 1 : -1];
+ typedef char actor_motion_x_offset[offsetof(Actor, motion.vector.vx) == 0x50 ? 1 : -1];
+ typedef char actor_motion_z_offset[offsetof(Actor, motion.vector.vz) == 0x54 ? 1 : -1];
+ typedef char actor_turn_rate_offset[offsetof(Actor, turn_rate) == 0x58 ? 1 : -1];
+-typedef char actor_cache_offset[offsetof(Actor, animation_cache) == 0x5c ? 1 : -1];
+-typedef char actor_target_offset[offsetof(Actor, target) == 0x60 ? 1 : -1];
+-typedef char actor_movement_yaw_offset[offsetof(Actor, movement_yaw) == 0x64 ? 1 : -1];
+-typedef char actor_step_offset[offsetof(Actor, animation_step) == 0x66 ? 1 : -1];
++typedef char actor_cache_offset[KF_HOST_LAYOUT || offsetof(Actor, animation_cache) == 0x5c ? 1 : -1];
++typedef char actor_target_offset[KF_HOST_LAYOUT || offsetof(Actor, target) == 0x60 ? 1 : -1];
++typedef char actor_movement_yaw_offset[KF_HOST_LAYOUT || offsetof(Actor, movement_yaw) == 0x64 ? 1 : -1];
++typedef char actor_step_offset[KF_HOST_LAYOUT || offsetof(Actor, animation_step) == 0x66 ? 1 : -1];
+ typedef char actor_ballistic_horizontal_speed_offset[
+-        offsetof(Actor, ballistic_horizontal_speed) == 0x68 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(Actor, ballistic_horizontal_speed) == 0x68 ? 1 : -1];
+ typedef char actor_ballistic_launch_speed_y_offset[
+-        offsetof(Actor, ballistic_launch_speed_y) == 0x6a ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(Actor, ballistic_launch_speed_y) == 0x6a ? 1 : -1];
+ typedef char actor_ballistic_acceleration_offset[
+-        offsetof(Actor, ballistic_acceleration) == 0x6c ? 1 : -1];
+-typedef char actor_action_state_offset[offsetof(Actor, action_state) == 0x70 ? 1 : -1];
+-typedef char actor_keep_range_ledge_drop_offset[offsetof(Actor, action_state.keep_range.ledge_drop) == 0x71 ? 1 : -1];
+-typedef char actor_action_tail_offset[offsetof(Actor, action_tail) == 0x72 ? 1 : -1];
+-typedef char actor_action_tail_signed_offset[offsetof(Actor, action_tail.signed_state) == 0x72 ? 1 : -1];
+-typedef char actor_action_tail_unsigned_offset[offsetof(Actor, action_tail.unsigned_state) == 0x72 ? 1 : -1];
+-typedef char actor_action_tail_angles_offset[offsetof(Actor, action_tail.angles) == 0x72 ? 1 : -1];
+-typedef char actor_action_tail_script_index_offset[offsetof(Actor, action_tail.script.word_index) == 0x72 ? 1 : -1];
+-typedef char actor_action_tail_script_effect_cycle_index_offset[offsetof(Actor, action_tail.script.effect_cycle_index) == 0x74 ? 1 : -1];
+-typedef char actor_hover_baseline_offset[offsetof(Actor, action_tail.hover.baseline) == 0x78 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(Actor, ballistic_acceleration) == 0x6c ? 1 : -1];
++typedef char actor_action_state_offset[KF_HOST_LAYOUT || offsetof(Actor, action_state) == 0x70 ? 1 : -1];
++typedef char actor_keep_range_ledge_drop_offset[KF_HOST_LAYOUT || offsetof(Actor, action_state.keep_range.ledge_drop) == 0x71 ? 1 : -1];
++typedef char actor_action_tail_offset[KF_HOST_LAYOUT || offsetof(Actor, action_tail) == 0x72 ? 1 : -1];
++typedef char actor_action_tail_signed_offset[KF_HOST_LAYOUT || offsetof(Actor, action_tail.signed_state) == 0x72 ? 1 : -1];
++typedef char actor_action_tail_unsigned_offset[KF_HOST_LAYOUT || offsetof(Actor, action_tail.unsigned_state) == 0x72 ? 1 : -1];
++typedef char actor_action_tail_angles_offset[KF_HOST_LAYOUT || offsetof(Actor, action_tail.angles) == 0x72 ? 1 : -1];
++typedef char actor_action_tail_script_index_offset[KF_HOST_LAYOUT || offsetof(Actor, action_tail.script.word_index) == 0x72 ? 1 : -1];
++typedef char actor_action_tail_script_effect_cycle_index_offset[KF_HOST_LAYOUT || offsetof(Actor, action_tail.script.effect_cycle_index) == 0x74 ? 1 : -1];
++typedef char actor_hover_baseline_offset[KF_HOST_LAYOUT || offsetof(Actor, action_tail.hover.baseline) == 0x78 ? 1 : -1];
+ 
+ typedef struct ActorStateGame {
+     Actor actors[ACTOR_CAPACITY];
+@@ -825,22 +826,22 @@ typedef struct ActorStateGame {
+     Actor *player_view_target;
+ } ActorStateGame;
+ 
+-typedef char actor_state_size[sizeof(ActorStateGame) == 0x93cc ? 1 : -1];
+-typedef char actor_state_groups_offset[offsetof(ActorStateGame, target_groups) == 0x60e0 ? 1 : -1];
++typedef char actor_state_size[KF_HOST_LAYOUT || sizeof(ActorStateGame) == 0x93cc ? 1 : -1];
++typedef char actor_state_groups_offset[KF_HOST_LAYOUT || offsetof(ActorStateGame, target_groups) == 0x60e0 ? 1 : -1];
+ typedef char actor_state_target_candidate_blob_offset[
+-        offsetof(ActorStateGame, target_candidate_blob) == 0x73a0 ? 1 : -1];
+-typedef char actor_state_active_group_offset[offsetof(ActorStateGame, active_group) == 0x93a8 ? 1 : -1];
+-typedef char actor_state_current_offset[offsetof(ActorStateGame, current) == 0x93ac ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(ActorStateGame, target_candidate_blob) == 0x73a0 ? 1 : -1];
++typedef char actor_state_active_group_offset[KF_HOST_LAYOUT || offsetof(ActorStateGame, active_group) == 0x93a8 ? 1 : -1];
++typedef char actor_state_current_offset[KF_HOST_LAYOUT || offsetof(ActorStateGame, current) == 0x93ac ? 1 : -1];
+ typedef char actor_state_overlap_exclusion_flags_offset[
+-        offsetof(ActorStateGame, actor_overlap_exclusion_flags) == 0x93a0 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(ActorStateGame, actor_overlap_exclusion_flags) == 0x93a0 ? 1 : -1];
+ typedef char actor_state_collision_query_flags_offset[
+-        offsetof(ActorStateGame, actor_collision_query_flags) == 0x93a4 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(ActorStateGame, actor_collision_query_flags) == 0x93a4 ? 1 : -1];
+ typedef char actor_state_current_actor_slot_index_offset[
+-        offsetof(ActorStateGame, current_actor_slot_index) == 0x93b8 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(ActorStateGame, current_actor_slot_index) == 0x93b8 ? 1 : -1];
+ typedef char actor_state_active_actor_count_offset[
+-        offsetof(ActorStateGame, active_actor_count) == 0x93c0 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(ActorStateGame, active_actor_count) == 0x93c0 ? 1 : -1];
+ typedef char actor_state_update_frame_count_offset[
+-        offsetof(ActorStateGame, actor_update_frame_count) == 0x93c4 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(ActorStateGame, actor_update_frame_count) == 0x93c4 ? 1 : -1];
+ 
+ enum {
+     ACTOR_DEATH_STATE_ANIMATE = 0,
+diff --git a/include/kf/game/audio.h b/include/kf/game/audio.h
+index 35324320c0a0660013496f16942ef92ab0917ddd..c5bd4c0a03e89b284f53475fc99c0f6b33113af9 100644
+--- a/include/kf/game/audio.h
++++ b/include/kf/game/audio.h
+@@ -52,18 +52,18 @@ typedef struct AudioVabStreamSlot {
+ } AudioVabStreamSlot;
+ 
+ typedef char audio_vab_stream_slot_size[
+-        sizeof(AudioVabStreamSlot) == 8 ? 1 : -1];
++        KF_HOST_LAYOUT || sizeof(AudioVabStreamSlot) == 8 ? 1 : -1];
+ typedef char audio_vab_stream_slot_buffer_offset[
+-        offsetof(AudioVabStreamSlot, buffer) == 4 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(AudioVabStreamSlot, buffer) == 4 ? 1 : -1];
+ 
+ typedef struct AudioVabSlot {
+     s16 vab_id;
+     AudioVabStreamSlot *stream_slot;
+ } AudioVabSlot;
+ 
+-typedef char audio_vab_slot_size[sizeof(AudioVabSlot) == 8 ? 1 : -1];
++typedef char audio_vab_slot_size[KF_HOST_LAYOUT || sizeof(AudioVabSlot) == 8 ? 1 : -1];
+ typedef char audio_vab_slot_stream_slot_offset[
+-        offsetof(AudioVabSlot, stream_slot) == 4 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(AudioVabSlot, stream_slot) == 4 ? 1 : -1];
+ 
+ typedef struct AudioVoiceHandle {
+     s16 voice_id;
+@@ -101,27 +101,27 @@ typedef struct GameAudioState {
+     AudioVabStreamSlot vab_stream_slots[AUDIO_VAB_STREAM_SLOT_COUNT];
+ } GameAudioState;
+ 
+-typedef char game_audio_state_size[sizeof(GameAudioState) == 0xe9c ? 1 : -1];
++typedef char game_audio_state_size[KF_HOST_LAYOUT || sizeof(GameAudioState) == 0xe9c ? 1 : -1];
+ typedef char game_audio_sequence_active_offset[
+-        offsetof(GameAudioState, sequence_active) == 8 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GameAudioState, sequence_active) == 8 ? 1 : -1];
+ typedef char game_audio_vab_offset[
+-        offsetof(GameAudioState, vab_slots) == 0x2c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GameAudioState, vab_slots) == 0x2c ? 1 : -1];
+ typedef char game_audio_listener_position_offset[
+-        offsetof(GameAudioState, listener_position) == 0x10 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GameAudioState, listener_position) == 0x10 ? 1 : -1];
+ typedef char game_audio_listener_layer_offset[
+-        offsetof(GameAudioState, listener_layer) == 0x20 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GameAudioState, listener_layer) == 0x20 ? 1 : -1];
+ typedef char game_audio_listener_rotation_offset[
+-        offsetof(GameAudioState, listener_rotation) == 0x22 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GameAudioState, listener_rotation) == 0x22 ? 1 : -1];
+ typedef char game_audio_handles_offset[
+-        offsetof(GameAudioState, voices.handles) == 0x43c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GameAudioState, voices.handles) == 0x43c ? 1 : -1];
+ typedef char game_audio_params_offset[
+-        offsetof(GameAudioState, voices.params) == 0x464 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GameAudioState, voices.params) == 0x464 ? 1 : -1];
+ typedef char game_audio_params_236_offset[
+-        offsetof(GameAudioState, voices.params[236].vab_slot_index) == 0xd9c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GameAudioState, voices.params[236].vab_slot_index) == 0xd9c ? 1 : -1];
+ typedef char game_audio_params_239_offset[
+-        offsetof(GameAudioState, voices.params[239].vab_slot_index) == 0xdba ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GameAudioState, voices.params[239].vab_slot_index) == 0xdba ? 1 : -1];
+ typedef char game_audio_stream_slots_offset[
+-        offsetof(GameAudioState, vab_stream_slots) == 0xe64 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GameAudioState, vab_stream_slots) == 0xe64 ? 1 : -1];
+ 
+ extern GameAudioState sound_status;
+ 
+diff --git a/include/kf/game/callback.h b/include/kf/game/callback.h
+index cc14a402b721a3755349f3bcf2e216ccd02d31ba..37622048034aeb115100523fdaacbd23e5bd6bf1 100644
+--- a/include/kf/game/callback.h
++++ b/include/kf/game/callback.h
+@@ -48,15 +48,15 @@ RESOURCE_TRANSITION_PENDING_IO = 0xf0
+     s16 sequence_fade_volume;
+ } ResourceState;
+ 
+-typedef char resource_state_size[sizeof(ResourceState) == 0x1c ? 1 : -1];
+-typedef char resource_state_table_offset[offsetof(ResourceState, active_table) == 0xc ? 1 : -1];
++typedef char resource_state_size[KF_HOST_LAYOUT || sizeof(ResourceState) == 0x1c ? 1 : -1];
++typedef char resource_state_table_offset[KF_HOST_LAYOUT || offsetof(ResourceState, active_table) == 0xc ? 1 : -1];
+ typedef char resource_state_active_resource_ids_offset[offsetof(ResourceState, active_resource_ids) == 0x04 ? 1 : -1];
+ typedef char resource_state_current_map_region_id_offset[offsetof(ResourceState, current_map_region_id) == 0x09 ? 1 : -1];
+-typedef char resource_state_requested_resource_ids_offset[offsetof(ResourceState, requested_resource_ids) == 0x10 ? 1 : -1];
+-typedef char resource_state_world_shift_applied_offset[offsetof(ResourceState, world_shift_applied) == 0x15 ? 1 : -1];
+-typedef char resource_state_tmd_object_limit_active_offset[offsetof(ResourceState, tmd_object_limit_active) == 0x16 ? 1 : -1];
+-typedef char resource_state_transition_offset_offset[offsetof(ResourceState, transition_offset) == 0x17 ? 1 : -1];
+-typedef char resource_state_sequence_fade_volume_offset[offsetof(ResourceState, sequence_fade_volume) == 0x1a ? 1 : -1];
++typedef char resource_state_requested_resource_ids_offset[KF_HOST_LAYOUT || offsetof(ResourceState, requested_resource_ids) == 0x10 ? 1 : -1];
++typedef char resource_state_world_shift_applied_offset[KF_HOST_LAYOUT || offsetof(ResourceState, world_shift_applied) == 0x15 ? 1 : -1];
++typedef char resource_state_tmd_object_limit_active_offset[KF_HOST_LAYOUT || offsetof(ResourceState, tmd_object_limit_active) == 0x16 ? 1 : -1];
++typedef char resource_state_transition_offset_offset[KF_HOST_LAYOUT || offsetof(ResourceState, transition_offset) == 0x17 ? 1 : -1];
++typedef char resource_state_sequence_fade_volume_offset[KF_HOST_LAYOUT || offsetof(ResourceState, sequence_fade_volume) == 0x1a ? 1 : -1];
+ 
+ extern ResourceState asset_status;
+ extern Callback callback_default_table[32];
 diff --git a/include/kf/game/card.h b/include/kf/game/card.h
 index d323fbd4f53ecb61f55d1ca8c38d52204a3478e9..fcb7c2cc283b17c96c041d30f2e16a160623661e 100644
 --- a/include/kf/game/card.h
@@ -12,10 +210,45 @@ index d323fbd4f53ecb61f55d1ca8c38d52204a3478e9..fcb7c2cc283b17c96c041d30f2e16a16
  b32 memory_card_read_slot_summary(const char *filename, s32 *experience, s32 *level,
                                    s32 *slot_id);
 diff --git a/include/kf/game/cd.h b/include/kf/game/cd.h
-index 0cc8435cc7b4b55bd4c65f558148678629de83c1..8323d6da932f4c779282a146b6eddc5dc43828e2 100644
+index 0cc8435cc7b4b55bd4c65f558148678629de83c1..8fba16be6ac2ee145811607457247e2b816d8765 100644
 --- a/include/kf/game/cd.h
 +++ b/include/kf/game/cd.h
-@@ -114,13 +114,13 @@ typedef char cd_request_stream_complete_offset[
+@@ -34,7 +34,7 @@ typedef struct CdArchive {
+     CdExtent extent;
+ } CdArchive;
+ 
+-typedef char cd_archive_size[sizeof(CdArchive) == 12 ? 1 : -1];
++typedef char cd_archive_size[KF_HOST_LAYOUT || sizeof(CdArchive) == 12 ? 1 : -1];
+ 
+ enum {
+     CD_REQUEST_CAPACITY = 16
+@@ -85,11 +85,11 @@ typedef union CdRequestPayload {
+ } CdRequestPayload;
+ 
+ typedef char cd_request_payload_size[
+-        sizeof(CdRequestPayload) == 8 ? 1 : -1];
++        KF_HOST_LAYOUT || sizeof(CdRequestPayload) == 8 ? 1 : -1];
+ typedef char cd_vab_slot_index_offset[
+         offsetof(CdRequestPayloadVab, slot_index) == 2 ? 1 : -1];
+ typedef char cd_vab_stream_slot_offset[
+-        offsetof(CdRequestPayloadVab, stream_slot) == 4 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(CdRequestPayloadVab, stream_slot) == 4 ? 1 : -1];
+ 
+ struct CdRequest {
+     CdRequestKind kind;
+@@ -105,40 +105,43 @@ struct CdRequest {
+     CdStreamState stream_complete;
+ };
+ 
+-typedef char cd_request_size[sizeof(CdRequest) == 40 ? 1 : -1];
++typedef char cd_request_size[KF_HOST_LAYOUT || sizeof(CdRequest) == 40 ? 1 : -1];
+ typedef char cd_request_destination_offset[
+-        offsetof(CdRequest, destination) == 0x0c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(CdRequest, destination) == 0x0c ? 1 : -1];
+ typedef char cd_request_stream_complete_offset[
+-        offsetof(CdRequest, stream_complete) == 0x24 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(CdRequest, stream_complete) == 0x24 ? 1 : -1];
+ 
  void cd_stream_limit_chunk(CdRequest *request);
  
  typedef struct CdState {
@@ -33,7 +266,11 @@ index 0cc8435cc7b4b55bd4c65f558148678629de83c1..8323d6da932f4c779282a146b6eddc5d
      CdRequest requests[CD_REQUEST_CAPACITY];
      CdRequest *tail;
      CdRequest *current;
-@@ -131,10 +131,13 @@ typedef char cd_state_size[sizeof(CdState) == 0x2a4 ? 1 : -1];
+ } CdState;
+ 
+-typedef char cd_state_size[sizeof(CdState) == 0x2a4 ? 1 : -1];
++typedef char cd_state_size[KF_HOST_LAYOUT || sizeof(CdState) == 0x2a4 ? 1 : -1];
+ 
  typedef struct CdMemory {
      CdState state;
      CdArchive archives[CD_ARCHIVE_SLOTS];
@@ -45,12 +282,105 @@ index 0cc8435cc7b4b55bd4c65f558148678629de83c1..8323d6da932f4c779282a146b6eddc5d
  } CdMemory;
  
 -typedef char cd_memory_size[sizeof(CdMemory) == 0x11304 ? 1 : -1];
-+typedef char cd_memory_size[sizeof(CdMemory) == 0x11304 + 0x1808 ? 1 : -1];
++typedef char cd_memory_size[KF_HOST_LAYOUT || sizeof(CdMemory) == 0x11304 + 0x1808 ? 1 : -1];
  typedef char cd_memory_archives_offset[
-         offsetof(CdMemory, archives) == 0x2a4 ? 1 : -1];
+-        offsetof(CdMemory, archives) == 0x2a4 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(CdMemory, archives) == 0x2a4 ? 1 : -1];
  typedef char cd_memory_stream_offset[
+-        offsetof(CdMemory, stream_work_buffer) == 0x304 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(CdMemory, stream_work_buffer) == 0x304 ? 1 : -1];
+ 
+ extern char cd_path_prefix[5];
+ extern char cd_version_suffix[3];
+diff --git a/include/kf/game/effect.h b/include/kf/game/effect.h
+index 96bc1f4c12e4446b88c759b0ee95ff5ce8bbd8ce..ee43ccd18491588c176a559dffa4f195a496b256 100644
+--- a/include/kf/game/effect.h
++++ b/include/kf/game/effect.h
+@@ -150,9 +150,9 @@ typedef struct EffectTrailState {
+     u8 actor_index;
+ } EffectTrailState;
+ 
+-typedef char effect_trail_state_size[sizeof(EffectTrailState) == 8 ? 1 : -1];
+-typedef char effect_trail_state_frame_offset[offsetof(EffectTrailState, frame_index) == 4 ? 1 : -1];
+-typedef char effect_trail_state_actor_offset[offsetof(EffectTrailState, actor_index) == 6 ? 1 : -1];
++typedef char effect_trail_state_size[KF_HOST_LAYOUT || sizeof(EffectTrailState) == 8 ? 1 : -1];
++typedef char effect_trail_state_frame_offset[KF_HOST_LAYOUT || offsetof(EffectTrailState, frame_index) == 4 ? 1 : -1];
++typedef char effect_trail_state_actor_offset[KF_HOST_LAYOUT || offsetof(EffectTrailState, actor_index) == 6 ? 1 : -1];
+ 
+ typedef struct EffectLowerBoundRipplePayload {
+     s16 amplitude;
+@@ -358,15 +358,15 @@ typedef union EffectKindPayload {
+     EffectRelaySeekerAim relay_seeker;
+ } EffectKindPayload;
+ 
+-typedef char effect_kind_payload_size[sizeof(EffectKindPayload) == 8 ? 1 : -1];
++typedef char effect_kind_payload_size[KF_HOST_LAYOUT || sizeof(EffectKindPayload) == 8 ? 1 : -1];
+ 
+ typedef struct EffectCacheTail {
+     struct PoolRecord *animation_cache;
+     EffectKindPayload payload;
+ } EffectCacheTail;
+ 
+-typedef char effect_cache_tail_size[sizeof(EffectCacheTail) == 12 ? 1 : -1];
+-typedef char effect_cache_payload_offset[offsetof(EffectCacheTail, payload) == 4 ? 1 : -1];
++typedef char effect_cache_tail_size[KF_HOST_LAYOUT || sizeof(EffectCacheTail) == 12 ? 1 : -1];
++typedef char effect_cache_payload_offset[KF_HOST_LAYOUT || offsetof(EffectCacheTail, payload) == 4 ? 1 : -1];
+ 
+ typedef struct EffectRecord {
+     EffectType type;
+@@ -396,7 +396,7 @@ typedef struct EffectRecord {
+     EffectCacheTail cache_tail;
+ } EffectRecord;
+ 
+-typedef char effect_record_size[sizeof(EffectRecord) == 72 ? 1 : -1];
++typedef char effect_record_size[KF_HOST_LAYOUT || sizeof(EffectRecord) == 72 ? 1 : -1];
+ typedef char effect_damage_multiplier_offset[offsetof(EffectRecord, damage_multiplier_tenths) == 0x06 ? 1 : -1];
+ typedef char effect_render_flags_offset[offsetof(EffectRecord, render_flags) == 0x08 ? 1 : -1];
+ typedef char effect_map_layer_mask_offset[offsetof(EffectRecord, map_layer_mask) == 0x0a ? 1 : -1];
+@@ -409,9 +409,9 @@ typedef char effect_position_offset[offsetof(EffectRecord, position) == 0x14 ? 1
+ typedef char effect_scale_offset[offsetof(EffectRecord, scale_x) == 0x2c ? 1 : -1];
+ typedef char effect_scale_threshold_offset[offsetof(EffectRecord, scale_threshold) == 0x32 ? 1 : -1];
+ typedef char effect_direction_offset[offsetof(EffectRecord, direction) == 0x34 ? 1 : -1];
+-typedef char effect_cache_tail_offset[offsetof(EffectRecord, cache_tail) == 0x3c ? 1 : -1];
++typedef char effect_cache_tail_offset[KF_HOST_LAYOUT || offsetof(EffectRecord, cache_tail) == 0x3c ? 1 : -1];
+ 
+-typedef char effect_trail_payload_offset[offsetof(EffectRecord, cache_tail.payload.trail) == 0x40 ? 1 : -1];
++typedef char effect_trail_payload_offset[KF_HOST_LAYOUT || offsetof(EffectRecord, cache_tail.payload.trail) == 0x40 ? 1 : -1];
+ 
+ typedef struct MagicRecord {
+     u8 menu_available;
+@@ -437,10 +437,10 @@ typedef struct EffectState {
+     s32 current_index;
+ } EffectState;
+ 
+-typedef char effect_state_size[sizeof(EffectState) == 0x2a8c ? 1 : -1];
++typedef char effect_state_size[KF_HOST_LAYOUT || sizeof(EffectState) == 0x2a8c ? 1 : -1];
+ typedef char effect_records_offset[offsetof(EffectState, records) == 0x680 ? 1 : -1];
+-typedef char effect_current_magic_offset[offsetof(EffectState, current_magic) == 0x2a80 ? 1 : -1];
+-typedef char effect_current_index_offset[offsetof(EffectState, current_index) == 0x2a88 ? 1 : -1];
++typedef char effect_current_magic_offset[KF_HOST_LAYOUT || offsetof(EffectState, current_magic) == 0x2a80 ? 1 : -1];
++typedef char effect_current_index_offset[KF_HOST_LAYOUT || offsetof(EffectState, current_index) == 0x2a88 ? 1 : -1];
+ 
+ extern EffectState effect_status;
+ 
+diff --git a/include/kf/game/event_state.h b/include/kf/game/event_state.h
+index 20d82bf2dfaaf3d3d75a47f87f3c8394127eb407..5a274ae666390ff91b71b10ac631d2dbb57557c7 100644
+--- a/include/kf/game/event_state.h
++++ b/include/kf/game/event_state.h
+@@ -90,9 +90,9 @@ void event_world_dispatch_interaction(const VECTOR *position,
+                                       const struct PlayerViewRotation *rotation);
+ void event_state_initialize(void);
+ void event_saved_offsets_decode(u8 **pointers);
+-void event_arena_owner_pointers_add_delta(s32 delta);
++void event_arena_owner_pointers_add_delta(u8 **pointers);
+ void event_saved_offsets_encode(u8 **pointers);
+-void event_arena_owner_pointers_subtract_delta(s32 delta);
++void event_arena_owner_pointers_subtract_delta(u8 **pointers);
+ void event_world_state_save_slot(s32 save_slot);
+ void event_world_state_restore_slot(s32 save_slot);
+ 
 diff --git a/include/kf/game/graphics.h b/include/kf/game/graphics.h
-index 69d1bedc443b33b8646db032e286fea7e0bf1935..b5f686ca2012317e26353a6f5c23ad9a85f3ecd2 100644
+index 69d1bedc443b33b8646db032e286fea7e0bf1935..90572c0a81f7e14c6ed214fb2efa86c303b43bdd 100644
 --- a/include/kf/game/graphics.h
 +++ b/include/kf/game/graphics.h
 @@ -80,7 +80,7 @@ typedef char screen_vertex_depth_cue_offset[
@@ -62,8 +392,155 @@ index 69d1bedc443b33b8646db032e286fea7e0bf1935..b5f686ca2012317e26353a6f5c23ad9a
  
  typedef struct NotificationControl {
      u8 queue_tail;
+@@ -239,13 +239,13 @@ typedef struct GraphicsRuntimeGame {
+     MapPlacedEntry map_placed_entries[MAP_PLACED_ENTRY_COUNT];
+ } GraphicsRuntimeGame;
+ 
+-typedef char display_state_size[sizeof(DisplayState) == 0x10028 ? 1 : -1];
++typedef char display_state_size[KF_HOST_LAYOUT || sizeof(DisplayState) == 0x10028 ? 1 : -1];
+ typedef char display_asset_load_buffer_offset[
+-        offsetof(DisplayState, asset_load_buffer) == 4 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(DisplayState, asset_load_buffer) == 4 ? 1 : -1];
+ typedef char render_state_size[sizeof(RenderState) == 0x88 ? 1 : -1];
+ typedef char render_grid_size[sizeof(RenderGridState) == 0x24c ? 1 : -1];
+ typedef char collision_row_size[sizeof(CollisionRow) == 104 ? 1 : -1];
+-typedef char floor_item_size[sizeof(FloorItem) == 24 ? 1 : -1];
++typedef char floor_item_size[KF_HOST_LAYOUT || sizeof(FloorItem) == 24 ? 1 : -1];
+ typedef char floor_item_update_interval_offset[
+         offsetof(FloorItem, update_interval) == 1 ? 1 : -1];
+ typedef char floor_item_frames_until_update_offset[
+@@ -271,14 +271,14 @@ typedef char collision_filter_payload_filter_offset[
+ typedef char collision_default_row_size[
+         sizeof(CollisionDefaultRow) == 44 ? 1 : -1];
+ typedef char collision_rows_offset[
+-        offsetof(GraphicsRuntimeGame, collision_rows) == 0x1506c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, collision_rows) == 0x1506c ? 1 : -1];
+ typedef char collision_control_offset[
+-        offsetof(GraphicsRuntimeGame, color_overlay_red_sum) == 0x14cc6 ? 1 : -1];
+-typedef char graphics_runtime_size[sizeof(GraphicsRuntimeGame) == 0x17cf0 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, color_overlay_red_sum) == 0x14cc6 ? 1 : -1];
++typedef char graphics_runtime_size[KF_HOST_LAYOUT || sizeof(GraphicsRuntimeGame) == 0x17cf0 ? 1 : -1];
+ typedef char animation_vertex_scratch_offset[
+-        offsetof(GraphicsRuntimeGame, animation_vertex_scratch) == 0x12a54 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, animation_vertex_scratch) == 0x12a54 ? 1 : -1];
+ typedef char clip_result_vertices_offset[
+-        offsetof(GraphicsRuntimeGame, clip_result_vertices) == 0x14994 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, clip_result_vertices) == 0x14994 ? 1 : -1];
+ 
+ typedef char clip_evector_size[sizeof(EVECTOR) == 0x2c ? 1 : -1];
+ typedef char clip_evector_depth_offset[
+diff --git a/include/kf/game/map_object.h b/include/kf/game/map_object.h
+index e7f2a7f40c39f2d834dde9e5af31b4d168374f75..237b107156f8d582aca4ec6da80536b931ce399d 100644
+--- a/include/kf/game/map_object.h
++++ b/include/kf/game/map_object.h
+@@ -677,7 +677,7 @@ typedef struct MapObjectTail {
+     PoolRecord *animation_cache;
+     MapObjectTailParams params;
+ } MapObjectTail;
+-typedef char map_object_tail_size[sizeof(MapObjectTail) == 12 ? 1 : -1];
++typedef char map_object_tail_size[KF_HOST_LAYOUT || sizeof(MapObjectTail) == 12 ? 1 : -1];
+ 
+ enum {
+     MAP_OBJECT_REACTION_ROTATE = 0,
+@@ -765,7 +765,7 @@ typedef union MapObjectActionScratch {
+     MapObjectSavedLayerState saved_layer;
+ } MapObjectActionScratch;
+ 
+-typedef char map_object_extra40_size[sizeof(MapObjectActionScratch) == 4 ? 1 : -1];
++typedef char map_object_extra40_size[KF_HOST_LAYOUT || sizeof(MapObjectActionScratch) == 4 ? 1 : -1];
+ 
+ typedef struct MapObject {
+     MapLayerMask layer_mask;
+@@ -787,7 +787,7 @@ typedef struct MapObject {
+     MapObjectActionScratch action_scratch;
+ } MapObject;
+ 
+-typedef char map_object_size[sizeof(MapObject) == 0x44 ? 1 : -1];
++typedef char map_object_size[KF_HOST_LAYOUT || sizeof(MapObject) == 0x44 ? 1 : -1];
+ typedef char map_object_asset_clip_selector_offset[
+         offsetof(MapObject, asset_clip_selector) == 1 ? 1 : -1];
+ typedef char map_object_action_offset[offsetof(MapObject, action) == 4 ? 1 : -1];
+@@ -805,25 +805,25 @@ typedef char map_object_lighting_blend_q12_offset[
+ typedef char map_object_position_offset[offsetof(MapObject, position) == 0x14 ? 1 : -1];
+ typedef char map_object_rotation_offset[offsetof(MapObject, rotation) == 0x24 ? 1 : -1];
+ typedef char map_object_scale_offset[offsetof(MapObject, scale) == 0x2c ? 1 : -1];
+-typedef char map_object_tail_offset[offsetof(MapObject, tail) == 0x34 ? 1 : -1];
++typedef char map_object_tail_offset[KF_HOST_LAYOUT || offsetof(MapObject, tail) == 0x34 ? 1 : -1];
+ typedef char map_object_spawn_sequence_offset[
+-        offsetof(MapObject, tail.params.fields.spawn_sequence) == 0x3c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObject, tail.params.fields.spawn_sequence) == 0x3c ? 1 : -1];
+ typedef char map_object_record40_offset[
+-        offsetof(MapObject, action_scratch) == 0x40 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObject, action_scratch) == 0x40 ? 1 : -1];
+ typedef char map_object_offset_motion_elapsed_offset[
+-        offsetof(MapObject, action_scratch.offset_motion.elapsed_frames) == 0x40 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObject, action_scratch.offset_motion.elapsed_frames) == 0x40 ? 1 : -1];
+ typedef char map_object_saved_layer_mask_offset[
+-        offsetof(MapObject, action_scratch.saved_layer.layer_mask) == 0x40 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObject, action_scratch.saved_layer.layer_mask) == 0x40 ? 1 : -1];
+ typedef char map_object_resource_offset_x_offset[
+-        offsetof(MapObject, action_scratch.resource_offsets.offset_x) == 0x40 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObject, action_scratch.resource_offsets.offset_x) == 0x40 ? 1 : -1];
+ typedef char map_object_resource_offset_z_offset[
+-        offsetof(MapObject, action_scratch.resource_offsets.offset_z) == 0x41 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObject, action_scratch.resource_offsets.offset_z) == 0x41 ? 1 : -1];
+ typedef char map_object_resource_offset_y_offset[
+-        offsetof(MapObject, action_scratch.resource_offsets.offset_y) == 0x42 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObject, action_scratch.resource_offsets.offset_y) == 0x42 ? 1 : -1];
+ typedef char map_object_layer_fade_delay_offset[
+-        offsetof(MapObject, action_scratch.layer_fade.delay_frames_left) == 0x40 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObject, action_scratch.layer_fade.delay_frames_left) == 0x40 ? 1 : -1];
+ typedef char map_object_layer_fade_mask_offset[
+-        offsetof(MapObject, action_scratch.layer_fade.original_layer_mask) == 0x42 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObject, action_scratch.layer_fade.original_layer_mask) == 0x42 ? 1 : -1];
+ 
+ typedef struct MapObjectStateGame {
+     MapObjectTemplate templates[MAP_OBJECT_TEMPLATE_CAPACITY];
+@@ -837,16 +837,16 @@ typedef struct MapObjectStateGame {
+     u16 placement_drop_sequence;
+ } MapObjectStateGame;
+ 
+-typedef char map_object_state_size[sizeof(MapObjectStateGame) == 0x8744 ? 1 : -1];
++typedef char map_object_state_size[KF_HOST_LAYOUT || sizeof(MapObjectStateGame) == 0x8744 ? 1 : -1];
+ typedef char map_object_state_objects_offset[offsetof(MapObjectStateGame, objects) == 0x1e00 ? 1 : -1];
+ typedef char map_object_state_current_template_offset[
+-        offsetof(MapObjectStateGame, current_template) == 0x8734 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObjectStateGame, current_template) == 0x8734 ? 1 : -1];
+ typedef char map_object_state_current_collision_offset[
+-        offsetof(MapObjectStateGame, current_collision_object) == 0x8738 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObjectStateGame, current_collision_object) == 0x8738 ? 1 : -1];
+ typedef char map_object_state_counter_873e_offset[
+-        offsetof(MapObjectStateGame, next_spawn_sequence) == 0x873e ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObjectStateGame, next_spawn_sequence) == 0x873e ? 1 : -1];
+ typedef char map_object_state_counter_8742_offset[
+-        offsetof(MapObjectStateGame, placement_drop_sequence) == 0x8742 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(MapObjectStateGame, placement_drop_sequence) == 0x8742 ? 1 : -1];
+ 
+ extern MapObjectStateGame map_objects_slots;
+ 
+diff --git a/include/kf/game/memory.h b/include/kf/game/memory.h
+index 98817f6843057bd3124159345d740df984847ee9..b0bfe74b816fe445da9120cf294672edd4a99a17 100644
+--- a/include/kf/game/memory.h
++++ b/include/kf/game/memory.h
+@@ -2,6 +2,7 @@
+ #define GAME_MEMORY_H
+ #include <kf/lib/types.h>
+ #include <kf/lib/enum.h>
++#include <kf/lib/image_pointer.h>
+ 
+ enum class MemoryBlockKind:u8 {
+ MEMORY_BLOCK_FREE = 0,
+@@ -17,7 +18,7 @@ MEMORY_BLOCK_END = 0xff
+     u8 flags;
+     u16 tag;
+     u32 size;
+-    u8 **owner;
++    ImagePointer<u8 *> owner; /* PC extension: 32 bits, as in the save. */
+ } MemoryBlock;
+ 
+ typedef char memory_block_size[sizeof(MemoryBlock) == 12 ? 1 : -1];
 diff --git a/include/kf/game/menu.h b/include/kf/game/menu.h
-index ed2ca21f184c0fafd6cede7f0203df6328cbac03..a8b9becc018c3bc94fc8cb2e685179339a72f764 100644
+index ed2ca21f184c0fafd6cede7f0203df6328cbac03..659bb27aa4342d9cdc4a3709c6513fdb66cd5996 100644
 --- a/include/kf/game/menu.h
 +++ b/include/kf/game/menu.h
 @@ -9,7 +9,7 @@
@@ -75,6 +552,235 @@ index ed2ca21f184c0fafd6cede7f0203df6328cbac03..a8b9becc018c3bc94fc8cb2e68517933
  
  enum {
      MENU_GLYPHS_PER_ROW = 24,
+@@ -276,7 +276,7 @@ typedef struct MenuList {
+ typedef struct ItemMenuList {
+     MenuList list;
+     MenuGlyphRow *rows;
+-    u8 detail_rows_slot[4];
++    u8 detail_rows_slot[sizeof(void *)]; /* PC extension: a pointer in MenuRenderList. */
+     u8 *values;
+     s32 *prices;
+ } ItemMenuList;
+@@ -288,7 +288,7 @@ typedef struct CardSlotGlyphRow {
+ typedef struct CardMenuList {
+     MenuList list;
+     CardSlotGlyphRow *rows;
+-    u8 detail_rows_slot[4];
++    u8 detail_rows_slot[sizeof(void *)]; /* PC extension: a pointer in MenuRenderList. */
+     u8 *levels;
+     s32 *experience_values;
+ } CardMenuList;
+@@ -296,7 +296,7 @@ typedef struct CardMenuList {
+ typedef struct MagicMenuList {
+     MenuList list;
+     MenuGlyphRow *rows;
+-    u8 detail_and_byte_value_slots[8];
++    u8 detail_and_byte_value_slots[2 * sizeof(void *)]; /* PC extension: two pointers there. */
+     s32 *values;
+ } MagicMenuList;
+ 
+@@ -308,29 +308,42 @@ typedef struct MenuRenderList {
+     const s32 *number_values;
+ } MenuRenderList;
+ 
++/* PC extension: menu_render_list reads each of these as a MenuRenderList, on every host. */
++typedef char item_menu_list_as_render_list[
++        offsetof(ItemMenuList, rows) == offsetof(MenuRenderList, row_glyphs) &&
++        offsetof(ItemMenuList, values) == offsetof(MenuRenderList, byte_values) &&
++        offsetof(ItemMenuList, prices) == offsetof(MenuRenderList, number_values) ? 1 : -1];
++typedef char card_menu_list_as_render_list[
++        offsetof(CardMenuList, rows) == offsetof(MenuRenderList, row_glyphs) &&
++        offsetof(CardMenuList, levels) == offsetof(MenuRenderList, byte_values) &&
++        offsetof(CardMenuList, experience_values) == offsetof(MenuRenderList, number_values) ? 1 : -1];
++typedef char magic_menu_list_as_render_list[
++        offsetof(MagicMenuList, rows) == offsetof(MenuRenderList, row_glyphs) &&
++        offsetof(MagicMenuList, values) == offsetof(MenuRenderList, number_values) ? 1 : -1];
++
+ typedef char menu_glyph_string_size[sizeof(MenuGlyphString) == 28 ? 1 : -1];
+ typedef char menu_label_suffix_size[sizeof(MenuLabelSuffix) == 24 ? 1 : -1];
+ typedef char menu_sprite_def_size[sizeof(MenuSpriteDef) == 12 ? 1 : -1];
+ typedef char menu_window_layout_size[sizeof(MenuWindowLayout) == 308 ? 1 : -1];
+ typedef char menu_list_prefix_size[sizeof(MenuList) == 36 ? 1 : -1];
+-typedef char item_menu_list_size[sizeof(ItemMenuList) == 52 ? 1 : -1];
+-typedef char item_menu_list_rows_offset[offsetof(ItemMenuList, rows) == 0x24 ? 1 : -1];
+-typedef char item_menu_list_values_offset[offsetof(ItemMenuList, values) == 0x2c ? 1 : -1];
+-typedef char item_menu_list_prices_offset[offsetof(ItemMenuList, prices) == 0x30 ? 1 : -1];
++typedef char item_menu_list_size[KF_HOST_LAYOUT || sizeof(ItemMenuList) == 52 ? 1 : -1];
++typedef char item_menu_list_rows_offset[KF_HOST_LAYOUT || offsetof(ItemMenuList, rows) == 0x24 ? 1 : -1];
++typedef char item_menu_list_values_offset[KF_HOST_LAYOUT || offsetof(ItemMenuList, values) == 0x2c ? 1 : -1];
++typedef char item_menu_list_prices_offset[KF_HOST_LAYOUT || offsetof(ItemMenuList, prices) == 0x30 ? 1 : -1];
+ typedef char card_slot_glyph_row_size[sizeof(CardSlotGlyphRow) == 20 ? 1 : -1];
+-typedef char card_menu_list_size[sizeof(CardMenuList) == 52 ? 1 : -1];
+-typedef char card_menu_list_rows_offset[offsetof(CardMenuList, rows) == 0x24 ? 1 : -1];
+-typedef char card_menu_list_levels_offset[offsetof(CardMenuList, levels) == 0x2c ? 1 : -1];
++typedef char card_menu_list_size[KF_HOST_LAYOUT || sizeof(CardMenuList) == 52 ? 1 : -1];
++typedef char card_menu_list_rows_offset[KF_HOST_LAYOUT || offsetof(CardMenuList, rows) == 0x24 ? 1 : -1];
++typedef char card_menu_list_levels_offset[KF_HOST_LAYOUT || offsetof(CardMenuList, levels) == 0x2c ? 1 : -1];
+ typedef char card_menu_list_experience_values_offset[
+-        offsetof(CardMenuList, experience_values) == 0x30 ? 1 : -1];
+-typedef char magic_menu_list_size[sizeof(MagicMenuList) == 52 ? 1 : -1];
+-typedef char magic_menu_list_rows_offset[offsetof(MagicMenuList, rows) == 0x24 ? 1 : -1];
+-typedef char magic_menu_list_values_offset[offsetof(MagicMenuList, values) == 0x30 ? 1 : -1];
+-typedef char menu_render_list_size[sizeof(MenuRenderList) == 52 ? 1 : -1];
+-typedef char menu_render_row_offset[offsetof(MenuRenderList, row_glyphs) == 0x24 ? 1 : -1];
+-typedef char menu_render_detail_offset[offsetof(MenuRenderList, detail_rows) == 0x28 ? 1 : -1];
+-typedef char menu_render_byte_offset[offsetof(MenuRenderList, byte_values) == 0x2c ? 1 : -1];
+-typedef char menu_render_number_offset[offsetof(MenuRenderList, number_values) == 0x30 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(CardMenuList, experience_values) == 0x30 ? 1 : -1];
++typedef char magic_menu_list_size[KF_HOST_LAYOUT || sizeof(MagicMenuList) == 52 ? 1 : -1];
++typedef char magic_menu_list_rows_offset[KF_HOST_LAYOUT || offsetof(MagicMenuList, rows) == 0x24 ? 1 : -1];
++typedef char magic_menu_list_values_offset[KF_HOST_LAYOUT || offsetof(MagicMenuList, values) == 0x30 ? 1 : -1];
++typedef char menu_render_list_size[KF_HOST_LAYOUT || sizeof(MenuRenderList) == 52 ? 1 : -1];
++typedef char menu_render_row_offset[KF_HOST_LAYOUT || offsetof(MenuRenderList, row_glyphs) == 0x24 ? 1 : -1];
++typedef char menu_render_detail_offset[KF_HOST_LAYOUT || offsetof(MenuRenderList, detail_rows) == 0x28 ? 1 : -1];
++typedef char menu_render_byte_offset[KF_HOST_LAYOUT || offsetof(MenuRenderList, byte_values) == 0x2c ? 1 : -1];
++typedef char menu_render_number_offset[KF_HOST_LAYOUT || offsetof(MenuRenderList, number_values) == 0x30 ? 1 : -1];
+ 
+ extern MenuWindowLayout menu_window_layouts[MENU_WINDOW_COUNT];
+ 
+diff --git a/include/kf/game/player.h b/include/kf/game/player.h
+index 7b58a7c71b4aa8165b19cdb3322731282e3aa64d..5a0aaf54da1ab0c9674886a941d576d41b0116ea 100644
+--- a/include/kf/game/player.h
++++ b/include/kf/game/player.h
+@@ -331,13 +331,13 @@ typedef struct CollisionCache {
+     u16 interaction_height;
+ } CollisionCache;
+ 
+-typedef char collision_cache_size[sizeof(CollisionCache) == 0x44 ? 1 : -1];
++typedef char collision_cache_size[KF_HOST_LAYOUT || sizeof(CollisionCache) == 0x44 ? 1 : -1];
+ typedef char collision_cache_height_offset[
+-        offsetof(CollisionCache, heights) == 0x0c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(CollisionCache, heights) == 0x0c ? 1 : -1];
+ typedef char collision_cache_position_offset[
+-        offsetof(CollisionCache, position) == 0x30 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(CollisionCache, position) == 0x30 ? 1 : -1];
+ typedef char collision_cache_radius_offset[
+-        offsetof(CollisionCache, radius) == 0x40 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(CollisionCache, radius) == 0x40 ? 1 : -1];
+ 
+ typedef struct MapWorkState {
+     MapOccupancyCell map_cells[MAP_WORLD_GRID_SIDE][MAP_WORLD_GRID_SIDE];
+@@ -348,7 +348,7 @@ typedef struct MapWorkState {
+ 
+ typedef char map_cells_loaded_size[
+         sizeof(((MapWorkState *)NULL)->map_cells) == 0xfa00 ? 1 : -1];
+-typedef char bss_801c7540_size[sizeof(MapWorkState) == 0x11844 ? 1 : -1];
++typedef char bss_801c7540_size[KF_HOST_LAYOUT || sizeof(MapWorkState) == 0x11844 ? 1 : -1];
+ typedef char collision_shape_bank_offset[
+         offsetof(MapWorkState, shape_bank) == 0x10000 ? 1 : -1];
+ typedef char collision_shape_bank_size[
+@@ -488,49 +488,49 @@ typedef struct PlayerState {
+     PlayerReactionOverlay reaction;
+ } PlayerState;
+ 
+-typedef char player_state_size[sizeof(PlayerState) == 0x160 ? 1 : -1];
++typedef char player_state_size[KF_HOST_LAYOUT || sizeof(PlayerState) == 0x160 ? 1 : -1];
+ typedef char player_movement_speed_adjustment_decay_latch_offset[
+         offsetof(PlayerState, movement_speed_adjustment_decay_latch) == 0x0d ? 1 : -1];
+ typedef char player_lifecycle_refresh_offset[
+         offsetof(PlayerState, force_actor_lifecycle_refresh) == 0x0a ? 1 : -1];
+ typedef char player_primary_magic_shortcut_id_offset[
+-        offsetof(PlayerState, primary_magic_shortcut_id) == 0x97 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, primary_magic_shortcut_id) == 0x97 ? 1 : -1];
+ typedef char player_combat_components_offset[
+         offsetof(PlayerState, combat_components) == 0x42 ? 1 : -1];
+ typedef char player_magic_attack_mask_cursor_offset[
+         offsetof(PlayerState, magic_attack_mask_cursor) == 0x78 ? 1 : -1];
+ typedef char player_weapon_next_sound_phase_offset[
+-        offsetof(PlayerState, weapon_next_sound_phase) == 0x94 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, weapon_next_sound_phase) == 0x94 ? 1 : -1];
+ typedef char player_selected_magic_record_offset[
+-        offsetof(PlayerState, selected_magic_record) == 0x7c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, selected_magic_record) == 0x7c ? 1 : -1];
+ typedef char player_equipped_head_record_offset[
+-        offsetof(PlayerState, equipped_head_record) == 0xa4 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, equipped_head_record) == 0xa4 ? 1 : -1];
+ typedef char player_equipped_head_id_offset[
+-        offsetof(PlayerState, equipped_head_id) == 0xc0 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, equipped_head_id) == 0xc0 ? 1 : -1];
+ typedef char player_death_state_offset[
+-        offsetof(PlayerState, death_state) == 0xcd ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, death_state) == 0xcd ? 1 : -1];
+ typedef char player_queued_magic_action_offset[
+-        offsetof(PlayerState, queued_magic_action) == 0xd1 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, queued_magic_action) == 0xd1 ? 1 : -1];
+ typedef char player_fatal_fall_latch_offset[
+-        offsetof(PlayerState, fatal_fall_latch) == 0xd5 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, fatal_fall_latch) == 0xd5 ? 1 : -1];
+ typedef char player_camera_position_offset[
+-        offsetof(PlayerState, camera_position) == 0xd8 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, camera_position) == 0xd8 ? 1 : -1];
+ typedef char player_frame_displacement_offset[
+-        offsetof(PlayerState, frame_displacement) == 0xe8 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, frame_displacement) == 0xe8 ? 1 : -1];
+ typedef char player_vertical_motion_pitch_offset[
+-        offsetof(PlayerState, vertical_motion_pitch_offset) == 0x110 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, vertical_motion_pitch_offset) == 0x110 ? 1 : -1];
+ typedef char player_camera_yaw_roll_offsets_offset[
+-        offsetof(PlayerState, camera_yaw_roll_offsets) == 0x112 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, camera_yaw_roll_offsets) == 0x112 ? 1 : -1];
+ typedef char player_death_rotation_offset[
+-        offsetof(PlayerState, reaction) == 0x14c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, reaction) == 0x14c ? 1 : -1];
+ typedef char player_movement_speed_offset[
+-        offsetof(PlayerState, movement_speed) == 0x12e ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, movement_speed) == 0x12e ? 1 : -1];
+ typedef char player_pad_buttons_offset[
+-        offsetof(PlayerState, pad_buttons) == 0x140 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, pad_buttons) == 0x140 ? 1 : -1];
+ typedef char player_turn_step_limit_offset[
+-        offsetof(PlayerState, turn_step_limit) == 0x148 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, turn_step_limit) == 0x148 ? 1 : -1];
+ typedef char player_movement_step_limit_offset[
+-        offsetof(PlayerState, movement_step_limit) == 0x144 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(PlayerState, movement_step_limit) == 0x144 ? 1 : -1];
+ 
+ extern PlayerLevelGrowth player_lv_grow_list[PLAYER_LEVEL_GROWTH_COUNT];
+ extern PlayerState cur_avatar_status;
+diff --git a/include/kf/game/pool.h b/include/kf/game/pool.h
+index d5866fc306333089e3e06ecbbab78179152efb1b..364f3df7931746c890d64625d80ca386ea3d64eb 100644
+--- a/include/kf/game/pool.h
++++ b/include/kf/game/pool.h
+@@ -38,7 +38,7 @@ typedef struct PoolRecord {
+     struct PoolRecord **owner_slot;
+ } PoolRecord;
+ 
+-typedef char pool_record_size[sizeof(PoolRecord) == 20 ? 1 : -1];
++typedef char pool_record_size[KF_HOST_LAYOUT || sizeof(PoolRecord) == 20 ? 1 : -1];
+ 
+ void pool_reset(void);
+ void pool_mark_allocated(void);
+diff --git a/include/kf/game/render_mask.h b/include/kf/game/render_mask.h
+index 4ff5f68a269ab5cb3de6e87c506b43f6c6e6ac2c..45d4c3bf051d145b0f736f70eec2eb473ff59b9e 100644
+--- a/include/kf/game/render_mask.h
++++ b/include/kf/game/render_mask.h
+@@ -18,11 +18,11 @@ typedef struct RenderMaskScanState {
+ } RenderMaskScanState;
+ 
+ typedef char render_mask_scan_state_size[
+-        sizeof(RenderMaskScanState) == 0x20 ? 1 : -1];
++        KF_HOST_LAYOUT || sizeof(RenderMaskScanState) == 0x20 ? 1 : -1];
+ typedef char render_mask_scan_map_x_offset[
+         offsetof(RenderMaskScanState, map_x) == 0x0c ? 1 : -1];
+ typedef char render_mask_scan_cursor_offset[
+-        offsetof(RenderMaskScanState, mask_cursor) == 0x1c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(RenderMaskScanState, mask_cursor) == 0x1c ? 1 : -1];
+ 
+ enum class MaskRunScan:s32 {
+ MASK_RUN_SEEK = 0,
+diff --git a/include/kf/game/render_model.h b/include/kf/game/render_model.h
+index 4cbabbe37424b61304238df37b8eba5be31561a8..1168e39e37478a4a2a3cba1abb666e342bc5bd62 100644
+--- a/include/kf/game/render_model.h
++++ b/include/kf/game/render_model.h
+@@ -23,7 +23,7 @@ typedef struct RenderModelRow {
+     PoolRecord *animation_state;
+ } RenderModelRow;
+ 
+-typedef char render_model_row_size[sizeof(RenderModelRow) == 36 ? 1 : -1];
++typedef char render_model_row_size[KF_HOST_LAYOUT || sizeof(RenderModelRow) == 36 ? 1 : -1];
+ typedef char render_model_asset_id_offset[
+         offsetof(RenderModelRow, asset_id) == 4 ? 1 : -1];
+ typedef char render_model_rotation_offset[
 diff --git a/include/kf/game/tmd_packets.h b/include/kf/game/tmd_packets.h
 index 4f5657f00736e7dc57a511d03fcc55f56a19ceba..23c97ec9a5081f67728d5976add86bbeb3af3532 100644
 --- a/include/kf/game/tmd_packets.h

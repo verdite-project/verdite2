@@ -1,3 +1,16 @@
+diff --git a/src/fdat14/area.cpp b/src/fdat14/area.cpp
+index 39d4c1a4050b935f3985d5fc7eb624a4798e316a..624dcd080c325deaeb37bb677a763eeb638a0781 100644
+--- a/src/fdat14/area.cpp
++++ b/src/fdat14/area.cpp
+@@ -248,7 +248,7 @@ void func_8019f7f0(const VECTOR *position, const PlayerViewRotation *rotation,
+         fraction = 0;
+         spawned = map_object_effect_pool_acquire(
+             350, 10, map_objects_slots.next_spawn_sequence);
+-        resource_copy_words((u32 *)spawned, (const u32 *)source, 17);
++        resource_copy_words((u32 *)spawned, (const u32 *)source, sizeof(*spawned) / sizeof(u32));
+         source->object_id = ITEM_ELFS_KEY;
+         scene_position_from_camera_offset(-500, 500, 0, cur_avatar_status.camera_rotation.angles[0],
+                                           cur_avatar_status.camera_rotation.angles[1], 0, 0,
 diff --git a/src/fdat14/dispatch.cpp b/src/fdat14/dispatch.cpp
 index 37893505f7c50f401fc01ddd66d284e929da03f9..8a706f7cfd5b77b334fc44c2dd8014f794ac25f2 100644
 --- a/src/fdat14/dispatch.cpp

@@ -27,7 +27,8 @@ void expect(bool condition, const char *what) {
 
 constexpr u32 arena_bytes = 8192;
 alignas(16) u8 storage[arena_bytes + 64];
-u8 *owners[64];
+u8 *owners[64]; // globals, as in GAME: a block keeps its owner in 32 bits
+u8 *extra;
 
 MemoryBlock *arena() { return reinterpret_cast<MemoryBlock *>(storage); }
 
@@ -57,7 +58,7 @@ void packed_heap_answers_null_and_keeps_its_end() {
     const int count = fill();
     expect(count > 1, "the heap takes several blocks");
     expect(end_intact(), "full: the end marker is met");
-    u8 *extra = nullptr;
+    extra = nullptr;
     expect(memory_arena_allocate_block(arena(), 1000, &extra) == nullptr, "nothing reclaimable: no block");
     expect(end_intact(), "after the compaction: the end marker is still met");
 }
@@ -65,7 +66,7 @@ void packed_heap_answers_null_and_keeps_its_end() {
 void reclaimable_block_is_reused() {
     const int count = fill();
     memory_block_set_kind(owners[0], MEMORY_BLOCK_RECLAIMABLE);
-    u8 *extra = nullptr;
+    extra = nullptr;
     expect(count > 1 && memory_arena_allocate_block(arena(), 1000, &extra) != nullptr, "a reclaimed block is given");
     expect(end_intact(), "and the end marker is met");
 }

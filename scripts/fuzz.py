@@ -21,6 +21,8 @@ import sys
 import time
 from pathlib import Path
 
+from drive import driver_folder
+
 ROOT = Path(__file__).resolve().parent.parent
 FUZZ_LINE = re.compile(r"^\[KF2-FUZZ\] (\{.*\})$")
 SANITIZER = re.compile(r"(runtime error: .*|ERROR: AddressSanitizer: [\w-]+)")
@@ -32,7 +34,7 @@ def binary(preset):
     return ROOT / "build" / preset / "verdite2"
 
 
-def environment(seed, run_dir, ticks, extra):
+def environment(exe, seed, run_dir, ticks, extra):
     env = dict(os.environ)
     env.update({
         "SDL_VIDEO_DRIVER": "offscreen",
@@ -43,7 +45,7 @@ def environment(seed, run_dir, ticks, extra):
         "ASAN_OPTIONS": "detect_leaks=0",
         "UBSAN_OPTIONS": "print_stacktrace=1",
         "__EGL_VENDOR_LIBRARY_DIRS": env.get("__EGL_VENDOR_LIBRARY_DIRS", "/usr/share/glvnd/egl_vendor.d"),
-        "LD_LIBRARY_PATH": "/usr/lib" + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""),
+        "LD_LIBRARY_PATH": driver_folder(exe) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""),
     })
     if seed is not None:
         env["KF_FUZZ"] = str(seed)
@@ -98,7 +100,7 @@ def run_one(args, seed, run_dir, extra=None):
     shutil.rmtree(card, ignore_errors=True)
     card.mkdir()
     exe = binary(args.preset)
-    env = environment(seed, run_dir, args.ticks, extra or {})
+    env = environment(exe, seed, run_dir, args.ticks, extra or {})
     # The run's own settings: the console's resolution, since nobody watches.
     (run_dir / "settings.json").write_text('{"display": {"resolution_scale": 1}}')
     started = time.time()

@@ -62,11 +62,12 @@ std::array<ProgramImage, static_cast<std::size_t>(Program::Count)> programs = {{
 // A first-fit heap over the region a program passes to InitHeap, so each
 // program keeps its retail heap budget and loses its heap when replaced.
 struct HeapBlock {
-    std::size_t size; // payload bytes
+    u32 size; // payload bytes
     bool used;
 };
 constexpr std::size_t heap_alignment = 8;
-constexpr std::size_t heap_header = 8;
+constexpr std::size_t heap_header = sizeof(HeapBlock);
+static_assert(heap_header == 8);
 std::vector<unsigned char> heap_storage;
 
 std::size_t align_up(std::size_t value) { return (value + heap_alignment - 1) & ~(heap_alignment - 1); }
@@ -267,7 +268,7 @@ void ExitCriticalSection(void) {
 }
 
 // ------------------------------------------------------------------ events
-int OpenEvent(unsigned int descriptor, int spec, int mode, void (*handler)(void)) {
+int OpenEvent(unsigned int descriptor, int spec, int mode, void (*handler)()) {
     for (std::size_t i = 0; i < events.size(); ++i) {
         if (!events[i].open) {
             events[i] = {descriptor, spec, mode, handler, true, false, false};
@@ -330,7 +331,7 @@ int CloseEvent(int id) {
 void InitHeap(void *, int size) {
     const std::size_t bytes = size > 0 ? static_cast<std::size_t>(size) : 0;
     heap_storage.assign(align_up(bytes) + heap_header, 0);
-    *heap_block(0) = {heap_storage.size() - heap_header, false};
+    *heap_block(0) = {static_cast<kf::u32>(heap_storage.size() - heap_header), false};
 }
 
 void *kf_psx_malloc(std::size_t size) {
@@ -339,8 +340,8 @@ void *kf_psx_malloc(std::size_t size) {
         auto *block = heap_block(offset);
         if (!block->used && block->size >= want) {
             if (block->size >= want + heap_header + heap_alignment) {
-                *heap_block(offset + heap_header + want) = {block->size - want - heap_header, false};
-                block->size = want;
+                *heap_block(offset + heap_header + want) = {static_cast<kf::u32>(block->size - want - heap_header), false};
+                block->size = static_cast<kf::u32>(want);
             }
             block->used = true;
             return heap_storage.data() + offset + heap_header;
@@ -362,7 +363,7 @@ void kf_psx_free(void *allocation) {
         auto *block = heap_block(offset);
         const std::size_t next = offset + heap_header + block->size;
         if (!block->used && next + heap_header <= heap_storage.size() && !heap_block(next)->used) {
-            block->size += heap_header + heap_block(next)->size;
+            block->size += static_cast<kf::u32>(heap_header) + heap_block(next)->size;
             continue;
         }
         offset = next;
@@ -507,7 +508,7 @@ struct DIRENTRY *kf_psx_firstfile(const char *pattern, struct DIRENTRY *entry) {
                 continue;
             struct stat status {};
             if (stat((saves_directory + "/" + name).c_str(), &status) == 0 && S_ISREG(status.st_mode))
-                card_listing.push_back({name, static_cast<int>(status.st_size)});
+                card_listing.emplace_back(name, static_cast<int>(status.st_size));
         }
         closedir(directory);
     }

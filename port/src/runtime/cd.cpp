@@ -236,17 +236,9 @@ int CdRead2(int mode) {
     return 1;
 }
 
-u_int CdReadyCallback(void (*func)()) {
-    const auto previous = cd.ready_callback;
-    cd.ready_callback = func;
-    return reinterpret_cast<u_int>(previous);
-}
-
-int CdDataCallback(void (*func)()) {
-    const auto previous = cd.data_callback;
-    cd.data_callback = func;
-    return static_cast<int>(reinterpret_cast<u_int>(previous));
-}
+// Retail returns the callback replaced; the game never asks.
+void CdReadyCallback(void (*func)()) { cd.ready_callback = func; }
+void CdDataCallback(void (*func)()) { cd.data_callback = func; }
 
 void StSetRing(u_int *, u_int) {
     cd.frame_locked = false;

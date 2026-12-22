@@ -10,6 +10,9 @@
 // This header is self-contained: it is included by freestanding game
 // translation units and by hosted runtime translation units alike.
 
+// The original C interface, in its own style.
+// NOLINTBEGIN(modernize-use-using,modernize-redundant-void-arg)
+
 typedef unsigned char u_char;
 typedef unsigned short u_short;
 typedef unsigned int u_int;
@@ -287,8 +290,8 @@ int CdGetSector(void *madr, int size);
 int CdRead(int sectors, u_int *buf, int mode);
 int CdRead2(int mode);
 int CdReadSync(int mode, u_char *result);
-u_int CdReadyCallback(void (*func)());
-int CdDataCallback(void (*func)());
+void CdReadyCallback(void (*func)());
+void CdDataCallback(void (*func)());
 void StSetRing(u_int *ring_addr, u_int ring_size);
 void StSetStream(u_int mode, u_int start_frame, u_int end_frame,
                  void (*func1)(), void (*func2)());
@@ -369,7 +372,7 @@ struct DIRENTRY {
     char system[4];
 };
 
-int OpenEvent(unsigned int descriptor, int spec, int mode, void (*handler)(void));
+int OpenEvent(unsigned int descriptor, int spec, int mode, void (*handler)());
 int EnableEvent(int event);
 int DisableEvent(int event);
 int TestEvent(int event);
@@ -421,5 +424,7 @@ void PadStop(void);
 #ifdef __cplusplus
 }
 #endif
+
+// NOLINTEND(modernize-use-using,modernize-redundant-void-arg)
 
 #endif // KF_PSX_SDK_H

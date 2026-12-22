@@ -9,12 +9,18 @@
       # Its GL and SDL libraries are the 32-bit ones; the host's 32-bit Mesa driver is used at run time
       # (scripts/run-linux.sh).
       pkgs32 = pkgs.pkgsi686Linux;
-    in {
-      devShells.${system}.default = (pkgs32.mkShell.override { stdenv = pkgs32.clangStdenv; }) {
-        # clang-tools first, and the i686 one: its clang-tidy (scripts/lint.py) is wrapped to find the
+      # A shell that builds for target's word size.
+      shell = target: (target.mkShell.override { stdenv = target.clangStdenv; }) {
+        # clang-tools first, and the target's: its clang-tidy (scripts/lint.py) is wrapped to find the
         # same standard headers as the compiler.
-        packages = [ pkgs32.clang-tools ] ++ (with pkgs; [ cmake ninja pkg-config python3 git doctest ])
-          ++ (with pkgs32; [ sdl3 libGL libglvnd ]);
+        packages = [ target.clang-tools ] ++ (with pkgs; [ cmake ninja pkg-config python3 git doctest ])
+          ++ (with target; [ sdl3 libGL libglvnd ]);
+      };
+    in {
+      devShells.${system} = {
+        default = shell pkgs;
+        # The reference build with the console's 32-bit pointers (preset linux32).
+        ilp32 = shell pkgs32;
       };
     };
 }

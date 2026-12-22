@@ -47,7 +47,9 @@ extern "C" void kf_game_trace_character(const KfTraceSink *sink) {
 
 extern "C" void kf_game_trace_creatures(const KfTraceSink *sink) {
     for (const Actor &actor : actor_status.actors) {
-        TRACE_RUN(*sink, Actor, actor, slot_state, turn_rate);
+        // Without the motion vector's pad word, which the game copies unset from its stack.
+        TRACE_RUN(*sink, Actor, actor, slot_state, motion.vector.vz);
+        trace::put(*sink, actor.turn_rate);
         trace::put(*sink, trace::target_place(actor));
         TRACE_RUN(*sink, Actor, actor, movement_yaw, action_tail);
     }

@@ -2,7 +2,9 @@
   "version": 3,
   "configurePresets": [
     {"name": "linux", "generator": "Ninja", "binaryDir": "${sourceDir}/build/linux", "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo", "CMAKE_CXX_COMPILER": "clang++"}},
-    {"name": "sanitize", "inherits": "linux", "binaryDir": "${sourceDir}/build/sanitize", "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug", "KF_SANITIZE": "ON"}}
+    {"name": "sanitize", "inherits": "linux", "binaryDir": "${sourceDir}/build/sanitize", "cacheVariables": {"CMAKE_BUILD_TYPE": "Debug", "KF_SANITIZE": "ON"}},
+    {"name": "linux32", "inherits": "linux", "binaryDir": "${sourceDir}/build/linux32"},
+    {"name": "sanitize32", "inherits": "sanitize", "binaryDir": "${sourceDir}/build/sanitize32"}
   ],
-  "buildPresets": [{"name": "linux", "configurePreset": "linux"}, {"name": "sanitize", "configurePreset": "sanitize"}]
+  "buildPresets": [{"name": "linux", "configurePreset": "linux"}, {"name": "sanitize", "configurePreset": "sanitize"}, {"name": "linux32", "configurePreset": "linux32"}, {"name": "sanitize32", "configurePreset": "sanitize32"}]
 }
