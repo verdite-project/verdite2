@@ -115,6 +115,9 @@ public static class AgentServer
         ["Left"] = Controller.Left, ["Right"] = Controller.Right,
     };
 
+    /// <summary>A button's Controller bit by name, or 0.</summary>
+    internal static ushort ButtonBit(string name) => Buttons.GetValueOrDefault(name);
+
     static readonly string[] HelpCommands =
     [
         "state - the player/area snapshot as JSON",
@@ -457,7 +460,7 @@ public static class AgentServer
 
     static bool _paused;
 
-    static string DoPause(string arg)
+    internal static string DoPause(string arg)
     {
         if (arg is "on" or "1") _paused = true;
         else if (arg is "off" or "0") _paused = false;
@@ -841,7 +844,7 @@ public static class AgentServer
     const uint BaseYaw = 0x8019950E;   // s16; the composed yaw at 0x80199506 follows it
 
     /// <summary>Drained after stage 3, so the next tick walks on from the new position.</summary>
-    static string DoGoto(string args)
+    internal static string DoGoto(string args)
     {
         var a = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (a.Length is < 3 or > 5 || !int.TryParse(a[0], out int x) || !int.TryParse(a[1], out int y)

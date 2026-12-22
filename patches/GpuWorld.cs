@@ -134,6 +134,7 @@ public static class GpuWorld
             Console.WriteLine($"[KF2] gpu world: {(_on ? "on (the map drawn from the retained scene)" : "off")}" +
                               (_on && Blocker is { } why ? $", standing down: {why}" : ""));
         });
+        Event.AddListener<StateRestoredEvent>(_ => RetainedModels.ForgetMeshes());
         // A model bank of the next area may put other meshes at the same addresses.
         Event.AddListener<OverlayLoadedEvent>(e =>
         {

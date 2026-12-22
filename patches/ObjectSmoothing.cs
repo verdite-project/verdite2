@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime.Context;
@@ -413,7 +414,7 @@ public static class ObjectSmoothing
     /// Rebuilt on the frame the world advanced on and read by every frame of that
     /// tick, which is the same lifetime as the carry decision itself.
     /// </summary>
-    static readonly HashSet<uint> _held = [];
+    [Remembered] static readonly HashSet<uint> _held = [];
 
     /// <summary>Whether the thing drawn from <paramref name="posAddr"/> had its
     /// root held at the tick rate this tick, so a pose smoother can hold with it.
@@ -425,18 +426,18 @@ public static class ObjectSmoothing
 
     /// <summary>True once both samples exist. Cleared when an area loads, because the
     /// tables are rebuilt and the last area's positions are meaningless.</summary>
-    static bool _primed;
+    [Remembered] static bool _primed;
 
     // Set by an area load, spent at the next tick's Sample. See the listener.
-    static bool _rebase;
+    [Remembered] static bool _rebase;
 
     /// <summary>The frame identity the tables were last sampled on. See
     /// <see cref="FramePacing.FirstWalkOfTick"/>.</summary>
-    static long _lastFrame = -1;
+    [Remembered] static long _lastFrame = -1;
 
     /// <summary>True when the pre-hook wrote anything this frame, so the post-hook
     /// knows whether there is a restore to do.</summary>
-    static bool _applied;
+    [Remembered] static bool _applied;
 
     // ---- the probe ------------------------------------------------------------
 

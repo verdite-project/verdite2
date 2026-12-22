@@ -148,6 +148,9 @@ public static class ViewClip
             Apply();
         });
 
+        // The words are in every state, as wide as the picture was when it was made.
+        Event.AddListener<StateRestoredEvent>(_ => Apply());
+
         bool attached = false;
         Event.AddListener<OverlayLoadedEvent>(_ =>
         {

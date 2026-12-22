@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Events;
@@ -522,7 +523,7 @@ internal static class HitGuard
     /// filler -- measured 30 in one area and 14 in the final boss's. Recomputed per
     /// call is too expensive, so it is cached and cleared when an overlay loads.
     /// </summary>
-    static int _loaded = -1;
+    [Remembered] static int _loaded = -1;
 
     static int LoadedCount(IMemory m)
     {

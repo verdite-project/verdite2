@@ -122,6 +122,39 @@ public static class PrimBuffer
         }
     }
 
+    /// <summary>Past everything the port keeps above the console's RAM.</summary>
+    static uint End => IconScratch + IconBytes;
+
+    /// <summary>Where the port keeps what, for a save state to say: two builds with the same
+    /// text have it all in the same places.</summary>
+    public static string Layout => $"{RamSize:X}-{Scale}-{MirrorArena:X}-{IconScratch:X}-{End:X}";
+
+    /// <summary>
+    /// Make a save state from a build that laid this memory out otherwise fit this one.
+    /// **Nothing above the console's 2 MB may matter to a state**: it is packets and tables
+    /// written again each frame, and copies the port makes again when they are not there.
+    /// So it is dropped, and the game's two descriptors, the only pointers into it that are
+    /// read before they are written, are laid out as here. The frame head rewinds them and
+    /// clears the ordering table before anything is drawn.
+    /// </summary>
+    public static void Fit(RecompOne.Runtime.State.StoredMachine state)
+    {
+        var ram = new byte[RecompOne.Runtime.Runtime.RamSize];
+        state.Ram.AsSpan(0, (int)MemoryMap.RetailRamSize).CopyTo(ram);
+        state.Ram = ram;
+
+        uint start = _relocated ? Base : StockBase, bytes = _relocated ? Bytes : StockBytes;
+        foreach (uint descriptor in new[] { Descriptor0, Descriptor1 })
+        {
+            Word(descriptor, start);
+            Word(descriptor + 4u, start + bytes);
+            Word(descriptor + 8u, start);
+            start += bytes;
+        }
+
+        void Word(uint at, uint v) => System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ram.AsSpan((int)(at & 0x1FFFFFFFu)), v);
+    }
+
     static bool _measure, _relocated;
 
     static long _frames, _overflows, _peak, _capacity, _moves;

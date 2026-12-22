@@ -105,14 +105,7 @@ public static class Dispatcher
         Runtime.OverlayLog.Record(name, OverlayEventKind.Loaded);
         Console.WriteLine($"[Dispatcher] loaded overlay: {name}");
 
-        if (Event.HasAnyListeners<OverlayLoadedEvent>())
-        {
-            var e = _overlayEvent;
-            e.Context = Runtime.Cpu!;
-            e.Memory = Runtime.Mem!;
-            e.Name = name;
-            Event.Dispatch(e);
-        }
+        RaiseLoaded(name);
     }
 
     private static void HandleRegionOverwrites(IOverlay overlay)
@@ -193,6 +186,37 @@ public static class Dispatcher
             if (larger.Functions.ContainsKey(addr))
                 n++;
         return n;
+    }
+
+    public static bool IsRegistered(string name) => _registry.ContainsKey(name);
+
+    /// <summary>0134. Make exactly these resident, in this order, with nothing pending.
+    /// Raises no event; returns the names that were not resident before, for a caller
+    /// to raise once memory agrees.</summary>
+    internal static List<string> Restore(IReadOnlyList<string> names)
+    {
+        _pending = null;
+        List<string> added;
+        lock (_active)
+        {
+            added = [.. names.Where(n => !_active.Contains(n))];
+            _active.Clear();
+            _active.AddRange(names);
+        }
+
+        Rebuild();
+        foreach (var n in added) Runtime.OverlayLog.Record(n, OverlayEventKind.Loaded);
+        return added;
+    }
+
+    internal static void RaiseLoaded(string name)
+    {
+        if (!Event.HasAnyListeners<OverlayLoadedEvent>()) return;
+        var e = _overlayEvent;
+        e.Context = Runtime.Cpu!;
+        e.Memory = Runtime.Mem!;
+        e.Name = name;
+        Event.Dispatch(e);
     }
 
     public static void TryLoad(string name)

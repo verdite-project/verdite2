@@ -35,6 +35,9 @@ public static class Interrupts
     private static bool _servicing;
 
     public static bool Servicing => _servicing;
+
+    /// <summary>0134. Whether a handler is on the stack.</summary>
+    internal static bool Busy => _inHandler || _servicing;
     private static readonly bool[] _pending = new bool[16];
 
     private static bool _irqEnabled = true;
@@ -121,7 +124,7 @@ public static class Interrupts
     {
         get
         {
-            var left = Host.FrameClock.Due - Host.FrameClock.Now;
+            var left = Host.FrameClock.Due - ClockMs;
             return left > 0.0 ? left : 0.0;
         }
     }
@@ -131,6 +134,7 @@ public static class Interrupts
     {
         _countdown = PollInterval;
         SlowPolls++;
+        State.GuestClock.Polled();
         TickVBlank();
         Runtime.Timers?.Poll(RaiseTimer);
         if (_inHandler || _servicing || !_irqEnabled) return;
@@ -163,7 +167,7 @@ public static class Interrupts
 
     public static int VBlankCount => (int)Host.FrameClock.Count;
 
-    public static double ClockMs => Host.FrameClock.Now;
+    public static double ClockMs => State.GuestClock.NowMs;
 
     public static void ForceVBlank(CpuContext cpu, IMemory mem) //not ideal i believe
     {

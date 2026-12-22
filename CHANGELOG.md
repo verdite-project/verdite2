@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Save states: F2 saves and F4 loads, ten slots, and the last few saves kept by themselves (Settings ▸ Gameplay ▸ Save states). A state is the whole machine, so a load continues exactly where the save was, on the minecart or in the middle of a fall. Auto reload goes back to the newer of your last card save and your last state. States carry over to later versions of the port, but not to a different disc image. Measured, not judged by eye.
+
+### Changed
+
+- The debug mod's panel and invincibility are on Shift+F2 and Shift+F4.
+
 ## v0.4.0 (2026-10-03) — changes since v0.3.3
 
 86 commits, 2026-09-25 to 2026-10-03. Mechanisms are measured; where noted, the picture has not been judged by eye.

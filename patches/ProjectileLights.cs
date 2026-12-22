@@ -146,7 +146,8 @@ public static class ProjectileLights
         Notes++;
         if (!_listening)
         {
-            Event.AddListener<OverlayLoadedEvent>(_ => { _known.Clear(); _byRecord.Clear(); Forget(); });
+            Event.AddListener<StateRestoredEvent>(_ => { _known.Clear(); _byRecord.Clear(); Forget(); });
+        Event.AddListener<OverlayLoadedEvent>(_ => { _known.Clear(); _byRecord.Clear(); Forget(); });
             _listening = true;
         }
         uint table = mem.ReadU32(PolyModelTable);

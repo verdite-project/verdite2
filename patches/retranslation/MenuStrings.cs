@@ -117,6 +117,9 @@ static class MenuStrings
         if (Lettering.Probe) Console.WriteLine("[KF2] retranslation: menu strings put back");
     }
 
+    /// <summary>A save state holds the disc's text: nothing of ours is in memory.</summary>
+    public static void Forget() { Applied = false; _drawn.Clear(); }
+
     /// <summary>Pre on func_80021E10(template, rec): a code-built label at rec+4,
     /// rewritten for the draw. Every call is paired with AfterDraw.</summary>
     public static void BeforeDraw(IMemory m, uint rec)

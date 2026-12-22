@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Memory;
 using RecompOne.Runtime.Modding;
@@ -54,8 +55,8 @@ public static class StreamGuard
 
     static bool _on = true, _queued;
     static readonly byte[] _kept = new byte[Kept];
-    static bool _holding;
-    static ushort _forStep;
+    [Remembered] static bool _holding;
+    [Remembered] static ushort _forStep;
     static long _restored;
     static double _lastLog = double.NegativeInfinity;
 
@@ -88,6 +89,7 @@ public static class StreamGuard
             Console.WriteLine("[KF2] stream guard: off (KF2_STREAMGUARD=0); a texture can overwrite a walked crossing's objects");
             return;
         }
+        SaveStates.SaveStates.Register(new InStates());
         HookAttach.OnOverlayLoad("stream guard", Attach);
     }
 
@@ -149,6 +151,25 @@ public static class StreamGuard
     /// <summary>A queue callback that belongs to the area loader.</summary>
     public static bool IsLoaderCallback(uint callback) =>
         callback >= LoaderCodeStart && callback < LoaderCodeEnd;
+
+    /// <summary>The read being guarded, in a save state: one made between a loader's read and
+    /// its copy would otherwise go on with the buffer unguarded.</summary>
+    sealed class InStates : IStateCompanion
+    {
+        public string Name => "streamguard";
+        public int Version => 1;
+
+        public byte[] Capture() => _holding ? ByteBlock.Write(w => { w.Write(_forStep); w.Write(_kept); }) : [];
+
+        public void Restore(byte[]? data)
+        {
+            if (data is not { Length: Kept + 2 }) return;   // nothing held; the flag has been dropped
+            using var r = ByteBlock.Read(data);
+            _forStep = r.ReadUInt16();
+            r.ReadBytes(Kept).CopyTo(_kept, 0);
+            _holding = true;
+        }
+    }
 
     static void Keep(IMemory m, ushort step)
     {

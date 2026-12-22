@@ -82,7 +82,7 @@ public static class XaRouter
             if (newRun) BeginRun(lba, file, channel, sec, fromStr);
 
             _lastLba = lba;
-            _lastSectorTick = Environment.TickCount64;
+            _lastSectorTick = (long)State.GuestClock.NowMs;
             _accepted++;
 
             if (_entry != null && _accepted > 8 && lba > _startLba)
@@ -123,7 +123,7 @@ public static class XaRouter
             AssetReplacerManager.Instance.Stats.XaReplaced++;
 
             if (_stream.Options.TailMs > 0)
-                _tailDeadline = Environment.TickCount64 + _stream.Options.TailMs;
+                _tailDeadline = (long)State.GuestClock.NowMs + _stream.Options.TailMs;
         }
     }
 
@@ -140,7 +140,7 @@ public static class XaRouter
         }
 
         if (_stream != null && !_exhausted && ReferenceEquals(entry, _entry) && !_stream.Ended &&
-            Environment.TickCount64 - _lastSectorTick <= ResumeWindowMs)
+            (long)State.GuestClock.NowMs - _lastSectorTick <= ResumeWindowMs)
         {
             _accepted = 0;
             _startLba = lba;
@@ -206,7 +206,7 @@ public static class XaRouter
         lock (_gate)
         {
             if (_stream == null || _exhausted) return false;
-            if (_tailDeadline == 0 || Environment.TickCount64 > _tailDeadline) return false;
+            if (_tailDeadline == 0 || (long)State.GuestClock.NowMs > _tailDeadline) return false;
             if (XaAudio.BufferedSamples > 4096) return true;
 
             var want = _outStereo ? 2016 : 4032;

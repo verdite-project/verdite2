@@ -99,6 +99,26 @@ public sealed partial class Gpu
     private int _need;
     private bool _polyline;
 
+    /// <summary>0134. Whether a packet or an image is half sent.</summary>
+    internal bool Busy => _fifoCount > 0 || _loadImage || _readImage || _polyline;
+
+    /// <summary>0134. All of VRAM as the GPU has it. A backend draws into its own copy,
+    /// so with one the shadow is brought up to date first.</summary>
+    internal void ReadAllVram(Span<ushort> to)
+    {
+        if (HleOn) HleReadback(0, 0, VramWidth, VramHeight);
+        Vram.AsSpan().CopyTo(to);
+    }
+
+    /// <summary>0134. All of VRAM replaced, as an upload the backend and the texture
+    /// caches see.</summary>
+    internal void WriteAllVram(ReadOnlySpan<ushort> from)
+    {
+        from.CopyTo(Vram);
+        Assets.Textures.VramTracker.MarkCpuWrite(0, 0, VramWidth, VramHeight);
+        if (HleOn) Hle.GpuHle.Backend!.WriteVram(0, 0, VramWidth, VramHeight, from);
+    }
+
     private bool _loadImage;
     private int _loadX, _loadY, _loadW, _loadH, _loadPx;
 

@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Events;
@@ -44,9 +45,9 @@ public static class HitFlash
     /// <summary>Hits seen since boot, for the probe and the shell.</summary>
     public static long Hits { get; private set; }
 
-    static readonly ushort[] _hp = new ushort[Count];
-    static readonly bool[] _live = new bool[Count];
-    static readonly long[] _hitAt = new long[Count];
+    [Remembered] static readonly ushort[] _hp = new ushort[Count];
+    [Remembered] static readonly bool[] _live = new bool[Count];
+    [Remembered] static readonly long[] _hitAt = new long[Count];
     static bool _fromEnv, _probe;
 
     public static void Configure(string? env, string? probe)

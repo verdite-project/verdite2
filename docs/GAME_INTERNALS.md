@@ -1993,6 +1993,25 @@ position themselves and call the renderer directly to draw their own frames.
 Stage 3 is not running during those, so a position hook is simply suspended for
 the cutscene.
 
+### Riding the minecart
+
+Read on 2026-12-20 off `generated/game.cs` and traces of rides in area 5, for the save
+states ([SAVE_STATES.md](SAVE_STATES.md)).
+
+- **The player's state byte `0x801994E1`** is 1 while riding, 2 while climbing in (32
+  ticks) and `0x11` dead. `u8[0x80199560]` is the **index of the ridden object** in the
+  table at `0x80177714`.
+- **Stage 3 copies the player's position from that object's record every tick**
+  (`+0x14` X, `+0x18` Y, `+0x1C` Z). The cart leads and the player has no position of
+  their own, so anything that puts back one without the other parts them.
+- `func_800489FC` starts it through `func_8002A0C8` (climbing in), and `func_80029EC4`
+  sets riding. A minecart is an object of kind `0x20`; area 5 has four, at records 2, 3,
+  15 and 45.
+- **The fall speed** is the s16 at `0x80199562`, 32 more each tick, applied by
+  `func_80028B0C` against the floor query `func_8002C700`.
+- Heights are negative upward. Yaw 0 faces +Z, 1024 +X, 2048 -Z, 3072 -X. The loader's
+  step is the u16 at `0x8017E05E`, 0 when idle.
+
 ### `func_80024154`'s six arguments
 
 It is a wrapper around three calls to `0x800162DC`, which is "request these five

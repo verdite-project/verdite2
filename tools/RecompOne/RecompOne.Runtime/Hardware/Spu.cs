@@ -173,6 +173,9 @@ public sealed class Spu
     private readonly Voice[] _v = new Voice[24];
     private readonly object _sync = new();
 
+    /// <summary>0134. Held by the mixer and by every register access.</summary>
+    internal object Gate => _sync;
+
     private ushort _mainVolL, _mainVolR;
     private short _mainCurL, _mainCurR;
     private int _mainCycL, _mainCycR;

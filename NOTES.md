@@ -515,6 +515,17 @@ The game in Japanese from the player's own Japanese *King's Field II* (SLPS-0006
 - Measured (2026-11-11)
 - Open
 
+### [SAVE_STATES.md](docs/SAVE_STATES.md)
+
+Save states, F2 and F4: the whole emulated machine held at one point of the main loop, exact tick for tick, with ten slots and a history. What a patch must do so that a load leaves nothing stale, and the two checks that hold it to that. Measured, not judged.
+
+- The four rules
+- What a patch has to do
+- The audit
+- The exactness check
+- The file
+- Measured, 2026-12-21
+
 ### [SHARING.md](docs/SHARING.md)
 
 Sharing this port's work with Verdite1 and Verdite3: what in the repository is the RecompOne fork, what is game-agnostic, what is a mechanism that might generalize and what is this game's alone, and the progress log of the program. The plan, its phases and its rules are [SHARING_PLAN.md](docs/SHARING_PLAN.md); the per-file detail is [SHARING_INVENTORY.md](docs/SHARING_INVENTORY.md). Phase 0, the inventory, is written and awaits review.

@@ -514,6 +514,9 @@ public sealed class CdController
 
     public DiscFs Fs => _fs;
 
+    /// <summary>0134. Whether the drive, driven through its registers, is mid-command.</summary>
+    internal bool Busy => _reading || _streamPending || _seeking || _pendingIrqs.Count > 0;
+
     public byte DriveStatusByte()
     {
         return DriveStatus();

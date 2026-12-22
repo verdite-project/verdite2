@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -43,7 +44,7 @@ public static class TileRewrites
     static long _pollAt, _dirtyAt;
 
     static byte[]? _expected;
-    static (int Settles, int Held) _expectedFor = (-1, -1);
+    [Remembered] static (int Settles, int Held) _expectedFor = (-1, -1);
 
     /// <summary>Compares made, and halves newly found rewritten; never reset.</summary>
     public static long Polls, Found;

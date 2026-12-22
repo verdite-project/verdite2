@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Numerics;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Context;
@@ -43,10 +44,10 @@ public sealed class Props : IRemasterFeature
     public static int Max => (int)(PrimBuffer.PropBytes / ObjectStride);
 
     /// <summary>The records the walk submits, and what each is.</summary>
-    static int _count;
+    [Remembered] static int _count;
     static readonly string[] _names = new string[Max];
 
-    static int _builtSettles = -1;
+    [Remembered] static int _builtSettles = -1;
 
     public static string? Refused { get; private set; }
     public static int Authored { get; private set; }
@@ -59,7 +60,7 @@ public sealed class Props : IRemasterFeature
     public static int Submitted { get; private set; }
     public static long Walks, Submits;
 
-    static (int Version, int Settles, bool Want) _appliedFor = (-1, -1, false);
+    [Remembered] static (int Version, int Settles, bool Want) _appliedFor = (-1, -1, false);
     static long _retryAt;
 
     public static string? Status(string name)

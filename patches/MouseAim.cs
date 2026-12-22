@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Globalization;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Events;
@@ -159,19 +160,19 @@ public static class MouseAim
     static readonly HashSet<string> _fromEnv = new(StringComparer.Ordinal);
 
     // The reticle off the facing, in 12-bit angle units: what the ticks have left.
-    static float _offYaw, _offPitch;
+    [Remembered] static float _offYaw, _offPitch;
 
     // The steering velocities, in units a tick, eased as the D-pad's are.
-    static float _velYaw, _velPitch;
+    [Remembered] static float _velYaw, _velPitch;
 
     // The step the last tick took off the offset. The drawn view reaches it only
     // at phase 1, so the part it has not reached yet is still owed to the reticle.
-    static float _lastStepYaw, _lastStepPitch;
+    [Remembered] static float _lastStepYaw, _lastStepPitch;
 
     // What the overlay draws: the offset plus the step the view has not reached
     // yet and the motion the next tick has not taken, published at each tick and
     // at stage 8. Read on the host thread.
-    static volatile float _shownYaw, _shownPitch;
+    [Remembered] static volatile float _shownYaw, _shownPitch;
 
     // When the look routine last steered; the overlay is drawn only while it is
     // live, so a menu, a load or the paused map hides it.
@@ -183,27 +184,27 @@ public static class MouseAim
 
     // Whether a turn is under way. Set once the reticle leaves the ring, cleared
     // once it lands on the centre.
-    static bool _steering;
+    [Remembered] static bool _steering;
 
     // The held view (HoldView): the camera's angle off the facing, in angle units,
     // its recentring velocity, and what it turned by on the last tick (the drag at
     // the picture's edge and the recentre), which the drawn view has not reached yet.
-    static float _camYaw, _camPitch, _camVelYaw, _camVelPitch, _camStepYaw, _camStepPitch;
+    [Remembered] static float _camYaw, _camPitch, _camVelYaw, _camVelPitch, _camStepYaw, _camStepPitch;
 
     // What the view is drawn off the facing by in the held view, published at each
     // tick and at stage 8 as the shown values are.
-    static volatile float _leadYaw, _leadPitch;
+    [Remembered] static volatile float _leadYaw, _leadPitch;
 
     // Diagnostics (KF2_MOUSE_AIM_PROBE=1): one line a tick while the reticle moves.
     static bool _probe;
 
     // Ticks in a row the hand has moved less than half a unit: the settle count.
-    static int _stillTicks;
+    [Remembered] static int _stillTicks;
 
     // The game's measured turn for the mouse on the last measured tick, in angle
     // units: what the reticle was told the view turned by.
-    static int _measYaw, _measPitch;
-    static long _measFrame = -1;
+    [Remembered] static int _measYaw, _measPitch;
+    [Remembered] static long _measFrame = -1;
 
     // When the reticle last moved or stepped, for IdleSeconds. Read off the host thread.
     static long _movedAt = Environment.TickCount64;

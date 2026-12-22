@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Runtime.InteropServices;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Context;
@@ -138,7 +139,7 @@ public static class RetainedMap
 
     // ---- once a walk -------------------------------------------------------------
 
-    static ulong _hash;
+    [Remembered] static ulong _hash;
     static uint _table;
 
     /// <summary>From the start of <see cref="TileWalk"/>'s sweep, on the frame's own
@@ -200,7 +201,7 @@ public static class RetainedMap
         if (_probe) Report();
     }
 
-    static bool _loaderBusy, _bankStale;
+    [Remembered] static bool _loaderBusy, _bankStale;
     static ulong _bankBuilt;
 
     /// <summary>A walk across an area boundary streams the next area in over several
@@ -283,7 +284,7 @@ public static class RetainedMap
         ? 0xFFu
         : half[0] | (uint)half[1] << 8 | (uint)(half[2] & 3) << 16 | (uint)(half[4] & 0x3F) << 24;
 
-    static ulong _hm, _hl, _he, _lightHash;
+    [Remembered] static ulong _hm, _hl, _he, _lightHash;
 
     /// <summary>The records a half names; the game rewrites others as it runs (area 6's
     /// record 63, every tick), and none of those lights the map.</summary>
@@ -387,7 +388,7 @@ public static class RetainedMap
     static readonly uint[] _builtKey = new uint[HalfCount];
     /// <summary>Whether the kept map, its starts and keys may be patched: false until a
     /// whole build, and after a load.</summary>
-    static bool _kept;
+    [Remembered] static bool _kept;
     /// <summary>Everything but the halves the kept map was built with: the bank, the
     /// materials, the water, the swell, the switches. A change there is a whole build.</summary>
     static ulong _builtRest;

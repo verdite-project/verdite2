@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Events;
@@ -141,9 +142,9 @@ public static class CursorMemory
     static readonly Memory ItemsMemory = new("items"), MagicMemory = new("magic");
 
     static bool _fromEnv, _probe;
-    static bool _magicFresh, _attackFresh;     // the page opened and has not stepped yet
-    static uint _magicIds, _attackIds;         // the row builder's id arrays
-    static uint _stepDesc, _stepIds;           // the arguments of the step running now
+    [Remembered] static bool _magicFresh, _attackFresh;     // the page opened and has not stepped yet
+    [Remembered] static uint _magicIds, _attackIds;         // the row builder's id arrays
+    [Remembered] static uint _stepDesc, _stepIds;           // the arguments of the step running now
 
     static readonly ModInfo _self = new()
     {

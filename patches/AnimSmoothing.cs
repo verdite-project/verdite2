@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime.Context;
@@ -405,27 +406,27 @@ public static class AnimSmoothing
         public long Tick = -1;
     }
 
-    static readonly Dictionary<uint, Slot> _slots = [];
+    [Remembered] static readonly Dictionary<uint, Slot> _slots = [];
 
     /// <summary>Clip lengths, keyed on the bank and the clip index the clock was
     /// actually called with. Walking the segment table is a handful of loads, but
     /// it is per morph submit per frame otherwise.</summary>
-    static readonly Dictionary<(uint Bank, uint Clip), int> _lengths = [];
+    [Remembered] static readonly Dictionary<(uint Bank, uint Clip), int> _lengths = [];
 
     /// <summary>Bumped once per logic tick, at the frame bracket.</summary>
-    static long _tick;
+    [Remembered] static long _tick;
 
     /// <summary>The frame identity <see cref="_tick"/> was last advanced on, so a
     /// second stage-13 walk inside one frame is not a second tick. See
     /// <see cref="FramePacing.FirstWalkOfTick"/>.</summary>
-    static long _lastFrame = -1;
+    [Remembered] static long _lastFrame = -1;
 
     /// <summary>This frame's <see cref="FramePacing.LogicPhase"/>, read once at
     /// the bracket. It is stable for the whole frame by construction.</summary>
     static double _phase;
 
     static int _depth;
-    static bool _pending;
+    [Remembered] static bool _pending;
 
     /// <summary>Inside <see cref="ArmDraw"/>. The scope fence: `func_80034DA8`
     /// is also reached from the HUD builder and from both object walks, and only
@@ -441,7 +442,7 @@ public static class AnimSmoothing
     /// <summary>The idle reset has already been done for this gap between two
     /// swings. Idle is the arm's normal state, so without this the reset runs
     /// every frame of every second the player is not attacking.</summary>
-    static bool _armIdleLatched;
+    [Remembered] static bool _armIdleLatched;
 
     /// <summary>The slot this submit is for. Null on a rigid submit.</summary>
     static Slot? _slot;
@@ -449,10 +450,10 @@ public static class AnimSmoothing
     /// <summary>Set by the first clip-clock call inside a submit, so a second one
     /// -- `func_8003507C` reaches the same clock from elsewhere in the subtree --
     /// neither takes the carry nor re-reads the length.</summary>
-    static bool _clockSeen;
+    [Remembered] static bool _clockSeen;
 
     static double _carry;
-    static uint _weightPtr;
+    [Remembered] static uint _weightPtr;
     static int _tFloor;
 
     /// <summary>How far *back* in clip time from the game's own current time
@@ -520,7 +521,7 @@ public static class AnimSmoothing
     // questions it has to answer are its own: is the swing a morph clip at all,
     // and is its time moving.
     static long _armSubmits, _armRigid, _armPlay, _armHold, _armStill, _armCarried, _armIdle;
-    static long _armTick = -1;
+    [Remembered] static long _armTick = -1;
     static int _armClip = -1, _armTime = -1, _armStep;
     static int _maxStep, _minStep = int.MaxValue;
 

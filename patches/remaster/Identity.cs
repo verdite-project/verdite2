@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Memory;
@@ -109,7 +110,7 @@ public static class Identity
     /// <summary>Raised on the game thread once an area has settled.</summary>
     public static event Action? AreaSettled;
 
-    static bool _dirty = true;
+    [Remembered] static bool _dirty = true;
 
     /// <summary>An area module has loaded since the last executable did. Before one
     /// has, the block is whatever the last area left, and it can pass the floor test:
@@ -119,7 +120,7 @@ public static class Identity
     /// <summary>A candidate fingerprint, and when it was taken; it settles only if a
     /// second reading this long after agrees, so a block still being copied in does not.</summary>
     static ulong _candidate;
-    static long _candidateAt = -1;
+    [Remembered] static long _candidateAt = -1;
     const long StableMs = 200;
 
     /// <summary>A module loaded: the tile block may be about to change.</summary>
@@ -267,9 +268,17 @@ public static class Identity
     /// after leaving and coming back, 12 upper halves at 10-13,47-49 differing.
     /// </summary>
     static ulong? _loaded;
+
+    /// <summary>What the loader copied in: its fingerprint and the block, for a save state.</summary>
+    internal static (ulong? Print, byte[]? Block) Loaded
+    {
+        get => (_loaded, _loadedBlock);
+        set { (_loaded, _loadedBlock) = value; Settled = false; _module = true; }
+    }
+
     static byte[]? _loadedBlock, _copying;
     static ulong _tilesHash;
-    static bool _tilesSeen;
+    [Remembered] static bool _tilesSeen;
 
     /// <summary>The word copy the loader moves both blocks in with.</summary>
     const uint CopyAddr = 0x80017244;
@@ -283,7 +292,11 @@ public static class Identity
         Description = "Fingerprints an area's tile block as the loader copies it in.",
     };
 
-    public static void Install() => HookAttach.OnOverlayLoad("remaster identity", Attach);
+    public static void Install()
+    {
+        SaveStates.SaveStates.Register(new IdentityState());
+        HookAttach.OnOverlayLoad("remaster identity", Attach);
+    }
 
     static bool Attach()
     {

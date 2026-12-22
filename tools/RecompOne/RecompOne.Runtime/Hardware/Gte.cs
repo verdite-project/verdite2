@@ -129,6 +129,13 @@ public static class Gte
         var u = s.Uints;
         RGBC_R = (byte)u[0]; RGBC_G = (byte)(u[0] >> 8); RGBC_B = (byte)(u[0] >> 16); RGBC_CODE = (byte)(u[0] >> 24);
         RES1 = u[1]; LZCS = u[2]; LZCR = u[3]; FLAG = u[4];
+        ForgetCaches();
+    }
+
+    /// <summary>0134. The registers were replaced from outside: what is remembered about
+    /// them is not theirs.</summary>
+    internal static void ForgetCaches()
+    {
         _snapDirty = true;
         if (++_lightGen == 0)
         {

@@ -66,3 +66,7 @@ dump/
 # scripts/fuzz.py: one directory per run, and the report.
 /fuzz/
 /fonts/
+
+# scripts/state_check.py: starts made from the disc, and its runs
+statecheck/
+/states/

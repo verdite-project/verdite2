@@ -452,6 +452,8 @@ public static class Runtime
         FrameClock.MarkFrame();
         // Upstream throttles in PresentLoop, which this port never enters.
         FrameClock.Throttle();
+        State.GuestClock.Presented();
+        if (State.GuestClock.Virtual) State.VirtualAudio.Frame(Spu);
         var ticks = Diagnostics.Profiler.Begin(Diagnostics.Profiler.Ticks);
         Sdk.LibCd.Tick();
         if (Cpu != null && Mem != null) Sdk.LibMcrd.Tick(Cpu, Mem);

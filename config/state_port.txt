@@ -1,0 +1,32 @@
+# What a save state needs of this port besides the machine's own fields (those are in
+# tools/RecompOne/RecompOne.Runtime/State/layouts). KF2_STATE_AUDIT=1 fails when a line here is no
+# longer so, or one is missing. Before changing a line, decide what older states do:
+#
+#   memory  where the port keeps its own memory above 2 MB (PrimBuffer.Layout). An older state
+#           has all of it dropped and laid out afresh (PrimBuffer.Fit), so nothing there may be
+#           something the port cannot make again. Such a thing rides in a block instead.
+#   code    an overlay of config/kf2.json. A state made while it was resident is refused without
+#           it, so one that is renamed needs its new name put into StoredMachine.Overlays.
+#   block   a companion's block and its version (IStateCompanion). When its bytes change, raise
+#           the version and write its Upgrade, or an older state loads as one without the block.
+#           Changing the bytes and not the version is the one thing here nothing can see.
+#           The map mod's is not listed: a mod is not loaded for the check.
+
+memory 400000-4-802C8000-8034E400-8037E400
+code open
+code game
+code end
+code fdat02
+code fdat05
+code fdat08
+code fdat11
+code fdat14
+code fdat17
+code fdat20
+code fdat23
+code fdat32
+block streamguard 1
+block waves 1
+block remaster.identity 1
+block audio.sources 1
+block shortcuts 1

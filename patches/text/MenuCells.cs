@@ -124,6 +124,13 @@ static class MenuCells
         _ready = false;
     }
 
+    /// <summary>A save state brought its own video memory: put up only what it lacks.</summary>
+    public static void Recheck()
+    {
+        foreach (var a in Areas) a.Uploaded = Pixels(a) is { } px && Vram.Holds(a.X, PageY, a.W, a.H, (u, v) => px[v, u]);
+        _ready = Letters.Uploaded && Lettering.ModernApplied;
+    }
+
     /// <summary>An area's pixels: rows 0-6 from the character map; the digit
     /// strip from the disc's page with the map's 0-9 over its first column. On
     /// CLASSIC, both the disc's page as it is.</summary>

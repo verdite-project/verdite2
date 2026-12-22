@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime.Context;
@@ -202,11 +203,11 @@ public static class MenuPacing
     /// <summary>True between <see cref="BeforeRepeat"/> and
     /// <see cref="AfterRepeat"/> -- the only window in which a VSync call is
     /// paced.</summary>
-    static bool _inRepeat;
+    [Remembered] static bool _inRepeat;
 
     /// <summary>When the next paced VSync call may return, in ms. Negative means
     /// the grid has not been seeded for this repeat yet.</summary>
-    static double _due = -1.0;
+    [Remembered] static double _due = -1.0;
 
     // For the probe: what the window actually cost, and how many calls it held.
     static double _enteredMs;

@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Events;
@@ -179,8 +180,8 @@ public static class Analog
     public static float LookAccelMax = 2.2f;
     public static float LookAccelTime = 0.5f;
     const float LookAccelThreshold = 0.8f;
-    static float _accelT;
-    static long _accelTick;
+    [Remembered] static float _accelT;
+    [Remembered] static long _accelTick;
 
     public static float LookDeadzone = 0.15f;
     public static float MoveDeadzone = 0.15f;
@@ -238,17 +239,17 @@ public static class Analog
     // handed back to the D-pad and L2/R2 after exactly one zeroing frame, and the
     // same for the mouse -- kept apart because the mouse's release does not go
     // through CameraInstantStop.
-    static bool _ownedTurn, _ownedPitch;
-    static bool _mouseTurn, _mousePitch;
+    [Remembered] static bool _ownedTurn, _ownedPitch;
+    [Remembered] static bool _mouseTurn, _mousePitch;
 
     // Fractional remainders. Not optional: at a 15 Hz tick a small stick deflection
     // rounds to a zero step every tick, and the player would simply not move.
-    static float _turnCarry, _pitchCarry, _fwdCarry, _strafeCarry;
+    [Remembered] static float _turnCarry, _pitchCarry, _fwdCarry, _strafeCarry;
 
     // Whether the turn and look carries are the mouse's alone: set by a step the
     // mouse asked for with no stick, gyro or tank turn in it, cleared by any step
     // one of those shares, and left as it was by a step neither asks for.
-    static bool _turnCarryMouse, _pitchCarryMouse;
+    [Remembered] static bool _turnCarryMouse, _pitchCarryMouse;
 
     /// <summary>The fraction of the mouse's turn and look the truncated steps have
     /// not spent yet, which the next step adds to what it is asked; zero while a
@@ -261,8 +262,8 @@ public static class Analog
     // the stick drove each last tick: the game's own ease in and out, as a held D-pad
     // and L2/R2 get it (see Ramp). One pair for both control schemes, since 3D's left
     // stick and 2D's right stick never turn at once.
-    static float _rampTurn, _rampPitch;
-    static bool _rampTurnLive, _rampPitchLive;
+    [Remembered] static float _rampTurn, _rampPitch;
+    [Remembered] static bool _rampTurnLive, _rampPitchLive;
 
     /// <summary>Raised whenever the shipped defaults change in a way a saved value
     /// should not survive. 2: the stick turns at the D-pad's rate, so look

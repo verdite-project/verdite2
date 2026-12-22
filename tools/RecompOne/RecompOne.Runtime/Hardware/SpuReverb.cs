@@ -19,7 +19,7 @@ internal sealed class SpuReverb
 
     private sealed record Params(bool Discrete, int[] Lengths, float[] Gains, float Damp, int PreDelay);
 
-    private readonly ushort[] _reg;
+    [State.NotInState] private readonly ushort[] _reg;   // the SPU's own registers, by reference
     private int _seenVersion = -1, _settled;
     private Params? _active, _pending;
     private float _fade = 1f;

@@ -63,6 +63,13 @@ static class HudMessages
     /// <summary>Build the page again (words, letters or spacing changed).</summary>
     public static void Invalidate() { _px = null; _uploaded = false; }
 
+    /// <summary>A save state brought its own video memory: look at it before the next message.</summary>
+    public static void Recheck() => _uploaded = false;
+
+    /// <summary>Whether the page is in video memory as it is, so that putting it up again
+    /// would only be work the game did not do.</summary>
+    static bool AlreadyUp(byte[] px) => Vram.Holds(PageX, PageY, PageW, PageH, (u, v) => px[v * PageW + u]);
+
     /// <summary>A message's words: a mod's, else the US text, in sentence case unless
     /// that is switched off (GameText).</summary>
     public static string Text(int i) => Lookup(Key + i) ?? (GameText.NormalCase ? UsText.Hud[i] : Us[i]);
@@ -215,6 +222,7 @@ static class HudMessages
         var px = Pixels();
         if (px == null) return;
         _uploaded = true;
+        if (AlreadyUp(px)) return;
         uint scratch = (c.SP - 0x3000) & ~0xFu, data = scratch + 8;
         var snap = c.Snapshot();
         try

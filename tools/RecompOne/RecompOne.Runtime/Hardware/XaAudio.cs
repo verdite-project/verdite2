@@ -14,6 +14,9 @@ public static class XaAudio
     private static int _writeIdx, _readIdx, _count;
     private static readonly object _gate = new();
 
+    /// <summary>0134. Held by whoever fills or drains the buffer.</summary>
+    internal static object Gate => _gate;
+
     private static int _oldL, _olderL, _oldR, _olderR;
     private static int _srcRate = 37800;
     private static bool _playing;

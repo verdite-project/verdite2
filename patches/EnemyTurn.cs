@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime.Context;
 using RecompOne.Runtime.Events;
@@ -285,11 +286,11 @@ public static class EnemyTurn
     const uint Stage4Runs = 0x80175908;
     const int TraceReach = 12000;
 
-    static readonly Dictionary<uint, (bool Chase, int Target)> _turned = [];
-    static readonly Dictionary<uint, (int X, int Z)> _lastPos = [];
-    static readonly HashSet<uint> _engaged = [];
-    static uint _lastRun = uint.MaxValue;
-    static int _tick;
+    [Remembered] static readonly Dictionary<uint, (bool Chase, int Target)> _turned = [];
+    [Remembered] static readonly Dictionary<uint, (int X, int Z)> _lastPos = [];
+    [Remembered] static readonly HashSet<uint> _engaged = [];
+    [Remembered] static uint _lastRun = uint.MaxValue;
+    [Remembered] static int _tick;
 
     public static void AfterStage4(CpuContext c, IMemory m)
     {

@@ -20,6 +20,9 @@ public static class BiosA
     private static readonly Dictionary<uint, (MemoryCard card, int[] chain, int size, int pos)> _cardFiles = new();
     private static uint _nextHandle = 2u;
 
+    /// <summary>0134. Whether a file is open.</summary>
+    internal static bool FilesOpen => _openFiles.Count > 0 || _cardFiles.Count > 0;
+
     private static List<(string name, int size)> _ff = new();
     private static int _ffIdx;
 

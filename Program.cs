@@ -271,6 +271,23 @@ Kf2.FramePacing.Configure(Environment.GetEnvironmentVariable("KF2_FPS"),
                           Environment.GetEnvironmentVariable("KF2_FPS_LOGIC"),
                           Environment.GetEnvironmentVariable("KF2_TICKRATE"),
                           Environment.GetEnvironmentVariable("KF2_FPS_PROBE"));
+// Save states: F2 holds the whole emulated machine, F4 puts it back. Before every
+// other patch, so that what they remember is dropped before anything of theirs runs.
+// The test clock makes a headless run repeatable, tick for tick, which is how
+// scripts/state_check.py proves a load exact. See docs/SAVE_STATES.md.
+//
+//     KF2_STATES=0          off
+//     KF2_STATES_DIR=PATH   where they are kept (states/ in the data folder)
+//     KF2_STATE_AUDIT=1     check that every patch's state is accounted for, then exit;
+//                           =list prints what is not, to be read and added to the list;
+//                           =layout prints what a state holds, for State/layouts/N.txt
+//     KF2_STATE_TRACE=FILE  a line of hashes a world tick
+//     KF2_STATE_SCRIPT=...  steps at given ticks, for the check
+//     KF2_TESTCLOCK=1       the machine's clock moves a tick a frame, not with the host
+RecompOne.Runtime.State.GuestClock.Virtual = Environment.GetEnvironmentVariable("KF2_TESTCLOCK") == "1";
+Kf2.SaveStates.SaveStates.Configure(Environment.GetEnvironmentVariable("KF2_STATES"));
+Kf2.SaveStates.SaveStates.Install();
+
 // Turbo also turns off the three pacers below that hold a menu, a disc wait and
 // a modal loop to the wall clock; with a tick on every frame they have nothing
 // left to hold to.
@@ -1699,7 +1716,14 @@ Verdite.Core.DesktopEntry.Comment = "A PC port of King's Field (SLUS-00158). Req
 //     KF2_ICON=0|1|2    a frame of its three (0 by default)
 Verdite.Core.CardIcon.Install(args.Length > 0 ? args[0] : null, 0, Kf2.CardIconSource.Read);
 
+// Every field of the port and the runtime that can change, against config/state_census.txt.
 var memory = new PSMemory(Kf2.PrimBuffer.RamSize);
+if (Environment.GetEnvironmentVariable("KF2_STATE_AUDIT") is { Length: > 0 } audit)
+{
+    RecompOne.Runtime.Runtime.SetContext(new RecompOne.Runtime.Context.CpuContext(), memory);   // the devices a state's layout is read off
+    Environment.Exit(Kf2.SaveStates.StateAudit.Answer(audit) ? 0 : 1);
+}
+
 try
 {
     Entry.Run(memory, args.Length > 0 ? args[0] : null);

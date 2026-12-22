@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Reflection;
 using RecompOne.Runtime;
 using RecompOne.Runtime.Context;
@@ -96,7 +97,7 @@ public static class MoPose
     /// docs/GPU_RENDERER.md.
     /// </summary>
     public static bool PendingAt(uint verts) => Pending && verts == Posed;
-    static uint _key, _stream, _weight, _count;
+    [Remembered] static uint _key, _stream, _weight, _count;
 
     /// <summary>Calls, calls deferred, and deferred poses decoded into RAM after all; never reset.</summary>
     public static long Calls, Deferred, Materialized;

@@ -209,6 +209,7 @@ public static class PatchSettings
         _installed = true;
 
         Localization.Merge(FailedStrings);
+        Localization.Merge(SaveStatesPage.Strings);
         HookManager.Faulted += (mod, _, _) =>
         {
             lock (_failed) _failed.Add(mod.Id);
@@ -249,6 +250,7 @@ public static class PatchSettings
         // are held by InputSection and drawn inside the tab each belongs to.
         Register("gameplay", new ControlsPage());
         Register("gameplay", new FocusPausePage());
+        Register("gameplay", new SaveStatesPage());
         Register("gameplay", new AutoReloadPage());
         Register("gameplay", new GearComparePage());
         Register("gameplay", new CursorMemoryPage());

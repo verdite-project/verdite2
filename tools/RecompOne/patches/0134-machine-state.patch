@@ -1,0 +1,2634 @@
+diff --git a/RecompOne.Runtime/Assets/Xa/XaRouter.cs b/RecompOne.Runtime/Assets/Xa/XaRouter.cs
+index 5d2e9fd..0d14586 100644
+--- a/RecompOne.Runtime/Assets/Xa/XaRouter.cs
++++ b/RecompOne.Runtime/Assets/Xa/XaRouter.cs
+@@ -82,7 +82,7 @@ public static class XaRouter
+             if (newRun) BeginRun(lba, file, channel, sec, fromStr);
+ 
+             _lastLba = lba;
+-            _lastSectorTick = Environment.TickCount64;
++            _lastSectorTick = (long)State.GuestClock.NowMs;
+             _accepted++;
+ 
+             if (_entry != null && _accepted > 8 && lba > _startLba)
+@@ -123,7 +123,7 @@ public static class XaRouter
+             AssetReplacerManager.Instance.Stats.XaReplaced++;
+ 
+             if (_stream.Options.TailMs > 0)
+-                _tailDeadline = Environment.TickCount64 + _stream.Options.TailMs;
++                _tailDeadline = (long)State.GuestClock.NowMs + _stream.Options.TailMs;
+         }
+     }
+ 
+@@ -140,7 +140,7 @@ public static class XaRouter
+         }
+ 
+         if (_stream != null && !_exhausted && ReferenceEquals(entry, _entry) && !_stream.Ended &&
+-            Environment.TickCount64 - _lastSectorTick <= ResumeWindowMs)
++            (long)State.GuestClock.NowMs - _lastSectorTick <= ResumeWindowMs)
+         {
+             _accepted = 0;
+             _startLba = lba;
+@@ -206,7 +206,7 @@ public static class XaRouter
+         lock (_gate)
+         {
+             if (_stream == null || _exhausted) return false;
+-            if (_tailDeadline == 0 || Environment.TickCount64 > _tailDeadline) return false;
++            if (_tailDeadline == 0 || (long)State.GuestClock.NowMs > _tailDeadline) return false;
+             if (XaAudio.BufferedSamples > 4096) return true;
+ 
+             var want = _outStereo ? 2016 : 4032;
+diff --git a/RecompOne.Runtime/Bios/BiosA.cs b/RecompOne.Runtime/Bios/BiosA.cs
+index eba69b3..624c2d4 100644
+--- a/RecompOne.Runtime/Bios/BiosA.cs
++++ b/RecompOne.Runtime/Bios/BiosA.cs
+@@ -20,6 +20,9 @@ public static class BiosA
+     private static readonly Dictionary<uint, (MemoryCard card, int[] chain, int size, int pos)> _cardFiles = new();
+     private static uint _nextHandle = 2u;
+ 
++    /// <summary>0134. Whether a file is open.</summary>
++    internal static bool FilesOpen => _openFiles.Count > 0 || _cardFiles.Count > 0;
++
+     private static List<(string name, int size)> _ff = new();
+     private static int _ffIdx;
+ 
+diff --git a/RecompOne.Runtime/Bios/BiosB.cs b/RecompOne.Runtime/Bios/BiosB.cs
+index a8a0ad5..0e85a90 100644
+--- a/RecompOne.Runtime/Bios/BiosB.cs
++++ b/RecompOne.Runtime/Bios/BiosB.cs
+@@ -35,6 +35,10 @@ public static class BiosB
+ 
+     private static int _current;
+ 
++    /// <summary>0134. Whether the game runs, or has waiting, any thread but its first:
++    /// each has a host stack, which no state can hold.</summary>
++    internal static bool Threaded => _current != 0 || _tcbs.Skip(1).Any(t => t.Live);
++
+     private static TCB[] Build() //thrd imp
+     {
+         var all = new TCB[MaxThreads];
+diff --git a/RecompOne.Runtime/Cdrom/CdController.cs b/RecompOne.Runtime/Cdrom/CdController.cs
+index dace78d..b8401d5 100644
+--- a/RecompOne.Runtime/Cdrom/CdController.cs
++++ b/RecompOne.Runtime/Cdrom/CdController.cs
+@@ -514,6 +514,9 @@ public sealed class CdController
+ 
+     public DiscFs Fs => _fs;
+ 
++    /// <summary>0134. Whether the drive, driven through its registers, is mid-command.</summary>
++    internal bool Busy => _reading || _streamPending || _seeking || _pendingIrqs.Count > 0;
++
+     public byte DriveStatusByte()
+     {
+         return DriveStatus();
+diff --git a/RecompOne.Runtime/Dispatch/Dispatcher.cs b/RecompOne.Runtime/Dispatch/Dispatcher.cs
+index 734caca..837ac26 100644
+--- a/RecompOne.Runtime/Dispatch/Dispatcher.cs
++++ b/RecompOne.Runtime/Dispatch/Dispatcher.cs
+@@ -105,14 +105,7 @@ public static class Dispatcher
+         Runtime.OverlayLog.Record(name, OverlayEventKind.Loaded);
+         Console.WriteLine($"[Dispatcher] loaded overlay: {name}");
+ 
+-        if (Event.HasAnyListeners<OverlayLoadedEvent>())
+-        {
+-            var e = _overlayEvent;
+-            e.Context = Runtime.Cpu!;
+-            e.Memory = Runtime.Mem!;
+-            e.Name = name;
+-            Event.Dispatch(e);
+-        }
++        RaiseLoaded(name);
+     }
+ 
+     private static void HandleRegionOverwrites(IOverlay overlay)
+@@ -195,6 +188,37 @@ public static class Dispatcher
+         return n;
+     }
+ 
++    public static bool IsRegistered(string name) => _registry.ContainsKey(name);
++
++    /// <summary>0134. Make exactly these resident, in this order, with nothing pending.
++    /// Raises no event; returns the names that were not resident before, for a caller
++    /// to raise once memory agrees.</summary>
++    internal static List<string> Restore(IReadOnlyList<string> names)
++    {
++        _pending = null;
++        List<string> added;
++        lock (_active)
++        {
++            added = [.. names.Where(n => !_active.Contains(n))];
++            _active.Clear();
++            _active.AddRange(names);
++        }
++
++        Rebuild();
++        foreach (var n in added) Runtime.OverlayLog.Record(n, OverlayEventKind.Loaded);
++        return added;
++    }
++
++    internal static void RaiseLoaded(string name)
++    {
++        if (!Event.HasAnyListeners<OverlayLoadedEvent>()) return;
++        var e = _overlayEvent;
++        e.Context = Runtime.Cpu!;
++        e.Memory = Runtime.Mem!;
++        e.Name = name;
++        Event.Dispatch(e);
++    }
++
+     public static void TryLoad(string name)
+     {
+         if (_registry.ContainsKey(name))
+diff --git a/RecompOne.Runtime/Events/RuntimeEvents/StateRestoredEvent.cs b/RecompOne.Runtime/Events/RuntimeEvents/StateRestoredEvent.cs
+new file mode 100644
+index 0000000..f1b3bcf
+--- /dev/null
++++ b/RecompOne.Runtime/Events/RuntimeEvents/StateRestoredEvent.cs
+@@ -0,0 +1,6 @@
++namespace RecompOne.Runtime.Events;
++
++/// <summary>0134. A save state has just replaced the whole machine. Anything remembered
++/// about the game from before this moment is about another timeline: drop it. Raised
++/// after every part is in place and before the game runs.</summary>
++public sealed class StateRestoredEvent : GameEvent;
+diff --git a/RecompOne.Runtime/Gpu/Gpu.cs b/RecompOne.Runtime/Gpu/Gpu.cs
+index 7b8a3e4..5a3d0b8 100644
+--- a/RecompOne.Runtime/Gpu/Gpu.cs
++++ b/RecompOne.Runtime/Gpu/Gpu.cs
+@@ -99,6 +99,26 @@ public sealed partial class Gpu
+     private int _need;
+     private bool _polyline;
+ 
++    /// <summary>0134. Whether a packet or an image is half sent.</summary>
++    internal bool Busy => _fifoCount > 0 || _loadImage || _readImage || _polyline;
++
++    /// <summary>0134. All of VRAM as the GPU has it. A backend draws into its own copy,
++    /// so with one the shadow is brought up to date first.</summary>
++    internal void ReadAllVram(Span<ushort> to)
++    {
++        if (HleOn) HleReadback(0, 0, VramWidth, VramHeight);
++        Vram.AsSpan().CopyTo(to);
++    }
++
++    /// <summary>0134. All of VRAM replaced, as an upload the backend and the texture
++    /// caches see.</summary>
++    internal void WriteAllVram(ReadOnlySpan<ushort> from)
++    {
++        from.CopyTo(Vram);
++        Assets.Textures.VramTracker.MarkCpuWrite(0, 0, VramWidth, VramHeight);
++        if (HleOn) Hle.GpuHle.Backend!.WriteVram(0, 0, VramWidth, VramHeight, from);
++    }
++
+     private bool _loadImage;
+     private int _loadX, _loadY, _loadW, _loadH, _loadPx;
+ 
+diff --git a/RecompOne.Runtime/Gpu/GteVertexMap.cs b/RecompOne.Runtime/Gpu/GteVertexMap.cs
+index c557ec1..0a847da 100644
+--- a/RecompOne.Runtime/Gpu/GteVertexMap.cs
++++ b/RecompOne.Runtime/Gpu/GteVertexMap.cs
+@@ -174,6 +174,12 @@ public static class GteVertexMap
+         if (_map != null && (uint)_map.Length != Runtime.RamSize >> 2) Allocate();
+     }
+ 
++    /// <summary>0134. RAM was replaced: no word in it is one this map saw written.</summary>
++    internal static void Forget()
++    {
++        if (_mark != null) Array.Clear(_mark);
++    }
++
+     static int Index(uint phys) => (int)((phys & _ramMask) >> 2);
+ 
+     static bool Marked(int i) => (_mark![i >> 6] & (1UL << (i & 63))) != 0;
+diff --git a/RecompOne.Runtime/Hardware/Gte.cs b/RecompOne.Runtime/Hardware/Gte.cs
+index be41527..64f6b66 100644
+--- a/RecompOne.Runtime/Hardware/Gte.cs
++++ b/RecompOne.Runtime/Hardware/Gte.cs
+@@ -129,6 +129,13 @@ public static class Gte
+         var u = s.Uints;
+         RGBC_R = (byte)u[0]; RGBC_G = (byte)(u[0] >> 8); RGBC_B = (byte)(u[0] >> 16); RGBC_CODE = (byte)(u[0] >> 24);
+         RES1 = u[1]; LZCS = u[2]; LZCR = u[3]; FLAG = u[4];
++        ForgetCaches();
++    }
++
++    /// <summary>0134. The registers were replaced from outside: what is remembered about
++    /// them is not theirs.</summary>
++    internal static void ForgetCaches()
++    {
+         _snapDirty = true;
+         if (++_lightGen == 0)
+         {
+diff --git a/RecompOne.Runtime/Hardware/Interrupts.cs b/RecompOne.Runtime/Hardware/Interrupts.cs
+index 475f7ea..f64dbda 100644
+--- a/RecompOne.Runtime/Hardware/Interrupts.cs
++++ b/RecompOne.Runtime/Hardware/Interrupts.cs
+@@ -35,6 +35,9 @@ public static class Interrupts
+     private static bool _servicing;
+ 
+     public static bool Servicing => _servicing;
++
++    /// <summary>0134. Whether a handler is on the stack.</summary>
++    internal static bool Busy => _inHandler || _servicing;
+     private static readonly bool[] _pending = new bool[16];
+ 
+     private static bool _irqEnabled = true;
+@@ -121,7 +124,7 @@ public static class Interrupts
+     {
+         get
+         {
+-            var left = Host.FrameClock.Due - Host.FrameClock.Now;
++            var left = Host.FrameClock.Due - ClockMs;
+             return left > 0.0 ? left : 0.0;
+         }
+     }
+@@ -131,6 +134,7 @@ public static class Interrupts
+     {
+         _countdown = PollInterval;
+         SlowPolls++;
++        State.GuestClock.Polled();
+         TickVBlank();
+         Runtime.Timers?.Poll(RaiseTimer);
+         if (_inHandler || _servicing || !_irqEnabled) return;
+@@ -163,7 +167,7 @@ public static class Interrupts
+ 
+     public static int VBlankCount => (int)Host.FrameClock.Count;
+ 
+-    public static double ClockMs => Host.FrameClock.Now;
++    public static double ClockMs => State.GuestClock.NowMs;
+ 
+     public static void ForceVBlank(CpuContext cpu, IMemory mem) //not ideal i believe
+     {
+diff --git a/RecompOne.Runtime/Hardware/Spu.cs b/RecompOne.Runtime/Hardware/Spu.cs
+index fc477a0..1b67746 100644
+--- a/RecompOne.Runtime/Hardware/Spu.cs
++++ b/RecompOne.Runtime/Hardware/Spu.cs
+@@ -173,6 +173,9 @@ public sealed class Spu
+     private readonly Voice[] _v = new Voice[24];
+     private readonly object _sync = new();
+ 
++    /// <summary>0134. Held by the mixer and by every register access.</summary>
++    internal object Gate => _sync;
++
+     private ushort _mainVolL, _mainVolR;
+     private short _mainCurL, _mainCurR;
+     private int _mainCycL, _mainCycR;
+diff --git a/RecompOne.Runtime/Hardware/SpuReverb.cs b/RecompOne.Runtime/Hardware/SpuReverb.cs
+index abfa88a..507ce23 100644
+--- a/RecompOne.Runtime/Hardware/SpuReverb.cs
++++ b/RecompOne.Runtime/Hardware/SpuReverb.cs
+@@ -19,7 +19,7 @@ internal sealed class SpuReverb
+ 
+     private sealed record Params(bool Discrete, int[] Lengths, float[] Gains, float Damp, int PreDelay);
+ 
+-    private readonly ushort[] _reg;
++    [State.NotInState] private readonly ushort[] _reg;   // the SPU's own registers, by reference
+     private int _seenVersion = -1, _settled;
+     private Params? _active, _pending;
+     private float _fade = 1f;
+diff --git a/RecompOne.Runtime/Hardware/Timers.cs b/RecompOne.Runtime/Hardware/Timers.cs
+index 37ad214..548babb 100644
+--- a/RecompOne.Runtime/Hardware/Timers.cs
++++ b/RecompOne.Runtime/Hardware/Timers.cs
+@@ -1,4 +1,4 @@
+-using System.Diagnostics;
++using RecompOne.Runtime.State;
+ 
+ namespace RecompOne.Runtime.Hardware;
+ 
+@@ -13,7 +13,6 @@ public sealed class Timers
+     private const double HblankHz = 15780.0;
+     private const double DotClock = 5322240.0;
+ 
+-    private readonly Stopwatch _clock = Stopwatch.StartNew();
+     private readonly double[] _resetT = new double[3];
+     private readonly ushort[] _mode = new ushort[3];
+     private readonly ushort[] _target = new ushort[3];
+@@ -49,13 +48,13 @@ public sealed class Timers
+         switch ((phys - Base) & 0xFu)
+         {
+             case 0x0:
+-                _resetT[t] = _clock.Elapsed.TotalSeconds;
++                _resetT[t] = GuestClock.NowSeconds;
+                 _fired[t] = 0;
+                 _nextDue = 0.0;
+                 break;
+             case 0x4:
+                 _mode[t] = (ushort)value;
+-                _resetT[t] = _clock.Elapsed.TotalSeconds;
++                _resetT[t] = GuestClock.NowSeconds;
+                 _fired[t] = 0;
+                 _nextDue = 0.0;
+                 break;
+@@ -71,7 +70,7 @@ public sealed class Timers
+ 
+     private ushort CurrentValue(int t)
+     {
+-        var elapsed = _clock.Elapsed.TotalSeconds - _resetT[t];
++        var elapsed = GuestClock.NowSeconds - _resetT[t];
+         var ticks = (long)(elapsed * Rate(t));
+         return (ushort)(ticks % Period(t));
+     }
+@@ -84,7 +83,7 @@ public sealed class Timers
+ 
+     public void Poll(Action<int> raise)
+     {
+-        var now = _clock.Elapsed.TotalSeconds;
++        var now = GuestClock.NowSeconds;
+         if (now < _nextDue) return;
+ 
+         var due = double.MaxValue;
+diff --git a/RecompOne.Runtime/Hardware/XaAudio.cs b/RecompOne.Runtime/Hardware/XaAudio.cs
+index e5ed2e8..2222b13 100644
+--- a/RecompOne.Runtime/Hardware/XaAudio.cs
++++ b/RecompOne.Runtime/Hardware/XaAudio.cs
+@@ -14,6 +14,9 @@ public static class XaAudio
+     private static int _writeIdx, _readIdx, _count;
+     private static readonly object _gate = new();
+ 
++    /// <summary>0134. Held by whoever fills or drains the buffer.</summary>
++    internal static object Gate => _gate;
++
+     private static int _oldL, _olderL, _oldR, _olderR;
+     private static int _srcRate = 37800;
+     private static bool _playing;
+diff --git a/RecompOne.Runtime/Host/FrameClock.cs b/RecompOne.Runtime/Host/FrameClock.cs
+index 944f987..dee1424 100644
+--- a/RecompOne.Runtime/Host/FrameClock.cs
++++ b/RecompOne.Runtime/Host/FrameClock.cs
+@@ -1,13 +1,9 @@
+-using System.Diagnostics;
+-
+ namespace RecompOne.Runtime.Host;
+ 
+ internal static class FrameClock
+ {
+     private const int SlipFrames = 8;
+ 
+-    private static readonly Stopwatch _clock = Stopwatch.StartNew();
+-
+     private static double _due;
+     private static long _count;
+ 
+@@ -32,7 +28,13 @@ internal static class FrameClock
+     //game clock hanging off it -- so the host ceiling below must never touch it.
+     public static double FrameMs => Sdk.LibGpu.Pal ? 1000.0 / 50.0 : 1000.0 / 60.0;
+ 
+-    public static double Now => _clock.Elapsed.TotalMilliseconds;
++    //0134. The host's own time, for the present and the counters. The vblank grid (_due)
++    //is the machine's and is kept on its clock, which a save state sets back.
++    private static readonly System.Diagnostics.Stopwatch _host = System.Diagnostics.Stopwatch.StartNew();
++
++    public static double Now => _host.Elapsed.TotalMilliseconds;
++
++    private static double GuestNow => State.GuestClock.NowMs;
+ 
+     public static long Count => _count;
+ 
+@@ -40,7 +42,7 @@ internal static class FrameClock
+ 
+     public static int Catch()
+     {
+-        var now = Now;
++        var now = GuestNow;
+ 
+         if (_due <= 0.0)
+         {
+@@ -60,14 +62,14 @@ internal static class FrameClock
+ 
+     public static void Force()
+     {
+-        var now = Now;
++        var now = GuestNow;
+         _count++;
+         _due = now + FrameMs;
+     }
+ 
+     public static void Resync()
+     {
+-        _due = Now + FrameMs;
++        _due = GuestNow + FrameMs;
+         _nextFrameMs = Now;
+     }
+ 
+diff --git a/RecompOne.Runtime/Memory/PSMemory.cs b/RecompOne.Runtime/Memory/PSMemory.cs
+index 18f5f7f..a7a2543 100644
+--- a/RecompOne.Runtime/Memory/PSMemory.cs
++++ b/RecompOne.Runtime/Memory/PSMemory.cs
+@@ -41,6 +41,15 @@ public sealed class PSMemory : IMemory
+ 
+     internal byte[] RamBuffer => _ram;
+ 
++    /// <summary>0134. A copy of RAM.</summary>
++    public byte[] Snapshot() => (byte[])_ram.Clone();
++
++    //0134. What a save state holds of memory besides RAM.
++    internal byte[] ScratchpadBuffer => _scratchpad;
++    internal byte[] HwRegsBuffer => _hwregs;
++    internal Dma DmaUnit => _dma;
++    internal Sio0 SioUnit => _sio;
++
+     /// <summary>0095. DMA channel 6's clear, the words <c>Dma</c>'s loop writes through
+     /// <see cref="WriteU32"/> -- entry <paramref name="madr"/> down to the table's head,
+     /// each linked to the one below it and the last ending the list -- stored into RAM
+diff --git a/RecompOne.Runtime/Runtime.cs b/RecompOne.Runtime/Runtime.cs
+index bdd7105..ff7b2d5 100644
+--- a/RecompOne.Runtime/Runtime.cs
++++ b/RecompOne.Runtime/Runtime.cs
+@@ -452,6 +452,8 @@ public static class Runtime
+         FrameClock.MarkFrame();
+         // Upstream throttles in PresentLoop, which this port never enters.
+         FrameClock.Throttle();
++        State.GuestClock.Presented();
++        if (State.GuestClock.Virtual) State.VirtualAudio.Frame(Spu);
+         var ticks = Diagnostics.Profiler.Begin(Diagnostics.Profiler.Ticks);
+         Sdk.LibCd.Tick();
+         if (Cpu != null && Mem != null) Sdk.LibMcrd.Tick(Cpu, Mem);
+diff --git a/RecompOne.Runtime/State/GuestClock.cs b/RecompOne.Runtime/State/GuestClock.cs
+new file mode 100644
+index 0000000..74bd394
+--- /dev/null
++++ b/RecompOne.Runtime/State/GuestClock.cs
+@@ -0,0 +1,51 @@
++using System.Diagnostics;
++
++namespace RecompOne.Runtime.State;
++
++/// <summary>
++/// 0134. The time the emulated machine lives in: the vblank grid, the root counters and
++/// the CD's audio pacing all read this one clock and keep deadlines on it. It runs with
++/// the host's, and it is part of the machine: a save state holds it and a load sets it
++/// back, so every deadline in the state is as far off as it was. Nothing of the host's
++/// own (the present's pace, the window) may be kept on it.
++///
++/// <para><see cref="Virtual"/> replaces it with one that moves only when the game does
++/// (a present, an interrupt poll), which makes a run repeatable: the same input gives
++/// the same machine, tick for tick. For tests; nothing about it is real time.</para>
++/// </summary>
++public static class GuestClock
++{
++    private static readonly Stopwatch _host = Stopwatch.StartNew();
++    private static double _virtualMs;
++    private static double _baseMs;
++
++    /// <summary>Set before the machine is made, or never.</summary>
++    public static bool Virtual;
++
++    /// <summary>What one present is worth in virtual time.</summary>
++    public static double VirtualFrameMs = 1000.0 / 15.0;
++
++    /// <summary>What one slow interrupt poll is worth: enough for a loop that waits
++    /// for time without presenting to see it pass.</summary>
++    private const double VirtualPollMs = 0.05;
++
++    public static double NowMs => Virtual ? _virtualMs : _baseMs + _host.Elapsed.TotalMilliseconds;
++    public static double NowSeconds => NowMs / 1000.0;
++
++    /// <summary>Make it this time now.</summary>
++    internal static void Set(double ms)
++    {
++        if (Virtual) _virtualMs = ms;
++        else _baseMs = ms - _host.Elapsed.TotalMilliseconds;
++    }
++
++    internal static void Presented()
++    {
++        if (Virtual) _virtualMs += VirtualFrameMs;
++    }
++
++    internal static void Polled()
++    {
++        if (Virtual) _virtualMs += VirtualPollMs;
++    }
++}
+diff --git a/RecompOne.Runtime/State/MachineState.cs b/RecompOne.Runtime/State/MachineState.cs
+new file mode 100644
+index 0000000..4b1c7b4
+--- /dev/null
++++ b/RecompOne.Runtime/State/MachineState.cs
+@@ -0,0 +1,306 @@
++using System.Reflection;
++using RecompOne.Runtime.Assets.Textures;
++using RecompOne.Runtime.Assets.Xa;
++using RecompOne.Runtime.Bios;
++using RecompOne.Runtime.Context;
++using RecompOne.Runtime.Dispatch;
++using RecompOne.Runtime.Events;
++using RecompOne.Runtime.Hardware;
++using RecompOne.Runtime.Memory;
++using RecompOne.Runtime.Sdk;
++
++namespace RecompOne.Runtime.State;
++
++/// <summary>
++/// 0134. The whole emulated machine as bytes, and back.
++///
++/// <para>It holds everything the game's run depends on: guest RAM, the scratchpad and
++/// the hardware registers, the CPU and the GTE, VRAM, the sound unit, the drive, the
++/// BIOS and library state the runtime keeps for the game, and which overlays are
++/// resident. It does not hold the host's side (window, sound device, settings, memory
++/// card files) or anything derived from the game, which is dropped on
++/// <see cref="StateRestoredEvent"/>.</para>
++///
++/// <para>**The caller owns the host stack.** Recompiled functions are C# calls, so a
++/// state is only true at a place in the code the caller can come back to: take it and
++/// put it back at the same one, on the game's thread, with <see cref="Busy"/> null.</para>
++/// </summary>
++public static class MachineState
++{
++    /// <summary>A state read whole and checked against this machine, not yet in place.</summary>
++    public sealed class Parsed
++    {
++        internal readonly List<(StatePart Part, object? Target, object?[] Values)> Parts = [];
++        internal double ClockMs;
++        internal byte[] Ram = [], Scratchpad = [], HwRegs = [];
++        internal ushort[] Vram = [];
++        internal string[] Overlays = [];
++    }
++
++    private static StatePart[]? _parts;
++
++    /// <summary>Whether a state holds this class: every field of it that is not skipped by name.</summary>
++    public static bool Saves(Type t) => Parts.Any(p => p.Type == t);
++
++    // What is left out of each, and nothing is that is not named: host objects,
++    // settings, constant tables, caches keyed on nothing the state holds, counters.
++    private static StatePart[] Parts => _parts ??=
++    [
++        new(typeof(CpuContext), () => Runtime.Cpu),
++        new(typeof(Interrupts), Static,
++            "_reported2 SlowPolls Turbo"),
++        new(typeof(Host.FrameClock), Static,
++            "_fpsAccumMs _fpsFrames _frameMark _presentStartMs _presentFrames VSync LastFrameMs Fps PresentFps " +
++            "_nextFrameMs _targetFps LastWaitMs _nextRefreshMs"),
++        new(typeof(Timers), () => Runtime.Timers),
++        new(typeof(Dma), () => Memory.DmaUnit,
++            "_mem _gpu _spu _mdec _cd"),
++        new(typeof(Sio0), () => Memory.SioUnit),
++        new(typeof(Mdec), () => Runtime.Mdec),
++        new(typeof(Gte), Static,
++            "Unr _snapRt _snapTr _snapView _snapSerial _snapDirty FastLighting LightCache LightCacheHits LightCacheMisses " +
++            "_light _lightGen"),
++        new(typeof(Gpu), () => Runtime.Gpu,
++            "Shadow Coverage Owner CoverTag Fragments _fifo _fifoSrc _hleLoad _hleLoadActive _hleLoadPos _hlePiece _readBuf " +
++            "_primOpacity _zbuf _zGen _zClipLeft _zClipRight _zClipTop _zClipBottom _lastDepthMean"),
++        new(typeof(VramTracker), Static,
++            "_gen _gpuDirty _clock"),
++        new(typeof(Spu), () => Runtime.Spu,
++            "Stats _voiceGain _xaGain _xaL _xaR _wet"),
++        new(typeof(XaAudio), Static,
++            "Pos Neg"),
++        new(typeof(Cdrom.CdController), () => Runtime.Cd,
++            "_fs _m _dbgEvents _runs _sectorsRead"),
++        new(typeof(LibCd), Static,
++            "NeedsLoc _xaRun SectorsPerFrame _cddaBlock"),
++        new(typeof(LibCdStream), Static,
++            "_run"),
++        new(typeof(LibEtc), Static,
++            "BlockingVSync VBlankFromPoll VSyncCalls CaptureNextStack CapturedStack _advancing"),
++        new(typeof(LibGpu), Static,
++            "AutoPresents _videoMode"),
++        new(typeof(LibApi), Static),
++        new(typeof(LibPad), Static,
++            "_rumbleSent _rumbleSentAt"),
++        new(typeof(LibMcrd), Static,
++            "_openCard"),
++        new(typeof(LibPress), Static),
++        new(typeof(BiosA), Static,
++            "_fs _cd _openFiles _cardFiles _ff _ffIdx _ffCard"),
++        new(typeof(BiosB), Static,
++            "_tcbs _current"),
++    ];
++
++    private static object? Static() => null;
++    private static PSMemory Memory => (PSMemory)Runtime.Mem!;
++
++    /// <summary>Why the machine cannot be held just now, or null: something half done
++    /// that lives on a host stack or thread, or a disc read that has not landed. It
++    /// passes by itself; ask again a frame later.</summary>
++    public static string? Busy()
++    {
++        if (Runtime.Cpu == null || Runtime.Mem is not PSMemory) return "no game is running";
++        if (Interrupts.Busy) return "an interrupt is being served";
++        if (BiosB.Threaded) return "a second thread of the game's is running";
++        if (BiosA.FilesOpen) return "a file is open";
++        if (Dispatcher.HasPending) return "code is being loaded";
++        if (LibCdStream.Busy) return "a movie is playing";
++        if (LibDs.Active) return "a disc stream is open";
++        if (LibCd.Busy() is { } why) return why;
++        if (Runtime.Cd is { Busy: true }) return "the drive is busy";
++        if (Runtime.Gpu is { Busy: true }) return "a drawing command is half sent";
++        return null;
++    }
++
++    /// <summary>Stop whatever the drive is in the middle of, for a program being left
++    /// halfway for another that starts the drive afresh.</summary>
++    public static void StopDrive()
++    {
++        LibCd.Reset();
++        LibCdStream.Reset();
++        XaRouter.Reset();
++        XaAudio.Reset();
++    }
++
++    /// <summary>A hash of each part and of each 4 KB of RAM, to find where two runs part.</summary>
++    public static IEnumerable<(string Name, ulong Hash)> Digest()
++    {
++        var mem = Memory;
++        var found = new List<(string, ulong)>();
++        var vram = new ushort[Gpu.VramWidth * Gpu.VramHeight];
++        Runtime.Gpu!.ReadAllVram(vram);
++        Still(() =>
++        {
++            foreach (var part in Parts)
++            foreach (var f in part.Fields)
++            {
++                using var s = new MemoryStream();
++                using var w = new BinaryWriter(s);
++                StateCodec.Write(w, f.FieldType, f.GetValue(part.Target()));
++                w.Flush();
++                found.Add(($"{part.Name}.{StateCodec.PlainName(f)}", Hash(s.GetBuffer().AsSpan(0, (int)s.Length))));
++            }
++            for (var at = 0; at < mem.RamBuffer.Length; at += 0x1000)
++                found.Add(($"ram.{at:X6}", Hash(mem.RamBuffer.AsSpan(at, 0x1000))));
++            return true;
++        });
++        found.Add(("clock", Hash(BitConverter.GetBytes(GuestClock.NowMs))));
++        found.Add(("scratchpad", Hash(mem.ScratchpadBuffer)));
++        found.Add(("hwregs", Hash(mem.HwRegsBuffer)));
++        found.Add(("vram", Hash(System.Runtime.InteropServices.MemoryMarshal.AsBytes(vram.AsSpan()))));
++        found.Add(("overlays", Hash(System.Text.Encoding.UTF8.GetBytes(string.Join(' ', Dispatcher.ActiveNames)))));
++        return found;
++
++        static ulong Hash(ReadOnlySpan<byte> b) => BitConverter.ToUInt64(System.Security.Cryptography.SHA256.HashData(b));
++    }
++
++    /// <summary>Run with the threads that move the machine on (the mixer, the disc's
++    /// audio) standing still.</summary>
++    private static T Still<T>(Func<T> work)
++    {
++        lock (LibCd.DiscAudioGate)
++        lock (Runtime.Spu!.Gate)
++        lock (XaAudio.Gate)
++            return work();
++    }
++
++    // ---- out -------------------------------------------------------------------
++
++    public static byte[] Capture()
++    {
++        if (Busy() is { } why) throw new InvalidOperationException($"save state: {why}");
++        var vram = new ushort[Gpu.VramWidth * Gpu.VramHeight];
++        Runtime.Gpu!.ReadAllVram(vram);
++        return Still(() => Write(vram));
++    }
++
++    private static byte[] Write(ushort[] vram)
++    {
++        var mem = Memory;
++        using var s = new MemoryStream(mem.RamBuffer.Length + (4 << 20));
++        using var w = new BinaryWriter(s);
++
++        w.Write(GuestClock.NowMs);
++        foreach (var part in Parts)
++        {
++            var target = part.Target();
++            w.Write(part.Name);
++            w.Write(part.Fields.Length);
++            foreach (var f in part.Fields)
++            {
++                var v = f.GetValue(target);
++                w.Write(StateCodec.PlainName(f));
++                w.Write(StateCodec.Signature(f.FieldType));
++                StateCodec.Write(w, f.FieldType, v);
++            }
++        }
++
++        StateCodec.Write(w, typeof(byte[]), mem.RamBuffer);
++        StateCodec.Write(w, typeof(byte[]), mem.ScratchpadBuffer);
++        StateCodec.Write(w, typeof(byte[]), mem.HwRegsBuffer);
++        StateCodec.Write(w, typeof(ushort[]), vram);
++        StateCodec.Write(w, typeof(string[]), Dispatcher.ActiveNames);
++        w.Flush();
++        return s.ToArray();
++    }
++
++    // ---- in --------------------------------------------------------------------
++
++    /// <summary>Read a state whole and check that it fits. Touches nothing.</summary>
++    /// <exception cref="InvalidDataException">It is damaged or another machine's.</exception>
++    public static Parsed Parse(byte[] bytes)
++    {
++        try
++        {
++            return Read(bytes);
++        }
++        catch (Exception e) when (e is EndOfStreamException or IOException or FormatException or ArgumentException)
++        {
++            throw new InvalidDataException($"the state is damaged ({e.Message})", e);
++        }
++    }
++
++    private static Parsed Read(byte[] bytes)
++    {
++        using var s = new MemoryStream(bytes);
++        using var r = new BinaryReader(s);
++        var state = new Parsed { ClockMs = r.ReadDouble() };
++        if (!double.IsFinite(state.ClockMs)) throw new InvalidDataException("its clock is not a time");
++
++        foreach (var part in Parts)
++        {
++            var target = part.Target();
++            var values = new object?[part.Fields.Length];
++            Expect(part.Name, r.ReadString());
++            if (r.ReadInt32() != values.Length) throw OtherVersion(part.Name);
++            for (var i = 0; i < values.Length; i++)
++            {
++                Expect(StateCodec.PlainName(part.Fields[i]), r.ReadString());
++                Expect(StateCodec.Signature(part.Fields[i].FieldType), r.ReadString());
++                values[i] = StateCodec.Read(r, part.Fields[i].FieldType);
++                if (StateCodec.Misfit(part.Fields[i], target, values[i]) is { } why)
++                    throw new InvalidDataException($"{part.Name}.{part.Fields[i].Name} {why}");
++            }
++            state.Parts.Add((part, target, values));
++        }
++
++        var mem = Memory;
++        state.Ram = Bytes("RAM", mem.RamBuffer.Length);
++        state.Scratchpad = Bytes("the scratchpad", mem.ScratchpadBuffer.Length);
++        state.HwRegs = Bytes("the hardware registers", mem.HwRegsBuffer.Length);
++        state.Vram = (ushort[])(StateCodec.Read(r, typeof(ushort[])) ?? Array.Empty<ushort>());
++        if (state.Vram.Length != Gpu.VramWidth * Gpu.VramHeight) throw new InvalidDataException("VRAM is the wrong size");
++        state.Overlays = [.. ((object?[])(StateCodec.Read(r, typeof(string[])) ?? Array.Empty<object?>())).Cast<string>()];
++        foreach (var name in state.Overlays)
++            if (!Dispatcher.IsRegistered(name)) throw new InvalidDataException($"it needs code this build does not have ({name})");
++        if (s.Position != s.Length) throw new InvalidDataException("there is more in it than there should be");
++        return state;
++
++        // The names are in the state so that a build whose parts differ says so, and does
++        // not read one field into another. A change that should still read older states
++        // is made here, by name, when there is one.
++        static void Expect(string have, string found)
++        {
++            if (have != found) throw OtherVersion(have);
++        }
++
++        static InvalidDataException OtherVersion(string what) => new($"it was made by another version of the port ({what})");
++
++        byte[] Bytes(string what, int size)
++        {
++            var b = (byte[])(StateCodec.Read(r, typeof(byte[])) ?? Array.Empty<byte>());
++            return b.Length == size ? b : throw new InvalidDataException($"{what} is the wrong size");
++        }
++    }
++
++    /// <summary>Put a state in place of the running machine and tell everyone.</summary>
++    public static void Restore(Parsed state)
++    {
++        if (Busy() is { } why) throw new InvalidOperationException($"save state: {why}");
++        var mem = Memory;
++
++        var added = Still(() =>
++        {
++            GuestClock.Set(state.ClockMs);
++            state.Ram.CopyTo(mem.RamBuffer, 0);
++            state.Scratchpad.CopyTo(mem.ScratchpadBuffer, 0);
++            state.HwRegs.CopyTo(mem.HwRegsBuffer, 0);
++            foreach (var (part, target, values) in state.Parts)
++                for (var i = 0; i < values.Length; i++)
++                {
++                    var f = part.Fields[i];
++                    StateCodec.Assign(f, target, values[i]);
++                }
++            XaRouter.Reset();
++            return Dispatcher.Restore(state.Overlays);
++        });
++
++        Runtime.Gpu!.WriteAllVram(state.Vram);
++        Gte.ForgetCaches();
++        GteVertexMap.Forget();
++        LibCd.AfterRestore();
++
++        foreach (var name in added) Dispatcher.RaiseLoaded(name);
++        Event.Dispatch(new StateRestoredEvent { Context = Runtime.Cpu!, Memory = mem });
++    }
++}
+diff --git a/RecompOne.Runtime/State/StateCodec.cs b/RecompOne.Runtime/State/StateCodec.cs
+new file mode 100644
+index 0000000..0a6a650
+--- /dev/null
++++ b/RecompOne.Runtime/State/StateCodec.cs
+@@ -0,0 +1,286 @@
++using System.Collections;
++using System.Reflection;
++using System.Runtime.CompilerServices;
++using System.Runtime.InteropServices;
++using System.Text;
++
++namespace RecompOne.Runtime.State;
++
++/// <summary>
++/// 0134. Values to bytes and back, by type. Reading builds the value without touching
++/// the live one; <see cref="Assign"/> then puts it in place, so a state is wholly read
++/// before any of it takes effect. Objects are updated where they stand, because the
++/// machine's parts hold references to each other.
++/// </summary>
++internal static class StateCodec
++{
++    private const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
++
++    /// <summary>The largest array a state may ask for: guest RAM's 8 MB window.</summary>
++    private const int MaxBytes = 16 << 20;
++
++    /// <summary>An object's fields, read but not yet put in place.</summary>
++    private sealed record Node(FieldInfo[] Fields, object?[] Values);
++
++    public static string PlainName(FieldInfo f)
++        => f.Name.StartsWith('<') ? f.Name[1..f.Name.IndexOf('>')] : f.Name;
++
++    /// <summary>Threads, locks, clocks and delegates: the host's by their type.</summary>
++    public static bool IsHostOnly(Type t)
++        => t == typeof(object) || t == typeof(Thread) || t == typeof(System.Diagnostics.Stopwatch)
++           || t == typeof(SemaphoreSlim) || t == typeof(ManualResetEventSlim)
++           || typeof(Delegate).IsAssignableFrom(t) || typeof(Events.IEvent).IsAssignableFrom(t);
++
++    private static bool IsCollection(Type t)
++        => t.IsGenericType && t.GetGenericTypeDefinition() is var g
++           && (g == typeof(Queue<>) || g == typeof(List<>) || g == typeof(Dictionary<,>) || g == typeof(SortedDictionary<,>));
++
++    /// <summary>The machine's own nested classes and structs, and tuples.</summary>
++    private static bool IsNode(Type t)
++        => t.FullName!.StartsWith("System.ValueTuple`", StringComparison.Ordinal)
++           || (t.Namespace?.StartsWith("RecompOne.Runtime", StringComparison.Ordinal) == true
++               && !t.IsInterface && !t.IsAbstract);
++
++    private static readonly Dictionary<Type, FieldInfo[]> _fields = new();
++
++    private static FieldInfo[] FieldsOf(Type t)
++    {
++        if (_fields.TryGetValue(t, out var f)) return f;
++        return _fields[t] =
++        [
++            .. t.GetFields(Instance)
++                .Where(x => !IsHostOnly(x.FieldType) && !x.IsDefined(typeof(NotInStateAttribute)))
++                .OrderBy(x => x.Name, StringComparer.Ordinal),
++        ];
++    }
++
++    /// <summary>Throws, naming the field, when a type cannot be held.</summary>
++    public static void Check(Type t, string where, int depth = 0)
++    {
++        if (depth > 8) throw new InvalidOperationException($"save state: {where} nests too deep");
++        if (t.IsPrimitive || t.IsEnum || t == typeof(string)) return;
++        if (t.IsArray) Check(t.GetElementType()!, where, depth + 1);
++        else if (IsCollection(t))
++            foreach (var a in t.GetGenericArguments()) Check(a, where, depth + 1);
++        else if (IsNode(t))
++            foreach (var f in FieldsOf(t)) Check(f.FieldType, $"{where}.{f.Name}", depth + 1);
++        else throw new InvalidOperationException($"save state: {where} is a {t}, which a state cannot hold");
++    }
++
++    /// <summary>A type's shape as text; two builds with the same signature read each other.</summary>
++    public static string Signature(Type t)
++    {
++        if (t.IsEnum) return "e";
++        if (t.IsPrimitive || t == typeof(string)) return t.Name;
++        if (t.IsArray) return Signature(t.GetElementType()!) + "[]";
++        if (IsCollection(t)) return $"{t.Name}<{string.Join(',', t.GetGenericArguments().Select(Signature))}>";
++        return $"{t.Name}{{{string.Join(';', FieldsOf(t).Select(f => $"{f.Name}:{Signature(f.FieldType)}"))}}}";
++    }
++
++    // ---- writing ---------------------------------------------------------------
++
++    public static void Write(BinaryWriter w, Type t, object? v)
++    {
++        if (t.IsPrimitive || t.IsEnum) { WriteScalar(w, t.IsEnum ? Enum.GetUnderlyingType(t) : t, v!); return; }
++
++        w.Write(v != null);
++        if (v == null) return;
++
++        if (t == typeof(string)) w.Write((string)v);
++        else if (t.IsArray) WriteArray(w, t.GetElementType()!, (Array)v);
++        else if (IsCollection(t)) WriteCollection(w, t, (ICollection)v);
++        else foreach (var f in FieldsOf(t)) Write(w, f.FieldType, f.GetValue(v));
++    }
++
++    private static void WriteArray(BinaryWriter w, Type element, Array a)
++    {
++        w.Write(a.Length);
++        if (element.IsPrimitive) { w.Write(Bytes(a)); return; }
++        foreach (var v in a) Write(w, element, v);
++    }
++
++    private static void WriteCollection(BinaryWriter w, Type t, ICollection items)
++    {
++        var args = t.GetGenericArguments();
++        w.Write(items.Count);
++        if (items is IDictionary d)
++        {
++            foreach (DictionaryEntry e in d)
++            {
++                Write(w, args[0], e.Key);
++                Write(w, args[1], e.Value);
++            }
++            return;
++        }
++        foreach (var v in items) Write(w, args[0], v);
++    }
++
++    private static void WriteScalar(BinaryWriter w, Type t, object v)
++    {
++        switch (Type.GetTypeCode(t))
++        {
++            case TypeCode.Boolean: w.Write((bool)v); break;
++            case TypeCode.Byte: w.Write((byte)v); break;
++            case TypeCode.SByte: w.Write((sbyte)v); break;
++            case TypeCode.Int16: w.Write((short)v); break;
++            case TypeCode.UInt16: w.Write((ushort)v); break;
++            case TypeCode.Int32: w.Write((int)v); break;
++            case TypeCode.UInt32: w.Write((uint)v); break;
++            case TypeCode.Int64: w.Write((long)v); break;
++            case TypeCode.UInt64: w.Write((ulong)v); break;
++            case TypeCode.Single: w.Write((float)v); break;
++            case TypeCode.Double: w.Write((double)v); break;
++            default: throw new InvalidOperationException($"save state: no scalar {t}");
++        }
++    }
++
++    /// <summary>A primitive array's own bytes.</summary>
++    private static Span<byte> Bytes(Array a)
++        => MemoryMarshal.CreateSpan(ref MemoryMarshal.GetArrayDataReference(a), Buffer.ByteLength(a));
++
++    // ---- reading ---------------------------------------------------------------
++
++    public static object? Read(BinaryReader r, Type t)
++    {
++        if (t.IsEnum) return Enum.ToObject(t, ReadScalar(r, Enum.GetUnderlyingType(t)));
++        if (t.IsPrimitive) return ReadScalar(r, t);
++        if (!r.ReadBoolean()) return null;
++
++        if (t == typeof(string)) return r.ReadString();
++        if (t.IsArray) return ReadArray(r, t.GetElementType()!);
++        if (IsCollection(t)) return ReadCollection(r, t);
++
++        var fields = FieldsOf(t);
++        var node = new Node(fields, [.. fields.Select(f => Read(r, f.FieldType))]);
++        return t.IsValueType ? Build(t, node) : node;
++    }
++
++    private static object ReadArray(BinaryReader r, Type element)
++    {
++        var n = Count(r);
++        if (element.IsPrimitive)
++        {
++            var a = Array.CreateInstance(element, n);
++            r.BaseStream.ReadExactly(Bytes(a));
++            return a;
++        }
++
++        // Of nodes: kept as read, since the live elements are updated in place.
++        var items = new object?[n];
++        for (var i = 0; i < n; i++) items[i] = Read(r, element);
++        return items;
++    }
++
++    private static object ReadCollection(BinaryReader r, Type t)
++    {
++        var args = t.GetGenericArguments();
++        var items = new (object? Key, object? Value)[Count(r)];
++        for (var i = 0; i < items.Length; i++)
++            items[i] = (Read(r, args[0]), args.Length == 2 ? Read(r, args[1]) : null);
++        return items;
++    }
++
++    private static int Count(BinaryReader r)
++    {
++        var n = r.ReadInt32();
++        if (n < 0 || n > MaxBytes) throw new InvalidDataException($"a length of {n}");
++        return n;
++    }
++
++    private static object ReadScalar(BinaryReader r, Type t) => Type.GetTypeCode(t) switch
++    {
++        TypeCode.Boolean => r.ReadBoolean(),
++        TypeCode.Byte => r.ReadByte(),
++        TypeCode.SByte => r.ReadSByte(),
++        TypeCode.Int16 => r.ReadInt16(),
++        TypeCode.UInt16 => r.ReadUInt16(),
++        TypeCode.Int32 => r.ReadInt32(),
++        TypeCode.UInt32 => r.ReadUInt32(),
++        TypeCode.Int64 => r.ReadInt64(),
++        TypeCode.UInt64 => r.ReadUInt64(),
++        TypeCode.Single => r.ReadSingle(),
++        TypeCode.Double => r.ReadDouble(),
++        _ => throw new InvalidOperationException($"save state: no scalar {t}"),
++    };
++
++    // ---- putting in place --------------------------------------------------------
++
++    /// <summary>Whether a value read for this field fits the live one: a readonly array
++    /// has the length it was made with.</summary>
++    public static string? Misfit(FieldInfo f, object? target, object? value)
++    {
++        if (!f.IsInitOnly) return null;
++        var live = f.GetValue(target);
++        if (live == null || value == null) return live == null && value == null ? null : "is missing";
++        if (live is Array a && value is Array b && a.Length != b.Length) return $"has {b.Length} entries, not {a.Length}";
++        return null;
++    }
++
++    public static void Assign(FieldInfo f, object? target, object? value)
++    {
++        var placed = Place(f.FieldType, f.GetValue(target), value);
++        if (!f.IsInitOnly) f.SetValue(target, placed);
++    }
++
++    /// <summary>The live value brought to the read one: updated where it stands when it
++    /// can be, a new one otherwise.</summary>
++    private static object? Place(Type t, object? live, object? value)
++    {
++        if (value == null || t.IsPrimitive || t.IsEnum || t == typeof(string)) return value;
++        if (t.IsArray) return PlaceArray(t.GetElementType()!, (Array?)live, (Array)value);
++        if (IsCollection(t)) return PlaceCollection(t, live, ((object?, object?)[])value);
++        if (value is not Node node) return value;   // a struct, already whole
++
++        live ??= RuntimeHelpers.GetUninitializedObject(t);
++        for (var i = 0; i < node.Fields.Length; i++) SetField(node.Fields[i], live, node.Values[i]);
++        return live;
++    }
++
++    private static object Build(Type t, Node node)
++    {
++        var made = RuntimeHelpers.GetUninitializedObject(t);
++        for (var i = 0; i < node.Fields.Length; i++) SetField(node.Fields[i], made, node.Values[i]);
++        return made;
++    }
++
++    // An object made here has none of its readonly fields yet, and reflection may set
++    // an instance one; a live object's keep the reference and take the contents.
++    private static void SetField(FieldInfo f, object target, object? value)
++    {
++        var live = f.GetValue(target);
++        var placed = Place(f.FieldType, live, value);
++        if (!f.IsInitOnly || live == null || !ReferenceEquals(live, placed)) f.SetValue(target, placed);
++    }
++
++    private static Array PlaceArray(Type element, Array? live, Array value)
++    {
++        if (live == null || live.Length != value.Length) live = Array.CreateInstance(element, value.Length);
++        if (element.IsPrimitive)
++        {
++            Bytes(value).CopyTo(Bytes(live));
++            return live;
++        }
++
++        for (var i = 0; i < value.Length; i++)
++            live.SetValue(Place(element, live.GetValue(i), value.GetValue(i)), i);
++        return live;
++    }
++
++    private static object PlaceCollection(Type t, object? live, (object? Key, object? Value)[] items)
++    {
++        live ??= Activator.CreateInstance(t)!;
++        t.GetMethod("Clear", Type.EmptyTypes)!.Invoke(live, null);
++        var args = t.GetGenericArguments();
++        var add = t.GetMethod(t.GetGenericTypeDefinition() == typeof(Queue<>) ? "Enqueue" : "Add", args)!;
++        foreach (var (key, value) in items)
++            add.Invoke(live, args.Length == 2
++                ? [Place(args[0], null, key), Place(args[1], null, value)]
++                : [Place(args[0], null, key)]);
++        return live;
++    }
++}
++
++/// <summary>0134. On an instance field of a class a save state holds: an alias of
++/// something held elsewhere, or a cache.</summary>
++[AttributeUsage(AttributeTargets.Field)]
++internal sealed class NotInStateAttribute : Attribute;
+diff --git a/RecompOne.Runtime/State/StateSchema.cs b/RecompOne.Runtime/State/StateSchema.cs
+new file mode 100644
+index 0000000..3984014
+--- /dev/null
++++ b/RecompOne.Runtime/State/StateSchema.cs
+@@ -0,0 +1,47 @@
++using System.Reflection;
++
++namespace RecompOne.Runtime.State;
++
++/// <summary>
++/// 0134. One type of the machine and which of its fields a save state holds. **Every
++/// mutable field is held unless it is named here**, so a field added later is saved
++/// without anyone remembering to, and one the serializer cannot hold stops the port at
++/// boot instead of going missing.
++/// </summary>
++internal sealed class StatePart
++{
++    private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
++
++    public readonly string Name;
++    public readonly Type Type;
++    public readonly Func<object?> Target;
++    public readonly FieldInfo[] Fields;
++
++    /// <param name="target">The live object, or a null-returning function for a static class.</param>
++    /// <param name="skip">Fields left out, separated by spaces: host objects, settings, caches, constant tables.</param>
++    public StatePart(Type type, Func<object?> target, string skip = "")
++    {
++        Name = type.Name;
++        Type = type;
++        Target = target;
++
++        var skipped = skip.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
++        var all = FieldsOf(type, type.IsAbstract && type.IsSealed);
++        var known = all.Select(StateCodec.PlainName).ToHashSet(StringComparer.Ordinal);
++        foreach (var name in skipped)
++            if (!known.Contains(name))
++                throw new InvalidOperationException($"save state: {type.Name} has no field '{name}'");
++
++        Fields = [.. all.Where(f => !skipped.Contains(StateCodec.PlainName(f)))];
++        foreach (var f in Fields) StateCodec.Check(f.FieldType, $"{type.Name}.{f.Name}");
++    }
++
++    private static FieldInfo[] FieldsOf(Type t, bool isStatic) =>
++    [
++        .. t.GetFields(Any | (isStatic ? BindingFlags.Static : BindingFlags.Instance))
++            .Where(f => !f.IsLiteral && !StateCodec.IsHostOnly(f.FieldType))
++            // An initonly scalar is a constant the compiler could not fold.
++            .Where(f => !(f.IsInitOnly && (f.FieldType.IsPrimitive || f.FieldType == typeof(string))))
++            .OrderBy(f => f.Name, StringComparer.Ordinal),
++    ];
++}
+diff --git a/RecompOne.Runtime/State/VirtualAudio.cs b/RecompOne.Runtime/State/VirtualAudio.cs
+new file mode 100644
+index 0000000..a97bf5d
+--- /dev/null
++++ b/RecompOne.Runtime/State/VirtualAudio.cs
+@@ -0,0 +1,29 @@
++namespace RecompOne.Runtime.State;
++
++/// <summary>
++/// 0134. The sound of a run on <see cref="GuestClock.Virtual"/>: no device and no
++/// threads, a frame's worth of disc audio and mixing on the game's thread per present,
++/// and a running hash of what would have been heard.
++/// </summary>
++public static class VirtualAudio
++{
++    private const int Rate = 44100;
++    private static short[] _mix = [];
++
++    /// <summary>FNV-1a over the samples of the last frame mixed.</summary>
++    public static ulong FrameHash { get; private set; }
++
++    internal static void Frame(Spu? spu)
++    {
++        Sdk.LibCd.PumpDiscAudioNow();
++        if (spu == null) return;
++
++        var frames = (int)(GuestClock.VirtualFrameMs * Rate / 1000.0);
++        if (_mix.Length != frames * 2) _mix = new short[frames * 2];
++        spu.Mix(_mix, frames);
++
++        var hash = 14695981039346656037ul;
++        foreach (var s in _mix) hash = (hash ^ (ushort)s) * 1099511628211ul;
++        FrameHash = hash;
++    }
++}
+diff --git a/RecompOne.Runtime/sdk/LibCd.cs b/RecompOne.Runtime/sdk/LibCd.cs
+index be5fb3c..3dabc32 100644
+--- a/RecompOne.Runtime/sdk/LibCd.cs
++++ b/RecompOne.Runtime/sdk/LibCd.cs
+@@ -711,7 +711,7 @@ public static class LibCd
+ 
+     private static void EnsureXaThread()
+     {
+-        if (_xaThread is { IsAlive: true }) return;
++        if (State.GuestClock.Virtual || _xaThread is { IsAlive: true }) return;
+         _xaRun = true;
+         _xaThread = new Thread(XaLoop) { IsBackground = true, Name = "CdXa" };
+         _xaThread.Start();
+@@ -727,23 +727,51 @@ public static class LibCd
+     private static void XaLoop()
+     {
+         while (_xaRun)
+-            if (_cddaPlaying && Runtime.Cd != null)
+-            {
+-                PumpCdda();
+-                _xaWake.Reset();
+-                _xaWake.Wait(8);
+-            }
+-            else if (_xaActive && !LibDs.Active && (_mode & 0x40) != 0 && Runtime.Cd != null)
+-            {
+-                PumpXa();
+-                _xaWake.Reset();
+-                _xaWake.Wait(8);
+-            }
+-            else
+-            {
+-                _xaWake.Reset();
+-                _xaWake.Wait(50);
+-            }
++        {
++            var pumped = PumpDiscAudio();
++            _xaWake.Reset();
++            _xaWake.Wait(pumped ? 8 : 50);
++        }
++    }
++
++    //0134. Held while the disc's audio moves on, so a save state can be taken or put
++    //back with this thread standing still.
++    internal static readonly object DiscAudioGate = new();
++
++    private static bool PumpDiscAudio()
++    {
++        lock (DiscAudioGate)
++        {
++            if (Runtime.Cd == null) return false;
++            if (_cddaPlaying) PumpCdda();
++            else if (_xaActive && !LibDs.Active && (_mode & 0x40) != 0) PumpXa();
++            else return false;
++            return true;
++        }
++    }
++
++    /// <summary>0134. The disc audio thread's work, on the caller's: what a run on
++    /// <see cref="State.GuestClock.Virtual"/> has in the thread's place.</summary>
++    internal static void PumpDiscAudioNow() => PumpDiscAudio();
++
++    /// <summary>0134. Why the drive is in the middle of something, or null. Disc audio
++    /// playing is not: its place on the disc is a number.</summary>
++    internal static string? Busy()
++    {
++        if (_inReadCb || _inSyncCb || _inDataCb) return "a disc callback is running";
++        if (_readActive && (_cbReady != 0 || _cbData != 0) && (_mode & 0x40) == 0) return "a disc read is under way";
++        lock (_syncQueue)
++            if (_syncQueue.Count > 0) return "a disc command is finishing";
++        lock (_events)
++            if (_events.Count > 0) return "a disc event is waiting";
++        return null;
++    }
++
++    /// <summary>0134. After a save state is put back: the thread, if its audio plays on.</summary>
++    internal static void AfterRestore()
++    {
++        if (_xaActive || _cddaPlaying) EnsureXaThread();
++        WakeXa();
+     }
+ 
+     private const int CddaFrames = 588;
+@@ -797,14 +825,13 @@ public static class LibCd
+         }
+     }
+ 
+-    private static readonly System.Diagnostics.Stopwatch _xaClock = System.Diagnostics.Stopwatch.StartNew();
+     private static double _xaLastMs;
+     private static double _xaCredit;
+     private const double XaBurst = 16.0;
+ 
+     private static void StartXaPacer()
+     {
+-        _xaLastMs = _xaClock.Elapsed.TotalMilliseconds;
++        _xaLastMs = State.GuestClock.NowMs;
+         _xaCredit = XaBurst;
+     }
+ 
+@@ -816,7 +843,7 @@ public static class LibCd
+         var useFilter = (_mode & 0x08) != 0;
+         var scanned = 0;
+ 
+-        var now = _xaClock.Elapsed.TotalMilliseconds;
++        var now = State.GuestClock.NowMs;
+         _xaCredit += (now - _xaLastMs) * SectorsPerSecond / 1000.0;
+         _xaLastMs = now;
+         if (_xaCredit > XaBurst) _xaCredit = XaBurst;
+diff --git a/RecompOne.Runtime/sdk/LibCdStream.cs b/RecompOne.Runtime/sdk/LibCdStream.cs
+index 1155891..f06e5b1 100644
+--- a/RecompOne.Runtime/sdk/LibCdStream.cs
++++ b/RecompOne.Runtime/sdk/LibCdStream.cs
+@@ -11,6 +11,11 @@ public static class LibCdStream
+     private const ushort VideoMagic = 0x0160;
+ 
+     public static bool InUse { get; private set; }
++
++    /// <summary>0134. Whether its thread is bringing a movie off the disc. Each flag
++    /// alone is left on by a finished movie or a plain read.</summary>
++    internal static bool Busy => _active && _reading;
++
+     private static uint _statusBase;
+     private static int _slots;
+     private static uint _dataBase;
+diff --git a/RecompOne.Runtime/sdk/LibEtc.cs b/RecompOne.Runtime/sdk/LibEtc.cs
+index 35c007f..5944582 100644
+--- a/RecompOne.Runtime/sdk/LibEtc.cs
++++ b/RecompOne.Runtime/sdk/LibEtc.cs
+@@ -1,4 +1,3 @@
+-using System.Diagnostics;
+ using RecompOne.Runtime.Context;
+ using RecompOne.Runtime.Diagnostics;
+ using RecompOne.Runtime.Events;
+@@ -48,7 +47,6 @@ public static class LibEtc
+     //frame). Advance on a wall-clock grid and deliver the vblanks missed since the
+     //last call as a burst, which is what the hardware's interrupt would have done
+     //across the same gap.
+-    private static readonly Stopwatch VBlankClock = Stopwatch.StartNew();
+     private static double _nextVBlankMs;
+     private static bool _timelineStarted;
+ 
+@@ -165,7 +163,7 @@ public static class LibEtc
+ 
+     private static void AdvanceVBlanksOnGrid(CpuContext c, IMemory m)
+     {
+-        var now = VBlankClock.Elapsed.TotalMilliseconds;
++        var now = State.GuestClock.NowMs;
+         if (!_timelineStarted)
+         {
+             _timelineStarted = true;
+diff --git a/RecompOne.Runtime/State/MachineState.cs b/RecompOne.Runtime/State/MachineState.cs
+index 4b1c7b4..0c6ddcf 100644
+--- a/RecompOne.Runtime/State/MachineState.cs
++++ b/RecompOne.Runtime/State/MachineState.cs
+@@ -21,6 +21,9 @@ namespace RecompOne.Runtime.State;
+ /// card files) or anything derived from the game, which is dropped on
+ /// <see cref="StateRestoredEvent"/>.</para>
+ ///
++/// <para>Every field is stored under its name with its shape, so a later build can still
++/// read it: <see cref="StateUpgrades"/> says what became of the ones that changed.</para>
++///
+ /// <para>**The caller owns the host stack.** Recompiled functions are C# calls, so a
+ /// state is only true at a place in the code the caller can come back to: take it and
+ /// put it back at the same one, on the game's thread, with <see cref="Busy"/> null.</para>
+@@ -37,6 +40,9 @@ public static class MachineState
+         internal string[] Overlays = [];
+     }
+ 
++    /// <summary>What a machine's bytes begin with.</summary>
++    private const string Mark = "machine";
++
+     private static StatePart[]? _parts;
+ 
+     /// <summary>Whether a state holds this class: every field of it that is not skipped by name.</summary>
+@@ -44,7 +50,7 @@ public static class MachineState
+ 
+     // What is left out of each, and nothing is that is not named: host objects,
+     // settings, constant tables, caches keyed on nothing the state holds, counters.
+-    private static StatePart[] Parts => _parts ??=
++    internal static StatePart[] Parts => _parts ??=
+     [
+         new(typeof(CpuContext), () => Runtime.Cpu),
+         new(typeof(Interrupts), Static,
+@@ -91,6 +97,13 @@ public static class MachineState
+             "_tcbs _current"),
+     ];
+ 
++    /// <summary>What is no class's: the fields of the part <see cref="StoredMachine.Whole"/>.</summary>
++    internal static readonly (string Name, Type Type)[] Whole =
++    [
++        ("Clock", typeof(double)), ("Ram", typeof(byte[])), ("Scratchpad", typeof(byte[])),
++        ("HwRegs", typeof(byte[])), ("Vram", typeof(ushort[])), ("Overlays", typeof(string[])),
++    ];
++
+     private static object? Static() => null;
+     private static PSMemory Memory => (PSMemory)Runtime.Mem!;
+ 
+@@ -180,97 +193,110 @@ public static class MachineState
+         using var s = new MemoryStream(mem.RamBuffer.Length + (4 << 20));
+         using var w = new BinaryWriter(s);
+ 
+-        w.Write(GuestClock.NowMs);
++        w.Write(Mark);
++        w.Write(StateUpgrades.Version);
++        w.Write(Parts.Length + 1);
++        w.Write(StoredMachine.Whole);
++        w.Write(Whole.Length);
++        object[] whole = [GuestClock.NowMs, mem.RamBuffer, mem.ScratchpadBuffer, mem.HwRegsBuffer, vram, Dispatcher.ActiveNames];
++        foreach (var ((name, type), v) in Whole.Zip(whole)) Field(w, name, type, v);
+         foreach (var part in Parts)
+         {
+             var target = part.Target();
+             w.Write(part.Name);
+             w.Write(part.Fields.Length);
+-            foreach (var f in part.Fields)
+-            {
+-                var v = f.GetValue(target);
+-                w.Write(StateCodec.PlainName(f));
+-                w.Write(StateCodec.Signature(f.FieldType));
+-                StateCodec.Write(w, f.FieldType, v);
+-            }
++            foreach (var f in part.Fields) Field(w, StateCodec.PlainName(f), f.FieldType, f.GetValue(target));
+         }
+-
+-        StateCodec.Write(w, typeof(byte[]), mem.RamBuffer);
+-        StateCodec.Write(w, typeof(byte[]), mem.ScratchpadBuffer);
+-        StateCodec.Write(w, typeof(byte[]), mem.HwRegsBuffer);
+-        StateCodec.Write(w, typeof(ushort[]), vram);
+-        StateCodec.Write(w, typeof(string[]), Dispatcher.ActiveNames);
+         w.Flush();
+         return s.ToArray();
++
++        static void Field(BinaryWriter w, string name, Type t, object? v)
++        {
++            w.Write(name);
++            w.Write(StateShape.TextOf(t));
++            StateCodec.Write(w, t, v);
++        }
+     }
+ 
+     // ---- in --------------------------------------------------------------------
+ 
+-    /// <summary>Read a state whole and check that it fits. Touches nothing.</summary>
++    /// <summary>Read a state whole, from this build or an older one, and check that it fits.
++    /// Touches nothing.</summary>
++    /// <param name="fit">What the game's port has to change in it first: its own memory,
++    /// laid out otherwise by the build that wrote it.</param>
+     /// <exception cref="InvalidDataException">It is damaged or another machine's.</exception>
+-    public static Parsed Parse(byte[] bytes)
++    public static Parsed Parse(byte[] bytes, Action<StoredMachine>? fit = null)
+     {
+         try
+         {
+-            return Read(bytes);
++            var stored = Read(bytes);
++            StateUpgrades.Apply(stored);
++            fit?.Invoke(stored);
++            return Bind(stored);
+         }
+-        catch (Exception e) when (e is EndOfStreamException or IOException or FormatException or ArgumentException)
++        catch (Exception e) when (e is EndOfStreamException or IOException or FormatException or ArgumentException
++                                      or InvalidCastException or NullReferenceException or KeyNotFoundException)
+         {
+             throw new InvalidDataException($"the state is damaged ({e.Message})", e);
+         }
+     }
+ 
+-    private static Parsed Read(byte[] bytes)
++    private static StoredMachine Read(byte[] bytes)
+     {
+         using var s = new MemoryStream(bytes);
+         using var r = new BinaryReader(s);
+-        var state = new Parsed { ClockMs = r.ReadDouble() };
+-        if (!double.IsFinite(state.ClockMs)) throw new InvalidDataException("its clock is not a time");
++        if (r.ReadString() != Mark) throw new InvalidDataException("the state is damaged (it is no machine)");
++        var state = new StoredMachine { Version = r.ReadInt32() };
+ 
+-        foreach (var part in Parts)
++        var shapes = new Dictionary<string, StateShape>(StringComparer.Ordinal);
++        for (var parts = r.ReadInt32(); parts > 0; parts--)
+         {
+-            var target = part.Target();
+-            var values = new object?[part.Fields.Length];
+-            Expect(part.Name, r.ReadString());
+-            if (r.ReadInt32() != values.Length) throw OtherVersion(part.Name);
+-            for (var i = 0; i < values.Length; i++)
++            var part = new StoredObject();
++            state.Parts.Add(r.ReadString(), part);
++            for (var fields = r.ReadInt32(); fields > 0; fields--)
+             {
+-                Expect(StateCodec.PlainName(part.Fields[i]), r.ReadString());
+-                Expect(StateCodec.Signature(part.Fields[i].FieldType), r.ReadString());
+-                values[i] = StateCodec.Read(r, part.Fields[i].FieldType);
+-                if (StateCodec.Misfit(part.Fields[i], target, values[i]) is { } why)
+-                    throw new InvalidDataException($"{part.Name}.{part.Fields[i].Name} {why}");
++                string name = r.ReadString(), text = r.ReadString();
++                if (!shapes.TryGetValue(text, out var shape)) shapes[text] = shape = StateShape.Parse(text);
++                part.Add(name, StateCodec.Read(r, shape));
+             }
+-            state.Parts.Add((part, target, values));
+         }
++        if (s.Position != s.Length) throw new InvalidDataException("there is more in it than there should be");
++        return state;
++    }
+ 
++    /// <summary>The stored values as this build's, every one of which must be there.</summary>
++    private static Parsed Bind(StoredMachine from)
++    {
++        var state = BindParts(from);
+         var mem = Memory;
+-        state.Ram = Bytes("RAM", mem.RamBuffer.Length);
+-        state.Scratchpad = Bytes("the scratchpad", mem.ScratchpadBuffer.Length);
+-        state.HwRegs = Bytes("the hardware registers", mem.HwRegsBuffer.Length);
+-        state.Vram = (ushort[])(StateCodec.Read(r, typeof(ushort[])) ?? Array.Empty<ushort>());
+-        if (state.Vram.Length != Gpu.VramWidth * Gpu.VramHeight) throw new InvalidDataException("VRAM is the wrong size");
+-        state.Overlays = [.. ((object?[])(StateCodec.Read(r, typeof(string[])) ?? Array.Empty<object?>())).Cast<string>()];
++        var whole = from.Parts[StoredMachine.Whole];
++        state.ClockMs = (double)whole["Clock"]!;
++        if (!double.IsFinite(state.ClockMs)) throw new InvalidDataException("its clock is not a time");
++        state.Ram = Sized<byte>("Ram", mem.RamBuffer.Length);
++        state.Scratchpad = Sized<byte>("Scratchpad", mem.ScratchpadBuffer.Length);
++        state.HwRegs = Sized<byte>("HwRegs", mem.HwRegsBuffer.Length);
++        state.Vram = Sized<ushort>("Vram", Gpu.VramWidth * Gpu.VramHeight);
++        state.Overlays = from.Overlays;
+         foreach (var name in state.Overlays)
+             if (!Dispatcher.IsRegistered(name)) throw new InvalidDataException($"it needs code this build does not have ({name})");
+-        if (s.Position != s.Length) throw new InvalidDataException("there is more in it than there should be");
+         return state;
+ 
+-        // The names are in the state so that a build whose parts differ says so, and does
+-        // not read one field into another. A change that should still read older states
+-        // is made here, by name, when there is one.
+-        static void Expect(string have, string found)
+-        {
+-            if (have != found) throw OtherVersion(have);
+-        }
+-
+-        static InvalidDataException OtherVersion(string what) => new($"it was made by another version of the port ({what})");
++        T[] Sized<T>(string field, int length)
++            => whole[field] is T[] a && a.Length == length ? a : throw new InvalidDataException($"its {field} is the wrong size");
++    }
+ 
+-        byte[] Bytes(string what, int size)
++    /// <summary>The classes' half of <see cref="Bind"/>, which needs no game running.</summary>
++    internal static Parsed BindParts(StoredMachine from)
++    {
++        var state = new Parsed();
++        foreach (var part in Parts)
+         {
+-            var b = (byte[])(StateCodec.Read(r, typeof(byte[])) ?? Array.Empty<byte>());
+-            return b.Length == size ? b : throw new InvalidDataException($"{what} is the wrong size");
++            if (!from.Parts.TryGetValue(part.Name, out var stored))
++                throw new InvalidDataException($"it was made by another version of the port ({part.Name})");
++            var target = part.Target();
++            state.Parts.Add((part, target, [.. part.Fields.Select(f => StateCodec.Bind(f, target, stored, part.Name))]));
+         }
++        return state;
+     }
+ 
+     /// <summary>Put a state in place of the running machine and tell everyone.</summary>
+diff --git a/RecompOne.Runtime/State/StateCodec.cs b/RecompOne.Runtime/State/StateCodec.cs
+index 0a6a650..1aade48 100644
+--- a/RecompOne.Runtime/State/StateCodec.cs
++++ b/RecompOne.Runtime/State/StateCodec.cs
+@@ -7,10 +7,12 @@ using System.Text;
+ namespace RecompOne.Runtime.State;
+ 
+ /// <summary>
+-/// 0134. Values to bytes and back, by type. Reading builds the value without touching
+-/// the live one; <see cref="Assign"/> then puts it in place, so a state is wholly read
+-/// before any of it takes effect. Objects are updated where they stand, because the
+-/// machine's parts hold references to each other.
++/// 0134. Values to bytes and back. Writing goes by type; <see cref="Read"/> goes by the
++/// <see cref="StateShape"/> stored beside the value, so it can read what another build
++/// wrote; <see cref="Bind"/> then asks this build's types of it, by field name. None of
++/// that touches a live value: <see cref="Assign"/> puts one in place once a state is
++/// wholly read. Objects are updated where they stand, because the machine's parts hold
++/// references to each other.
+ /// </summary>
+ internal static class StateCodec
+ {
+@@ -31,7 +33,7 @@ internal static class StateCodec
+            || t == typeof(SemaphoreSlim) || t == typeof(ManualResetEventSlim)
+            || typeof(Delegate).IsAssignableFrom(t) || typeof(Events.IEvent).IsAssignableFrom(t);
+ 
+-    private static bool IsCollection(Type t)
++    public static bool IsCollection(Type t)
+         => t.IsGenericType && t.GetGenericTypeDefinition() is var g
+            && (g == typeof(Queue<>) || g == typeof(List<>) || g == typeof(Dictionary<,>) || g == typeof(SortedDictionary<,>));
+ 
+@@ -43,14 +45,15 @@ internal static class StateCodec
+ 
+     private static readonly Dictionary<Type, FieldInfo[]> _fields = new();
+ 
+-    private static FieldInfo[] FieldsOf(Type t)
++    /// <summary>An object's stored fields, in the order they are stored.</summary>
++    public static FieldInfo[] FieldsOf(Type t)
+     {
+         if (_fields.TryGetValue(t, out var f)) return f;
+         return _fields[t] =
+         [
+             .. t.GetFields(Instance)
+                 .Where(x => !IsHostOnly(x.FieldType) && !x.IsDefined(typeof(NotInStateAttribute)))
+-                .OrderBy(x => x.Name, StringComparer.Ordinal),
++                .OrderBy(PlainName, StringComparer.Ordinal),
+         ];
+     }
+ 
+@@ -67,16 +70,6 @@ internal static class StateCodec
+         else throw new InvalidOperationException($"save state: {where} is a {t}, which a state cannot hold");
+     }
+ 
+-    /// <summary>A type's shape as text; two builds with the same signature read each other.</summary>
+-    public static string Signature(Type t)
+-    {
+-        if (t.IsEnum) return "e";
+-        if (t.IsPrimitive || t == typeof(string)) return t.Name;
+-        if (t.IsArray) return Signature(t.GetElementType()!) + "[]";
+-        if (IsCollection(t)) return $"{t.Name}<{string.Join(',', t.GetGenericArguments().Select(Signature))}>";
+-        return $"{t.Name}{{{string.Join(';', FieldsOf(t).Select(f => $"{f.Name}:{Signature(f.FieldType)}"))}}}";
+-    }
+-
+     // ---- writing ---------------------------------------------------------------
+ 
+     public static void Write(BinaryWriter w, Type t, object? v)
+@@ -140,46 +133,41 @@ internal static class StateCodec
+ 
+     // ---- reading ---------------------------------------------------------------
+ 
+-    public static object? Read(BinaryReader r, Type t)
++    /// <summary>A value as it was written; see <see cref="StoredMachine"/> for its form.</summary>
++    public static object? Read(BinaryReader r, StateShape s)
+     {
+-        if (t.IsEnum) return Enum.ToObject(t, ReadScalar(r, Enum.GetUnderlyingType(t)));
+-        if (t.IsPrimitive) return ReadScalar(r, t);
++        if (s.Kind is ShapeKind.Scalar or ShapeKind.Enum) return ReadScalar(r, s.Scalar);
+         if (!r.ReadBoolean()) return null;
+ 
+-        if (t == typeof(string)) return r.ReadString();
+-        if (t.IsArray) return ReadArray(r, t.GetElementType()!);
+-        if (IsCollection(t)) return ReadCollection(r, t);
+-
+-        var fields = FieldsOf(t);
+-        var node = new Node(fields, [.. fields.Select(f => Read(r, f.FieldType))]);
+-        return t.IsValueType ? Build(t, node) : node;
+-    }
+-
+-    private static object ReadArray(BinaryReader r, Type element)
+-    {
+-        var n = Count(r);
+-        if (element.IsPrimitive)
++        switch (s.Kind)
+         {
+-            var a = Array.CreateInstance(element, n);
+-            r.BaseStream.ReadExactly(Bytes(a));
+-            return a;
++            case ShapeKind.String: return r.ReadString();
++            case ShapeKind.Array when s.Item!.Kind == ShapeKind.Scalar: return ReadScalars(r, s.Item.Scalar);
++            case ShapeKind.Array or ShapeKind.List:
++                var items = new object?[Count(r)];
++                for (var i = 0; i < items.Length; i++) items[i] = Read(r, s.Item!);
++                return items;
++            case ShapeKind.Map:
++                var pairs = new KeyValuePair<object?, object?>[Count(r)];
++                for (var i = 0; i < pairs.Length; i++) pairs[i] = new(Read(r, s.Item!), Read(r, s.Value!));
++                return pairs;
++            default:
++                var values = new object?[s.Fields.Length];
++                for (var i = 0; i < values.Length; i++) values[i] = Read(r, s.Fields[i]);
++                return new StoredObject(s.Names, values);
+         }
+-
+-        // Of nodes: kept as read, since the live elements are updated in place.
+-        var items = new object?[n];
+-        for (var i = 0; i < n; i++) items[i] = Read(r, element);
+-        return items;
+     }
+ 
+-    private static object ReadCollection(BinaryReader r, Type t)
++    private static Array ReadScalars(BinaryReader r, TypeCode element)
+     {
+-        var args = t.GetGenericArguments();
+-        var items = new (object? Key, object? Value)[Count(r)];
+-        for (var i = 0; i < items.Length; i++)
+-            items[i] = (Read(r, args[0]), args.Length == 2 ? Read(r, args[1]) : null);
+-        return items;
++        var a = Scalars(element, Count(r));
++        r.BaseStream.ReadExactly(Bytes(a));
++        return a;
+     }
+ 
++    /// <summary>An array of zeros of a scalar type.</summary>
++    public static Array Scalars(TypeCode c, int length) => Array.CreateInstance(Type.GetType($"System.{c}", throwOnError: true)!, length);
++
+     private static int Count(BinaryReader r)
+     {
+         var n = r.ReadInt32();
+@@ -187,7 +175,7 @@ internal static class StateCodec
+         return n;
+     }
+ 
+-    private static object ReadScalar(BinaryReader r, Type t) => Type.GetTypeCode(t) switch
++    private static object ReadScalar(BinaryReader r, TypeCode c) => c switch
+     {
+         TypeCode.Boolean => r.ReadBoolean(),
+         TypeCode.Byte => r.ReadByte(),
+@@ -200,22 +188,75 @@ internal static class StateCodec
+         TypeCode.UInt64 => r.ReadUInt64(),
+         TypeCode.Single => r.ReadSingle(),
+         TypeCode.Double => r.ReadDouble(),
+-        _ => throw new InvalidOperationException($"save state: no scalar {t}"),
++        _ => throw new InvalidOperationException($"save state: no scalar {c}"),
+     };
+ 
+-    // ---- putting in place --------------------------------------------------------
++    // ---- this build's types ----------------------------------------------------
+ 
+-    /// <summary>Whether a value read for this field fits the live one: a readonly array
+-    /// has the length it was made with.</summary>
+-    public static string? Misfit(FieldInfo f, object? target, object? value)
++    /// <summary>A stored value as a value for this field of the live object, not yet in place.</summary>
++    /// <param name="target">The object, or null when there is none to compare with.</param>
++    /// <exception cref="InvalidDataException">The field is not in the state, or is another
++    /// type there, or is a readonly array of another length.</exception>
++    public static object? Bind(FieldInfo f, object? target, StoredObject from, string holder)
++        => Bind(f, target, from, holder, 0);
++
++    /// <param name="hint">The field's place in its type, where the state likely has it too.</param>
++    private static object? Bind(FieldInfo f, object? target, StoredObject from, string holder, int hint)
+     {
+-        if (!f.IsInitOnly) return null;
+-        var live = f.GetValue(target);
+-        if (live == null || value == null) return live == null && value == null ? null : "is missing";
+-        if (live is Array a && value is Array b && a.Length != b.Length) return $"has {b.Length} entries, not {a.Length}";
+-        return null;
++        if (!from.TryGetValue(PlainName(f), out var stored, hint)) throw OtherVersion(Path());
++
++        // By far the most fields are these, and a state has a quarter of a million.
++        var t = f.FieldType;
++        if (t.IsPrimitive) return stored?.GetType() == t ? stored : throw OtherVersion(Path());
++
++        var live = target != null || f.IsStatic ? f.GetValue(target) : null;
++        if (f.IsInitOnly && live is Array have && ((stored as Array)?.Length ?? -1) != have.Length) throw OtherVersion(Path());
++        return Bind(t, stored, live, Path());
++
++        string Path() => $"{holder}.{PlainName(f)}";
++    }
++
++    private static object? Bind(Type t, object? stored, object? live, string path)
++    {
++        if (stored == null) return t.IsValueType ? throw OtherVersion(path) : null;
++        if (t.IsEnum) return stored.GetType() == Enum.GetUnderlyingType(t) ? Enum.ToObject(t, stored) : throw OtherVersion(path);
++        if (t.IsPrimitive || t == typeof(string)) return stored.GetType() == t ? stored : throw OtherVersion(path);
++        if (t.IsArray) return BindArray(t.GetElementType()!, stored, live as Array, path);
++        if (IsCollection(t)) return BindCollection(t.GetGenericArguments(), stored, path);
++
++        if (stored is not StoredObject o) throw OtherVersion(path);
++        var fields = FieldsOf(t);
++        var values = new object?[fields.Length];
++        for (var i = 0; i < values.Length; i++) values[i] = Bind(fields[i], live, o, path, i);
++        var node = new Node(fields, values);
++        return t.IsValueType ? Build(t, node) : node;
++    }
++
++    private static object BindArray(Type element, object stored, Array? live, string path)
++    {
++        if (element.IsPrimitive) return stored.GetType() == element.MakeArrayType() ? stored : throw OtherVersion(path);
++        if (stored is not object?[] items) throw OtherVersion(path);
++
++        // Kept apart from the live elements, which are updated in place.
++        var made = new object?[items.Length];
++        for (var i = 0; i < made.Length; i++)
++            made[i] = Bind(element, items[i], live != null && i < live.Length ? live.GetValue(i) : null, path);
++        return made;
+     }
+ 
++    private static (object?, object?)[] BindCollection(Type[] args, object stored, string path)
++    {
++        if (args.Length == 2 && stored is KeyValuePair<object?, object?>[] pairs)
++            return [.. pairs.Select(p => (Bind(args[0], p.Key, null, path), Bind(args[1], p.Value, null, path)))];
++        if (args.Length == 1 && stored is object?[] items)
++            return [.. items.Select(v => (Bind(args[0], v, null, path), (object?)null))];
++        throw OtherVersion(path);
++    }
++
++    private static InvalidDataException OtherVersion(string what) => new($"it was made by another version of the port ({what})");
++
++    // ---- putting in place --------------------------------------------------------
++
+     public static void Assign(FieldInfo f, object? target, object? value)
+     {
+         var placed = Place(f.FieldType, f.GetValue(target), value);
+diff --git a/RecompOne.Runtime/State/StateLayout.cs b/RecompOne.Runtime/State/StateLayout.cs
+new file mode 100644
+index 0000000..48622ff
+--- /dev/null
++++ b/RecompOne.Runtime/State/StateLayout.cs
+@@ -0,0 +1,111 @@
++using System.Reflection;
++
++namespace RecompOne.Runtime.State;
++
++/// <summary>
++/// 0134. The layout a state is written in, as text: a line for every field with its shape
++/// and, for a readonly array, its length, then the numbers of every enum among them.
++/// <c>layouts/N.txt</c> beside this file is the text of layout N, and
++/// <see cref="Problems"/> holds the build to them: the newest must be what it writes, and a
++/// state of each one before must still come through <see cref="StateUpgrades"/>. They hold
++/// types and names, nothing of a game's.
++/// </summary>
++public static class StateLayout
++{
++    private const string EnumLine = "enum ";
++
++    /// <summary>This build's. The machine's devices must exist, which a <c>PSMemory</c> sees to.</summary>
++    public static string Text()
++    {
++        var whole = MachineState.Whole.Select(f => $"{StoredMachine.Whole}.{f.Name}: {StateShape.TextOf(f.Type)}");
++        var fields = MachineState.Parts.SelectMany(p =>
++        {
++            var target = p.Target();
++            return p.Fields.Select(f => $"{p.Name}.{StateCodec.PlainName(f)}: " +
++                StateShape.TextOf(f.FieldType, target != null || f.IsStatic ? f.GetValue(target) : null, f.IsInitOnly));
++        });
++        var enums = MachineState.Parts.SelectMany(p => p.Fields).SelectMany(f => Enums(f.FieldType)).Distinct()
++            .Select(t => $"{EnumLine}{t.Name}: " + string.Join(' ', t.GetFields(BindingFlags.Public | BindingFlags.Static)
++                .Select(f => $"{f.Name}={f.GetRawConstantValue()}")));
++        return string.Join('\n', whole.Concat(fields).Concat(enums.Order(StringComparer.Ordinal))) + "\n";
++    }
++
++    private static IEnumerable<Type> Enums(Type t)
++    {
++        if (t.IsEnum) return [t];
++        if (t.IsPrimitive || t == typeof(string)) return [];
++        if (t.IsArray) return Enums(t.GetElementType()!);
++        return StateCodec.IsCollection(t)
++            ? t.GetGenericArguments().SelectMany(Enums)
++            : StateCodec.FieldsOf(t).SelectMany(f => Enums(f.FieldType));
++    }
++
++    /// <summary>What is wrong between this build and the committed layouts, or nothing.</summary>
++    /// <param name="folder">Where they are.</param>
++    public static IEnumerable<string> Problems(string folder)
++    {
++        var newest = PathOf(folder, StateUpgrades.Version);
++        if (!File.Exists(newest)) yield return $"{newest} is missing: it is what this build's states are written in";
++        else if (Difference(File.ReadAllText(newest), Text()) is { } what)
++            yield return $"a state is no longer what {newest} says ({what}): it is a new layout, see StateUpgrades";
++
++        for (var n = Math.Max(1, StateUpgrades.Oldest); n < StateUpgrades.Version; n++)
++            if (Refusal(PathOf(folder, n), n) is { } why)
++                yield return $"a state of layout {n} is refused: {why}";
++    }
++
++    private static string PathOf(string folder, int version) => Path.Combine(folder, $"{version}.txt");
++
++    private static string? Difference(string committed, string now)
++    {
++        string[] was = Lines(committed), has = Lines(now);
++        return was.Except(has).Select(l => "gone: " + l).Concat(has.Except(was).Select(l => "new: " + l)).FirstOrDefault();
++    }
++
++    private static string[] Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
++
++    /// <summary>Put an empty state of a committed layout through the upgrades.</summary>
++    private static string? Refusal(string path, int version)
++    {
++        try
++        {
++            var state = Empty(File.ReadAllText(path), version);
++            StateUpgrades.Apply(state);
++            MachineState.BindParts(state);
++            return null;
++        }
++        catch (Exception e)
++        {
++            return e.Message;
++        }
++    }
++
++    /// <summary>A state of this layout with nothing but zeros in it, and one element in every
++    /// list, so that a step into one is taken.</summary>
++    private static StoredMachine Empty(string layout, int version)
++    {
++        var state = new StoredMachine { Version = version };
++        foreach (var line in Lines(layout).Where(l => !l.StartsWith(EnumLine, StringComparison.Ordinal)))
++        {
++            int dot = line.IndexOf('.'), colon = line.IndexOf(": ", StringComparison.Ordinal);
++            if (!state.Parts.TryGetValue(line[..dot], out var part)) state.Parts[line[..dot]] = part = new StoredObject();
++            part.Add(line[(dot + 1)..colon], Zero(StateShape.Parse(line[(colon + 2)..])));
++        }
++        return state;
++    }
++
++    private static object Zero(StateShape s)
++    {
++        var length = s.Length < 0 ? 1 : s.Length;
++        switch (s.Kind)
++        {
++            case ShapeKind.Scalar or ShapeKind.Enum: return StateCodec.Scalars(s.Scalar, 1).GetValue(0)!;
++            case ShapeKind.String: return "";
++            case ShapeKind.Array when s.Item!.Kind == ShapeKind.Scalar: return StateCodec.Scalars(s.Item.Scalar, length);
++            case ShapeKind.Array or ShapeKind.List: return Enumerable.Range(0, length).Select(object? (_) => Zero(s.Item!)).ToArray();
++            case ShapeKind.Map: return new KeyValuePair<object?, object?>[] { new(Zero(s.Item!), Zero(s.Value!)) };
++            default:
++                return new StoredObject(s.Names, [.. s.Fields.Select(shape => Zero(shape))]);
++        }
++    }
++}
+diff --git a/RecompOne.Runtime/State/StateShape.cs b/RecompOne.Runtime/State/StateShape.cs
+new file mode 100644
+index 0000000..7c266b2
+--- /dev/null
++++ b/RecompOne.Runtime/State/StateShape.cs
+@@ -0,0 +1,157 @@
++using System.Collections;
++using System.Reflection;
++using System.Text;
++
++namespace RecompOne.Runtime.State;
++
++internal enum ShapeKind { Scalar, Enum, String, Array, List, Map, Object }
++
++/// <summary>
++/// 0134. What a stored value looks like, as text beside it in the state, so that a build
++/// whose own types have changed can still read it. The text is whole: an enum names the
++/// integer it is kept in, an object names its fields. Type names are not in it, since a
++/// renamed class holds what it held.
++///
++/// <code>
++///     Int32   eInt32   String   Byte[]   List&lt;T&gt;   Map&lt;K,V&gt;   {field:T;field:T}
++/// </code>
++///
++/// An array may be followed by <c>xN</c>, the length it always has. Only a committed
++/// layout (<see cref="StateLayout"/>) says that; a state does not need it.
++/// </summary>
++internal sealed class StateShape
++{
++    private const int MaxDepth = 16;
++
++    private static readonly Dictionary<string, TypeCode> _scalars = new[]
++    {
++        TypeCode.Boolean, TypeCode.Byte, TypeCode.SByte, TypeCode.Int16, TypeCode.UInt16, TypeCode.Int32,
++        TypeCode.UInt32, TypeCode.Int64, TypeCode.UInt64, TypeCode.Single, TypeCode.Double,
++    }.ToDictionary(c => c.ToString(), StringComparer.Ordinal);
++
++    public ShapeKind Kind { get; private init; }
++
++    /// <summary>A scalar's type, or the integer an enum is kept in.</summary>
++    public TypeCode Scalar { get; private init; }
++
++    /// <summary>An array's or a list's element, or a map's key.</summary>
++    public StateShape? Item { get; private init; }
++
++    /// <summary>A map's value.</summary>
++    public StateShape? Value { get; private init; }
++
++    /// <summary>An object's fields, in the order they are stored.</summary>
++    public StateShape[] Fields { get; private init; } = [];
++
++    /// <summary>Their names.</summary>
++    public string[] Names { get; private init; } = [];
++
++    /// <summary>The length an array always has, or -1.</summary>
++    public int Length { get; private init; } = -1;
++
++    // ---- of a type -------------------------------------------------------------
++
++    /// <param name="live">A value of the type, for the lengths of the arrays it can never
++    /// replace; null leaves them out.</param>
++    /// <param name="pinned">Whether the value is in a readonly field.</param>
++    public static string TextOf(Type t, object? live = null, bool pinned = false)
++    {
++        if (t.IsEnum) return "e" + Enum.GetUnderlyingType(t).Name;
++        if (t.IsPrimitive || t == typeof(string)) return t.Name;
++        if (t.IsArray)
++        {
++            var a = live as Array;
++            var first = a is { Length: > 0 } && !t.GetElementType()!.IsPrimitive ? a.GetValue(0) : null;
++            return TextOf(t.GetElementType()!, first) + "[]" + (pinned && a != null ? $"x{a.Length}" : "");
++        }
++        if (StateCodec.IsCollection(t))
++        {
++            var args = t.GetGenericArguments();
++            return $"{(args.Length == 2 ? "Map" : "List")}<{string.Join(',', args.Select(a => TextOf(a)))}>";
++        }
++        return "{" + string.Join(';', StateCodec.FieldsOf(t).Select(f =>
++            $"{StateCodec.PlainName(f)}:{TextOf(f.FieldType, live == null ? null : f.GetValue(live), f.IsInitOnly)}")) + "}";
++    }
++
++    // ---- of a text -------------------------------------------------------------
++
++    /// <exception cref="FormatException">It is not a shape.</exception>
++    public static StateShape Parse(string text)
++    {
++        var at = 0;
++        var shape = Parse(text, ref at, 0);
++        return at == text.Length ? shape : throw new FormatException($"a shape with more after it: {text}");
++    }
++
++    private static StateShape Parse(string s, ref int at, int depth)
++    {
++        if (depth > MaxDepth) throw new FormatException("a shape nests too deep");
++        var shape = Take(s, ref at, '{') ? ParseFields(s, ref at, depth) : ParseNamed(s, ref at, depth);
++        while (Take(s, ref at, '['))
++        {
++            Need(s, ref at, ']');
++            shape = new StateShape { Kind = ShapeKind.Array, Item = shape, Length = Take(s, ref at, 'x') ? Number(s, ref at) : -1 };
++        }
++        return shape;
++    }
++
++    private static StateShape ParseFields(string s, ref int at, int depth)
++    {
++        var names = new List<string>();
++        var fields = new List<StateShape>();
++        while (!Take(s, ref at, '}'))
++        {
++            if (fields.Count > 0) Need(s, ref at, ';');
++            names.Add(Word(s, ref at));
++            Need(s, ref at, ':');
++            fields.Add(Parse(s, ref at, depth + 1));
++        }
++        return new StateShape { Kind = ShapeKind.Object, Names = [.. names], Fields = [.. fields] };
++    }
++
++    private static StateShape ParseNamed(string s, ref int at, int depth)
++    {
++        var word = Word(s, ref at);
++        if (word == "String") return new StateShape { Kind = ShapeKind.String };
++        if (_scalars.TryGetValue(word, out var code)) return new StateShape { Kind = ShapeKind.Scalar, Scalar = code };
++        if (word.StartsWith('e') && _scalars.TryGetValue(word[1..], out code)) return new StateShape { Kind = ShapeKind.Enum, Scalar = code };
++        if (word is not ("List" or "Map")) throw new FormatException($"no shape is called '{word}'");
++
++        Need(s, ref at, '<');
++        var item = Parse(s, ref at, depth + 1);
++        StateShape? value = null;
++        if (word == "Map")
++        {
++            Need(s, ref at, ',');
++            value = Parse(s, ref at, depth + 1);
++        }
++        Need(s, ref at, '>');
++        return new StateShape { Kind = value == null ? ShapeKind.List : ShapeKind.Map, Item = item, Value = value };
++    }
++
++    private static bool Take(string s, ref int at, char c)
++    {
++        if (at >= s.Length || s[at] != c) return false;
++        at++;
++        return true;
++    }
++
++    private static void Need(string s, ref int at, char c)
++    {
++        if (!Take(s, ref at, c)) throw new FormatException($"a shape without its '{c}'");
++    }
++
++    private static string Word(string s, ref int at)
++    {
++        var from = at;
++        while (at < s.Length && (char.IsLetterOrDigit(s[at]) || s[at] == '_')) at++;
++        return at > from ? s[from..at] : throw new FormatException("a shape with a name missing");
++    }
++
++    private static int Number(string s, ref int at)
++    {
++        var from = at;
++        while (at < s.Length && char.IsAsciiDigit(s[at])) at++;
++        return int.Parse(s.AsSpan(from, at - from), System.Globalization.CultureInfo.InvariantCulture);
++    }
++}
+diff --git a/RecompOne.Runtime/State/StateUpgrades.cs b/RecompOne.Runtime/State/StateUpgrades.cs
+new file mode 100644
+index 0000000..f8194b9
+--- /dev/null
++++ b/RecompOne.Runtime/State/StateUpgrades.cs
+@@ -0,0 +1,48 @@
++namespace RecompOne.Runtime.State;
++
++/// <summary>
++/// 0134. What became of the machine's fields between one layout and the next, so that a
++/// state outlives the build that made it.
++///
++/// <para>**Any change to what a state holds is a new layout**: a field added, removed,
++/// renamed or retyped, an enum's numbers moved, or a value that means something else than
++/// it did. Raise <see cref="Version"/>, write <c>layouts/N.txt</c>
++/// (<c>StateLayout.Text</c>), and add a step that says what an older state's values become.
++/// A removed field needs nothing said: nobody asks for it.</para>
++///
++/// <para>**A field no step accounts for refuses the state.** It is never left as the
++/// running game has it, which would mix two moments, and never guessed. When an older
++/// state cannot be given a true value, raise <see cref="Oldest"/>.</para>
++///
++/// <para>Layout 0 is no build's: <c>scripts/state_check.py</c> makes it, so that a rename,
++/// a new type and a new field are carried through a real load before a release needs one.</para>
++/// </summary>
++internal static class StateUpgrades
++{
++    /// <summary>The layout this build writes.</summary>
++    public const int Version = 1;
++
++    /// <summary>The oldest it still reads.</summary>
++    public const int Oldest = 0;
++
++    /// <summary>Each makes layout <c>To</c> of the one before it.</summary>
++    private static readonly (int To, Action<StoredMachine> Step)[] Steps =
++    [
++        (1, m =>
++        {
++            m.Rename("Interrupts._pollsLeft", "_countdown");
++            m.Convert("CpuContext.HI", v => (uint)(ulong)v!);
++            m.Add("LibPad._aligned", () => false);
++        }),
++    ];
++
++    /// <exception cref="InvalidDataException">It is newer than this build, or too old for it.</exception>
++    public static void Apply(StoredMachine m)
++    {
++        if (m.Version > Version) throw new InvalidDataException("it was made by a newer version of the port");
++        if (m.Version < Oldest) throw new InvalidDataException("it was made by a version of the port too old to go on from");
++        foreach (var (to, step) in Steps)
++            if (to > m.Version) step(m);
++        m.Version = Version;
++    }
++}
+diff --git a/RecompOne.Runtime/State/StoredMachine.cs b/RecompOne.Runtime/State/StoredMachine.cs
+new file mode 100644
+index 0000000..29e4db3
+--- /dev/null
++++ b/RecompOne.Runtime/State/StoredMachine.cs
+@@ -0,0 +1,125 @@
++namespace RecompOne.Runtime.State;
++
++/// <summary>0134. An object as a state holds it: its fields by name, whatever build's they
++/// are. The names are shared by all the objects of one shape, of which there are tens of
++/// thousands, and are replaced and never changed.</summary>
++internal sealed class StoredObject
++{
++    private string[] _names;
++    private object?[] _values;
++
++    public StoredObject() : this([], []) { }
++
++    public StoredObject(string[] names, object?[] values) => (_names, _values) = (names, values);
++
++    /// <param name="hint">Where it is in an object of this build's own.</param>
++    public bool TryGetValue(string name, out object? value, int hint = 0)
++    {
++        var at = hint < _names.Length && _names[hint] == name ? hint : Array.IndexOf(_names, name);
++        value = at < 0 ? null : _values[at];
++        return at >= 0;
++    }
++
++    public object? this[string name]
++    {
++        get => TryGetValue(name, out var v) ? v : throw new KeyNotFoundException($"no {name}");
++        set
++        {
++            var at = Array.IndexOf(_names, name);
++            if (at < 0) Add(name, value);
++            else _values[at] = value;
++        }
++    }
++
++    public void Add(string name, object? value)
++    {
++        if (_names.Contains(name)) throw new ArgumentException($"{name} is there already");
++        (_names, _values) = ([.. _names, name], [.. _values, value]);
++    }
++
++    public bool Remove(string name, out object? value)
++    {
++        if (!TryGetValue(name, out value)) return false;
++        var at = Array.IndexOf(_names, name);
++        (_names, _values) = ([.. _names[..at], .. _names[(at + 1)..]], [.. _values[..at], .. _values[(at + 1)..]]);
++        return true;
++    }
++}
++
++/// <summary>
++/// 0134. A state as it was written, before this build's types are asked of it. Values are
++/// plain: a boxed scalar (an enum's is its integer), a string, an array of scalars, an
++/// <c>object?[]</c> for any other array or list, pairs for a map, a
++/// <see cref="StoredObject"/>.
++///
++/// <para>Paths are <c>Part.field.field</c>. An array, a list or a map on the way means each
++/// of its elements.</para>
++/// </summary>
++public sealed class StoredMachine
++{
++    /// <summary>The part that holds what is no class's: RAM, VRAM, the clock.</summary>
++    internal const string Whole = "Machine";
++
++    internal readonly Dictionary<string, StoredObject> Parts = new(StringComparer.Ordinal);
++
++    /// <summary>Which layout the state was written in (<see cref="StateUpgrades"/>).</summary>
++    internal int Version;
++
++    /// <summary>Guest RAM, as large as the build that wrote it had.</summary>
++    public byte[] Ram
++    {
++        get => Parts[Whole]["Ram"] as byte[] ?? throw new InvalidDataException("it has no RAM");
++        set => Parts[Whole]["Ram"] = value;
++    }
++
++    /// <summary>The code resident, by overlay name.</summary>
++    public string[] Overlays
++    {
++        get => [.. (Parts[Whole]["Overlays"] as object?[] ?? []).Cast<string>()];
++        set => Parts[Whole]["Overlays"] = value.ToArray<object?>();
++    }
++
++    // ---- what an upgrade is made of ----------------------------------------------
++
++    internal void Rename(string path, string name)
++    {
++        foreach (var (o, field) in At(path))
++        {
++            if (!o.Remove(field, out var v)) throw Missing(path);
++            o.Add(name, v);
++        }
++    }
++
++    /// <summary>Give a field that is new the value the older build behaved as if it had.</summary>
++    internal void Add(string path, Func<object?> value)
++    {
++        foreach (var (o, field) in At(path)) o.Add(field, value());
++    }
++
++    /// <summary>A field whose type or meaning changed.</summary>
++    internal void Convert(string path, Func<object?, object?> how)
++    {
++        foreach (var (o, field) in At(path))
++            o[field] = o.TryGetValue(field, out var v) ? how(v) : throw Missing(path);
++    }
++
++    private static InvalidDataException Missing(string path) => new($"it has no {path}");
++
++    private IEnumerable<(StoredObject Holder, string Field)> At(string path)
++    {
++        var names = path.Split('.');
++        if (names.Length < 2 || !Parts.TryGetValue(names[0], out var part)) throw Missing(path);
++        IEnumerable<StoredObject> holders = [part];
++        foreach (var name in names[1..^1])
++            holders = holders.SelectMany(o => Objects(o.TryGetValue(name, out var v) ? v : throw Missing(path)));
++        return [.. holders.Select(o => (o, names[^1]))];
++    }
++
++    private static IEnumerable<StoredObject> Objects(object? v) => v switch
++    {
++        StoredObject o => [o],
++        object?[] items => items.SelectMany(Objects),
++        KeyValuePair<object?, object?>[] pairs => pairs.SelectMany(p => Objects(p.Value)),
++        _ => [],
++    };
++}
+diff --git a/RecompOne.Runtime/State/layouts/1.txt b/RecompOne.Runtime/State/layouts/1.txt
+new file mode 100644
+index 0000000..9d83058
+--- /dev/null
++++ b/RecompOne.Runtime/State/layouts/1.txt
+@@ -0,0 +1,379 @@
++Machine.Clock: Double
++Machine.Ram: Byte[]
++Machine.Scratchpad: Byte[]
++Machine.HwRegs: Byte[]
++Machine.Vram: UInt16[]
++Machine.Overlays: String[]
++CpuContext.A0: UInt32
++CpuContext.A1: UInt32
++CpuContext.A2: UInt32
++CpuContext.A3: UInt32
++CpuContext.At: UInt32
++CpuContext.BadVAddr: UInt32
++CpuContext.Cause: UInt32
++CpuContext.EPC: UInt32
++CpuContext.FP: UInt32
++CpuContext.GP: UInt32
++CpuContext.HI: UInt32
++CpuContext.K0: UInt32
++CpuContext.K1: UInt32
++CpuContext.LO: UInt32
++CpuContext.PRId: UInt32
++CpuContext.RA: UInt32
++CpuContext.S0: UInt32
++CpuContext.S1: UInt32
++CpuContext.S2: UInt32
++CpuContext.S3: UInt32
++CpuContext.S4: UInt32
++CpuContext.S5: UInt32
++CpuContext.S6: UInt32
++CpuContext.S7: UInt32
++CpuContext.SP: UInt32
++CpuContext.SR: UInt32
++CpuContext.T0: UInt32
++CpuContext.T1: UInt32
++CpuContext.T2: UInt32
++CpuContext.T3: UInt32
++CpuContext.T4: UInt32
++CpuContext.T5: UInt32
++CpuContext.T6: UInt32
++CpuContext.T7: UInt32
++CpuContext.T8: UInt32
++CpuContext.T9: UInt32
++CpuContext.V0: UInt32
++CpuContext.V1: UInt32
++Interrupts.CallbackTable: UInt32
++Interrupts._countdown: Int32
++Interrupts._imask: UInt32
++Interrupts._inHandler: Boolean
++Interrupts._irqEnabled: Boolean
++Interrupts._istat: UInt32
++Interrupts._pending: Boolean[]x16
++Interrupts._servicing: Boolean
++FrameClock._count: Int64
++FrameClock._due: Double
++Timers._fired: Int64[]x3
++Timers._mode: UInt16[]x3
++Timers._nextDue: Double
++Timers._resetT: Double[]x3
++Timers._target: UInt16[]x3
++Dma._dicr: UInt32
++Sio0._baud: UInt16
++Sio0._cardChecksum: Byte
++Sio0._cardCmd: Byte
++Sio0._cardFrame: Byte[]x128
++Sio0._cardOffset: Int32
++Sio0._cardPrev: Byte
++Sio0._cardSector: Int32
++Sio0._ctrl: UInt16
++Sio0._device: Byte
++Sio0._irqDelay: Int32
++Sio0._mode: UInt16
++Sio0._rx: Byte
++Sio0._status: UInt16
++Sio0._step: Int32
++Mdec._bit15: Boolean
++Mdec._depth: Int32
++Mdec._enableIn: Boolean
++Mdec._enableOut: Boolean
++Mdec._inHalfwords: List<UInt16>
++Mdec._mode: eInt32
++Mdec._out: List<UInt32>
++Mdec._paramsRemaining: Int32
++Mdec._quantChroma: Byte[]x64
++Mdec._quantColor: Boolean
++Mdec._quantLuma: Byte[]x64
++Mdec._readPos: Int32
++Mdec._scale: Int16[]x64
++Mdec._signed: Boolean
++Mdec._tableBytes: List<Byte>
++Gte.BK: Int32[]x3
++Gte.DQA: Int16
++Gte.DQB: Int32
++Gte.FC: Int32[]x3
++Gte.FLAG: UInt32
++Gte.H: UInt16
++Gte.IR0: Int32
++Gte.IR1: Int32
++Gte.IR2: Int32
++Gte.IR3: Int32
++Gte.LCM: Int16[]x9
++Gte.LLM: Int16[]x9
++Gte.LZCR: UInt32
++Gte.LZCS: UInt32
++Gte.MAC0: Int32
++Gte.MAC1: Int32
++Gte.MAC2: Int32
++Gte.MAC3: Int32
++Gte.OFX: Int32
++Gte.OFY: Int32
++Gte.OTZ: UInt16
++Gte.RES1: UInt32
++Gte.RGB: UInt32[]x3
++Gte.RGBC_B: Byte
++Gte.RGBC_CODE: Byte
++Gte.RGBC_G: Byte
++Gte.RGBC_R: Byte
++Gte.RT: Int16[]x9
++Gte.SP: {Clipped:Boolean;Fx:Single;Fy:Single;Valid:Boolean;Z:Single}[]x3
++Gte.SX: Int16[]x3
++Gte.SY: Int16[]x3
++Gte.SZ: UInt16[]x4
++Gte.TR: Int32[]x3
++Gte.V: Int16[]x9
++Gte.ZSF3: Int16
++Gte.ZSF4: Int16
++Gpu._blendMode: Int32
++Gpu._checkMask: Boolean
++Gpu._disp24: Boolean
++Gpu._dispVramX: Int32
++Gpu._dispVramY: Int32
++Gpu._displayDisabled: Boolean
++Gpu._dither: Boolean
++Gpu._dmaDir: Int32
++Gpu._drawAreaBottom: Int32
++Gpu._drawAreaLeft: Int32
++Gpu._drawAreaRight: Int32
++Gpu._drawAreaTop: Int32
++Gpu._drawOffsetX: Int32
++Gpu._drawOffsetY: Int32
++Gpu._fifoBase: UInt32
++Gpu._fifoCount: Int32
++Gpu._gpuRead: UInt32
++Gpu._hRange1: Int32
++Gpu._hRange2: Int32
++Gpu._hres: Int32
++Gpu._hres368: Boolean
++Gpu._interlace: Boolean
++Gpu._loadH: Int32
++Gpu._loadImage: Boolean
++Gpu._loadPx: Int32
++Gpu._loadW: Int32
++Gpu._loadX: Int32
++Gpu._loadY: Int32
++Gpu._need: Int32
++Gpu._pal: Boolean
++Gpu._polyline: Boolean
++Gpu._polylineShaded: Boolean
++Gpu._readH: Int32
++Gpu._readImage: Boolean
++Gpu._readPx: Int32
++Gpu._readW: Int32
++Gpu._readX: Int32
++Gpu._readY: Int32
++Gpu._setMask: Boolean
++Gpu._statField: Boolean
++Gpu._texDepth: Int32
++Gpu._texDisable: Boolean
++Gpu._texPageX: Int32
++Gpu._texPageY: Int32
++Gpu._texWinMaskX: Int32
++Gpu._texWinMaskY: Int32
++Gpu._texWinOffX: Int32
++Gpu._texWinOffY: Int32
++Gpu._vRange1: Int32
++Gpu._vRange2: Int32
++Gpu._vres480: Boolean
++VramTracker._uploadAt: UInt16[]x524288
++VramTracker._uploadNext: Int32
++VramTracker._uploads: {Item1:Int16;Item2:Int16;Item3:Int16;Item4:Int16}[]x65536
++Spu.Ram: Byte[]x524288
++Spu._cdMixLL: Int32
++Spu._cdMixLR: Int32
++Spu._cdMixRL: Int32
++Spu._cdMixRR: Int32
++Spu._cdVolL: UInt16
++Spu._cdVolR: UInt16
++Spu._downL: Int16[]x128
++Spu._downR: Int16[]x128
++Spu._endx: UInt32
++Spu._enhanced: {_active:{Damp:Single;Discrete:Boolean;Gains:Single[];Lengths:Int32[];PreDelay:Int32};_apL:Single[][]x4;_apPosL:Int32[]x4;_apPosR:Int32[]x4;_apR:Single[][]x4;_fade:Single;_lfoA:Single;_lfoB:Single;_line:Single[][]x8;_linePos:Int32[]x8;_lp:Single[]x8;_pending:{Damp:Single;Discrete:Boolean;Gains:Single[];Lengths:Int32[];PreDelay:Int32};_preL:Single[]x8192;_prePos:Int32;_preR:Single[]x8192;_seenVersion:Int32;_settled:Int32}
++Spu._eon: UInt16
++Spu._eonHi: UInt16
++Spu._extVolL: UInt16
++Spu._extVolR: UInt16
++Spu._koff: UInt16
++Spu._koffHi: UInt16
++Spu._koffPending: UInt32
++Spu._kon: UInt16
++Spu._konHi: UInt16
++Spu._konPending: UInt32
++Spu._mainCurL: Int16
++Spu._mainCurR: Int16
++Spu._mainCycL: Int32
++Spu._mainCycR: Int32
++Spu._mainVolL: UInt16
++Spu._mainVolR: UInt16
++Spu._noiseLevel: Int32
++Spu._noiseTimer: Int32
++Spu._non: UInt16
++Spu._nonHi: UInt16
++Spu._pmon: UInt16
++Spu._pmonHi: UInt16
++Spu._resamplePos: Int32
++Spu._rev: UInt16[]x32
++Spu._revCur: UInt32
++Spu._revInL: Int32
++Spu._revInR: Int32
++Spu._revOutL: Int32
++Spu._revOutR: Int32
++Spu._revPath: Int32
++Spu._revRight: Boolean
++Spu._revVersion: Int32
++Spu._reverbStartAddr: UInt16
++Spu._reverbVolL: UInt16
++Spu._reverbVolR: UInt16
++Spu._spucnt: UInt16
++Spu._transferAddr: UInt16
++Spu._transferCtrl: UInt16
++Spu._upL: Int16[]x64
++Spu._upR: Int16[]x64
++Spu._v: {AdsrCycleCount:Int32;AdsrHi:UInt16;AdsrLo:UInt16;AdsrVol:Int16;Buf:Int16[]x35;CurAddr:UInt32;CurVolL:Int16;CurVolR:Int16;EndX:Boolean;HasBlock:Boolean;IgnoreLoop:Boolean;KonSerial:Int32;Old:Int32;Older:Int32;Phase:eInt32;Pitch:UInt16;PitchCounter:UInt32;RepeatAddr:UInt16;Sp:{KeyOnSum:Single;Serial:Int32;TgtAl:Single;TgtAr:Single;TgtDl:Single;TgtDr:Single;TgtL:Single;TgtR:Single;TgtRear:Single;_al:Single;_ar:Single;_dl:Single;_dr:Single;_l:Single;_lp:Single;_pos:Int32;_r:Single;_rear:Single;_ring:Single[]x128;_xl:Single;_xr:Single;_yl:Single;_yr:Single};StartAddr:UInt16;VolCycL:Int32;VolCycR:Int32;VolL:UInt16;VolR:UInt16}[]x24
++Spu._wetL: Int32
++Spu._wetR: Int32
++XaAudio._count: Int32
++XaAudio._hL: Int16[]x8
++XaAudio._hR: Int16[]x8
++XaAudio._oldL: Int32
++XaAudio._oldR: Int32
++XaAudio._olderL: Int32
++XaAudio._olderR: Int32
++XaAudio._playing: Boolean
++XaAudio._pos: Double
++XaAudio._readIdx: Int32
++XaAudio._ring: Int32[]x262144
++XaAudio._s0L: Int16
++XaAudio._s0R: Int16
++XaAudio._s1L: Int16
++XaAudio._s1R: Int16
++XaAudio._srcRate: Int32
++XaAudio._underrun: Int32
++XaAudio._writeIdx: Int32
++CdController._dataBuf: Byte[]
++CdController._dataFifoPos: Int32
++CdController._dataReady: Boolean
++CdController._filterChannel: Byte
++CdController._filterFile: Byte
++CdController._index: Byte
++CdController._irqFlags: Byte
++CdController._lastIrq: Byte
++CdController._lastReadLba: Int32
++CdController._mode: Byte
++CdController._paramFifo: List<Byte>
++CdController._pendingIrqs: List<{Item1:Byte;Item2:Byte[]}>
++CdController._playing: Boolean
++CdController._reading: Boolean
++CdController._responseFifo: List<Byte>
++CdController._seekLba: Int32
++CdController._seeking: Boolean
++CdController._streamPending: Boolean
++LibCd._carrierMiss: Int32
++LibCd._cbData: UInt32
++LibCd._cbRead: UInt32
++LibCd._cbReady: UInt32
++LibCd._cbSync: UInt32
++LibCd._cdDataPending: Boolean
++LibCd._cddaAutoPause: Boolean
++LibCd._cddaEndLba: Int32
++LibCd._cddaFeed: Int32
++LibCd._cddaMute: Boolean
++LibCd._cddaPlaying: Boolean
++LibCd._cddaPos: Double
++LibCd._cddaStart: Int32
++LibCd._com: Byte
++LibCd._dataIntr: Int32
++LibCd._dataIrqQueue: List<Int32>
++LibCd._events: List<UInt32>
++LibCd._fifoLba: Int32
++LibCd._fifoOff: Int32
++LibCd._filterChannel: Byte
++LibCd._filterFile: Byte
++LibCd._frameSectors: Int32
++LibCd._headerResult: Byte[]x8
++LibCd._inDataCb: Boolean
++LibCd._inReadCb: Boolean
++LibCd._inSyncCb: Boolean
++LibCd._int1Lba: Int32
++LibCd._lastIntr: Int32
++LibCd._lastResult: Byte[]x8
++LibCd._locL: Byte[]x8
++LibCd._mode: Byte
++LibCd._pos: Byte[]x4
++LibCd._readActive: Boolean
++LibCd._setlocCount: Int32
++LibCd._statResult: Byte[]x8
++LibCd._status: Byte
++LibCd._syncQueue: List<{Item1:Int32;Item2:Byte[]}>
++LibCd._xaActive: Boolean
++LibCd._xaCredit: Double
++LibCd._xaFirstSector: Boolean
++LibCd._xaLastMs: Double
++LibCdStream.InUse: Boolean
++LibCdStream._active: Boolean
++LibCdStream._busy: Boolean[]
++LibCdStream._dataBase: UInt32
++LibCdStream._pendingLba: Int32
++LibCdStream._prevN: Int32
++LibCdStream._prevStart: Int32
++LibCdStream._reading: Boolean
++LibCdStream._ready: List<{Item1:Int32;Item2:Int32}>
++LibCdStream._slots: Int32
++LibCdStream._statusBase: UInt32
++LibCdStream._streamLba: Int32
++LibCdStream._streamStartLba: Int32
++LibCdStream._writeIdx: Int32
++LibEtc.LastWaitMs: Double
++LibEtc._lastVSyncCount: Int32
++LibEtc._lastVSyncMs: Double
++LibEtc._nextVBlankMs: Double
++LibEtc._timelineStarted: Boolean
++LibEtc._vcount: Int32
++LibGpu._autoMark: Double
++LibGpu._curCe: UInt32
++LibGpu._curCs: UInt32
++LibGpu._curOfs: UInt32
++LibGpu._flipX: Int32
++LibGpu._flipY: Int32
++LibApi._dmaCallback: UInt32[]x7
++LibPad._actLen: UInt32
++LibPad._actPtr: UInt32
++LibPad._aligned: Boolean
++LibPad._buf1: UInt32
++LibPad._buf2: UInt32
++LibPad._largeMotorIdx: Int32
++LibPad._smallMotorIdx: Int32
++LibMcrd._callback: UInt32
++LibMcrd._openFlag: UInt32
++LibMcrd._openName: String
++LibMcrd._pending: Boolean
++LibMcrd._pendingCmd: UInt32
++LibMcrd._pendingResult: UInt32
++LibMcrd._seen: Boolean[]x2
++LibPress._inOutCb: Boolean
++LibPress._outCb: UInt32
++LibPress._outPending: Boolean
++BiosA.LastErrno: UInt32
++BiosA._busy: Map<UInt32,UInt32>
++BiosA._confNumEvCB: UInt32
++BiosA._confNumTCB: UInt32
++BiosA._confStack: UInt32
++BiosA._free: Map<UInt32,UInt32>
++BiosA._heapBase: UInt32
++BiosA._heapEnd: UInt32
++BiosA._nextHandle: UInt32
++BiosA._randSeed: UInt32
++BiosA._strtokPtr: UInt32
++BiosB.IntrEnvInInterruptAddr: UInt32
++BiosB.IrqClass: UInt32[]x11
++BiosB._cardEventFrame: Int32
++BiosB._cardEvents: List<UInt32>
++BiosB._cardPadEnable: Boolean
++BiosB._evCBs: {Class:UInt32;Func:UInt32;Mode:UInt32;Spec:UInt32;Status:UInt32}[]x64
++BiosB._intChain: UInt32[]x4
++BiosB._padBuf: UInt32
++BiosB._padCardBuf1: UInt32
++BiosB._padCardBuf2: UInt32
++BiosB._padCardStarted: Boolean
++BiosB._pumpingCard: Boolean
++enum AdsrPhase: Off=0 Attack=1 Decay=2 Sustain=3 Release=4
++enum Mode: Idle=0 Decode=1 Quant=2 Scale=3

@@ -1,3 +1,4 @@
+using Kf2.SaveStates;
 using System.Diagnostics;
 using System.Reflection;
 using RecompOne.Runtime.Context;
@@ -137,13 +138,16 @@ public static class SpriteAnim
 
     static readonly Stopwatch _clock = Stopwatch.StartNew();
 
+    /// <summary>The host's clock, or the test clock when a check runs on it.</summary>
+    static double NowMs => RecompOne.Runtime.State.GuestClock.Virtual ? RecompOne.Runtime.State.GuestClock.NowMs : _clock.Elapsed.TotalMilliseconds;
+
     /// <summary>Whether this walk is allowed to step the animation. Decided in the
     /// pre and read in the post, so a hook that skipped the body still restores.</summary>
-    static bool _step = true;
+    [Remembered] static bool _step = true;
 
     /// <summary>The frame boundary the last stepping walk belonged to, so a second
     /// walk inside one frame is held rather than counted.</summary>
-    static long _lastFrame = -1;
+    [Remembered] static long _lastFrame = -1;
 
     /// <summary>No frame boundary for this long means there is not one, and the
     /// identity guard would hold the animation for ever. The same number
@@ -152,13 +156,13 @@ public static class SpriteAnim
 
     // The boundary watchdog: the last value of FramePacing.Frames and when it was
     // first seen. A grid of our own, in ms, for when it stops moving.
-    static long _framesSeen = -1;
-    static double _framesAtMs = -1.0, _fallbackNextMs = -1.0;
+    [Remembered] static long _framesSeen = -1;
+    [Remembered] static double _framesAtMs = -1.0, _fallbackNextMs = -1.0;
     static bool _fallbackSaid, _onFallback;
 
-    static uint _savedCounter;
-    static readonly byte[] _savedFrame = new byte[Count];
-    static readonly ushort[] _savedId = new ushort[Count];
+    [Remembered] static uint _savedCounter;
+    [Remembered] static readonly byte[] _savedFrame = new byte[Count];
+    [Remembered] static readonly ushort[] _savedId = new ushort[Count];
 
     // The probe's window: what the frame bytes were at the end of the last walk,
     // how many changed since, how many walks there were, and how many stepped.
@@ -245,7 +249,7 @@ public static class SpriteAnim
     public static void Before(CpuContext c, IMemory m)
     {
         long frame = FramePacing.Frames;
-        double now = _clock.Elapsed.TotalMilliseconds;
+        double now = NowMs;
         if (frame != _framesSeen) { _framesSeen = frame; _framesAtMs = now; }
 
         _onFallback = _framesAtMs >= 0.0 && now - _framesAtMs > BoundaryDeadMs;
@@ -342,7 +346,7 @@ public static class SpriteAnim
         _probePrimed = true;
         _live = live;
 
-        double now = _clock.Elapsed.TotalMilliseconds;
+        double now = NowMs;
         if (_windowMs <= 0.0) { _windowMs = now; return; }
         double elapsed = now - _windowMs;
         if (elapsed < 1000.0) return;
