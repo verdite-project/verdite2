@@ -49,7 +49,7 @@ order of the next steps. Then `decomp/docs/port-notes.md` (the decomp's own note
 - Build: `nix develop -c cmake --preset linux && nix develop -c cmake --build --preset linux`.
   The sanitizer build is `--preset sanitize`. Both are 64-bit; the 32-bit reference build is
   `nix develop .#ilp32 -c cmake --preset linux32` (see "64-bit and 32-bit" in the port doc).
-- Run: `scripts/run-linux.sh --disc "<image>.cue"` (the script puts the host's Mesa EGL driver on
+- Run: `scripts/run-linux.sh --disc "<image>.cue"` (the script puts the host's Vulkan driver on
   the path). `--saves DIR` keeps the memory card files elsewhere.
 - Never commit disc data or extracted game files (`disc/`, `*.bin`, `*.cue`, `*.iso`, `*.chd`,
   saves). The `.gitignore` covers them; check `git status` before a commit.

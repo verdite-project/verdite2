@@ -105,7 +105,7 @@ int main(int argc, char **argv) {
     kf::psx::set_saves_directory(saves);
     std::printf("kf2: memory card directory %s\n", saves);
     kf::fuzz_configure();
-    if (!kf::host_start("King's Field II"))
+    if (!kf::host_start("King's Field II", user_folder))
         return 1;
     start_watchdog();
     kf::agent_start();

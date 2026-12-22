@@ -60,7 +60,7 @@ tools/         patches.py: apply and save the patches
   `content_ids.h`, `pickup_feed.h` and mods read King's Field 1 structures) and needs RmlUi, FreeType,
   libchdr and Lua vendored, none of which this first step builds. It comes over when the first Verdite2
   feature needs a piece of it, with the KF1-specific parts left behind.
-- **No `third_party/`**: SDL3 and GLESv2 come from the nix shell.
+- **No `third_party/`**: SDL3, the Vulkan headers, volk, VMA, vk-bootstrap and glslang come from the nix shell.
 
 ## Remotes
 
@@ -80,8 +80,9 @@ nix develop -c cmake --build --preset linux
 scripts/run-linux.sh --disc "/path/to/King's Field (USA).cue"
 ```
 
-The binary is `build/linux/verdite2`, 64-bit. `scripts/run-linux.sh` adds the host's Mesa EGL vendor
-files and `/usr/lib64` (`/usr/lib` for `KF_PRESET=linux32`) to the loader path, which nix's libglvnd needs on Fedora. Options: `--disc IMAGE.cue|bin|iso`, `--saves DIR`
+The binary is `build/linux/verdite2`, 64-bit. `scripts/run-linux.sh` adds the host's
+library folder, `/usr/lib64` (`/usr/lib` for `KF_PRESET=linux32`), to the loader path: the Vulkan loader and
+drivers are the host's. Options: `--disc IMAGE.cue|bin|iso`, `--saves DIR`
 (the memory card files), `KF_DISC` in place of `--disc`.
 
 The sanitizer build: `nix develop -c cmake --preset sanitize`, then the same run with
@@ -296,26 +297,41 @@ also under ASan and UBSan: saved in region 2, died in region 4, back at the save
 region 2 after 2 s (the note `{"deathReload":"reloaded slot 1 after a death"}`); without a save the
 game's own new game in region 0.
 
+## Renderer
+
+Verdite1's Vulkan renderer (`kf/renderer/frontend.h`), since 2026-12-22, in place of the first OpenGL ES one.
+Vulkan 1.1; without it the game says why and does not start. `KF_RENDERER=null` draws nothing.
+
+- **No frame buffer.** The console's two display buffers are lists of what was drawn in them since they were
+  last cleared (`port/src/runtime/display_picture.h`), and showing one hands its list to the renderer. The
+  runtime (`gpu.cpp`) turns packets, fills, uploads and copies into changes to those lists.
+- **Copies of the screen.** The menus read the screen back, then put it behind every frame of theirs. The
+  renderer keeps such a picture on the GPU (`renderer_keep_picture`), and the words the game puts back only name
+  it, so what is behind a menu keeps its resolution and its wide sides. Pixels the runtime does not
+  know are drawn as a texture.
+- **Textures.** Video memory is 16-bit words (`TextureStore`); each update takes a snapshot, a thread batches
+  the update, and only the pages whose words changed are decoded again.
+- **Frontend and backend.** `frontend.h` is what the runtime calls; `backend.h` is what draws. Interpolation,
+  fog, light per pixel, occlusion and the screen filters are in the backend but not reached yet: they need each
+  face's place in the world, which the packets do not have.
+- **Tools.** `KF_VK_VALIDATION=1` turns the validation layers on (from the nix shell; the smoke run does, and
+  fails on an error), `KF_VK_DEVICE=llvmpipe` picks a device by name.
+
+Left behind from Verdite1: the tiers, point lights, world occluders and restoring a picture from a file.
+
+Checked 2026-12-22 against the OpenGL ES renderer at 1x, 4:3 and 15 bits: seed 7's turbo run gave the same
+state trace; of 198 pictures 34 are the same and 138 more differ by over 8 of 255 in at most 1% of their pixels. The
+rest differ by one 15-bit step, except the title in its fade: it is drawn 320 columns wide per unit of scale
+now, where the display buffer had 640. By eye at 16:9: the company movies, the title, the main menu and play. Under
+ASan, UBSan and the validation layers: no report but the known ones. The Vulkan tests run on the GPU and on llvmpipe.
+Not checked: another vendor's GPU, the 32-bit build, Windows.
+
 ## Resolution scale
 
-Carried 2026-12-02: the renderer's frame-buffer target is `display.resolution_scale` (1-8, 4 by
-default) times the console's 1024x512 in each direction (`renderer.h`). Every coordinate the game
-passes stays a frame-buffer pixel: drawing, fills and the semi-transparency copies scale; image
-uploads land at 1x in a staging target and are scaled in; reads come back down through it (one
-sample a pixel); `MoveImage` copies at the target's resolution (`renderer_move_vram`), so a frame-buffer
-copy keeps its detail; the dither pattern stays on the console's pixels. Vertices are still the
-GTE's whole pixels, so edges are sharper but do not move; sub-pixel precision is a separate step.
-`KF_CAPTURE` now writes the display as drawn, at the target's resolution.
-
-Checked 2026-12-02: 1x and 4x captures of the first area (4x 1280x960, visibly sharper), the title,
-the save menu and the HUD at 4x by eye; seed 7's turbo run played identically at both scales, in
-4.96 s and 5.16 s; the save path under ASan and UBSan at 4x. Fuzz runs use 1x.
-
-Fixed 2026-12-02: the sea at the first area showed ghost pillars and blocks at 4x until the player
-moved. `renderer_draw_faces` left texture unit 1 (the blend backdrop) active, so a page decoded for a
-batch's first face bound there, and that batch's semi-transparent faces blended with a texture page.
-At 1x the copies mostly landed inside the 256x256 page and hid it. Checked with seed 7's frame 54 at
-4x (ghosts gone), and under ASan and UBSan (only the known reports).
+`display.resolution_scale` (1-8, 4 by default) times the console's 240 lines. Every coordinate the game passes
+stays a console pixel; textures are sampled at the picture's resolution, and the dither pattern stays on the
+console's pixels. Vertices are still the GTE's whole pixels, so edges are sharper but do not move; sub-pixel
+precision is a separate step. `KF_CAPTURE` writes the picture as drawn, at its own resolution.
 
 ## Display mode
 
@@ -333,12 +349,8 @@ display, X11, Windows, two monitors.
 ## Widescreen
 
 Carried 2026-12-02. `display.aspect` ("16:9" by default as on `main`, "4:3", "16:10", "21:9") adds console columns
-either side of the original 320 (32, 53, 120). The renderer's target gets those margins around the
-whole frame buffer (`renderer.h`): a draw or clear whose area is the display buffer reaches into them,
-and a buffer drawn so is presented with them; a buffer that is an uploaded picture (a movie, a loading
-screen) is presented with black margins. The display buffers' right margin shares target columns with
-the frame-buffer columns after them (texture pages): uploads there skip the target and reads take the
-texel mirror, so the textures and copies are unchanged. The runtime's `InitClip` window takes in the
+either side of the original 320 (32, 53, 120). The renderer's target is that much
+wider (`renderer_set_target`), and a movie or a loading screen has black there. The runtime's `InitClip` window takes in the
 margins, so GAME's polygon clipping keeps the faces there. GAME's four full-screen overlays (the fade,
 the damage and magic tints, the two sliding panels in `render_color_overlay.cpp`) reach the margins
 through `kf_hook_picture_margin`, one patched line each. Projection is unchanged, so the 4:3 view is
@@ -359,7 +371,7 @@ the HP/MP panel and the compass sit against the picture's edges as they do again
 
 Carried 2026-12-02 (`display.true_color`, on). The console rounds every pixel to 5 bits a channel
 and dithers; the renderer's shader did the same. With true colour the texel is its 8-bit expansion,
-modulation is by 128ths and blending works at 8 bits, with no dither (`renderer_set_true_color`); off,
+modulation is by 128ths and blending works at 8 bits, with no dither (`PictureOptions::true_color`); off,
 the console's arithmetic is kept exactly. Reads back to the game are still 15-bit words. Checked
 2026-12-02: the first area's capture went from 363 distinct colours (every pixel on the 15-bit grid)
 to 9,790; the title, its fade and the HUD unchanged by eye.

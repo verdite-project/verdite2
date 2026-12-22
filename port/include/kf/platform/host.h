@@ -6,12 +6,14 @@
 #include <kf/platform/item_turn.h>
 #include <kf/platform/types.h>
 
+#include <string>
+
 namespace kf {
-struct Renderer;
 struct Settings;
 class MenuPointer;
 
-bool host_start(const char *title);
+// user_folder: where compiled shader pipelines are kept between runs; "" keeps none.
+bool host_start(const char *title, const std::string &user_folder);
 void host_shutdown();
 // F11: covers the screen or goes back to a window, saved at once.
 void host_toggle_fullscreen();
@@ -67,8 +69,7 @@ GyroTurn host_take_gyro();
 // Sets the pad's two motors (0..0xFFFF) for a little longer than a world
 // update; nothing without a pad that rumbles.
 void host_rumble(u16 low, u16 high);
-Renderer *host_renderer();
-// Shows the renderer's current display area and swaps the window.
+// Shows the picture last handed to the renderer.
 void host_present();
 // Writes the display as drawn, at the renderer's resolution, as a PPM; false
 // when nothing is displayed or path cannot be written.

@@ -12,8 +12,9 @@
 #include <kf/platform/map_key.h>
 #include <kf/platform/menu_mouse.h>
 #include <kf/platform/menu_pointer.h>
+#include <kf/renderer/backend.h>
+#include <kf/renderer/constants.h>
 #include <kf/renderer/picture_rect.h>
-#include <kf/renderer/renderer.h>
 
 #include <SDL3/SDL.h>
 
@@ -21,6 +22,8 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <string_view>
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -30,9 +33,7 @@ namespace kf {
 namespace {
 struct HostState {
     SDL_Window *window;
-    SDL_GLContext context;
     SDL_Gamepad *gamepad;
-    Renderer renderer;
     InputState input;
     std::array<SDL_Keycode, SDL_SCANCODE_COUNT> pressed_keys;
     bool fullscreen = false, borderless = false; // as last asked of the window
@@ -66,7 +67,6 @@ constexpr int gamepad_axis_deadzone = 16000;
 constexpr u32 menu_mouse_button_first = 32; // + SDL_BUTTON_*
 constexpr u32 menu_wheel_up = 64;
 constexpr u32 menu_wheel_down = 65;
-constexpr std::size_t renderer_error_capacity = 2048;
 // The player update asks for its axes every game update; this long without
 // a request, the game is in a menu or loading, and the left stick is a D-pad.
 constexpr Uint64 player_steering_lapse_ns = 200 * ns_per_millisecond;
@@ -210,7 +210,7 @@ std::optional<Picture> shown_picture() {
     int width = 0, height = 0;
     if (!SDL_GetWindowSizeInPixels(host.window, &width, &height))
         return std::nullopt;
-    const PictureShape shape{host.renderer.display.width, host.renderer.display.height, host.renderer.margin};
+    const PictureShape shape{render_width, render_height, renderer_extra_columns()};
     const PictureRect rect = picture_rect(shape, width, height);
     if (rect.width <= 0 || rect.height <= 0)
         return std::nullopt;
@@ -383,34 +383,48 @@ void wait_until_ns(std::uint64_t target) {
         platform_yield(std::min<Uint64>(target - now, maximum_wait_slice_ns));
     }
 }
+// The picture as the options ask for it: its size, and how it is drawn.
+void apply_picture_options(const DisplayOptions &display) {
+    if (!renderer_set_target(render_width + 2 * display.margin_columns, display.resolution_scale))
+        std::fprintf(stderr, "kf2: no render target at %dx with %d columns a side: kept as it was\n",
+                     display.resolution_scale, display.margin_columns);
+    PictureOptions picture;
+    picture.true_color = display.true_color;
+    // Pacing uses the absolute clock, not a second wait for the display.
+    picture.vsync = false;
+    renderer_set_options(picture);
+}
+
+// The window and what draws in it. KF_RENDERER=null draws nothing, for runs only the game's state matters in.
+bool start_renderer(const char *title, const std::string &user_folder) {
+    const char *asked = std::getenv("KF_RENDERER");
+    const bool draws = !asked || std::string_view{asked} != "null";
+    host.window = SDL_CreateWindow(title, 960, 720, SDL_WINDOW_RESIZABLE | (draws ? SDL_WINDOW_VULKAN : 0));
+    if (!host.window) {
+        std::fprintf(stderr, "%s\n", SDL_GetError());
+        return false;
+    }
+    if (!draws)
+        return renderer_start(make_null_backend());
+    BackendStart started = make_vulkan_backend(
+        host.window, user_folder.empty() ? std::filesystem::path{} : std::filesystem::path{user_folder} / "vulkan-pipelines.bin");
+    if (started.backend && renderer_start(std::move(started.backend)))
+        return true;
+    std::fprintf(stderr, "%s\n", started.error.empty() ? "Vulkan: cannot draw" : started.error.c_str());
+    return false;
+}
 } // namespace
 
-bool host_start(const char *title) {
+bool host_start(const char *title, const std::string &user_folder) {
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD | SDL_INIT_AUDIO)) {
         std::fprintf(stderr, "%s\n", SDL_GetError());
         return false;
     }
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-    host.window = SDL_CreateWindow(title, 960, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
-    if (host.window)
-        host.context = SDL_GL_CreateContext(host.window);
-    if (!host.window || !host.context) {
-        std::fprintf(stderr, "%s\n", SDL_GetError());
+    if (!start_renderer(title, user_folder)) {
         host_shutdown();
         return false;
     }
-    // Pacing uses the absolute clock, not a second swap-interval wait.
-    SDL_GL_SetSwapInterval(0);
-    std::array<char, renderer_error_capacity> error{};
-    if (!renderer_init(&host.renderer, settings().display.resolution_scale, settings().display.margin_columns, error.data(),
-                       error.size())) {
-        std::fprintf(stderr, "%s\n", error.data());
-        host_shutdown();
-        return false;
-    }
-    renderer_set_true_color(&host.renderer, settings().display.true_color);
+    apply_picture_options(settings().display);
     host.mouse_look.set_options(settings().mouse);
     bind_inputs();
     open_available_gamepad();
@@ -428,11 +442,7 @@ void host_apply_settings(const Settings &wanted) {
     if (!host.window)
         return;
     const DisplayOptions &display = wanted.display;
-    if (!renderer_set_target(&host.renderer, display.resolution_scale, display.margin_columns))
-        std::fprintf(stderr, "kf2: no render target at %dx with %d columns a side: kept as it was\n",
-                     display.resolution_scale, display.margin_columns);
-    if (host.renderer.true_color != display.true_color)
-        renderer_set_true_color(&host.renderer, display.true_color);
+    apply_picture_options(display);
     host.mouse_look.set_options(wanted.mouse);
     apply_window_mode(display);
 }
@@ -476,10 +486,7 @@ void host_shutdown() {
     sound_shutdown();
     if (host.gamepad)
         SDL_CloseGamepad(host.gamepad);
-    if (host.context) {
-        renderer_release(&host.renderer);
-        SDL_GL_DestroyContext(host.context);
-    }
+    renderer_stop();
     if (host.window)
         SDL_DestroyWindow(host.window);
     host = {};
@@ -654,23 +661,19 @@ u32 host_read_pad() {
     return buttons | left_stick_as_dpad();
 }
 
-Renderer *host_renderer() { return &host.renderer; }
-
 void host_present() {
     if (!host.window)
         return;
     int width = 0, height = 0;
     SDL_GetWindowSizeInPixels(host.window, &width, &height);
-    if (width > 0 && height > 0) {
-        renderer_present(&host.renderer, width, height);
-        SDL_GL_SwapWindow(host.window);
-    }
+    renderer_present(host_clock_ns(), {}, width, height, nullptr);
 }
 
 bool host_write_picture(const char *path) {
-    const Image image = renderer_read_display(&host.renderer);
-    if (image.rgba.empty())
+    const std::optional<Image> captured = renderer_capture();
+    if (!captured)
         return false;
+    const Image &image = *captured;
     std::FILE *file = std::fopen(path, "wb");
     if (!file)
         return false;
@@ -713,4 +716,4 @@ extern "C" int kf_hook_player_axis(enum KfPlayerAxis axis, int limit, int step, 
 }
 
 // Game thread: GAME's full-screen overlays.
-extern "C" int kf_hook_picture_margin(void) { return kf::host.renderer.margin; }
+extern "C" int kf_hook_picture_margin(void) { return kf::renderer_extra_columns(); }

@@ -21,7 +21,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | recorded inputs replay to an identical state (player, creatures, objects, effects, events, map) | in | `scripts/fuzz.py --check-determinism`, `scripts/trace_diff.py` |
 | 64-bit build | in, the default | `verdite-port.md`, "64-bit and 32-bit": same traces, same pictures, same save files |
 | settings saved: only what changed, defaults leave no key, unknown keys stay, written whole; applied live | in | `tests/settings_test.cpp`; a live change's picture against a start's |
-| Vulkan renderer (from Verdite1) | to do | pictures against the GLES renderer's |
+| Vulkan renderer (from Verdite1) | done | pictures and state trace against the OpenGL ES renderer's; Vulkan tests on the GPU and llvmpipe |
 | Windows build | to do | |
 
 ## Display

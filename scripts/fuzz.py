@@ -44,7 +44,7 @@ def environment(exe, seed, run_dir, ticks, extra):
         "KF_TRACE": str(run_dir / "trace.txt"),
         "ASAN_OPTIONS": "detect_leaks=0",
         "UBSAN_OPTIONS": "print_stacktrace=1",
-        "__EGL_VENDOR_LIBRARY_DIRS": env.get("__EGL_VENDOR_LIBRARY_DIRS", "/usr/share/glvnd/egl_vendor.d"),
+        "VK_LOADER_LAYERS_DISABLE": "~implicit~",
         "LD_LIBRARY_PATH": driver_folder(exe) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""),
     })
     if seed is not None:

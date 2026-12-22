@@ -52,7 +52,10 @@ class Game:
             # LeakSanitizer reports one allocation from an uninstrumented library (docs/verdite-port.md).
             "ASAN_OPTIONS": "abort_on_error=0:detect_leaks=0",
             "UBSAN_OPTIONS": "print_stacktrace=1",
-            "__EGL_VENDOR_LIBRARY_DIRS": env.get("__EGL_VENDOR_LIBRARY_DIRS", "/usr/share/glvnd/egl_vendor.d"),
+            # Overlays and frame generators the host inserts stay out; the validation layers come from
+            # the nix shell (VK_LAYER_PATH), and what they report fails the smoke run.
+            "VK_LOADER_LAYERS_DISABLE": "~implicit~",
+            "KF_VK_VALIDATION": "1" if env.get("VK_LAYER_PATH") else "0",
             "LD_LIBRARY_PATH": driver_folder(self.binary) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else ""),
         })
         env.update(extra)

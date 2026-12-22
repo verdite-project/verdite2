@@ -2,8 +2,8 @@
 """Boot the game with no window, press through the title into the first area, walk, warp to another region, quit.
 
 Fails if the game does not start, a command fails, the game never reaches an area, the player does
-not move, the warp does not land, the picture is one flat colour, the game does not exit cleanly, or a
-sanitizer reports anything not listed in KNOWN (retail behaviour, docs/verdite-port.md, "Agent channel
+not move, the warp does not land, the picture is one flat colour, the game does not exit cleanly, the
+Vulkan validation layers report an error, or a sanitizer reports anything not listed in KNOWN (retail behaviour, docs/verdite-port.md, "Agent channel
 and regions"). The memory card, settings and user folder are a fresh temporary folder's, never the player's.
 
     scripts/smoke.py BINARY --disc "<image>.cue"      (or KF_DISC)
@@ -64,6 +64,8 @@ def main():
         output = game.output()
     if problem is None and (reports := sanitizer_reports(output)):
         problem = "a sanitizer reported:\n" + "\n".join(reports)
+    if problem is None and "[vulkan] error" in output:
+        problem = "the Vulkan validation layers reported an error"
     if problem:
         print(output[-4000:])
         print(f"smoke: FAILED: {problem}")

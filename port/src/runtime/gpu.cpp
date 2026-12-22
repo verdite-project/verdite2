@@ -1,24 +1,40 @@
 #include "runtime.h"
 
+#include "display_picture.h"
+
 #include <kf/platform/host.h>
 #include <kf/psx/sdk.h>
-#include <kf/renderer/renderer.h>
+#include <kf/renderer/constants.h>
+#include <kf/renderer/frontend.h>
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
+#include <span>
 #include <unordered_map>
 #include <vector>
 
 // Graphics library calls. Ordering tables are walked synchronously by DrawOTag;
-// each packet becomes a native face drawn in table order into the renderer's
-// frame-buffer target. Tag links hold runtime handles instead of addresses.
+// each packet becomes a native face in the list of the display buffer it is drawn
+// in (display_picture.h). Showing a buffer hands its list to the renderer. Tag links hold runtime handles instead of addresses.
 
 namespace kf::psx {
 namespace {
 constexpr u32 tag_terminator = 0xffffff;
 constexpr u32 tag_address_mask = 0xffffff;
 constexpr std::size_t maximum_packets_per_table = 1u << 20;
+
+// A copy of a display buffer the game holds: the words it was handed, or the
+// place in video memory it was moved to, and the picture the renderer kept.
+struct ScreenCopy {
+    std::vector<u16> words;
+    std::optional<TextureArea> moved_to;
+    u8 kept;
+};
 
 struct GpuState {
     DRAWENV draw;
@@ -27,7 +43,11 @@ struct GpuState {
     bool display_changed;
     std::vector<void *> handles;
     std::unordered_map<void *, u32> handle_of;
-    std::vector<DrawFace> faces;
+    std::array<DisplayPicture, 2> buffers{DisplayPicture{0, 0}, DisplayPicture{0, display_buffer_height}};
+    DisplayPicture *drawn = &buffers[0]; // where the draw environment points; null: at neither
+    DisplayPicture *shown = &buffers[0];
+    std::uint64_t submitted = ~std::uint64_t{0}; // shown's version when the renderer last took it
+    std::vector<ScreenCopy> copies; // the latest last
     const u8 *tim_cursor;
 };
 GpuState gpu;
@@ -58,15 +78,113 @@ BlendMode blend_from_tpage(u16 tpage) {
     }
 }
 
-DrawArea current_area() {
-    return {gpu.draw.clip.x, gpu.draw.clip.y, gpu.draw.clip.w, gpu.draw.clip.h, gpu.draw.dtd != 0};
+// The buffer a display or drawing rectangle is, by its first pixel.
+DisplayPicture *buffer_at(const RECT &rect) {
+    for (DisplayPicture &buffer : gpu.buffers)
+        if (rect.x == buffer.area().x && rect.y == buffer.area().y)
+            return &buffer;
+    warn_once("drawing or display rectangles that are neither buffer");
+    return nullptr;
 }
 
-void flush_faces() {
-    if (gpu.faces.empty())
+void draw_face(const DrawFace &face) {
+    if (gpu.drawn)
+        gpu.drawn->draw(face);
+}
+
+// Hands picture's list to the renderer, as received now.
+void submit(const DisplayPicture &picture) {
+    const std::vector<DrawFace> faces = picture.faces();
+    GameFrame frame;
+    frame.faces = faces;
+    frame.style = picture.style();
+    frame.textures = picture.textures().value_or(renderer_textures().snapshot());
+    renderer_submit(frame, host_clock_ns());
+}
+
+// The picture drawn now and kept by the renderer; what is shown goes back to it at the next present.
+std::optional<u8> keep(const DisplayPicture &picture) {
+    submit(picture);
+    renderer_draw();
+    gpu.submitted = ~std::uint64_t{0};
+    const std::optional<u8> kept = renderer_keep_picture();
+    if (kept) // the slot's copy before is gone
+        std::erase_if(gpu.copies, [&](const ScreenCopy &copy) { return copy.kept == *kept; });
+    return kept;
+}
+
+// The buffer's original pixels out of the picture last drawn, a sample each.
+std::vector<u16> captured_words(int width) {
+    std::vector<u16> words(static_cast<std::size_t>(width) * display_buffer_height);
+    const std::optional<Image> image = renderer_capture();
+    if (!image || image->height < render_height)
+        return words;
+    const u32 scale = image->height / render_height;
+    const u32 margin = image->width / 2 - render_width / 2 * scale;
+    constexpr u16 semitransparent = 0x8000; // no colour is the word of zero, which would not be drawn
+    std::size_t next = 0;
+    for (u32 y = 0; y < u32{display_buffer_height}; ++y) {
+        for (u32 x = 0; x < static_cast<u32>(width); ++x) {
+            const u32 column = margin + (2 * x + 1) * render_width * scale / (2 * static_cast<u32>(width));
+            const u8 *pixel = &image->rgba[(std::size_t{y * scale + scale / 2} * image->width + column) * 4];
+            words[next++] = static_cast<u16>(semitransparent | pixel[0] >> 3 | (pixel[1] >> 3) << 5 | (pixel[2] >> 3) << 10);
+        }
+    }
+    return words;
+}
+
+// A copy of a buffer drawn back as a texture, dimmed (GAME's fade behind a full-screen
+// image): the kept picture at once, with black over it for the dimming. Its later
+// pieces are part of the same. True when source was such a copy.
+bool draw_screen_copy(const DrawFace &face, bool raw) {
+    if (face.material.kind != SurfaceKind::Texture || face.material.source.format != TextureFormat::Direct16)
+        return false;
+    const TextureSource &source = face.material.source;
+    for (const ScreenCopy &copy : gpu.copies) {
+        if (!copy.moved_to || !texture_reads(source, *copy.moved_to))
+            continue;
+        if (source.x != copy.moved_to->x || !gpu.drawn)
+            return true;
+        gpu.drawn->put_kept(copy.kept);
+        const float shade = raw ? 1.0f : std::min(face.vertices[0].r, 1.0f);
+        DrawFace cover{};
+        cover.shape = FaceShape::Quad;
+        cover.keep = static_cast<u8>(std::lround((1 - shade) * color8_scale));
+        const int margin = renderer_extra_columns();
+        for (std::size_t i = 0; i < cover.vertices.size(); ++i) {
+            cover.vertices[i].x = static_cast<float>((i & 1) != 0 ? render_width + margin : -margin);
+            cover.vertices[i].y = (i & 2) != 0 ? render_height : 0;
+        }
+        if (cover.keep != 0)
+            draw_face(cover);
+        return true;
+    }
+    return false;
+}
+
+// Video memory in area is written: a copy that was there is gone.
+void forget_copies_at(const TextureArea &area) {
+    std::erase_if(gpu.copies, [&](const ScreenCopy &copy) { return copy.moved_to && areas_overlap(*copy.moved_to, area); });
+}
+
+void write_words(const TextureArea &area, std::span<const u16> words) {
+    forget_copies_at(area);
+    renderer_textures().write(area, words);
+}
+
+void fill(const TextureArea &area, std::array<u8, 3> color) {
+    if (area.width <= 0 || area.height <= 0)
         return;
-    renderer_draw_faces(host_renderer(), gpu.faces.data(), gpu.faces.size(), current_area());
-    gpu.faces.clear();
+    // The buffers' own words are read by nothing but an upload, which writes them first.
+    const TextureArea &last = gpu.buffers[1].area();
+    if (area.x + area.width > last.width || area.y + area.height > last.y + last.height) {
+        const auto word = static_cast<u16>(color[0] >> 3 | (color[1] >> 3) << 5 | (color[2] >> 3) << 10);
+        write_words(area,
+                    std::vector<u16>(static_cast<std::size_t>(area.width) * static_cast<std::size_t>(area.height), word));
+    }
+    for (DisplayPicture &buffer : gpu.buffers)
+        if (const auto part = buffer.part_of(area))
+            buffer.fill(*part, color);
 }
 
 struct PacketReader {
@@ -76,8 +194,8 @@ struct PacketReader {
 };
 
 void set_position(Vertex &vertex, u32 word) {
-    vertex.x = static_cast<float>(signed11(word) + gpu.draw.ofs[0]);
-    vertex.y = static_cast<float>(signed11(word >> 16) + gpu.draw.ofs[1]);
+    vertex.x = static_cast<float>(signed11(word) + gpu.draw.ofs[0] - gpu.draw.clip.x);
+    vertex.y = static_cast<float>(signed11(word >> 16) + gpu.draw.ofs[1] - gpu.draw.clip.y);
 }
 
 void set_color(Vertex &vertex, u32 word, bool textured) {
@@ -123,7 +241,9 @@ void submit_polygon(const u32 *words) {
     face.material.source = texture_source_from_selectors(tpage, clut);
     face.material.blend = semi ? blend_from_tpage(textured ? tpage : gpu.draw_mode_tpage) : BlendMode::opaque;
     face.material.color_mode = raw ? TextureColorMode::Raw : TextureColorMode::Modulated;
-    gpu.faces.push_back(face);
+    face.dithered = gpu.draw.dtd != 0;
+    if (!draw_screen_copy(face, raw))
+        draw_face(face);
 }
 
 void submit_rectangle(const u32 *words) {
@@ -149,8 +269,8 @@ void submit_rectangle(const u32 *words) {
     }
     DrawFace face{};
     face.shape = FaceShape::Quad;
-    const int x = signed11(position) + gpu.draw.ofs[0];
-    const int y = signed11(position >> 16) + gpu.draw.ofs[1];
+    const int x = signed11(position) + gpu.draw.ofs[0] - gpu.draw.clip.x;
+    const int y = signed11(position >> 16) + gpu.draw.ofs[1] - gpu.draw.clip.y;
     const int u = uv & 0xff, v = (uv >> 8) & 0xff;
     for (int i = 0; i < 4; ++i) {
         auto &vertex = face.vertices[i];
@@ -165,7 +285,9 @@ void submit_rectangle(const u32 *words) {
     face.material.source = texture_source_from_selectors(gpu.draw_mode_tpage, static_cast<u16>(uv >> 16));
     face.material.blend = semi ? blend_from_tpage(gpu.draw_mode_tpage) : BlendMode::opaque;
     face.material.color_mode = raw ? TextureColorMode::Raw : TextureColorMode::Modulated;
-    gpu.faces.push_back(face);
+    face.dithered = gpu.draw.dtd != 0;
+    if (!draw_screen_copy(face, raw))
+        draw_face(face);
 }
 
 void submit_environment(u32 word) {
@@ -209,11 +331,10 @@ void submit_packet(void *packet) {
         } else if (code >= 0xe1 && code <= 0xe6) {
             submit_environment(words[offset]);
         } else if (code == 0x02) {
-            flush_faces();
             const u32 position = words[offset + 1], size_word = words[offset + 2];
-            renderer_fill(host_renderer(), position & 0x3f0, (position >> 16) & 0x1ff,
-                          ((size_word & 0x3ff) + 15) & ~15, (size_word >> 16) & 0x1ff, words[offset] & 0xff,
-                          (words[offset] >> 8) & 0xff, (words[offset] >> 16) & 0xff);
+            fill({static_cast<int>(position & 0x3f0), static_cast<int>((position >> 16) & 0x1ff),
+                  static_cast<int>(((size_word & 0x3ff) + 15) & ~15u), static_cast<int>((size_word >> 16) & 0x1ff)},
+                 {static_cast<u8>(words[offset]), static_cast<u8>(words[offset] >> 8), static_cast<u8>(words[offset] >> 16)});
             size = 3;
         } else if (code != 0) {
             warn_once("unknown GPU packets");
@@ -241,11 +362,20 @@ void capture_display() {
     host_write_picture(path);
 }
 
-void gpu_present() {
-    if (!gpu.display_changed) {
-        host_present();
-        capture_display();
+namespace {
+void present_shown() {
+    if (gpu.shown->version() != gpu.submitted) {
+        submit(*gpu.shown);
+        gpu.submitted = gpu.shown->version();
     }
+    host_present();
+    capture_display();
+}
+} // namespace
+
+void gpu_present() {
+    if (!gpu.display_changed)
+        present_shown();
     gpu.display_changed = false;
 }
 } // namespace kf::psx
@@ -280,19 +410,24 @@ DISPENV *SetDefDispEnv(DISPENV *env, int x, int y, int w, int h) {
 }
 
 DRAWENV *PutDrawEnv(DRAWENV *env) {
-    flush_faces();
     gpu.draw = *env;
     gpu.draw_mode_tpage = env->tpage;
+    gpu.drawn = buffer_at(env->clip);
+    if (gpu.drawn)
+        gpu.drawn->set_width(env->clip.w);
     if (env->isbg)
-        renderer_fill(host_renderer(), env->clip.x, env->clip.y, env->clip.w, env->clip.h, env->r0, env->g0, env->b0);
+        fill({env->clip.x, env->clip.y, env->clip.w, env->clip.h}, {env->r0, env->g0, env->b0});
     return env;
 }
 
 DISPENV *PutDispEnv(DISPENV *env) {
     gpu.display = *env;
-    renderer_set_display(host_renderer(), {env->disp.x, env->disp.y, env->disp.w, env->disp.h});
-    host_present();
-    capture_display();
+    if (DisplayPicture *buffer = buffer_at(env->disp); buffer && buffer != gpu.shown) {
+        gpu.shown = buffer;
+        gpu.submitted = ~std::uint64_t{0};
+    }
+    gpu.shown->set_width(env->disp.w);
+    present_shown();
     gpu.display_changed = true;
     return env;
 }
@@ -325,32 +460,79 @@ void DrawOTag(u_int *p) {
             host_fail("Ordering table link does not name a registered packet.");
         packet = gpu.handles[next];
     }
-    flush_faces();
+    if (gpu.drawn)
+        gpu.drawn->set_textures(renderer_textures().snapshot());
 }
 
 int ClearImage(RECT *rect, u_char r, u_char g, u_char b) {
-    flush_faces();
-    renderer_fill(host_renderer(), rect->x, rect->y, rect->w, rect->h, r, g, b);
+    fill({rect->x, rect->y, rect->w, rect->h}, {r, g, b});
     return 0;
 }
 
 int LoadImage(RECT *rect, u_int *p) {
-    flush_faces();
-    renderer_write_vram(host_renderer(), rect->x, rect->y, rect->w, rect->h, reinterpret_cast<const u16 *>(p));
+    const TextureArea area = {rect->x, rect->y, rect->w, rect->h};
+    if (area.width <= 0 || area.height <= 0)
+        return 0;
+    const std::span words(reinterpret_cast<const u16 *>(p),
+                          static_cast<std::size_t>(area.width) * static_cast<std::size_t>(area.height));
+    write_words(area, words);
+    for (DisplayPicture &buffer : gpu.buffers) {
+        const auto part = buffer.part_of(area);
+        if (!part)
+            continue;
+        // The words of a copy of the screen put back: the picture itself, at the resolution it was drawn at.
+        const auto copy = std::ranges::find_if(
+            gpu.copies, [&](const ScreenCopy &held) { return std::ranges::equal(held.words, words); });
+        if (copy != gpu.copies.end() && part->width == buffer.width() && part->height == display_buffer_height)
+            buffer.put_kept(copy->kept);
+        else
+            buffer.upload(*part);
+    }
     return 0;
 }
 
 int StoreImage(RECT *rect, u_int *p) {
-    flush_faces();
-    renderer_read_vram(host_renderer(), rect->x, rect->y, rect->w, rect->h, reinterpret_cast<u16 *>(p));
+    const TextureArea area = {rect->x, rect->y, rect->w, rect->h};
+    if (area.width <= 0 || area.height <= 0)
+        return 0;
+    std::vector<u16> words = renderer_textures().read(area);
+    for (const DisplayPicture &buffer : gpu.buffers) {
+        const auto part = buffer.part_of(area);
+        if (!part)
+            continue;
+        if (part->width != buffer.width() || part->height != display_buffer_height || part->width != area.width) {
+            warn_once("copies of a part of the screen");
+            continue;
+        }
+        const std::optional<u8> kept = keep(buffer);
+        words = captured_words(buffer.width());
+        if (kept)
+            gpu.copies.push_back({words, std::nullopt, *kept});
+    }
+    std::memcpy(p, words.data(), words.size() * sizeof(u16));
     return 0;
 }
 
 int MoveImage(RECT *rect, int x, int y) {
-    flush_faces();
-    if (rect->w <= 0 || rect->h <= 0)
+    const TextureArea from = {rect->x, rect->y, rect->w, rect->h};
+    if (from.width <= 0 || from.height <= 0)
         return 0;
-    renderer_move_vram(host_renderer(), rect->x, rect->y, rect->w, rect->h, x, y);
+    const TextureArea to = {x, y, from.width, from.height};
+    std::vector<u16> words = renderer_textures().read(from);
+    std::optional<u8> kept;
+    for (const DisplayPicture &buffer : gpu.buffers) {
+        const auto part = buffer.part_of(from);
+        if (!part || part->width != buffer.width() || part->height != display_buffer_height || part->width != from.width)
+            continue;
+        kept = keep(buffer);
+        words = captured_words(buffer.width());
+    }
+    write_words(to, words);
+    if (kept)
+        gpu.copies.push_back({{}, to, *kept});
+    for (DisplayPicture &buffer : gpu.buffers)
+        if (const auto part = buffer.part_of(to))
+            buffer.upload(*part);
     return 0;
 }
 

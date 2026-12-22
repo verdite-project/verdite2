@@ -4,7 +4,7 @@
 #include <kf/platform/host.h>
 #include <kf/platform/settings.h>
 #include <kf/psx/sdk.h>
-#include <kf/renderer/renderer.h>
+#include <kf/renderer/frontend.h>
 
 #include <algorithm>
 #include <array>
@@ -318,7 +318,7 @@ int clip_polygon(const SVECTOR *const *vertices, const short *const *uvs, int co
     near_z = std::max(1, clip_setup.near_z);
     far_z = clip_setup.far_z;
     // Widescreen: the window takes in the picture's margins, which can change in play.
-    slope_x = double(clip_setup.half_width + kf::host_renderer()->margin) / clip_setup.distance;
+    slope_x = double(clip_setup.half_width + kf::renderer_extra_columns()) / clip_setup.distance;
     slope_y = double(clip_setup.half_height) / clip_setup.distance;
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z - near_z; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return far_z - p.z; });
@@ -544,7 +544,7 @@ int SquareRoot12(int a) { return static_cast<int>(square_root_scaled(static_cast
 // Game thread: GAME's HUD models (render_active_model_rows).
 extern "C" int kf_hook_hud_shift(int x) {
     constexpr int centre_column = 160;
-    const int margin = kf::host_renderer()->margin;
+    const int margin = kf::renderer_extra_columns();
     if (margin == 0 || !kf::settings().display.hud_at_edges)
         return 0;
     return x < centre_column ? -margin : margin;

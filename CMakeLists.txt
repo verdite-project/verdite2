@@ -137,7 +137,6 @@ file(CHMOD_RECURSE ${KF_SRC}
 # ---- Port layer and libraries -----------------------------------------------------------------------
 if(NOT EMSCRIPTEN)
   find_package(SDL3 CONFIG REQUIRED)
-  find_library(KF_GLES_LIBRARY GLESv2 REQUIRED)
 endif()
 
 # Platform, renderer, audio and the transitional PlayStation library runtime.
@@ -150,6 +149,70 @@ target_include_directories(cjson SYSTEM PUBLIC third_party/cjson)
 add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
 target_compile_options(verdite PRIVATE -Wall -Wextra -Werror)
+
+# The renderer's parts that know no graphics API: batching (on its own thread), video memory and its
+# texture layers, smoothing. Tested on their own.
+find_package(Threads REQUIRED)
+add_library(kf_frontend STATIC
+  port/src/renderer/batch_thread.cpp
+  port/src/renderer/frame_batch.cpp
+  port/src/renderer/light_sets.cpp
+  port/src/renderer/model_transform.cpp
+  port/src/renderer/picture_rect.cpp
+  port/src/renderer/texture_layers.cpp
+  port/src/renderer/texture_mips.cpp
+  port/src/renderer/textures.cpp
+  port/src/renderer/view_rotation.cpp
+  port/src/renderer/view_smoothing.cpp)
+target_include_directories(kf_frontend PUBLIC port/include)
+target_link_libraries(kf_frontend PUBLIC Threads::Threads)
+target_compile_options(kf_frontend PRIVATE -Wall -Wextra -Werror)
+
+# The Vulkan backend: Vulkan 1.1 core, through volk, VMA and vk-bootstrap. Its GLSL shaders are
+# compiled to SPIR-V and embedded as arrays (generated/shaders/<name>.h).
+find_package(VulkanHeaders CONFIG REQUIRED)
+find_package(volk CONFIG REQUIRED)
+find_package(VulkanMemoryAllocator CONFIG REQUIRED)
+find_package(vk-bootstrap CONFIG REQUIRED)
+find_program(KF_GLSLANG glslangValidator REQUIRED)
+set(KF_SHADER_DIR ${CMAKE_SOURCE_DIR}/port/src/renderer/vulkan/shaders)
+set(KF_SHADER_OUT ${CMAKE_BINARY_DIR}/generated/shaders)
+set(KF_SHADER_HEADERS)
+file(GLOB KF_SHADER_INCLUDES CONFIGURE_DEPENDS ${KF_SHADER_DIR}/*.glsl)
+foreach(shader world.vert world.frag surface.frag fullscreen.vert downsample.frag occlusion.frag
+    occlusion_blur.frag ui.vert ui.frag screen_scanlines.frag screen_crt.frag screen_crt_curved.frag
+    screen_sharp_bilinear.frag screen_lcd.frag screen_hyllian_lines.frag screen_hyllian.frag)
+  string(REPLACE "." "_" symbol ${shader})
+  add_custom_command(OUTPUT ${KF_SHADER_OUT}/${symbol}.h
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${KF_SHADER_OUT}
+    COMMAND ${KF_GLSLANG} -V --target-env vulkan1.1 --vn ${symbol} -o ${KF_SHADER_OUT}/${symbol}.h
+      ${KF_SHADER_DIR}/${shader}
+    DEPENDS ${KF_SHADER_DIR}/${shader} ${KF_SHADER_INCLUDES} VERBATIM)
+  list(APPEND KF_SHADER_HEADERS ${KF_SHADER_OUT}/${symbol}.h)
+endforeach()
+# Third-party code: built with its own warnings, not ours.
+add_library(kf_vulkan_libraries STATIC port/src/renderer/vulkan/vulkan_libraries.cpp)
+target_compile_definitions(kf_vulkan_libraries PUBLIC VK_NO_PROTOTYPES VMA_STATIC_VULKAN_FUNCTIONS=0
+  VMA_DYNAMIC_VULKAN_FUNCTIONS=1)
+target_link_libraries(kf_vulkan_libraries PUBLIC Vulkan::Headers volk::volk GPUOpen::VulkanMemoryAllocator
+  vk-bootstrap::vk-bootstrap)
+add_library(kf_vulkan STATIC
+  port/src/renderer/vulkan/vulkan_ambient_occlusion.cpp
+  port/src/renderer/vulkan/vulkan_backend.cpp
+  port/src/renderer/vulkan/vulkan_device.cpp
+  port/src/renderer/vulkan/vulkan_downsample.cpp
+  port/src/renderer/vulkan/vulkan_pipelines.cpp
+  port/src/renderer/vulkan/vulkan_render_pass.cpp
+  port/src/renderer/vulkan/vulkan_resources.cpp
+  port/src/renderer/vulkan/vulkan_screen_pass.cpp
+  port/src/renderer/vulkan/vulkan_surfaces.cpp
+  port/src/renderer/vulkan/vulkan_swapchain.cpp
+  port/src/renderer/vulkan/vulkan_ui.cpp
+  port/src/renderer/vulkan/vulkan_wait.cpp
+  ${KF_SHADER_HEADERS})
+target_include_directories(kf_vulkan PRIVATE ${KF_SHADER_OUT})
+target_link_libraries(kf_vulkan PUBLIC kf_vulkan_libraries kf_frontend SDL3::SDL3 verdite)
+target_compile_options(kf_vulkan PRIVATE -Wall -Wextra -Werror)
 
 add_library(kf_port STATIC
   port/src/audio/codec.cpp
@@ -194,15 +257,15 @@ add_library(kf_port STATIC
   port/src/platform/settings_file.cpp
   port/src/platform/menu_pointer.cpp
   port/src/platform/menu_pointer_hooks.cpp
-  port/src/renderer/picture_rect.cpp
   port/src/platform/settings_page.cpp
   port/src/platform/settings_rows.cpp
   port/src/platform/fuzz.cpp
   port/src/platform/host.cpp
-  port/src/renderer/renderer.cpp
-  port/src/renderer/textures.cpp
+  port/src/renderer/frontend.cpp
+  port/src/renderer/null_backend.cpp
   port/src/runtime/area_modules.cpp
   port/src/runtime/cd.cpp
+  port/src/runtime/display_picture.cpp
   port/src/runtime/disc.cpp
   port/src/runtime/etc.cpp
   port/src/runtime/gpu.cpp
@@ -212,7 +275,7 @@ add_library(kf_port STATIC
   port/src/runtime/press.cpp
   port/src/runtime/sound.cpp)
 target_include_directories(kf_port PUBLIC port/include)
-target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite cjson)
+target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite cjson kf_frontend kf_vulkan)
 target_compile_options(kf_port PRIVATE -Wall -Wextra -Werror)
 
 # ---- The four original programs ---------------------------------------------------------------------
@@ -283,7 +346,7 @@ endforeach()
 
 # ---- The executable ---------------------------------------------------------------------------------
 add_executable(verdite2 port/src/platform/entry.cpp ${KF_PROGRAM_OBJECTS})
-target_link_libraries(verdite2 PRIVATE kf_port ${KF_GLES_LIBRARY})
+target_link_libraries(verdite2 PRIVATE kf_port)
 target_compile_options(verdite2 PRIVATE -Wall -Wextra)
 install(TARGETS verdite2 RUNTIME DESTINATION bin)
 
@@ -416,6 +479,38 @@ if(doctest_FOUND)
     libverdite/tests/fuzz.cpp libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp)
   target_link_libraries(verdite_tests PRIVATE verdite doctest::doctest)
   add_test(NAME libverdite COMMAND verdite_tests)
+
+  add_executable(renderer_test tests/renderer_test.cpp)
+  target_include_directories(renderer_test PRIVATE port/src/renderer)
+  target_link_libraries(renderer_test PRIVATE kf_frontend doctest::doctest)
+  target_compile_options(renderer_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME renderer COMMAND renderer_test)
+
+  add_executable(display_picture_test tests/display_picture_test.cpp port/src/runtime/display_picture.cpp)
+  target_include_directories(display_picture_test PRIVATE port/src/runtime)
+  target_link_libraries(display_picture_test PRIVATE kf_frontend doctest::doctest)
+  target_compile_options(display_picture_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME display_picture COMMAND display_picture_test)
+
+  # The Vulkan backend offscreen on the host's GPU and on its software driver, with the validation
+  # layers on: any validation error fails it. 77: no such device, skipped. Host layers that insert
+  # themselves (overlays, frame generators) stay out, and leaks are not looked for: the drivers' own
+  # are reported, and a leaked Vulkan object is a validation error.
+  add_executable(vulkan_test tests/vulkan_test.cpp)
+  target_include_directories(vulkan_test PRIVATE port/src/renderer)
+  target_link_libraries(vulkan_test PRIVATE kf_vulkan kf_frontend doctest::doctest)
+  target_compile_options(vulkan_test PRIVATE -Wall -Wextra -Werror)
+  set(KF_HOST_LIBRARY_PATH /usr/lib64 CACHE PATH "Where the host's libvulkan.so.1 is, for the Vulkan tests")
+  foreach(device gpu llvmpipe)
+    add_test(NAME vulkan_${device} COMMAND vulkan_test)
+    set(environment KF_VK_VALIDATION=1 LD_LIBRARY_PATH=${KF_HOST_LIBRARY_PATH} VK_LOADER_LAYERS_DISABLE=~implicit~
+      ASAN_OPTIONS=detect_leaks=0)
+    if(device STREQUAL llvmpipe)
+      list(APPEND environment KF_VK_DEVICE=llvmpipe)
+    endif()
+    set_tests_properties(vulkan_${device} PROPERTIES ENVIRONMENT "${environment}" SKIP_RETURN_CODE 77
+      FAIL_REGULAR_EXPRESSION "\\[vulkan\\] error")
+  endforeach()
 
   add_executable(word_size_test tests/word_size_test.cpp)
   target_include_directories(word_size_test PRIVATE port/include ${KF_SRC}/include)

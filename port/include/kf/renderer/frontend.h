@@ -1,0 +1,198 @@
+#ifndef KF_RENDERER_FRONTEND_H
+#define KF_RENDERER_FRONTEND_H
+// The renderer frontend: takes each game update's faces, in the game's terms
+// (DrawFace, FrameStyle), and turns them into batched draws for a backend
+// (backend.h). The game and the host call only this; no backend name appears
+// outside renderer_start's caller.
+//
+// A game update's faces are sorted, batched and uploaded once. Every displayed
+// frame then redraws them from a camera between the last two updates, in the
+// vertex shader, so frame smoothing costs nothing on the CPU.
+#include <kf/psx/sdk.h>
+#include <kf/renderer/constants.h>
+#include <kf/renderer/faces.h>
+#include <kf/renderer/projection.h>
+#include <kf/renderer/textures.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <span>
+#include <variant>
+
+namespace verdite::ui { struct Frame; }
+
+namespace kf {
+class RenderBackend;
+
+// Sharp: nearest texels, evenly sized at any magnification.
+enum class TextureFilter : u8 { Nearest, Bilinear, ThreePoint, Sharp };
+
+// Verdite's ambient occlusion tiers: where the occlusion is measured, and with
+// how many samples.
+//   Low:    the game's own pixels, 8 samples
+//   Medium: 2 x 2 per game pixel, 16 samples
+//   High:   the target's scale, 16 samples
+enum class OcclusionQuality : u8 { Low, Medium, High };
+
+// Where the game's depth cue (its fog) is measured.
+//   Corners:  at each corner, colours blended across the face: the PS1's
+//   Depth:    at each pixel, from its camera depth, as the game measures a corner
+//   Distance: at each pixel, from its distance to the eye, so it does not
+//             shift as the view turns
+// Per pixel, each face keeps the strength the game cued it with.
+enum class FogMode : u8 { Corners, Depth, Distance };
+
+// What the picture is drawn through on its way to the window. The CRT and LCD
+// shaders work on the game's own grid (its columns by 240 lines), whatever the
+// resolution it was drawn at.
+//   None:          scaled as it is: nearest at whole multiples, smoothed otherwise
+//   Scanlines:     dark gaps between the game's lines
+//   Crt:           Timothy Lottes' CRT shader: soft scanlines and an aperture grille
+//   CrtCurved:     the same on a curved tube, through a shadow mask
+//   SharpBilinear: square pixels at any size, blended only where two meet
+//   Lcd:           a handheld's LCD, a faint grid between the game's pixels
+//   CrtHyllian:    Hyllian's CRT shader (MIT), set up by HyllianOptions
+enum class ScreenShader : u8 { None, Scanlines, Crt, CrtCurved, SharpBilinear, Lcd, CrtHyllian };
+inline constexpr std::size_t screen_shader_count = 7;
+
+// The phosphors Hyllian's CRT draws, in window pixels: the plain ones suit a
+// 1080p screen, the 4K ones are drawn larger so they still show at 2160p.
+//   Aperture: vertical stripes (Trinitron);  Slot: stripes in staggered slots;
+//   Dot: a delta of dots;  Shadow: a television's shadow mask, compressed
+enum class CrtMask : u8 { None, Aperture, Aperture4k, Slot, Slot4k, Dot, Dot4k, Shadow };
+inline constexpr std::size_t crt_mask_count = 8;
+
+struct HyllianOptions {
+    CrtMask mask = CrtMask::Aperture;
+    bool curvature = false;
+    float scanlines = 0.72f;    // how dark the gaps between lines are, 0..1 (Hyllian's default)
+    float brightness = 1.0f;    // light added back for what the mask takes, 1..2
+};
+
+struct PictureOptions {
+    bool true_color = false;      // 24-bit shading and blending, no dither
+    bool subpixel = false;        // projected positions keep their fractions
+    bool depth_buffer = false;    // per-pixel occlusion for world faces
+    TextureFilter texture_filter = TextureFilter::Nearest;
+    bool mipmaps = false;
+    bool smoothing = false;       // frames drawn between game updates
+    int supersample = 1;          // N x N pixels per output pixel
+    bool pixel_lighting = false;  // the game's own lights per pixel, from each corner's normal
+    float ambient_occlusion = 0.0f;   // strength, 1: Verdite's judged look (0: off)
+    OcclusionQuality occlusion_quality = OcclusionQuality::Medium;
+    FogMode fog = FogMode::Corners;
+    int anisotropy = 1;           // samples along a slanted texture's long axis (1: none);
+                                  // mipmapped nearest or bilinear filtering only
+    // Camera depth (world units) past which world faces are drawn the game's
+    // way: nearest texels, no ambient occlusion, fog at the corners. 0: nowhere.
+    float enhanced_depth = 0;
+    // Presentation
+    bool vsync = false;           // off: frames are shown as soon as they are drawn
+    ScreenShader screen_shader = ScreenShader::None;
+    HyllianOptions hyllian;
+};
+
+// A colour in the game's units, 0..255.
+struct LightColor {
+    int r, g, b;
+};
+
+// Where a game update saw the world from.
+struct CameraPose {
+    VECTOR position;              // world units
+    SVECTOR rotation;             // the game's angles, 4096 to a turn
+    MATRIX view;                  // the rotation it made of them, world to camera
+    Projection projection;
+};
+
+// How one part of an update's picture moved since the update before
+// (VertexCarry, the game's own transforms), so a smoothed frame can show it in
+// between. GpuVertex::part n is GameFrame::parts[n - 1].
+//
+// A model drawn in the world: its model-to-world transform at both updates,
+// row-major 3 x 4 (world units). In between, its rotation turns, its scale and
+// position blend, and each posed vertex blends along its own way back.
+struct ModelMove {
+    std::array<float, 12> before, now;
+};
+// The compass needle, drawn in screen space: it turns about its pivot (screen
+// pixels) by the yaw the shown view has turned from the update, so it points
+// where the view shown faces.
+struct DialTurn {
+    float pivot_x, pivot_y;
+};
+using PartMove = std::variant<ModelMove, DialTurn>;
+
+// How the game lit a run of faces .
+struct LightSet {
+    MATRIX lights;                // model-space normal to the three light dots, 4096 = 1
+    MATRIX color_matrix;          // the dots to colour, 4096 = 1
+    LightColor ambient;           // the game's back colour, 0..255
+    MATRIX model;                 // model to the update's camera
+};
+
+// One game update's picture, as the game built it: faces in the order they are
+// drawn, the farthest first.
+struct GameFrame {
+    std::span<const DrawFace> faces;
+    FrameStyle style;
+    TextureWords textures;             // video memory as the faces were drawn from it
+    std::optional<CameraPose> camera;   // none: a 2D frame (menus, the opening), never smoothed
+    std::span<const PartMove> parts;   // what moved since the update before
+    std::span<const LightSet> light_sets;   // [n - 1]: DrawFace::light_set n
+    // The look input this update added to camera->rotation (angle units), so a
+    // smoothed view keeps showing it while blending towards this update.
+    SVECTOR look_applied{};
+};
+
+// Run every few milliseconds while a backend waits for the GPU or the display, so work that must
+// not stall (the host's sound) goes on through a long wait.
+using WaitTick = void (*)();
+
+// Takes the backend for the rest of the run. False if it cannot draw at all.
+[[nodiscard]] bool renderer_start(std::unique_ptr<RenderBackend> backend);
+// What every backend runs while it waits for the GPU or the display (WaitTick), from now on.
+void renderer_set_wait_tick(WaitTick tick);
+void renderer_stop();
+// The backend's name and the GPU it draws with, one line ("Vulkan: <GPU> ..."); "none" before a start.
+std::string renderer_description();
+
+void renderer_set_options(const PictureOptions &options);
+// The target is logical_width x 240 logical pixels (the original 320 columns
+// centred, widescreen columns either side), each drawn as scale x scale.
+// False, and the old target kept, if logical_width < 320 or scale < 1.
+[[nodiscard]] bool renderer_set_target(int logical_width, int scale);
+int renderer_extra_columns();
+
+// The texture store the game uploads into. A changed page or palette is
+// decoded again the next time a face uses it.
+TextureStore &renderer_textures();
+// A finished game update, received at at_ns (host_clock_ns). Replaces the
+// frame every present draws: a smoothed world update from the first present
+// after it is batched, on the renderer's own thread, so the frames shown
+// meanwhile keep their rhythm; any other before this returns. Faces that are
+// not a triangle or quad are dropped.
+void renderer_submit(const GameFrame &frame, std::uint64_t at_ns);
+// Draws the last submitted frame as seen at now_ns, then the interface (null:
+// none), and presents it to a window of the given size. When smoothing,
+// positions blend between the last two updates while the view turns by
+// pending_look (angle units), the look input the game has not consumed yet,
+// so looking has no update of lag.
+void renderer_present(std::uint64_t now_ns, const SVECTOR &pending_look,
+                      int window_width, int window_height, const verdite::ui::Frame *ui);
+// Draws the submitted frame now, as the game drew it, showing nothing: for
+// renderer_capture and renderer_keep_picture before it is presented.
+void renderer_draw();
+// The picture as last drawn, RGBA8 with the top row first, at the target's
+// size: no letterbox and no overlay, so it can be compared pixel for pixel with
+// another build (KF_CAPTURE). None if the backend cannot read back.
+std::optional<Image> renderer_capture();
+// Keeps the picture as last drawn, to be drawn under a later frame
+// (FrameStyle::kept). Kept until as many more as there are slots are. None if it cannot be.
+std::optional<u8> renderer_keep_picture();
+} // namespace kf
+
+#endif // KF_RENDERER_FRONTEND_H
