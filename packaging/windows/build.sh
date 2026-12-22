@@ -12,9 +12,12 @@ folder="$NAME-$version-win-x64"
 stage="/out/$folder"
 
 # Line tables stay in, so a crash report's offsets can be read against the shipped exe.
+# The builder's own folders are nobody's business.
+short_paths="-ffile-prefix-map=$build=build -ffile-prefix-map=$repo=verdite2"
 cmake -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE="$repo/packaging/windows/toolchain.cmake" \
-  -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_FLAGS=-gline-tables-only
+  -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+  -DCMAKE_C_FLAGS="$short_paths" -DCMAKE_CXX_FLAGS="$short_paths -gline-tables-only"
 cmake --build "$build" --target verdite2
 
 rm -rf "$stage"
@@ -31,6 +34,10 @@ cp /opt/llvm-mingw/x86_64-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.tx
 if x86_64-w64-mingw32-objdump -p "$stage/$NAME.exe" | grep 'DLL Name' \
     | grep -iE 'libc\+\+|libunwind|libwinpthread|libgcc|vulkan'; then
   echo "$NAME.exe links a library the package does not carry" >&2
+  exit 1
+fi
+if grep -rqaF "$repo" "$stage"; then
+  echo "the package names the folder it was built from: $repo" >&2
   exit 1
 fi
 (cd /out && rm -f "$folder.zip" && zip -qr "$folder.zip" "$folder")

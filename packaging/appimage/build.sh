@@ -15,9 +15,12 @@ file="$NAME-$version-x86_64.AppImage"
 # Line tables stay in, so a crash report can be read. The C++ runtime is linked in: the game needs
 # only glibc and the libraries every desktop has. libstdc++ 12's stable_sort calls a function clang
 # 21 calls deprecated, which is the header's matter, not the code's.
+# The builder's own folders are nobody's business.
+short_paths="-ffile-prefix-map=$build=build -ffile-prefix-map=$repo=verdite2"
 cmake -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/deps \
   -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-  -DCMAKE_CXX_FLAGS="-gline-tables-only -Wno-error=deprecated-declarations" \
+  -DCMAKE_C_FLAGS="$short_paths" \
+  -DCMAKE_CXX_FLAGS="$short_paths -gline-tables-only -Wno-error=deprecated-declarations" \
   -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -fuse-ld=lld-21" \
   -DCMAKE_INSTALL_RPATH='$ORIGIN/../lib'
 cmake --build "$build" --target verdite2
@@ -43,6 +46,11 @@ done
 # Nothing from the build image but glibc and the system's own libraries may be needed.
 if LD_LIBRARY_PATH='' ldd "$appdir/usr/bin/verdite2" | grep -E 'not found|/opt/deps|libstdc\+\+|libgcc_s'; then
   echo "verdite2 links a library the AppImage does not carry" >&2
+  exit 1
+fi
+
+if grep -rqaF "$repo" "$appdir"; then
+  echo "the package names the folder it was built from: $repo" >&2
   exit 1
 fi
 

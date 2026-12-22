@@ -936,6 +936,8 @@ release is still the owner's step.
 Each package carries the licences of what it links: SDL3, cJSON, volk, VMA, vk-bootstrap, the Vulkan headers,
 and on Windows the mingw-w64 runtime. The Vulkan loader and driver are the player's own.
 
+Neither may name the folder it was built from; the build fails if one does.
+
 Checked 2026-12-22: the AppImage with a `portable.txt` beside it, on a Radeon, to an area and a warp, a picture, a
 crash report in `data/`; the Windows zip under Wine, to an area and quit. Not run: the installer, the workflows,
 `prerelease.sh`, and `release.sh` past its refusal of a bad version.

@@ -116,7 +116,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | feature | status |
 |---|---|
 | Launcher | in, inside the game: it asks for the disc, checks it and remembers it; to do: the language step, the first-run setup, the check for a newer release, the icon off the disc |
-| Packages: Linux, Windows; the release scripts | in: the AppImage was built and played; the Windows zip was played under Wine; the installer and the workflows have never been run (`verdite-port.md`, "Packages") |
+| Packages: Linux, Windows; the release scripts | in: both were built from this branch and played, the Windows zip under Wine without a window; the installer and the workflows have never been run (`verdite-port.md`, "Packages") |
 | Portable install (`portable.txt`) | in |
 | MCP server over the command channel | in (`scripts/mcp_server.py`) without `kf2_nearby` and `kf2_load_save`, whose commands the agent does not have |
 | Disc images: `.cue`/`.bin`, `.iso`, `.chd` | in without `.chd` |
@@ -136,4 +136,3 @@ On local branches only, none pushed or reviewed:
 | `parity/wip-state` | `v2d-state` | save states done and checked before a rebase onto #128's branch, which is resolved but not continued; shortcuts to do |
 | `parity/wip-text` | `v2d-text` | fonts and the Retranslation done; Japanese in part, with uncommitted changes; `.chd` images to do |
 | `parity/wip-interface` | `v2d-ui` | RmlUi vendored; the window, debug panel, setup and map are to do, with uncommitted changes |
-| `parity/wip-package` | `v2d-package` | done and checked, to be reviewed and moved onto the top branch |
