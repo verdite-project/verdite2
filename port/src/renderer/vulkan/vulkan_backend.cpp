@@ -74,8 +74,10 @@ struct FrameSlot {
 
 LightSetRows light_set_rows(const ShownLightSet &set) {
     LightSetRows out{};
+    const std::array<float, 3> fog = {static_cast<float>(set.fog.curve), set.fog.slope, 0};
     for (std::size_t r = 0; r < 3; ++r) {
-        out.rows[r] = {set.dots_from_model[r * 3], set.dots_from_model[r * 3 + 1], set.dots_from_model[r * 3 + 2], 0};
+        out.rows[r] = {set.dots_from_model[r * 3], set.dots_from_model[r * 3 + 1], set.dots_from_model[r * 3 + 2],
+                       fog[r]};
         out.rows[r + 3] = {set.color_matrix[r * 3], set.color_matrix[r * 3 + 1], set.color_matrix[r * 3 + 2],
                            set.ambient[r]};
         out.rows[r + 6] = {set.normal_to_camera[r * 3], set.normal_to_camera[r * 3 + 1],
@@ -653,9 +655,7 @@ DrawConstants VulkanBackend::draw_constants(const FrameView &view) const {
                       (options_.mipmaps ? draw_mipmaps : 0) | (options_.pixel_lighting ? draw_pixel_lighting : 0);
     constants.pixel_scale = static_cast<uint32_t>(scale_);
     constants.carry = view.carry;
-    constants.cue_slope = cue_.slope;
     constants.cue_projection_distance = cue_.projection_distance;
-    constants.fog_color = cue_.far_color;
     constants.anisotropy = static_cast<float>(options_.anisotropy);
     constants.enhanced_depth = options_.enhanced_depth;
     return constants;
@@ -665,7 +665,7 @@ DrawConstants VulkanBackend::draw_constants(const FrameView &view) const {
 void VulkanBackend::measure_occlusion(VkCommandBuffer commands, const DrawConstants &constants, const FrameSlot &slot) {
     const SurfaceFrame frame{vertices_ ? vertices_.buffer() : VK_NULL_HANDLE, runs_, slot.descriptors, constants};
     surfaces_->record(commands, frame);
-    occlusion_->record(commands, constants, options_.ambient_occlusion, cue_.reach);
+    occlusion_->record(commands, constants, options_.ambient_occlusion);
 }
 
 void VulkanBackend::draw_world(VkCommandBuffer commands, const FrameView &view, const FrameSlot &slot) {

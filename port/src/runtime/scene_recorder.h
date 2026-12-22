@@ -1,0 +1,158 @@
+#ifndef KF_RUNTIME_SCENE_RECORDER_H
+#define KF_RUNTIME_SCENE_RECORDER_H
+// What a drawing packet leaves out of the face GAME made it from: where its
+// corners are in the world, to a fraction of a pixel, the light they were lit
+// with and the model they belong to. The geometry library reports each point
+// and colour it works out by the address it writes it to; GAME reports, by
+// hooks (kf/platform/game_hooks.h), what it is drawing and which points each
+// packet took. The runtime asks for a packet's face as it draws the packet.
+// Game thread. Knows no graphics API.
+
+#include "../renderer/vertex_carry.h"
+
+#include <kf/renderer/faces.h>
+#include <kf/renderer/frontend.h>
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <unordered_map>
+#include <vector>
+
+namespace kf::psx {
+// The geometry coprocessor's registers, as the library calls set them.
+struct GeometryState {
+    MATRIX rotation, light, color;
+    s32 back[3], far[3];
+    s32 offset_x, offset_y; // Q16
+    u16 screen;
+    s16 depth_a;
+    s32 depth_b;
+    // rotation's translation with the fraction RotTrans dropped, when it came from there.
+    std::array<double, 3> translation;
+};
+
+enum class DrawnSpace : u8 {
+    view,     // moves with the view: the weapon in the hand, a menu's item
+    world,
+    backdrop, // the sky: turns with the view, is never nearer to it
+};
+
+// A point the library projected, before it was rounded.
+struct ScenePoint {
+    std::array<float, 3> camera, local; // camera space, model space
+    float x = 0, y = 0;                 // the picture's pixels
+    int depth_cue = 0;                  // the library's, 0..4096
+};
+// A colour the library lit.
+struct SceneLight {
+    std::array<float, 3> normal;
+    std::array<u8, 3> tint, clear; // the colour lit, and lit but not yet fogged
+};
+struct SceneFace {
+    std::array<ScenePoint, 4> points;
+    unsigned corners = 0; // 3 or 4
+    DrawnSpace space = DrawnSpace::view;
+    u16 part = 0, light_set = 0; // as DrawFace's
+    bool fogged = false;
+    std::array<std::array<float, 3>, 4> back{}; // each point's way back, model space
+    // The library cut the face at the edges of the view into several packets. The first
+    // stands for the whole face, drawn from this; the others are not drawn.
+    struct Whole {
+        std::array<std::array<float, 2>, 4> uv;
+        std::array<std::array<u8, 3>, 4> colors;
+        SceneLight light;
+    };
+    std::optional<Whole> whole;
+    bool hidden = false;
+};
+// What a finished picture's faces refer to.
+struct Scene {
+    std::optional<CameraPose> camera;
+    std::vector<PartMove> parts;
+    std::vector<LightSet> light_sets;
+};
+
+class SceneRecorder {
+public:
+    // Off, nothing is recorded and packets are drawn as they are.
+    void set_enabled(bool enabled);
+    [[nodiscard]] bool enabled() const { return enabled_; }
+
+    // GAME's side. A picture of the world begins, seen from camera.
+    void begin(const CameraPose &camera);
+    // What is drawn from here on. owner: who a model is (VertexCarry); tag 0 for the rest.
+    void drawing(DrawnSpace space, PartOwner owner);
+    // The vertices about to be projected, all of one model.
+    void vertices(std::span<const SVECTOR> posed, FogCurve curve, const GeometryState &state);
+    // The next are placed on the screen without a projection: their packets are drawn as they are.
+    void vertices_on_screen();
+    // packet's corners are the points written to these addresses.
+    void face(const void *packet, std::span<const void *const> corners, const GeometryState &state);
+    // The first packet of the polygon last given to clipped, lit as the colour written to
+    // shade, and each of the rest.
+    void clipped_face(const void *packet, const void *shade, const GeometryState &state);
+    void clipped_rest(const void *packet);
+
+    // The library's side.
+    void projected(const void *out, const SVECTOR &vertex, const ScenePoint &point);
+    void clipped(std::span<const SVECTOR *const> vertices, std::span<const ScenePoint> points,
+                  std::span<const std::array<float, 2>> uvs);
+    void lit(const void *out, const SceneLight &light);
+    // The colour at in was fogged and written to out.
+    void fogged(const void *in, const void *out);
+
+    // The runtime's side: null when nothing is known of the packet, or the colour.
+    [[nodiscard]] const SceneFace *face_of(const void *packet) const;
+    [[nodiscard]] const SceneLight *light_of(const void *color) const;
+    // The scene of the packets recorded since begin; a new picture starts.
+    [[nodiscard]] Scene finish();
+
+private:
+    u16 light_set_for(const GeometryState &state);
+
+    [[nodiscard]] std::array<float, 3> way_back(const SVECTOR &vertex) const;
+
+    struct Clipped {
+        std::array<ScenePoint, 4> points;
+        std::array<std::array<float, 3>, 4> back;
+        std::array<std::array<float, 2>, 4> uvs;
+        unsigned corners = 0;
+        bool shown = false; // its first packet stands for all of it
+    };
+    bool enabled_ = false;
+    std::optional<CameraPose> camera_;
+    DrawnSpace space_ = DrawnSpace::view;
+    PartOwner owner_{};
+    FogCurve curve_ = FogCurve::none;
+    std::span<const SVECTOR> posed_;
+    u16 part_ = 0;
+    std::span<const std::array<float, 3>> back_;
+    Clipped clipped_;
+    VertexCarry carry_;
+    std::vector<LightSet> light_sets_;
+    struct Point {
+        ScenePoint point;
+        std::array<float, 3> back;
+    };
+    std::unordered_map<const void *, Point> points_;
+    std::unordered_map<const void *, SceneLight> lights_;
+    std::unordered_map<const void *, SceneFace> faces_;
+};
+
+// What a picture's faces take from the scene, beside where they are seen from.
+struct SceneDetail {
+    bool perspective = false; // textures in perspective; the depth buffer needs it
+    bool subpixel = false;    // corners keep their fractions
+};
+// The packet's face as scene places it. lights: each corner's colour, null for one the
+// library did not light.
+[[nodiscard]] DrawFace placed_face(DrawFace packet, const SceneFace &scene, std::span<const SceneLight *const> lights,
+                                   SceneDetail detail);
+
+// The one GAME draws through.
+SceneRecorder &scene_recorder();
+} // namespace kf::psx
+
+#endif // KF_RUNTIME_SCENE_RECORDER_H

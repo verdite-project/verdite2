@@ -7,6 +7,7 @@
 
 #include <kf/renderer/faces.h>
 #include <kf/renderer/textures.h>
+#include "scene_recorder.h"
 
 #include <array>
 #include <cstdint>
@@ -38,6 +39,9 @@ public:
     // face: in the buffer's pixels, over what is there. words: video memory as it is drawn from.
     void draw(const DrawFace &face) { change().push_back({face, {}}); }
     void set_textures(TextureWords words) { textures_ = std::move(words); }
+    // What the faces drawn since the last one refer to, when they are of the world.
+    void set_scene(Scene scene);
+    [[nodiscard]] const Scene &scene() const { return scene_; }
     // Null when what was uploaded since the last draw is still to be read from video memory.
     [[nodiscard]] const std::optional<TextureWords> &textures() const { return textures_; }
 
@@ -59,6 +63,7 @@ private:
     int width_ = 320;
     FrameStyle style_;
     std::vector<Item> items_;
+    Scene scene_;
     std::optional<TextureWords> textures_;
     std::uint64_t version_ = 0;
 };

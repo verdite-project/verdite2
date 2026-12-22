@@ -24,7 +24,7 @@ layout(location = 2) flat in uvec4 in_uv_bounds;
 layout(location = 3) flat in uvec4 in_flags;   // layer, texturing, dither, world
 layout(location = 4) in vec3 in_camera;        // z = 0: not world
 layout(location = 5) in vec3 in_clear;         // the colour before the depth cue
-layout(location = 6) flat in float in_cue_scale;   // 0: not cued
+layout(location = 6) flat in uint in_fogged;      // by its light set's fog
 layout(location = 7) in vec4 in_normal;            // model space, and its length
 layout(location = 8) flat in uvec4 in_light;       // light set (0: none), tint
 layout(location = 9) flat in uint in_keep;         // its share over what is behind it, 255: all
@@ -196,30 +196,42 @@ vec3 lit_clear() {
     return min(vec3(in_light.yzw) * clamp(intensity, 0.0, ir_max) / game_unity, rgb8_max);
 }
 
-// How far the game's cue at the corners, blended across the face, moved the
-// clear colour toward the fog colour, 0..1.
+// How far the game's cue at the corners, blended across the face, took of
+// the clear colour, 0..1.
 float corner_cue() {
-    vec3 toward = vec3(draw.fog_r, draw.fog_g, draw.fog_b) - in_clear;
-    float reach = dot(toward, toward);
-    return reach < 1.0 ? 0.0 : clamp(dot(in_shade - in_clear, toward) / reach, 0.0, 1.0);
+    float reach = dot(in_clear, in_clear);
+    return reach < 1.0 ? 0.0 : clamp(1.0 - dot(in_shade, in_clear) / reach, 0.0, 1.0);
 }
 
-// The game's colour bytes at this fragment. Fog drawn per pixel takes the depth
-// cue render_project_point gives a corner (in floats, without its rounding) at
-// this pixel's depth or distance, and moves the clear colour that far, times
-// the face's scale, toward the fog colour, as render_fog_color does. Lit per
+// How far the game fogs a point at this depth or distance, 0..1: the geometry
+// library's cue (in floats, without its rounding), bent as the game bends it
+// (fog_cue in frontend.h).
+float fog_at(float measured) {
+    uint row = (in_light.x - 1u) * 9u;
+    uint curve = uint(light_sets.rows[row].w);
+    float slope = light_sets.rows[row + 1u].w;
+    float cue = clamp(16.0 * draw.cue_projection_distance * slope / measured + 5120.0, 0.0, game_unity);
+    if (curve == fog_curve_bent)
+        cue += max(cue - 2800.0, 0.0) * 2.0;
+    else if (curve == fog_curve_shifted)
+        cue = max(cue - 800.0, 0.0) * 2.0;
+    else
+        cue = 0.0;
+    return min(cue / game_unity, 1.0);
+}
+
+// The game's colour bytes at this fragment. Fog is black, and drawn per pixel
+// takes its share of the clear colour at this pixel's depth or distance. Lit per
 // pixel, the clear colour is this pixel's own, and fog at the corners moves it
 // as far as the corners' cue moved theirs.
 vec3 shade() {
     bool lit = lit_per_pixel();
     vec3 clear = lit ? lit_clear() : in_clear;
-    bool fog_per_pixel = (draw.flags & (draw_fog_depth | draw_fog_distance)) != 0u && in_cue_scale != 0.0 &&
+    bool fog_per_pixel = (draw.flags & (draw_fog_depth | draw_fog_distance)) != 0u && in_fogged != 0u &&
                          in_camera.z > 0.0 && !plain();
     if (fog_per_pixel) {
         float measured = (draw.flags & draw_fog_distance) != 0u ? length(in_camera) : in_camera.z;
-        float cue = (16.0 * draw.cue_projection_distance * draw.cue_slope / measured + 5120.0) / 4096.0;
-        vec3 fog = vec3(draw.fog_r, draw.fog_g, draw.fog_b);
-        return clear + (fog - clear) * clamp(cue, 0.0, 1.0) * in_cue_scale;
+        return clear * (1.0 - fog_at(measured));
     }
     if (!lit)
         return in_shade;

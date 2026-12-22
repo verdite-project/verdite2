@@ -12,6 +12,7 @@
 #include <kf/platform/map_key.h>
 #include <kf/platform/menu_mouse.h>
 #include <kf/platform/menu_pointer.h>
+#include <kf/psx/drawing.h>
 #include <kf/renderer/backend.h>
 #include <kf/renderer/constants.h>
 #include <kf/renderer/picture_rect.h>
@@ -383,16 +384,65 @@ void wait_until_ns(std::uint64_t target) {
         platform_yield(std::min<Uint64>(target - now, maximum_wait_slice_ns));
     }
 }
+ScreenShader screen_shader(const DisplayOptions &display) {
+    if (display.crt)
+        return ScreenShader::Crt;
+    // 240 lines evenly over the window.
+    return display.downsample ? ScreenShader::SharpBilinear : ScreenShader::None;
+}
+
+FogMode fog_mode(FogMeasure measure) {
+    switch (measure) {
+    case FogMeasure::corners: return FogMode::Corners;
+    case FogMeasure::depth: return FogMode::Depth;
+    case FogMeasure::distance: return FogMode::Distance;
+    }
+    return FogMode::Corners;
+}
+
+PictureOptions picture_options(const Settings &settings) {
+    const DisplayOptions &display = settings.display;
+    const GraphicsOptions &graphics = settings.graphics;
+    PictureOptions out;
+    out.true_color = display.true_color;
+    out.subpixel = graphics.subpixel;
+    out.depth_buffer = graphics.depth_buffer;
+    out.mipmaps = graphics.mipmaps;
+    out.anisotropy = graphics.anisotropy;
+    out.pixel_lighting = graphics.pixel_lighting;
+    out.fog = fog_mode(graphics.fog);
+    if (graphics.ambient_occlusion != AmbientOcclusion::off) {
+        out.ambient_occlusion = 1;
+        out.occlusion_quality = graphics.ambient_occlusion == AmbientOcclusion::low      ? OcclusionQuality::Low
+                                : graphics.ambient_occlusion == AmbientOcclusion::medium ? OcclusionQuality::Medium
+                                                                                         : OcclusionQuality::High;
+    }
+    out.supersample = display.downsample ? display.resolution_scale : 1;
+    out.screen_shader = screen_shader(display);
+    // Pacing uses the absolute clock, not a second wait for the display.
+    out.vsync = false;
+    return out;
+}
+
+DrawingOptions drawing_options(const Settings &settings) {
+    const GraphicsOptions &graphics = settings.graphics;
+    DrawingOptions out;
+    out.perspective = graphics.perspective;
+    out.subpixel = graphics.subpixel;
+    out.in_world = graphics.perspective || graphics.subpixel || graphics.pixel_lighting || graphics.mipmaps ||
+                   graphics.fog != FogMeasure::corners || graphics.ambient_occlusion != AmbientOcclusion::off;
+    out.dither = settings.display.dither;
+    return out;
+}
+
 // The picture as the options ask for it: its size, and how it is drawn.
-void apply_picture_options(const DisplayOptions &display) {
+void apply_picture_options(const Settings &settings) {
+    const DisplayOptions &display = settings.display;
     if (!renderer_set_target(render_width + 2 * display.margin_columns, display.resolution_scale))
         std::fprintf(stderr, "kf2: no render target at %dx with %d columns a side: kept as it was\n",
                      display.resolution_scale, display.margin_columns);
-    PictureOptions picture;
-    picture.true_color = display.true_color;
-    // Pacing uses the absolute clock, not a second wait for the display.
-    picture.vsync = false;
-    renderer_set_options(picture);
+    renderer_set_options(picture_options(settings));
+    drawing_set_options(drawing_options(settings));
 }
 
 // The window and what draws in it. KF_RENDERER=null draws nothing, for runs only the game's state matters in.
@@ -424,7 +474,7 @@ bool host_start(const char *title, const std::string &user_folder) {
         host_shutdown();
         return false;
     }
-    apply_picture_options(settings().display);
+    apply_picture_options(settings());
     host.mouse_look.set_options(settings().mouse);
     bind_inputs();
     open_available_gamepad();
@@ -442,7 +492,7 @@ void host_apply_settings(const Settings &wanted) {
     if (!host.window)
         return;
     const DisplayOptions &display = wanted.display;
-    apply_picture_options(display);
+    apply_picture_options(wanted);
     host.mouse_look.set_options(wanted.mouse);
     apply_window_mode(display);
 }

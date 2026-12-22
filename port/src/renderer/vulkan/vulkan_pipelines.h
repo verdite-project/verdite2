@@ -22,14 +22,11 @@ struct DrawConstants {
     uint32_t pixel_scale;
     uint32_t blend;
     float carry;                         // FrameView::carry
-    // The update's DepthCue, for fog drawn per pixel (draw_fog_*).
-    float cue_slope;
-    float cue_projection_distance;
-    std::array<float, 3> fog_color;
+    float cue_projection_distance;       // DepthCue's, for fog drawn per pixel (draw_fog_*)
     float anisotropy;                    // the trilinear sampler's, 1: none
     float enhanced_depth;                // PictureOptions::enhanced_depth
 };
-static_assert(sizeof(DrawConstants) == 64);
+static_assert(sizeof(DrawConstants) == 48);
 constexpr uint32_t draw_reproject = 1, draw_whole_pixels = 2, draw_true_color = 4, draw_subtract_stp_pass = 8,
                    draw_filter_bilinear = 16, draw_filter_three_point = 32, draw_occlusion = 64,
                    draw_surface_pass = 128, draw_fog_depth = 256, draw_fog_distance = 512, draw_mipmaps = 1024,
@@ -70,7 +67,8 @@ VkPipeline create_fullscreen_pipeline(const VulkanDevice &device, VkPipelineLayo
 // the light sets (LightSetRows). The caller owns it and keeps it past every pipeline.
 constexpr uint32_t world_binding_pages = 0, world_binding_motions = 1, world_binding_smooth_pages = 2,
                    world_binding_light_sets = 3;
-// A ShownLightSet as world.frag reads it: rows of dots_from_model, then of the
+// A ShownLightSet as world.frag reads it: rows of dots_from_model with the fog's
+// curve and slope in the first two's w, then of the
 // colour matrix with the ambient in w, then of normal_to_camera.
 struct LightSetRows {
     std::array<std::array<float, 4>, 9> rows;

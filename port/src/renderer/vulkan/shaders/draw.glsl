@@ -8,10 +8,7 @@ layout(push_constant) uniform DrawConstants {
     uint pixel_scale;
     uint blend;                 // blend_* below
     float carry;                // how much of each vertex's way back is shown
-    // The update's depth cue, for fog drawn per pixel (DepthCue in backend.h).
-    float cue_slope;
-    float cue_projection_distance;
-    float fog_r, fog_g, fog_b;
+    float cue_projection_distance;   // for fog drawn per pixel (DepthCue in backend.h)
     float anisotropy;           // smooth_pages' samples along the long axis, 1: none
     float enhanced_depth;       // past this camera depth, the game's own look; 0: nowhere
 } draw;
@@ -36,6 +33,10 @@ const uint draw_mipmaps = 1024u;
 const uint draw_filter_sharp = 2048u;
 // The game's lights worked out at each pixel of a face that has a light set (world.frag).
 const uint draw_pixel_lighting = 4096u;
+
+// FogCurve in frontend.h.
+const uint fog_curve_bent = 1u;
+const uint fog_curve_shifted = 2u;
 
 const uint blend_opaque = 0u;
 const uint blend_average = 1u;

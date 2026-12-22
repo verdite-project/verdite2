@@ -44,11 +44,31 @@ struct DisplayOptions {
     int margin_columns = 53;
     // In widescreen, the HUD keeps its place against the picture's edges.
     bool hud_at_edges = false;
-    // Shading and blending at 8 bits a channel, without the console's dither.
+    // Shading and blending at 8 bits a channel; off, the console's 5, and its dither or not.
     bool true_color = true;
+    bool dither = false;
+    // The picture averaged back to 240 lines from the resolution it is drawn at; a CRT's look.
+    bool downsample = false;
+    bool crt = false;
+};
+
+enum class AmbientOcclusion : u8 { off, low, medium, high };
+// Where the fog is measured: at each corner, or at each pixel by its depth or its distance.
+enum class FogMeasure : u8 { corners, depth, distance };
+// How the world is drawn, main's defaults (its patches/PortSettings.cs).
+struct GraphicsOptions {
+    bool mipmaps = true;
+    int anisotropy = 16;          // samples, over the mipmaps; 1: none
+    bool pixel_lighting = true;   // the game's lights at each pixel, not each corner
+    AmbientOcclusion ambient_occlusion = AmbientOcclusion::medium;
+    FogMeasure fog = FogMeasure::distance;
+    bool perspective = true;      // textures
+    bool subpixel = true;         // corners keep their fractions
+    bool depth_buffer = true;     // needs perspective
 };
 
 struct Settings {
+    GraphicsOptions graphics;
     DisplayOptions display;
     AnalogOptions analog;
     MouseLookOptions mouse;

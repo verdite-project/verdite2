@@ -94,6 +94,7 @@ std::vector<ShownLightSet> shown_light_sets(std::span<const LightSet> sets, std:
         shown_set.ambient = {static_cast<float>(set.ambient.r), static_cast<float>(set.ambient.g),
                              static_cast<float>(set.ambient.b)};
         shown_set.normal_to_camera = flattened(shown);
+        shown_set.fog = set.fog;
         out.push_back(shown_set);
     }
     return out;

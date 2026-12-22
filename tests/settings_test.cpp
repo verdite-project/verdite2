@@ -61,6 +61,11 @@ void whole_numbers() {
 }
 
 void aspects() {
+    const SettingsRead plain = settings_parse(R"({"graphics": {"mipmaps": false, "ambient_occlusion": "high", "fog": "corners", "anisotropy": 4}})");
+    expect(plain.problems.empty() && !plain.settings.graphics.mipmaps && plain.settings.graphics.anisotropy == 4 &&
+               plain.settings.graphics.ambient_occlusion == AmbientOcclusion::high &&
+               plain.settings.graphics.fog == FogMeasure::corners && plain.settings.graphics.perspective,
+           "graphics options, the rest at their defaults");
     expect(settings_parse(R"({"display": {"aspect": "16:9"}})").settings.display.margin_columns == 53, "16:9: 53 a side");
     expect(settings_parse(R"({"display": {"aspect": "4:3"}})").settings.display.margin_columns == 0, "4:3: no margin");
     const SettingsRead odd = settings_parse(R"({"display": {"aspect": "5:4"}})");

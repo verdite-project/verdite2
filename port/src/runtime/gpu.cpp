@@ -3,6 +3,7 @@
 #include "display_picture.h"
 
 #include <kf/platform/host.h>
+#include <kf/psx/drawing.h>
 #include <kf/psx/sdk.h>
 #include <kf/renderer/constants.h>
 #include <kf/renderer/frontend.h>
@@ -49,6 +50,7 @@ struct GpuState {
     std::uint64_t submitted = ~std::uint64_t{0}; // shown's version when the renderer last took it
     std::vector<ScreenCopy> copies; // the latest last
     const u8 *tim_cursor;
+    DrawingOptions options;
 };
 GpuState gpu;
 
@@ -99,6 +101,10 @@ void submit(const DisplayPicture &picture) {
     frame.faces = faces;
     frame.style = picture.style();
     frame.textures = picture.textures().value_or(renderer_textures().snapshot());
+    const Scene &scene = picture.scene();
+    frame.camera = scene.camera;
+    frame.parts = scene.parts;
+    frame.light_sets = scene.light_sets;
     renderer_submit(frame, host_clock_ns());
 }
 
@@ -211,7 +217,21 @@ void set_uv(Vertex &vertex, u32 word) {
     vertex.v = static_cast<float>((word >> 8) & 0xff) / 256.0f;
 }
 
-void submit_polygon(const u32 *words) {
+// packet's face as GAME placed it in the world, if it told. colors: where each corner's colour is.
+void draw_polygon(const DrawFace &face, const void *packet, const std::array<const void *, 4> &colors) {
+    const SceneFace *scene = scene_recorder().face_of(packet);
+    if (!scene) {
+        draw_face(face);
+        return;
+    }
+    if (scene->hidden)
+        return;
+    std::array<const SceneLight *, 4> lights{};
+    std::ranges::transform(colors, lights.begin(), [](const void *color) { return scene_recorder().light_of(color); });
+    draw_face(placed_face(face, *scene, lights, {gpu.options.perspective, gpu.options.subpixel}));
+}
+
+void submit_polygon(const void *packet, const u32 *words) {
     PacketReader reader{words, 0};
     const u32 first = reader.next();
     const u8 code = static_cast<u8>(first >> 24);
@@ -222,8 +242,10 @@ void submit_polygon(const u32 *words) {
     face.shape = quad ? FaceShape::Quad : FaceShape::Triangle;
     face.shading = gouraud ? FaceShading::Gouraud : FaceShading::Flat;
     u16 clut = 0, tpage = gpu.draw_mode_tpage;
+    std::array<const void *, 4> colors{};
     for (int i = 0; i < count; ++i) {
         auto &vertex = face.vertices[i];
+        colors[static_cast<std::size_t>(i)] = i == 0 || !gouraud ? words : words + reader.index;
         set_color(vertex, (i == 0 || !gouraud) ? first : reader.next(), textured);
         set_position(vertex, reader.next());
         if (textured) {
@@ -241,9 +263,9 @@ void submit_polygon(const u32 *words) {
     face.material.source = texture_source_from_selectors(tpage, clut);
     face.material.blend = semi ? blend_from_tpage(textured ? tpage : gpu.draw_mode_tpage) : BlendMode::opaque;
     face.material.color_mode = raw ? TextureColorMode::Raw : TextureColorMode::Modulated;
-    face.dithered = gpu.draw.dtd != 0;
+    face.dithered = gpu.draw.dtd != 0 && gpu.options.dither;
     if (!draw_screen_copy(face, raw))
-        draw_face(face);
+        draw_polygon(face, packet, colors);
 }
 
 void submit_rectangle(const u32 *words) {
@@ -285,7 +307,7 @@ void submit_rectangle(const u32 *words) {
     face.material.source = texture_source_from_selectors(gpu.draw_mode_tpage, static_cast<u16>(uv >> 16));
     face.material.blend = semi ? blend_from_tpage(gpu.draw_mode_tpage) : BlendMode::opaque;
     face.material.color_mode = raw ? TextureColorMode::Raw : TextureColorMode::Modulated;
-    face.dithered = gpu.draw.dtd != 0;
+    face.dithered = gpu.draw.dtd != 0 && gpu.options.dither;
     if (!draw_screen_copy(face, raw))
         draw_face(face);
 }
@@ -319,7 +341,7 @@ void submit_packet(void *packet) {
             const u32 vertices = quad ? 4 : 3;
             size = 1 + vertices * (1 + (textured ? 1 : 0)) + (gouraud ? vertices - 1 : 0);
             if (offset + size <= length)
-                submit_polygon(words + offset);
+                submit_polygon(packet, words + offset);
         } else if (code >= 0x60 && code < 0x80) {
             const bool textured = code & 0x04;
             size = 2 + (textured ? 1 : 0) + (((code >> 3) & 3) == 0 ? 1 : 0);
@@ -382,6 +404,11 @@ void gpu_present() {
 
 using namespace kf;
 using namespace kf::psx;
+
+void kf::drawing_set_options(const DrawingOptions &options) {
+    scene_recorder().set_enabled(options.in_world);
+    gpu.options = options;
+}
 
 extern "C" {
 int ResetGraph(int) {
@@ -460,8 +487,11 @@ void DrawOTag(u_int *p) {
             host_fail("Ordering table link does not name a registered packet.");
         packet = gpu.handles[next];
     }
-    if (gpu.drawn)
-        gpu.drawn->set_textures(renderer_textures().snapshot());
+    Scene scene = scene_recorder().finish();
+    if (!gpu.drawn)
+        return;
+    gpu.drawn->set_scene(std::move(scene));
+    gpu.drawn->set_textures(renderer_textures().snapshot());
 }
 
 int ClearImage(RECT *rect, u_char r, u_char g, u_char b) {

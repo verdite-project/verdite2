@@ -92,9 +92,11 @@ FrameView unmoved_view(const std::vector<Motion> &motions) {
 }
 
 // Presents the uploaded frame again and returns the picture.
-Image present_and_capture() {
+Image present_and_capture(std::span<const ShownLightSet> light_sets = {}) {
     static const std::vector<Motion> motions(1, Motion{{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}});
-    backend->present(unmoved_view(motions), 0, 0, nullptr);
+    FrameView view = unmoved_view(motions);
+    view.light_sets = light_sets;
+    backend->present(view, 0, 0, nullptr);
     std::optional<Image> picture = backend->capture();
     if (!picture) {
         FAIL("nothing captured");
@@ -358,9 +360,9 @@ namespace {
 constexpr float wall_depth = 14000;
 constexpr u8 wall_clear = 200;
 
-// A wall across the view at wall_depth, cued by the game at scale (the map's
-// 2), its cued colour black so a pixel drawn with it shows.
-std::vector<GpuVertex> cued_wall(u8 scale_quarters) {
+// A wall across the view at wall_depth, fogged by light set 1 or not, its
+// corners' colour black so a pixel drawn with it shows.
+std::vector<GpuVertex> cued_wall(u8 fogged = 1) {
     const float half_width = 30000, half_height = 20000;
     std::vector<GpuVertex> out;
     const GpuVertex corners[4] = {
@@ -370,43 +372,46 @@ std::vector<GpuVertex> cued_wall(u8 scale_quarters) {
     for (GpuVertex &vertex : out) {
         vertex.color = {0, 0, 0, 255};
         vertex.clear_color = {wall_clear, wall_clear, wall_clear};
-        vertex.cue_scale_quarters = scale_quarters;
+        vertex.fogged = fogged;
+        vertex.light_set = 1;
     }
     return out;
 }
 
-// The game's cued grey for a point straight ahead at this depth, as a corner
-// there would get it, in 5 bits. The slope is a cue that starts 5120 below zero.
-constexpr float fog_slope = -20000;
-int game_cued(float depth, int scale) {
-    const float cue = std::clamp((16 * test_projection * fog_slope / depth + 5120) / 4096, 0.0f, 1.0f);
-    return static_cast<int>(static_cast<float>(wall_clear) * std::max(1 - cue * static_cast<float>(scale), 0.0f)) >> 3;
+// The game's fogged grey for a point straight ahead at this depth, as a corner
+// there would get it, in 5 bits.
+constexpr float fog_slope = -10000;
+int game_cued(float depth, FogCurve curve = FogCurve::bent) {
+    const int cue = static_cast<int>(std::clamp(16 * test_projection * fog_slope / depth + 5120, 0.0f, 4096.0f));
+    const float kept = 1 - static_cast<float>(fog_cue(curve, cue)) / 4096;
+    return static_cast<int>(static_cast<float>(wall_clear) * std::max(kept, 0.0f)) >> 3;
 }
 
 DepthCue world_cue() {
     DepthCue cue;
     cue.world = true;
-    cue.slope = fog_slope;
     return cue;
 }
 
 Image draw_fogged(const std::vector<GpuVertex> &vertices, FogMode fog, float enhanced_depth = 0,
-                  const DepthCue &cue = world_cue()) {
+                  const DepthCue &cue = world_cue(), FogCurve curve = FogCurve::bent) {
     PictureOptions options;
     options.fog = fog;
     options.enhanced_depth = enhanced_depth;
     backend->set_options(options);
     const std::vector<DrawRun> runs = {run_of(BlendMode::opaque, 0, vertices.size())};
     backend->upload_frame(vertices, runs, cleared_to(background), cue);
-    Image picture = present_and_capture();
+    ShownLightSet set{};
+    set.fog = {curve, fog_slope};
+    Image picture = present_and_capture({&set, 1});
     backend->set_options({});
     return picture;
 }
 } // namespace
 
 TEST_CASE("vulkan: fog per pixel by depth is the game's cue at the corners' depth") {
-    const Image picture = draw_fogged(cued_wall(8), FogMode::Depth);
-    const int expected = game_cued(wall_depth, 2);
+    const Image picture = draw_fogged(cued_wall(), FogMode::Depth);
+    const int expected = game_cued(wall_depth);
     REQUIRE(expected > 0);
     REQUIRE(expected < wall_clear >> 3);
     for (const int x : {20, 160, 300}) {
@@ -417,25 +422,28 @@ TEST_CASE("vulkan: fog per pixel by depth is the game's cue at the corners' dept
 }
 
 TEST_CASE("vulkan: fog per pixel by distance deepens off the view's centre") {
-    const Image picture = draw_fogged(cued_wall(8), FogMode::Distance);
-    CHECK(std::abs(pixel(picture, 160, 120).r - game_cued(wall_depth, 2)) <= 1);
+    const Image picture = draw_fogged(cued_wall(), FogMode::Distance);
+    CHECK(std::abs(pixel(picture, 160, 120).r - game_cued(wall_depth)) <= 1);
     // 140 columns right of the centre: 140 x 14000 / 200 = 9800 units across.
     const float off_centre = std::hypot(9800.0f, wall_depth);
-    CHECK(std::abs(pixel(picture, 300, 120).r - game_cued(off_centre, 2)) <= 1);
+    CHECK(std::abs(pixel(picture, 300, 120).r - game_cued(off_centre)) <= 1);
     CHECK(pixel(picture, 300, 120).r < pixel(picture, 160, 120).r);
 }
 
-TEST_CASE("vulkan: fog keeps each face's strength, and faces the game did not cue keep their colour") {
-    const Image sprite = draw_fogged(cued_wall(4), FogMode::Depth);
-    CHECK(std::abs(pixel(sprite, 160, 120).r - game_cued(wall_depth, 1)) <= 1);
-    const Image uncued = draw_fogged(cued_wall(0), FogMode::Distance);
-    CHECK(pixel(uncued, 160, 120) == Rgb5{0, 0, 0});
+TEST_CASE("vulkan: each light set bends the fog its own way, and faces the game did not fog keep their colour") {
+    const Image shifted = draw_fogged(cued_wall(), FogMode::Depth, 0, world_cue(), FogCurve::shifted);
+    CHECK(std::abs(pixel(shifted, 160, 120).r - game_cued(wall_depth, FogCurve::shifted)) <= 1);
+    CHECK(game_cued(wall_depth, FogCurve::shifted) != game_cued(wall_depth));
+    const Image clear = draw_fogged(cued_wall(), FogMode::Depth, 0, world_cue(), FogCurve::none);
+    CHECK(pixel(clear, 160, 120).r == wall_clear >> 3);
+    const Image unfogged = draw_fogged(cued_wall(0), FogMode::Distance);
+    CHECK(pixel(unfogged, 160, 120) == Rgb5{0, 0, 0});
 }
 
 TEST_CASE("vulkan: a 2D update's cued faces keep their corners' colours") {
     // A menu's item model: cued by the game, with no world cue to redo.
     constexpr u8 corner_grey = 120;
-    std::vector<GpuVertex> item = cued_wall(8);
+    std::vector<GpuVertex> item = cued_wall();
     for (GpuVertex &vertex : item)
         vertex.color = {corner_grey, corner_grey, corner_grey, 255};
     const Image picture = draw_fogged(item, FogMode::Distance, 0, DepthCue{});
@@ -443,7 +451,7 @@ TEST_CASE("vulkan: a 2D update's cued faces keep their corners' colours") {
 }
 
 TEST_CASE("vulkan: fog at the corners draws the game's own colours") {
-    const Image picture = draw_fogged(cued_wall(8), FogMode::Corners);
+    const Image picture = draw_fogged(cued_wall(), FogMode::Corners);
     CHECK(pixel(picture, 160, 120) == Rgb5{0, 0, 0});
 }
 
@@ -636,9 +644,9 @@ TEST_CASE("vulkan: sharp filtering draws magnified texels evenly sized, nearest 
 
 TEST_CASE("vulkan: past the enhanced depth the game's look is drawn") {
     // The wall at 14000: fogged per pixel nearer than that, the game's (black) corners past it.
-    const Image near = draw_fogged(cued_wall(8), FogMode::Distance, wall_depth + 1000);
-    CHECK(std::abs(pixel(near, 160, 120).r - game_cued(wall_depth, 2)) <= 1);
-    const Image far = draw_fogged(cued_wall(8), FogMode::Distance, wall_depth - 1000);
+    const Image near = draw_fogged(cued_wall(), FogMode::Distance, wall_depth + 1000);
+    CHECK(std::abs(pixel(near, 160, 120).r - game_cued(wall_depth)) <= 1);
+    const Image far = draw_fogged(cued_wall(), FogMode::Distance, wall_depth - 1000);
     CHECK(pixel(far, 160, 120) == Rgb5{0, 0, 0});
     // The checker at 200: averaged nearer than that, its own texels past it.
     const std::vector<GpuVertex> checker = minified_square(checker_low);
@@ -826,7 +834,7 @@ std::vector<GpuVertex> lit_face(float keep) {
         const auto cued = static_cast<u8>(std::lround(clear * keep));
         vertex.color = {cued, cued, cued, 255};
         vertex.clear_color = {clear, clear, clear};
-        vertex.cue_scale_quarters = keep < 1 ? 8 : 0;
+        vertex.fogged = keep < 1 ? 1 : 0;
         vertex.nx = normal.vx;
         vertex.ny = normal.vy;
         vertex.nz = normal.vz;

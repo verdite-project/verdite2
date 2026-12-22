@@ -220,7 +220,7 @@ void AmbientOcclusion::draw_pass(VkCommandBuffer commands, VkPipeline pipeline, 
                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 
-void AmbientOcclusion::record(VkCommandBuffer commands, const DrawConstants &constants, float strength, float reach) {
+void AmbientOcclusion::record(VkCommandBuffer commands, const DrawConstants &constants, float strength) {
     if (!blurred_)
         return;
     const ImageShape &shape = occlusion_.shape();
@@ -231,7 +231,7 @@ void AmbientOcclusion::record(VkCommandBuffer commands, const DrawConstants &con
     occlusion.projection_distance = constants.projection_distance;
     occlusion.strength = judged_strength * std::clamp(strength, 0.0f, 2.0f);
     occlusion.samples = samples_for(quality_);
-    occlusion.max_depth = original_max_depth * reach;
+    occlusion.max_depth = original_max_depth;
     draw_pass(commands, occlusion_pipeline_, occlusion_inputs_, occlusion_, occlusion_framebuffer_,
               VK_IMAGE_LAYOUT_UNDEFINED, std::as_bytes(std::span(&occlusion, 1)));
     draw_pass(commands, blur_pipeline_, blur_inputs_, blurred_, blurred_framebuffer_,

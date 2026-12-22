@@ -8,9 +8,10 @@ constexpr double radians_per_angle_unit = 6.28318530717958647692 / 4096.0;
 constexpr double fixed_one = 4096.0;
 } // namespace
 
-// Rx(x) Rz(z) Ry(-y), as display_set_view_transform composes them.
+// Rx(x) Rz(z) Ry(y), as display_set_view_transform composes them: it negates the yaw, and the
+// game's own Ry (matrix_set_rotation_y) turns the other way.
 Rotation3 exact_view_rotation(const SVECTOR &angles) {
-    const double x = angles.vx * radians_per_angle_unit, y = -angles.vy * radians_per_angle_unit,
+    const double x = angles.vx * radians_per_angle_unit, y = angles.vy * radians_per_angle_unit,
                  z = angles.vz * radians_per_angle_unit;
     const double cx = std::cos(x), cy = std::cos(y), cz = std::cos(z);
     const double sx = std::sin(x), sy = std::sin(y), sz = std::sin(z);

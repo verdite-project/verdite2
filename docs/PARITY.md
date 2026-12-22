@@ -30,7 +30,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 |---|---|---|
 | Display mode: windowed, fullscreen, borderless; F11 | windowed | in |
 | Resolution 240P to 1920P | 960P (x4) | in |
-| Screen filter: downsample, CRT | off | to do |
+| Screen filter: downsample, CRT | off | in; the CRT is Lottes' shader as Verdite1 has it; not seen in a real window |
 | Aspect 4/3, 16/10, 16/9, 21/9 | 16/9 | in |
 | HUD at edges | off | in |
 | Frame rate: original, 30 to 360, uncapped | 60 | to do |
@@ -41,15 +41,15 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | main's setting | default | status |
 |---|---|---|
-| Mipmaps; anisotropic filtering to 16x | on; 16x | to do |
-| Per-pixel lighting | on | to do |
-| Ambient occlusion: low, medium, high | on, medium | to do |
+| Mipmaps; anisotropic filtering to 16x | on; 16x | in; samples need the mipmaps |
+| Per-pixel lighting | on | in |
+| Ambient occlusion: low, medium, high | on, medium | in |
 | No dither; 24-bit colour | on; on | in |
-| Perspective-correct textures | on | to do |
-| Sub-pixel vertices | on | to do |
-| Z-buffer | on | to do |
+| Perspective-correct textures | on | in |
+| Sub-pixel vertices | on | in |
+| Z-buffer | on | in; needs perspective |
 | Render distance, enhancement distance | original | to do |
-| Fog: corners, pixel depth, distance; even fog | distance | to do |
+| Fog: corners, pixel depth, distance; even fog | distance | in; even fog in part: a cut tile fogs on the tiles' curve; to do: blending fog and light between tiles |
 | Murky water, water waves, planar reflections | off, on, on | to do |
 | Projectile lights | on | to do |
 

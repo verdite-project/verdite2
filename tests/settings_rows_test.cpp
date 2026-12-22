@@ -59,6 +59,11 @@ void every_row_is_sound() {
 
 void the_values_read_as_on_main() {
     expect(row_labelled("RESOLUTION").text(4) == "960P", "RESOLUTION 960P");
+    expect(row_labelled("TEXTURE FILTER").text(row_labelled("TEXTURE FILTER").get(Settings{})) == "16X", "16X");
+    expect(row_labelled("TEXTURE FILTER").text(1) == "TRILINEAR", "the mipmaps alone");
+    expect(row_labelled("AMB. OCCLUSION").text(row_labelled("AMB. OCCLUSION").get(Settings{})) == "MEDIUM", "MEDIUM");
+    expect(row_labelled("SHADING").text(row_labelled("SHADING").get(Settings{})) == "SMOOTH", "SMOOTH");
+    expect(row_labelled("FOG").text(row_labelled("FOG").get(Settings{})) == "DISTANCE", "DISTANCE");
     expect(row_labelled("ASPECT").text(53) == "16/9", "ASPECT 16/9");
     expect(row_labelled("ENEMY TURN").text(1) == "ORIGINAL", "ENEMY TURN ORIGINAL");
     expect(row_labelled("ENEMY TURN").text(1.25) == "X1.25", "ENEMY TURN X1.25");

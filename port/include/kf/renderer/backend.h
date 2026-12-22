@@ -47,8 +47,8 @@ struct GpuVertex {
     // The way back to the update before, scaled by FrameView::carry: model space
     // for a model part's vertex, screen pixels (x, y) for a camera-fixed one.
     float bx, by, bz;
-    std::array<u8, 3> clear_color;  // colour before the game's depth cue
-    u8 cue_scale_quarters;          // DrawFace::depth_cue_scale x 4; 0: colour is drawn as given
+    std::array<u8, 3> clear_color;  // colour before the game's fog
+    u8 fogged;                      // DrawFace::fogged: 1 by the light set's fog, 0: colour is drawn as given
     float nx, ny, nz;               // the corner's model-space normal, 4096 = unit
     u16 light_set;                  // FrameView::light_sets index + 1, 0: drawn as color
     u16 last_padding = 0;
@@ -67,19 +67,15 @@ struct ShownLightSet {
     std::array<float, 9> color_matrix;
     std::array<float, 3> ambient;            // 0..255
     std::array<float, 9> normal_to_camera;   // to the shown camera, for point lights
+    Fog fog;
 };
 
-// The game's depth cue for one update, for fog drawn per pixel: a point at
-// depth z (or distance) gets the cue (16 H slope / z + 5120) / 4096, held to
-// 0..1, times its face's scale, and its clear colour moves that far toward
-// far_color. A 2D update (a menu's item model) has none: its faces keep the
-// colours the game cued at their corners.
+// Fog drawn per pixel, for one update: each light set's (Fog) at the pixel's
+// depth or distance. A 2D update (a menu's item model) has none: its faces keep
+// the colours the game fogged at their corners.
 struct DepthCue {
     bool world = false;
-    float slope = 0;
     float projection_distance = 200;     // H
-    std::array<float, 3> far_color{};    // in the vertex colours' units
-    float reach = 1;                     // the fog starts this many times as far
 };
 
 // The fixed-function state a run of triangles shares (one pipeline in Vulkan).

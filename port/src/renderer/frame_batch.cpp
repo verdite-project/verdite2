@@ -164,7 +164,7 @@ struct FaceAttributes {
     VertexTexturing texturing;
     u8 dither;
     u16 part;
-    u8 cue_scale_quarters;
+    u8 fogged;
     u16 light_set;
     std::array<u8, 3> tint;
     u8 keep;
@@ -188,8 +188,8 @@ FaceAttributes face_attributes(const DrawFace &face, u8 layer, const BatchRules 
     // The PS1 dithered modulated textures and gouraud-shaded solids.
     out.dither = face.dithered && (textured ? modulated : face.shading == FaceShading::Gouraud) ? 1 : 0;
     out.part = face.part <= rules.part_count ? face.part : 0;
-    out.cue_scale_quarters = static_cast<u8>(round_within(face.depth_cue_scale * 4, 255));
     out.light_set = face.light_set <= rules.light_set_count ? face.light_set : 0;
+    out.fogged = face.fogged && out.light_set != 0 ? 1 : 0;
     out.tint = face.tint;
     out.keep = face.keep;
     return out;
@@ -220,7 +220,7 @@ GpuVertex gpu_vertex(const Vertex &vertex, const FaceAttributes &face) {
     out.bz = vertex.bz;
     out.clear_color = {color_byte(vertex.clear_r, face.color_unity), color_byte(vertex.clear_g, face.color_unity),
                        color_byte(vertex.clear_b, face.color_unity)};
-    out.cue_scale_quarters = face.cue_scale_quarters;
+    out.fogged = face.fogged;
     out.nx = vertex.nx;
     out.ny = vertex.ny;
     out.nz = vertex.nz;
@@ -264,7 +264,7 @@ FrameBatch batch_faces(std::span<const DrawFace> faces, const BatchRules &rules,
             const auto &[a, b, c] = triangle.corners;
             // Only world geometry is depth tested; 2D and camera-fixed faces keep
             // the game's order (the held weapon relies on its sort depth).
-            const bool depth_test = rules.depth_buffer && is_world(a) && is_world(b) && is_world(c);
+            const bool depth_test = rules.depth_buffer && face.depth_tested && is_world(a) && is_world(b) && is_world(c);
             // Translucent faces are tested but never hide what is drawn after them.
             const DrawState state{blend, depth_test, depth_test && blend == BlendMode::opaque};
             append_triangle(batch, triangle, attributes, state);

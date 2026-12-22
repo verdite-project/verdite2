@@ -176,13 +176,13 @@ void renderer_submit(const GameFrame &frame, std::uint64_t at_ns) {
         rules.near_clip = frame.camera->projection;
     rules.subpixel = options.subpixel;
     rules.part_count = frame.parts.size();
-    rules.light_set_count = options.pixel_lighting ? frame.light_sets.size() : 0;
+    rules.light_set_count = frame.light_sets.size();
     UpdateExtras &extras = frontend.batched_extras;
     extras.style = frame.style;
     extras.camera = frame.camera;
     extras.look_applied = frame.look_applied;
     extras.textures = frame.textures;
-    extras.light_sets.assign(frame.light_sets.begin(), frame.light_sets.begin() + rules.light_set_count);
+    extras.light_sets.assign(frame.light_sets.begin(), frame.light_sets.end());
     extras.parts.assign(frame.parts.begin(), frame.parts.end());
     frontend.batching.start({frame.faces, frame.parts, rules, std::move(texture_changes)});
     // A smoothed world update is shown by the first present after it is batched;

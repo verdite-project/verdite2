@@ -1790,6 +1790,37 @@ index cb0d8d529f2d3a29c29e6bc6cde56b13d2d4a868..a0da2877b0e052da1446994a2da22686
                        COLOR_OVERLAY_TEXTURE_U, COLOR_OVERLAY_TEXTURE_V, COLOR_OVERLAY_TEXTURE_SIZE, COLOR_OVERLAY_TEXTURE_SIZE, TEXTURED_QUAD_SEMI_TRANSPARENT, ACCUMULATED_OVERLAY_TPAGE, OVERLAY_CLUT,
                        *(s16 *)&scene_display_sys.color_overlay_red_sum /
                            scene_display_sys.color_overlay_sample_count,
+diff --git a/src/game/render_frame.cpp b/src/game/render_frame.cpp
+index 2120b667795df4b9bfe348a2247fad9dca93c471..d93e973312457095fca186bad3cc07ea7f0a262a 100644
+--- a/src/game/render_frame.cpp
++++ b/src/game/render_frame.cpp
+@@ -14,6 +14,7 @@
+ #include <kf/lib/enum.h>
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
++#include <kf/platform/game_hooks.h>
+ 
+ void display_toggle_buffer_index(void)
+ {
+@@ -40,6 +41,10 @@ void render_game_frame(const VECTOR *position, const SVECTOR *rotation)
+     notification_update();
+     build_camera_map_cell_layer_masks();
+     display_begin_frame();
++    /* Port: what follows is the world, seen from here. */
++    kf_hook_scene_begin(&scene_display_sys.render_state.view_position,
++                        &scene_display_sys.render_state.view_rotation,
++                        &scene_display_sys.render_state.view_matrix);
+     pool_mark_allocated();
+     render_player_weapon();
+ 
+@@ -94,6 +99,7 @@ void render_game_frame(const VECTOR *position, const SVECTOR *rotation)
+ 
+     render_active_model_rows();
+     notification_draw();
++    kf_hook_drawing(KF_DRAWN_MAP, 0, 0); /* Port */
+     render_map_cell_window();
+     render_scene_and_update_resources();
+     render_sliding_panel_primary();
 diff --git a/src/game/render_map_cells.cpp b/src/game/render_map_cells.cpp
 index 1d148b05329b7b61064a914347d4594bd84baf57..0d55828bffe9d4bb4f9b73fd1d05a4a6c3036772 100644
 --- a/src/game/render_map_cells.cpp
@@ -1821,8 +1852,37 @@ index 1d148b05329b7b61064a914347d4594bd84baf57..0d55828bffe9d4bb4f9b73fd1d05a4a6
              model.t[1] = model_row->translation.vy;
              model.t[2] = model_row->translation.vz;
              RotMatrix(&model_row->rotation, &model);
+diff --git a/src/game/render_map_enqueue.cpp b/src/game/render_map_enqueue.cpp
+index dfdd0a5be9327bf689f076241fd45c6178f21581..d611c34cc5a55aa720a02c3f5259ff3ebe28e2a3 100644
+--- a/src/game/render_map_enqueue.cpp
++++ b/src/game/render_map_enqueue.cpp
+@@ -3,6 +3,8 @@
+ #include <kf/game/tmd_packets.h>
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
++#include <kf/lib/null.h>
++#include <kf/platform/game_hooks.h>
+ 
+ enum {
+     POLY_GT4_WORDS = 12,
+@@ -75,6 +77,7 @@ void render_enqueue_map(u16 object_index)
+             if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth],
+                         (void *)&prim->sdk);
++                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
+             }
+             break;
+         }
+@@ -115,6 +118,7 @@ void render_enqueue_map(u16 object_index)
+             if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth],
+                         (void *)&prim->sdk);
++                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
+             }
+             break;
+         }
 diff --git a/src/game/render_models.cpp b/src/game/render_models.cpp
-index aecc3560724057c62bfedd4f4b16d3439e6cfce9..18cf7780670385b03e1b206cb69c75a2d05ff466 100644
+index aecc3560724057c62bfedd4f4b16d3439e6cfce9..88c22bd2fa8c6dce6f3100ad20c8f603a6b1faee 100644
 --- a/src/game/render_models.cpp
 +++ b/src/game/render_models.cpp
 @@ -14,6 +14,7 @@
@@ -1863,8 +1923,16 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..18cf7780670385b03e1b206cb69c75a2
      if (world_matrix != NULL) {
          MulMatrix2(world_matrix, &model);
      }
+@@ -220,6 +228,7 @@ void render_animated_object(u16 asset_index, const struct EulerAngles *rotation,
+     CollisionRow *lighting;
+     TmdObject *object;
+ 
++    kf_hook_drawing(KF_DRAWN_SKY, 0, 0); /* Port: about the camera, behind everything. */
+     model.t[2] = 0;
+     model.t[1] = 0;
+     model.t[0] = 0;
 diff --git a/src/game/render_scene.cpp b/src/game/render_scene.cpp
-index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..054d53f16acfee25abf25bcccb9722fc127a40f2 100644
+index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..815a57f7a86b80458a1d10c624bcc73e98c9eff9 100644
 --- a/src/game/render_scene.cpp
 +++ b/src/game/render_scene.cpp
 @@ -22,6 +22,7 @@
@@ -1884,7 +1952,15 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..054d53f16acfee25abf25bcccb9722fc
          if (actor->lifecycle != ACTOR_LIFECYCLE_ACTIVE) {
              continue;
          }
-@@ -115,6 +118,7 @@ actor_radius_check:
+@@ -81,6 +84,7 @@ void render_scene_and_update_resources(void)
+ actor_visible:
+         if (resource_registry_get(actor->definition_id + ACTOR_MODEL_REGISTRY_BASE) != NULL) {
+             position = actor_resolve_group_position(actor, &actor_position);
++            kf_hook_drawing(KF_DRAWN_CREATURE, actor - actor_status.actors, actor->definition_id); /* Port */
+             if ((actor->flags & ACTOR_FLAG_RENDER_WITH_IDENTITY_MATRIX) != ACTOR_FLAGS_NONE) {
+                 rotation.z = 0;
+                 rotation.y = 0;
+@@ -115,6 +119,7 @@ actor_radius_check:
              goto actor_visible;
          }
      }
@@ -1892,7 +1968,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..054d53f16acfee25abf25bcccb9722fc
      resource_tmd_update_range(RESOURCE_ARCHIVE_MO, 0, ACTOR_MODEL_REGISTRY_BASE, ACTOR_MODEL_COUNT, tmd_flags);
      resource_vab_update_range(RESOURCE_ARCHIVE_VAB, ACTOR_VAB_ENTRY, 2, ACTOR_VAB_COUNT, vab_flags);
  
-@@ -216,6 +220,7 @@ actor_radius_check:
+@@ -216,6 +221,7 @@ actor_radius_check:
              RenderQueueMode render_mode;
              MapObjectTemplate *object_template;
              SVECTOR *scale;
@@ -1900,7 +1976,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..054d53f16acfee25abf25bcccb9722fc
              if ((object->collision_flags & MAP_OBJECT_FLAG_RADIUS_VISIBLE) != MAP_OBJECT_FLAGS_NONE) {
                  goto map_radius_check;
              }
-@@ -232,13 +237,18 @@ map_ordinary_visible:
+@@ -232,13 +238,20 @@ map_ordinary_visible:
                  rotation.x = object->rotation.vx;
                  rotation.y = object->rotation.vy + ANGLE_HALF_TURN;
                  rotation.z = object->rotation.vz;
@@ -1914,17 +1990,45 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..054d53f16acfee25abf25bcccb9722fc
                      render_mode = (visibility & MAP_LAYER_NEAR_CLIPPED) != MAP_LAYER_NONE
                          ? RENDER_QUEUE_CLIPPED : RENDER_QUEUE_TEXTURED;
                  }
++                kf_hook_drawing(KF_DRAWN_OBJECT, object - map_objects_slots.objects,
++                                enum_encode<u16>(object->object_id)); /* Port */
                  render_world_model(object->layer_mask, enum_encode<u16>(object->object_id) + MAP_OBJECT_MODEL_REGISTRY_BASE,
 -                               &object->position, &rotation, scale,
 +                               drawn_position, &rotation, scale,
                                 &object->tail.animation_cache,
                                 &scene_display_sys.render_state.view_matrix,
                                 object->asset_clip_selector, object->phase_q12,
+@@ -272,6 +285,8 @@ map_radius_check:
+             (map_cell_layer_mask(&effect->position) & effect->map_layer_mask) == MAP_LAYER_NONE) {
+             continue;
+         }
++        kf_hook_drawing(KF_DRAWN_EFFECT, effect - effect_status.records,
++                        enum_encode<u8>(effect->render_id)); /* Port */
+         switch (effect->render_flags & EFFECT_RENDER_TRANSFORM_MASK) {
+         case EFFECT_RENDER_WORLD_TRANSFORM:
+             rotation.x = effect->rotation.vx;
+@@ -328,6 +343,8 @@ map_radius_check:
+         if (placed->model_index != MAP_PLACED_NONE) {
+             visibility = map_cell_layer_mask(&placed->position);
+             if ((visibility & placed->layer_mask) != MAP_LAYER_NONE) {
++                kf_hook_drawing(KF_DRAWN_PLACED, placed - scene_display_sys.map_placed_entries,
++                                placed->model_index); /* Port */
+                 render_world_model(placed->layer_mask,
+                                placed->model_index + MAP_PLACED_ASSET_BASE,
+                                &placed->position, &rotation, NULL, NULL,
 diff --git a/src/game/render_tmd_clipping.cpp b/src/game/render_tmd_clipping.cpp
-index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..d9594eb3a9e3d79157ce98944841cb50463298b0 100644
+index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..6a847d288831c04e622d7db514091526fa922ffd 100644
 --- a/src/game/render_tmd_clipping.cpp
 +++ b/src/game/render_tmd_clipping.cpp
-@@ -12,7 +12,7 @@ enum {
+@@ -3,6 +3,7 @@
+ #include <kf/game/tmd_packets.h>
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
++#include <kf/platform/game_hooks.h>
+ #include <kf/lib/null.h>
+ 
+ enum {
+@@ -12,7 +13,7 @@ enum {
  
  #define CLIPPED_MAP_VERTEX(index) \
          (scene_display_sys.clip_result_vertices[index])
@@ -1933,11 +2037,45 @@ index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..d9594eb3a9e3d79157ce98944841cb50
  
  void render_enqueue_clipped_tmd_polygon(s32 vertex_count, SVECTOR *normal, u16 clut, u16 tpage,
                                          u32 mode, s32 depth_bias)
+@@ -72,6 +73,8 @@ void render_enqueue_clipped_tmd_polygon(s32 vertex_count, SVECTOR *normal, u16 c
+         }
+         AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth & ORDERING_TABLE_INDEX_MASK],
+                 (void *)&packet->sdk);
++        /* Port: a piece of the polygon the library last cut. */
++        kf_hook_clipped_face(packet, next == scene_display_sys.clip_result_vertices + 3, &shade);
+ 
+         second = third;
+     }
+@@ -185,6 +188,7 @@ void render_enqueue_tmd_with_clipping(u16 object_index, s32 depth_bias,
+                 }
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth & 0x1fff],
+                         (void *)&prim->sdk);
++                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
+             } else {
+                 clipped_count = Clip4FTP(TMD_VECTOR(original_vertices, FT4_FACE->vertex0),
+                                          TMD_VECTOR(original_vertices, FT4_FACE->vertex1),
+@@ -253,6 +257,7 @@ void render_enqueue_tmd_with_clipping(u16 object_index, s32 depth_bias,
+                 }
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth & 0x1fff],
+                         (void *)&prim->sdk);
++                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
+             } else {
+                 clipped_count = Clip3FTP(TMD_VECTOR(original_vertices, FT3_FACE->vertex0),
+                                          TMD_VECTOR(original_vertices, FT3_FACE->vertex1),
 diff --git a/src/game/render_tmd_enqueue.cpp b/src/game/render_tmd_enqueue.cpp
-index a74917b65ff46c7312aada0be67f2059c84292c5..0824252e73b02d1a4af6f0dd8e55c3cc39c70317 100644
+index a74917b65ff46c7312aada0be67f2059c84292c5..18997d3f35a2c7ac1e3a8f41ef64ae047d8220bc 100644
 --- a/src/game/render_tmd_enqueue.cpp
 +++ b/src/game/render_tmd_enqueue.cpp
-@@ -53,9 +53,9 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+@@ -4,6 +4,8 @@
+ #include <kf/lib/enum.h>
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
++#include <kf/lib/null.h>
++#include <kf/platform/game_hooks.h>
+ 
+ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+                                 RenderQueueMode render_mode)
+@@ -53,9 +55,9 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
              }
              prim->clut = face->ft3.clut;
              prim->tpage = (face->ft3.tpage & GPU_TPAGE_WITHOUT_ABR) | blend_bits;
@@ -1950,7 +2088,31 @@ index a74917b65ff46c7312aada0be67f2059c84292c5..0824252e73b02d1a4af6f0dd8e55c3cc
              *(u16 *) &prim->u0 = face->ft3.uv0;
              *(u16 *) &prim->u1 = face->ft3.uv1;
              *(u16 *) &prim->u2 = face->ft3.uv2;
-@@ -184,10 +184,10 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+@@ -72,6 +74,7 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             depth += depth_bias;
+             if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)prim);
++                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
+             }
+             break;
+         }
+@@ -114,6 +117,7 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             depth += depth_bias;
+             if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)&prim->sdk);
++                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
+             }
+             break;
+         }
+@@ -162,6 +166,7 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             depth = average + depth_bias;
+             if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)&prim->sdk);
++                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
+             }
+             break;
+         }
+@@ -184,10 +189,10 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
              }
              prim->clut = face->ft4.clut;
              prim->tpage = (face->ft4.tpage & GPU_TPAGE_WITHOUT_ABR) | blend_bits;
@@ -1965,11 +2127,44 @@ index a74917b65ff46c7312aada0be67f2059c84292c5..0824252e73b02d1a4af6f0dd8e55c3cc
              *(u16 *) &prim->u0 = face->ft4.uv0;
              *(u16 *) &prim->u1 = face->ft4.uv1;
              *(u16 *) &prim->u2 = face->ft4.uv2;
+@@ -205,6 +210,7 @@ void render_enqueue_blended_tmd(u16 object_index, s32 depth_bias,
+             depth = average + depth_bias;
+             if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)prim);
++                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
+             }
+             break;
+         }
 diff --git a/src/game/render_tmd_fixed_depth.cpp b/src/game/render_tmd_fixed_depth.cpp
-index 06b481de9b696e7d4258a6955956ca22339afacb..e61766599ced1d8722427ccb79647c7232f72669 100644
+index 06b481de9b696e7d4258a6955956ca22339afacb..5a1271b3d26828694ae1a4830825cf5e7046e4b6 100644
 --- a/src/game/render_tmd_fixed_depth.cpp
 +++ b/src/game/render_tmd_fixed_depth.cpp
-@@ -132,9 +132,9 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+@@ -3,6 +3,8 @@
+ #include <kf/game/tmd_packets.h>
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
++#include <kf/lib/null.h>
++#include <kf/platform/game_hooks.h>
+ 
+ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_depth)
+ {
+@@ -68,6 +70,7 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+             if (depth_index > 0 && (u32)depth_index < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth_index],
+                         (void *)&prim->sdk);
++                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
+             }
+             break;
+         }
+@@ -113,6 +116,7 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+             if (depth_index > 0 && (u32)depth_index < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth_index],
+                         (void *)&prim->sdk);
++                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
+             }
+             break;
+         }
+@@ -132,9 +136,9 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
                  scene_display_sys.display_state.primitive_buffer->end) {
                  return;
              }
@@ -1982,7 +2177,15 @@ index 06b481de9b696e7d4258a6955956ca22339afacb..e61766599ced1d8722427ccb79647c72
              NormalColorCol3(TMD_VECTOR(normals, face->g3.normal0),
                              TMD_VECTOR(normals, face->g3.normal1),
                              TMD_VECTOR(normals, face->g3.normal2),
-@@ -167,10 +167,10 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+@@ -147,6 +151,7 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+             if (depth_index > 0 && (u32)depth_index < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth_index],
+                         (void *)prim);
++                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
+             }
+             break;
+         }
+@@ -167,10 +172,10 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
                  scene_display_sys.display_state.primitive_buffer->end) {
                  return;
              }
@@ -1997,11 +2200,28 @@ index 06b481de9b696e7d4258a6955956ca22339afacb..e61766599ced1d8722427ccb79647c72
              NormalColorCol3(TMD_VECTOR(normals, face->g4.normal0),
                              TMD_VECTOR(normals, face->g4.normal1),
                              TMD_VECTOR(normals, face->g4.normal2),
+@@ -186,6 +191,7 @@ void render_enqueue_tmd_fixed_depth(u16 object_index, s32 blend_mode, s32 fixed_
+             if (depth_index > 0 && (u32)depth_index < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth_index],
+                         (void *)prim);
++                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
+             }
+             break;
+         }
 diff --git a/src/game/render_tmd_textured.cpp b/src/game/render_tmd_textured.cpp
-index 06119897b3e97bebe83d7ed7adcbc49369d0281c..d84e6f5b560079096de00bcad090aa310fcbd3e5 100644
+index 06119897b3e97bebe83d7ed7adcbc49369d0281c..8580343ea37a9fbf3ea4649d6c15f8233868d9aa 100644
 --- a/src/game/render_tmd_textured.cpp
 +++ b/src/game/render_tmd_textured.cpp
-@@ -50,9 +50,9 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+@@ -3,6 +3,8 @@
+ #include <kf/game/tmd_packets.h>
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
++#include <kf/lib/null.h>
++#include <kf/platform/game_hooks.h>
+ 
+ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+ {
+@@ -50,9 +52,9 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
              }
              prim->clut = face->ft3.clut;
              prim->tpage = face->ft3.tpage;
@@ -2014,7 +2234,31 @@ index 06119897b3e97bebe83d7ed7adcbc49369d0281c..d84e6f5b560079096de00bcad090aa31
              *(u16 *) &prim->u0 = face->ft3.uv0;
              *(u16 *) &prim->u1 = face->ft3.uv1;
              *(u16 *) &prim->u2 = face->ft3.uv2;
-@@ -181,10 +181,10 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+@@ -69,6 +71,7 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             depth += depth_bias;
+             if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)prim);
++                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
+             }
+             break;
+         }
+@@ -111,6 +114,7 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             depth += depth_bias;
+             if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)&prim->sdk);
++                kf_hook_face(prim, va, vb, vc, NULL); /* Port: for its true corners. */
+             }
+             break;
+         }
+@@ -159,6 +163,7 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             depth = average + depth_bias;
+             if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)&prim->sdk);
++                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
+             }
+             break;
+         }
+@@ -181,10 +186,10 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
              }
              prim->clut = face->ft4.clut;
              prim->tpage = face->ft4.tpage;
@@ -2029,6 +2273,14 @@ index 06119897b3e97bebe83d7ed7adcbc49369d0281c..d84e6f5b560079096de00bcad090aa31
              *(u16 *) &prim->u0 = face->ft4.uv0;
              *(u16 *) &prim->u1 = face->ft4.uv1;
              *(u16 *) &prim->u2 = face->ft4.uv2;
+@@ -202,6 +207,7 @@ void render_enqueue_textured_tmd(u16 object_index, s32 depth_bias)
+             depth = average + depth_bias;
+             if ((u32)depth < MAP_OT_DEPTH_LIMIT) {
+                 AddPrim((void *)&scene_display_sys.display_state.ordering_table[depth], (void *)prim);
++                kf_hook_face(prim, va, vb, vc, vd); /* Port: for its true corners. */
+             }
+             break;
+         }
 diff --git a/src/game/resource_startup.cpp b/src/game/resource_startup.cpp
 index e99e520b7b15155e62075a5c6ed36b989bcd9660..a53b0dd30437df1c41590f23b4d86e38856690e9 100644
 --- a/src/game/resource_startup.cpp
@@ -2062,95 +2314,18 @@ index e99e520b7b15155e62075a5c6ed36b989bcd9660..a53b0dd30437df1c41590f23b4d86e38
  
      case RESOURCE_TRANSITION_LOAD_MAP_ACTORS:
 diff --git a/src/game/tmd_vertices.cpp b/src/game/tmd_vertices.cpp
-index 125f68b6de1f970f1a76a6a238e1c0d3d9fd2f1a..2899fa99c4ad2aa8b38a1d5808a16181b4b71d30 100644
+index 125f68b6de1f970f1a76a6a238e1c0d3d9fd2f1a..f5eecb4ae2d499e18079c220282d95aba85b186c 100644
 --- a/src/game/tmd_vertices.cpp
 +++ b/src/game/tmd_vertices.cpp
-@@ -134,8 +134,8 @@ void tmd_project_vertices_with_fog(s32 count)
- {
-     ScreenVertex *projected;
-     SVECTOR *vertex;
--    long perspective;
--    long gte_flags;
-+    int perspective;
-+    int gte_flags;
-     s32 remaining;
+@@ -3,6 +3,7 @@
+ #include <kf/game/tmd_packets.h>
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
++#include <kf/platform/game_hooks.h>
  
-     projected = scene_display_sys.tmd_projected_vertices;
-@@ -143,7 +143,7 @@ void tmd_project_vertices_with_fog(s32 count)
-     remaining = count;
-     if (scene_display_sys.render_grid.fog_near_distance >= 32000) {
-         for (remaining--; remaining != -1; remaining--) {
--            projected->sz = RotTransPers(vertex, (long *)projected,
-+            projected->sz = RotTransPers(vertex, (int *)projected,
-                                          &perspective, &gte_flags);
-             projected->depth_cue = 0;
-             projected++;
-@@ -151,7 +151,7 @@ void tmd_project_vertices_with_fog(s32 count)
-         }
-     } else if (scene_display_sys.render_grid.fog_near_distance & FOG_NEAR_FLAG) {
-         for (remaining--; remaining != -1; remaining--) {
--            projected->sz = RotTransPers(vertex, (long *)projected,
-+            projected->sz = RotTransPers(vertex, (int *)projected,
-                                          &perspective, &gte_flags);
-             perspective -= 800;
-             if (perspective < 0) {
-@@ -163,7 +163,7 @@ void tmd_project_vertices_with_fog(s32 count)
-         }
-     } else {
-         for (remaining--; remaining != -1; remaining--) {
--            projected->sz = RotTransPers(vertex, (long *)projected,
-+            projected->sz = RotTransPers(vertex, (int *)projected,
-                                          &perspective, &gte_flags);
-             if (perspective >= 2800) {
-                 perspective += (perspective - 2800) * 2;
-@@ -179,8 +179,8 @@ void tmd_project_vertices_mark_clipped(s32 count)
- {
-     ScreenVertex *projected;
-     SVECTOR *vertex;
--    long perspective;
--    long gte_flags;
-+    int perspective;
-+    int gte_flags;
-     s32 remaining;
+ enum {
  
-     projected = scene_display_sys.tmd_projected_vertices;
-@@ -188,7 +188,7 @@ void tmd_project_vertices_mark_clipped(s32 count)
-     remaining = count;
-     if (scene_display_sys.render_grid.fog_near_distance >= 32000) {
-         for (remaining--; remaining != -1; remaining--) {
--            projected->sz = RotTransPers(vertex, (long *)projected,
-+            projected->sz = RotTransPers(vertex, (int *)projected,
-                                          &perspective, &gte_flags);
-             if (gte_flags != GTE_FLAG_IR0_SATURATED) {
-                 projected->sz = -1;
-@@ -199,7 +199,7 @@ void tmd_project_vertices_mark_clipped(s32 count)
-         }
-     } else {
-         for (remaining--; remaining != -1; remaining--) {
--            projected->sz = RotTransPers(vertex, (long *)projected,
-+            projected->sz = RotTransPers(vertex, (int *)projected,
-                                          &perspective, &gte_flags);
-             if (gte_flags != GTE_FLAG_IR0_SATURATED) {
-                 projected->sz = -1;
-@@ -219,7 +219,7 @@ void tmd_transform_vertices(s32 count)
-     ScreenVertex *projected;
-     SVECTOR *vertex;
-     VECTOR transformed;
--    long gte_flags;
-+    int gte_flags;
-     s32 remaining;
- 
-     projected = scene_display_sys.tmd_projected_vertices;
-@@ -240,7 +240,7 @@ void tmd_transform_vertices_depth(s32 count, s16 depth)
-     ScreenVertex *projected;
-     SVECTOR *vertex;
-     VECTOR transformed;
--    long gte_flags;
-+    int gte_flags;
-     s32 remaining;
- 
-     projected = scene_display_sys.tmd_projected_vertices;
-@@ -260,14 +260,14 @@ void tmd_project_vertices(s32 count)
+@@ -134,16 +135,19 @@ void tmd_project_vertices_with_fog(s32 count)
  {
      ScreenVertex *projected;
      SVECTOR *vertex;
@@ -2162,6 +2337,107 @@ index 125f68b6de1f970f1a76a6a238e1c0d3d9fd2f1a..2899fa99c4ad2aa8b38a1d5808a16181
  
      projected = scene_display_sys.tmd_projected_vertices;
      vertex = scene_display_sys.current_tmd_vertices;
+     remaining = count;
++    /* Port: the vertices as they are posed, and how their fog bends. */
++    kf_hook_vertices(vertex, count, scene_display_sys.render_grid.fog_near_distance >= 32000 ? KF_FOG_NONE
++        : scene_display_sys.render_grid.fog_near_distance & FOG_NEAR_FLAG ? KF_FOG_SHIFTED : KF_FOG_BENT);
+     if (scene_display_sys.render_grid.fog_near_distance >= 32000) {
+         for (remaining--; remaining != -1; remaining--) {
+-            projected->sz = RotTransPers(vertex, (long *)projected,
++            projected->sz = RotTransPers(vertex, (int *)projected,
+                                          &perspective, &gte_flags);
+             projected->depth_cue = 0;
+             projected++;
+@@ -151,7 +155,7 @@ void tmd_project_vertices_with_fog(s32 count)
+         }
+     } else if (scene_display_sys.render_grid.fog_near_distance & FOG_NEAR_FLAG) {
+         for (remaining--; remaining != -1; remaining--) {
+-            projected->sz = RotTransPers(vertex, (long *)projected,
++            projected->sz = RotTransPers(vertex, (int *)projected,
+                                          &perspective, &gte_flags);
+             perspective -= 800;
+             if (perspective < 0) {
+@@ -163,7 +167,7 @@ void tmd_project_vertices_with_fog(s32 count)
+         }
+     } else {
+         for (remaining--; remaining != -1; remaining--) {
+-            projected->sz = RotTransPers(vertex, (long *)projected,
++            projected->sz = RotTransPers(vertex, (int *)projected,
+                                          &perspective, &gte_flags);
+             if (perspective >= 2800) {
+                 perspective += (perspective - 2800) * 2;
+@@ -179,16 +183,18 @@ void tmd_project_vertices_mark_clipped(s32 count)
+ {
+     ScreenVertex *projected;
+     SVECTOR *vertex;
+-    long perspective;
+-    long gte_flags;
++    int perspective;
++    int gte_flags;
+     s32 remaining;
+ 
+     projected = scene_display_sys.tmd_projected_vertices;
+     vertex = scene_display_sys.current_tmd_vertices;
+     remaining = count;
++    /* Port: the vertices as they are posed, and how their fog bends. */
++    kf_hook_vertices(vertex, count, scene_display_sys.render_grid.fog_near_distance >= 32000 ? KF_FOG_NONE : KF_FOG_BENT);
+     if (scene_display_sys.render_grid.fog_near_distance >= 32000) {
+         for (remaining--; remaining != -1; remaining--) {
+-            projected->sz = RotTransPers(vertex, (long *)projected,
++            projected->sz = RotTransPers(vertex, (int *)projected,
+                                          &perspective, &gte_flags);
+             if (gte_flags != GTE_FLAG_IR0_SATURATED) {
+                 projected->sz = -1;
+@@ -199,7 +205,7 @@ void tmd_project_vertices_mark_clipped(s32 count)
+         }
+     } else {
+         for (remaining--; remaining != -1; remaining--) {
+-            projected->sz = RotTransPers(vertex, (long *)projected,
++            projected->sz = RotTransPers(vertex, (int *)projected,
+                                          &perspective, &gte_flags);
+             if (gte_flags != GTE_FLAG_IR0_SATURATED) {
+                 projected->sz = -1;
+@@ -219,11 +225,12 @@ void tmd_transform_vertices(s32 count)
+     ScreenVertex *projected;
+     SVECTOR *vertex;
+     VECTOR transformed;
+-    long gte_flags;
++    int gte_flags;
+     s32 remaining;
+ 
+     projected = scene_display_sys.tmd_projected_vertices;
+     vertex = scene_display_sys.current_tmd_vertices;
++    kf_hook_vertices_on_screen(); /* Port: not projected. */
+     for (remaining = count - 1; remaining != -1; remaining--) {
+         RotTrans(vertex, &transformed, &gte_flags);
+         projected->x = transformed.vx;
+@@ -240,11 +247,12 @@ void tmd_transform_vertices_depth(s32 count, s16 depth)
+     ScreenVertex *projected;
+     SVECTOR *vertex;
+     VECTOR transformed;
+-    long gte_flags;
++    int gte_flags;
+     s32 remaining;
+ 
+     projected = scene_display_sys.tmd_projected_vertices;
+     vertex = scene_display_sys.current_tmd_vertices;
++    kf_hook_vertices_on_screen(); /* Port: not projected. */
+     for (remaining = count - 1; remaining != -1; remaining--) {
+         RotTrans(vertex, &transformed, &gte_flags);
+         projected->x = transformed.vx;
+@@ -260,14 +268,15 @@ void tmd_project_vertices(s32 count)
+ {
+     ScreenVertex *projected;
+     SVECTOR *vertex;
+-    long perspective;
+-    long gte_flags;
++    int perspective;
++    int gte_flags;
+     s32 remaining;
+ 
+     projected = scene_display_sys.tmd_projected_vertices;
+     vertex = scene_display_sys.current_tmd_vertices;
++    kf_hook_vertices(vertex, count, KF_FOG_NONE); /* Port: as they are posed. */
      for (remaining = count - 1; remaining != -1; remaining--) {
 -        projected->sz = RotTransPers(vertex, (long *)projected, &perspective, &gte_flags);
 +        projected->sz = RotTransPers(vertex, (int *)projected, &perspective, &gte_flags);

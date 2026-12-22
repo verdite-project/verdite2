@@ -51,6 +51,7 @@ std::vector<DisplayPicture::Item> &DisplayPicture::change() {
 
 void DisplayPicture::start(FrameStyle style) {
     change().clear();
+    scene_ = {};
     style_ = style;
 }
 
@@ -85,6 +86,11 @@ void DisplayPicture::upload(const TextureArea &part) {
 }
 
 void DisplayPicture::put_kept(u8 kept) { start({{}, kept}); }
+
+void DisplayPicture::set_scene(Scene scene) {
+    if (scene.camera || !scene.light_sets.empty())
+        scene_ = std::move(scene);
+}
 
 std::vector<DrawFace> DisplayPicture::faces() const {
     std::vector<DrawFace> out;

@@ -62,6 +62,24 @@ std::string aspect_text(double margin) {
     return number(margin);
 }
 
+constexpr std::array<double, 4> screen_filters = {0, 1, 2, 3};
+constexpr std::array<double, 4> occlusions = {0, 1, 2, 3};
+constexpr std::array<double, 3> fogs = {0, 1, 2};
+
+// The anisotropic samples; 1: the mipmaps alone, 0: neither.
+constexpr std::array<double, 6> texture_filters = {0, 1, 2, 4, 8, 16};
+std::string texture_filter_text(double value) {
+    return value <= 0 ? "OFF" : value == 1 ? "TRILINEAR" : number(value) + "X";
+}
+
+constexpr double dithered = 0, banded = 1, smooth = 2;
+constexpr std::array<double, 3> shadings = {dithered, banded, smooth};
+double shading(const Settings &s) { return s.display.true_color ? smooth : s.display.dither ? dithered : banded; }
+void set_shading(Settings &s, double value) {
+    s.display.true_color = value == smooth;
+    s.display.dither = value == dithered;
+}
+
 constexpr std::array<double, 12> enemy_turns = {1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3, 4, 5, 6, 8};
 
 constexpr double twin = 0, twin_accelerated = 1, tank = 2;
@@ -97,6 +115,15 @@ constexpr std::array rows = {
                 [](double value) { return number(value * console_lines) + "P"; },
                 [](const Settings &s) -> double { return s.display.resolution_scale; },
                 [](Settings &s, double value) { s.display.resolution_scale = static_cast<int>(value); }},
+    SettingsRow{SettingsTopic::display, "SCREEN FILTER", screen_filters,
+                [](double value) {
+                    return named(std::array{"OFF", "DOWNSAMPLE", "CRT", "DOWNSAMPLE CRT"}, value);
+                },
+                [](const Settings &s) -> double { return (s.display.downsample ? 1 : 0) + (s.display.crt ? 2 : 0); },
+                [](Settings &s, double value) {
+                    s.display.downsample = value == 1 || value == 3;
+                    s.display.crt = value >= 2;
+                }},
     SettingsRow{SettingsTopic::display, "ASPECT", aspect_margins, aspect_text,
                 [](const Settings &s) -> double { return s.display.margin_columns; },
                 [](Settings &s, double value) { s.display.margin_columns = static_cast<int>(value); }},
@@ -105,11 +132,29 @@ constexpr std::array rows = {
                 [](Settings &s, double value) { s.display.hud_at_edges = value != 0; },
                 [](const Settings &s) { return s.display.margin_columns != 0; }},
 
-    // main's NONE (15 bits without the dither) is not an option here yet.
-    SettingsRow{SettingsTopic::graphics, "SHADING", off_on,
-                [](double value) -> std::string { return value != 0 ? "SMOOTH" : "DITHER"; },
-                [](const Settings &s) -> double { return s.display.true_color; },
-                [](Settings &s, double value) { s.display.true_color = value != 0; }},
+    SettingsRow{SettingsTopic::graphics, "TEXTURE FILTER", texture_filters, texture_filter_text,
+                [](const Settings &s) -> double { return s.graphics.mipmaps ? s.graphics.anisotropy : 0; },
+                [](Settings &s, double value) {
+                    s.graphics.mipmaps = value != 0;
+                    s.graphics.anisotropy = std::max(static_cast<int>(value), 1);
+                }},
+    SettingsRow{SettingsTopic::graphics, "PER-PIXEL LIGHT", off_on, off_on_text,
+                [](const Settings &s) -> double { return s.graphics.pixel_lighting; },
+                [](Settings &s, double value) { s.graphics.pixel_lighting = value != 0; }},
+    SettingsRow{SettingsTopic::graphics, "AMB. OCCLUSION", occlusions,
+                [](double value) { return named(std::array{"OFF", "LOW", "MEDIUM", "HIGH"}, value); },
+                [](const Settings &s) { return static_cast<double>(s.graphics.ambient_occlusion); },
+                [](Settings &s, double value) {
+                    s.graphics.ambient_occlusion = static_cast<AmbientOcclusion>(static_cast<int>(value));
+                }},
+    SettingsRow{SettingsTopic::graphics, "SHADING", shadings,
+                [](double value) { return named(std::array{"DITHER", "NONE", "SMOOTH"}, value); }, shading,
+                set_shading},
+
+    SettingsRow{SettingsTopic::world, "FOG", fogs,
+                [](double value) { return named(std::array{"CORNERS", "PIXEL DEPTH", "DISTANCE"}, value); },
+                [](const Settings &s) { return static_cast<double>(s.graphics.fog); },
+                [](Settings &s, double value) { s.graphics.fog = static_cast<FogMeasure>(static_cast<int>(value)); }},
 
     SettingsRow{SettingsTopic::gameplay, "RELOAD ON DEATH", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.death_reload.enabled; },

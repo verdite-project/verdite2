@@ -24,8 +24,8 @@ struct Vertex {
     // model space for a model part, picture pixels (x, y) for the others.
     float lx = 0, ly = 0, lz = 0;
     float bx = 0, by = 0, bz = 0;
-    // The colour before the game's depth cue, in the units of r, g, b
-    // (DrawFace::depth_cue_scale).
+    // The colour before the game's fog, in the units of r, g, b
+    // (DrawFace::fogged).
     float clear_r = 0, clear_g = 0, clear_b = 0;
     // The corner's normal in model space, as the model holds it (4096 = unit).
     // Read only when the face has a light set.
@@ -63,11 +63,13 @@ struct DrawFace {
     FaceMaterial material;
     FaceShading shading = FaceShading::Flat;
     bool dithered = true; // the console would, where it dithers at all
+    // Hidden by nearer world faces, and hiding farther ones, with the depth buffer on. Off for
+    // what the game draws behind everything (the sky), which stands nearer than it looks.
+    bool depth_tested = true;
     // The part it was drawn as (GameFrame::parts index + 1, 0: none).
     u16 part = 0;
-    // The game cued this face's colours by this many times the depth cue of a
-    // point. 0: not cued, so its colours are drawn as given.
-    float depth_cue_scale = 0;
+    // The game fogged this face's colours by its light set's fog. Off: they are drawn as given.
+    bool fogged = false;
     // The light set the game lit this face with (0: lit at the corners only),
     // and the colour it lit.
     u16 light_set = 0;

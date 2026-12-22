@@ -326,6 +326,27 @@ now, where the display buffer had 640. By eye at 16:9: the company movies, the t
 ASan, UBSan and the validation layers: no report but the known ones. The Vulkan tests run on the GPU and on llvmpipe.
 Not checked: another vendor's GPU, the 32-bit build, Windows.
 
+## The world in the picture
+
+Since 2026-12-22, for perspective textures, sub-pixel corners, the depth buffer, mipmaps with anisotropic
+filtering, per-pixel light, ambient occlusion and fog per pixel. All are on by default, as on `main`; the keys are
+`graphics.*` and the rows are on the GRAPHICS and WORLD pages.
+
+- A PlayStation packet holds whole pixels and finished colours. `port/src/runtime/scene_recorder.h` keeps what it
+  leaves out: the geometry library reports each point and colour by the address it writes it to, GAME reports by
+  hooks what it is drawing and which points each packet took, and the runtime joins them as it draws the packet.
+- A packet nobody told of (the HUD, menus, OPEN, END) is drawn as it is. With every option off nothing is recorded.
+- A polygon the library cuts at the view's edges is drawn whole, for the GPU to cut. The window it is kept
+  or dropped by is 1.5 times as wide then, for the frames drawn between updates.
+- The sky is a `Backdrop`: it turns with the view and is not depth tested, as it is a small box round the camera.
+  The weapon stays put on the screen and is drawn in the game's order.
+- Fog belongs to each light set (`Fog`): the library's cue, bent as `tmd_project_vertices_with_fog` bends it. Its colour is black.
+- The game's yaw matrix turns the other way from Verdite1's: `exact_view_rotation` differs from that repo's.
+
+Checked 2026-12-22: with every option off, seed 7's 198 pictures are identical to those of the build before
+and so is the state trace. With the defaults, runs of seeds 3, 5, 11 and 21 were looked at in contact sheets: corners fall
+where the game's do. Not checked: a real window, and the look against `main`'s side by side.
+
 ## Resolution scale
 
 `display.resolution_scale` (1-8, 4 by default) times the console's 240 lines. Every coordinate the game passes
@@ -794,7 +815,9 @@ has it. The options so far:
 
 ```json
 {"display": {"resolution_scale": 4, "aspect": "16:9", "hud_at_edges": false,
-             "true_color": true},
+             "true_color": true, "dither": false, "downsample": false, "crt": false},
+ "graphics": {"mipmaps": true, "anisotropy": 16, "pixel_lighting": true, "ambient_occlusion": "medium",
+              "fog": "distance", "perspective": true, "subpixel": true, "depth_buffer": true},
  "gameplay": {"reload_on_death": true, "enemy_turn": 1.0, "enemy_track": true,
               "cursor_memory": false, "npc_dialogue": false, "gear_compare": true,
               "hit_flash": false, "gold_pickup": false, "pause_in_background": true},

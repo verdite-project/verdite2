@@ -54,7 +54,7 @@ private:
         ModelTransform before, now;
         std::array<double, 12> drawn{};   // the update's own transform, shown once blending is done
     };
-    using PartStep = std::variant<ModelStep, DialTurn>;
+    using PartStep = std::variant<ModelStep, DialTurn, Backdrop>;
     std::optional<CameraPose> previous_, current_;
     SVECTOR look_applied_{};
     std::uint64_t current_ns_ = 0, interval_ns_ = 0;

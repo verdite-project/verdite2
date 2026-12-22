@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "scene_recorder.h"
 
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
@@ -24,15 +25,13 @@ namespace kf::psx {
 namespace {
 using std::int64_t;
 
-struct Geometry {
-    MATRIX rotation, light, color;
-    s32 back[3], far[3];
-    s32 offset_x, offset_y; // Q16
-    u16 screen;
-    s16 depth_a;
-    s32 depth_b;
+GeometryState gte;
+// The last point RotTrans moved, and exactly: the game makes a model's translation of it.
+struct Moved {
+    std::array<s32, 3> rounded;
+    std::array<double, 3> exact;
 };
-Geometry gte;
+Moved last_moved;
 
 constexpr std::array<s16, 1024> quarter_sine = {
     0, 6, 13, 19, 25, 31, 38, 44, 50, 57, 63, 69, 75, 82, 88, 94,
@@ -268,6 +267,35 @@ Projected project_camera(const std::array<s32, 3> &camera, u32 flags) {
     return {x, y, depth, static_cast<s32>(std::clamp<int64_t>(cue, 0, 4096)), finish_flags(flags)};
 }
 
+std::array<double, 3> exact_transform(const SVECTOR &vector) {
+    const std::array<double, 3> components = {double(vector.vx), double(vector.vy), double(vector.vz)};
+    std::array<double, 3> out = gte.translation;
+    for (std::size_t row = 0; row < 3; ++row)
+        for (std::size_t column = 0; column < 3; ++column)
+            out[row] += gte.rotation.m[row][column] * components[column] / 4096.0;
+    return out;
+}
+
+// The point as the scene recorder keeps it. seen: as the library projected it,
+// which stands where the exact projection is too near to be one.
+ScenePoint scene_point(const SVECTOR &vector, const Projected &seen) {
+    const auto camera = exact_transform(vector);
+    ScenePoint out;
+    for (std::size_t axis = 0; axis < 3; ++axis)
+        out.camera[axis] = static_cast<float>(camera[axis]);
+    out.local = {static_cast<float>(vector.vx), static_cast<float>(vector.vy), static_cast<float>(vector.vz)};
+    out.x = seen.x;
+    out.y = seen.y;
+    out.depth_cue = seen.depth_cue;
+    constexpr double q16 = 65536.0;
+    const bool saturated = seen.x == -1024 || seen.x == 1023 || seen.y == -1024 || seen.y == 1023;
+    if (!saturated && camera[2] * 2 > gte.screen) {
+        out.x = static_cast<float>(camera[0] * gte.screen / camera[2] + gte.offset_x / q16);
+        out.y = static_cast<float>(camera[1] * gte.screen / camera[2] + gte.offset_y / q16);
+    }
+    return out;
+}
+
 Projected perspective_transform(const SVECTOR &vector) {
     u32 flags = 0;
     const auto camera = transform(vector, flags);
@@ -320,6 +348,12 @@ int clip_polygon(const SVECTOR *const *vertices, const short *const *uvs, int co
     // Widescreen: the window takes in the picture's margins, which can change in play.
     slope_x = double(clip_setup.half_width + kf::renderer_extra_columns()) / clip_setup.distance;
     slope_y = double(clip_setup.half_height) / clip_setup.distance;
+    // A frame between updates can look past the update's edges: what is a little outside is there too.
+    if (scene_recorder().enabled()) {
+        constexpr double beyond = 1.5;
+        slope_x *= beyond;
+        slope_y *= beyond;
+    }
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z - near_z; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return far_z - p.z; });
     polygon = clip_against(polygon, [](const ClipVertex &p) { return p.z * slope_x - p.x; });
@@ -348,21 +382,50 @@ int clip_polygon(const SVECTOR *const *vertices, const short *const *uvs, int co
     return static_cast<int>(output_count);
 }
 
-CVECTOR light_normal(const SVECTOR &normal, const CVECTOR &base, s16 depth_cue) {
+// The polygon handed to the library to cut, its corners in the order of a quad's.
+void record_clipped(std::span<const SVECTOR *const> vertices, std::span<const short *const> uvs) {
+    if (!scene_recorder().enabled())
+        return;
+    std::array<ScenePoint, 4> points;
+    std::array<std::array<float, 2>, 4> texels;
+    const std::size_t count = std::min({vertices.size(), uvs.size(), points.size()});
+    for (std::size_t i = 0; i < count; ++i) {
+        points[i] = scene_point(*vertices[i], perspective_transform(*vertices[i]));
+        const auto uv = static_cast<u16>(*uvs[i]);
+        texels[i] = {static_cast<float>(uv & 0xff) / 256.0f, static_cast<float>(uv >> 8) / 256.0f};
+    }
+    scene_recorder().clipped(vertices, std::span{points}.first(count), std::span{texels}.first(count));
+}
+
+struct Lit {
+    std::array<u8, 3> clear, color; // before and after its depth cue
+};
+Lit light_colors(const SVECTOR &normal, const CVECTOR &base, s16 depth_cue) {
     std::array<s32, 3> illumination;
     const auto dots = rotate(gte.light, normal);
     for (int row = 0; row < 3; ++row)
         illumination[row] = std::clamp<s32>(dots[row], 0, 32767);
     const u8 tint[3] = {base.r, base.g, base.b};
-    u8 color[3];
+    Lit out{};
     for (int channel = 0; channel < 3; ++channel) {
         int64_t dot = int64_t(static_cast<s32>(static_cast<u32>(gte.back[channel]) << 4)) * 4096;
         for (int light = 0; light < 3; ++light)
             dot += int64_t(gte.color.m[channel][light]) * illumination[light];
         const auto intensity_q4 = std::clamp<int64_t>(dot >> 12, 0, 32767);
-        color[channel] = depth_cue_channel(int64_t(tint[channel]) * intensity_q4 * 16, gte.far[channel], depth_cue);
+        const int64_t color_q16 = int64_t(tint[channel]) * intensity_q4 * 16;
+        out.clear[channel] = depth_cue_channel(color_q16, gte.far[channel], 0);
+        out.color[channel] = depth_cue_channel(color_q16, gte.far[channel], depth_cue);
     }
-    return {color[0], color[1], color[2], base.cd};
+    return out;
+}
+
+void light_normal(const SVECTOR &normal, const CVECTOR &base, s16 depth_cue, CVECTOR &out) {
+    const Lit lit = light_colors(normal, base, depth_cue);
+    const std::array<u8, 3> tint = {base.r, base.g, base.b};
+    out = {lit.color[0], lit.color[1], lit.color[2], base.cd};
+    if (scene_recorder().enabled())
+        scene_recorder().lit(&out, {{static_cast<float>(normal.vx), static_cast<float>(normal.vy),
+                                     static_cast<float>(normal.vz)}, tint, lit.clear});
 }
 }
 
@@ -390,10 +453,16 @@ void SetGeomOffset(int ofx, int ofy) {
     gte.offset_y = static_cast<s32>(static_cast<u32>(ofy) << 16);
 }
 void SetGeomScreen(int h) { gte.screen = static_cast<u16>(h); }
-void SetRotMatrix(MATRIX *m) { gte.rotation = *m; }
 void SetTransMatrix(MATRIX *m) {
     for (int i = 0; i < 3; ++i)
         gte.rotation.t[i] = m->t[i];
+    const bool moved = std::ranges::equal(last_moved.rounded, gte.rotation.t);
+    for (std::size_t i = 0; i < 3; ++i)
+        gte.translation[i] = moved ? last_moved.exact[i] : gte.rotation.t[i];
+}
+void SetRotMatrix(MATRIX *m) {
+    gte.rotation = *m;
+    SetTransMatrix(m);
 }
 void SetLightMatrix(MATRIX *m) { gte.light = *m; }
 void SetColorMatrix(MATRIX *m) { gte.color = *m; }
@@ -419,12 +488,16 @@ int RotTransPers(SVECTOR *v0, int *sxy, int *p, int *flag) {
     *sxy = static_cast<int>((static_cast<u32>(static_cast<u16>(result.y)) << 16) | static_cast<u16>(result.x));
     *p = result.depth_cue;
     *flag = static_cast<int>(result.flag);
+    if (scene_recorder().enabled())
+        scene_recorder().projected(sxy, *v0, scene_point(*v0, result));
     return result.depth >> 2;
 }
 
 void RotTrans(SVECTOR *v0, VECTOR *v1, int *flag) {
     u32 flags = 0;
     const auto camera = transform(*v0, flags);
+    if (scene_recorder().enabled())
+        last_moved = {camera, exact_transform(*v0)};
     v1->vx = camera[0];
     v1->vy = camera[1];
     v1->vz = camera[2];
@@ -443,22 +516,24 @@ void DpqColor(CVECTOR *v0, int p, CVECTOR *v1) {
     *v1 = {depth_cue_channel(int64_t(v0->r) << 16, gte.far[0], cue),
            depth_cue_channel(int64_t(v0->g) << 16, gte.far[1], cue),
            depth_cue_channel(int64_t(v0->b) << 16, gte.far[2], cue), v0->cd};
+    if (scene_recorder().enabled())
+        scene_recorder().fogged(v0, v1);
 }
 
-void NormalColorCol(SVECTOR *v0, CVECTOR *v1, CVECTOR *v2) { *v2 = light_normal(*v0, *v1, 0); }
+void NormalColorCol(SVECTOR *v0, CVECTOR *v1, CVECTOR *v2) { light_normal(*v0, *v1, 0, *v2); }
 void NormalColorCol3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, CVECTOR *v3, CVECTOR *v4, CVECTOR *v5, CVECTOR *v6) {
-    *v4 = light_normal(*v0, *v3, 0);
-    *v5 = light_normal(*v1, *v3, 0);
-    *v6 = light_normal(*v2, *v3, 0);
+    light_normal(*v0, *v3, 0, *v4);
+    light_normal(*v1, *v3, 0, *v5);
+    light_normal(*v2, *v3, 0, *v6);
 }
 void NormalColorDpq(SVECTOR *v0, CVECTOR *v1, int p, CVECTOR *v2) {
-    *v2 = light_normal(*v0, *v1, static_cast<s16>(p));
+    light_normal(*v0, *v1, static_cast<s16>(p), *v2);
 }
 void NormalColorDpq3(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, CVECTOR *v3, int p, CVECTOR *v4, CVECTOR *v5,
                      CVECTOR *v6) {
-    *v4 = light_normal(*v0, *v3, static_cast<s16>(p));
-    *v5 = light_normal(*v1, *v3, static_cast<s16>(p));
-    *v6 = light_normal(*v2, *v3, static_cast<s16>(p));
+    light_normal(*v0, *v3, static_cast<s16>(p), *v4);
+    light_normal(*v1, *v3, static_cast<s16>(p), *v5);
+    light_normal(*v2, *v3, static_cast<s16>(p), *v6);
 }
 
 MATRIX *ScaleMatrix(MATRIX *m, VECTOR *v) {
@@ -518,11 +593,15 @@ void InitClip(EVECTOR *evbfad, int hw, int vw, int h, int near_z, int far_z) {
 int Clip3FTP(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, short *uv0, short *uv1, short *uv2, EVECTOR **evmx) {
     const SVECTOR *vertices[3] = {v0, v1, v2};
     const short *uvs[3] = {uv0, uv1, uv2};
+    record_clipped(vertices, uvs);
     return clip_polygon(vertices, uvs, 3, evmx);
 }
 
 int Clip4FTP(SVECTOR *v0, SVECTOR *v1, SVECTOR *v2, SVECTOR *v3, short *uv0, short *uv1, short *uv2, short *uv3,
               EVECTOR **evmx) {
+    const std::array<const SVECTOR *, 4> corners = {v0, v1, v2, v3};
+    const std::array<const short *, 4> texels = {uv0, uv1, uv2, uv3};
+    record_clipped(corners, texels);
     // Quads use the library's vertex order 0, 1, 3, 2 around the perimeter.
     const SVECTOR *vertices[4] = {v0, v1, v3, v2};
     const short *uvs[4] = {uv0, uv1, uv3, uv2};
@@ -548,4 +627,50 @@ extern "C" int kf_hook_hud_shift(int x) {
     if (margin == 0 || !kf::settings().display.hud_at_edges)
         return 0;
     return x < centre_column ? -margin : margin;
+}
+
+// GAME's drawing (kf/platform/game_hooks.h), on the game thread.
+extern "C" {
+void kf_hook_scene_begin(const void *position, const void *rotation, const void *view) {
+    CameraPose camera{};
+    camera.position = *static_cast<const VECTOR *>(position);
+    camera.rotation = *static_cast<const SVECTOR *>(rotation);
+    camera.view = *static_cast<const MATRIX *>(view);
+    constexpr float q16 = 65536.0f;
+    camera.projection.center_x = static_cast<float>(gte.offset_x) / q16;
+    camera.projection.center_y = static_cast<float>(gte.offset_y) / q16;
+    camera.projection.distance = static_cast<float>(gte.screen);
+    scene_recorder().begin(camera);
+}
+
+void kf_hook_drawing(enum KfDrawn what, int slot, int model) {
+    // A thing's tag: its kind over its slot; the slots are fewer than this.
+    constexpr int slots_per_kind = 0x1000;
+    if (what <= KF_DRAWN_SKY) {
+        scene_recorder().drawing(what == KF_DRAWN_SKY ? DrawnSpace::backdrop : DrawnSpace::view, {});
+        return;
+    }
+    const int tag = what == KF_DRAWN_MAP ? 0 : what * slots_per_kind + slot;
+    scene_recorder().drawing(DrawnSpace::world, {static_cast<u16>(tag), static_cast<u32>(model)});
+}
+
+void kf_hook_vertices(const void *vertices, int count, enum KfFogCurve fog) {
+    const std::span posed(static_cast<const SVECTOR *>(vertices), static_cast<std::size_t>(std::max(count, 0)));
+    const FogCurve curve = fog == KF_FOG_BENT ? FogCurve::bent : fog == KF_FOG_SHIFTED ? FogCurve::shifted : FogCurve::none;
+    scene_recorder().vertices(posed, curve, gte);
+}
+
+void kf_hook_vertices_on_screen(void) { scene_recorder().vertices_on_screen(); }
+
+void kf_hook_face(const void *packet, const void *a, const void *b, const void *c, const void *d) {
+    const std::array<const void *, 4> corners = {a, b, c, d};
+    scene_recorder().face(packet, std::span{corners}.first(d ? 4 : 3), gte);
+}
+
+void kf_hook_clipped_face(const void *packet, int first, const void *shade) {
+    if (first)
+        scene_recorder().clipped_face(packet, shade, gte);
+    else
+        scene_recorder().clipped_rest(packet);
+}
 }

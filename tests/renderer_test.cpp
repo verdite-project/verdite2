@@ -4,6 +4,7 @@
 #include "texture_layers.h"
 #include "texture_mips.h"
 #include "model_transform.h"
+#include "vertex_carry.h"
 #include "view_rotation.h"
 #include "view_smoothing.h"
 
@@ -261,12 +262,23 @@ TEST_CASE("batch: colours round half up and clamp, NaN as 0") {
     face.vertices[0].b = 2.0f;              // past the top
     face.vertices[0].a = -1.0f;             // under 0
     face.vertices[1].r = std::nanf("");
-    face.depth_cue_scale = 1.125f;          // 4.5 quarters: up
     const FrameBatch batch = batch_faces({&face, 1}, {}, layers);
     REQUIRE(batch.vertices.size() == 3);
     CHECK(batch.vertices[0].color == std::array<u8, 4>{1, 254, 255, 0});
     CHECK(batch.vertices[1].color[0] == 0);
-    CHECK(batch.vertices[0].cue_scale_quarters == 5);
+}
+
+TEST_CASE("batch: what is drawn behind everything is not depth tested") {
+    TextureLayers layers;
+    DrawFace sky = solid_face(100);
+    sky.depth_tested = false;
+    const std::array<DrawFace, 2> faces = {sky, solid_face(100)};
+    BatchRules rules;
+    rules.depth_buffer = true;
+    const FrameBatch batch = batch_faces(faces, rules, layers);
+    REQUIRE(batch.runs.size() == 2);
+    CHECK_FALSE((batch.runs[0].state.depth_test || batch.runs[0].state.depth_write));
+    CHECK((batch.runs[1].state.depth_test && batch.runs[1].state.depth_write));
 }
 
 TEST_CASE("batch: affine faces crossing the near plane are cut and re-projected") {
@@ -358,20 +370,22 @@ TEST_CASE("batch: a cut face's new corners carry their share of the way back") {
         CHECK(vertex.bx == doctest::Approx(90 * (vertex.cz - 10) / 90).epsilon(1e-3));
 }
 
-TEST_CASE("batch: a cued face carries its clear colour and cue scale, a cut corner its share") {
+TEST_CASE("batch: a fogged face carries its clear colour, a cut corner its share") {
     TextureLayers layers;
     DrawFace face = solid_face(100);
-    face.depth_cue_scale = 1.5f;
+    face.fogged = true;
+    face.light_set = 1;
     face.vertices[0].cz = 10;   // behind the near plane (32)
     face.vertices[0].clear_r = 0;
     face.vertices[1].clear_r = 90.0f / 255;
     face.vertices[2].clear_r = 90.0f / 255;
     BatchRules rules;
     rules.near_clip = Projection{};
+    rules.light_set_count = 1;
     const FrameBatch batch = batch_faces({&face, 1}, rules, layers);
     REQUIRE_FALSE(batch.vertices.empty());
     for (const GpuVertex &vertex : batch.vertices) {
-        CHECK(vertex.cue_scale_quarters == 6);
+        CHECK(vertex.fogged == 1);
         CHECK(std::abs(vertex.clear_color[0] - (vertex.cz - 10)) <= 1.0f);   // 90 over the 90 units from z 10 to 100
     }
 }
@@ -379,7 +393,7 @@ TEST_CASE("batch: a cued face carries its clear colour and cue scale, a cut corn
 namespace {
 // Views up, down and at odd angles, where the game's 12-bit matrix is furthest off.
 MATRIX game_view(const SVECTOR &angles) {
-    // Pitch, then roll, then the yaw the other way, in the game's 12 bits.
+    // Pitch, then roll, then yaw, in the game's 12 bits.
     const auto turn = [](int first, int second, double units) {
         Rotation3 out{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
         const double angle = units * 6.283185307179586 / 4096;
@@ -396,7 +410,7 @@ MATRIX game_view(const SVECTOR &angles) {
                     out[r][c] += a[r][k] * b[k][c];
         return out;
     };
-    const Rotation3 all = product(product(turn(1, 2, angles.vx), turn(0, 1, angles.vz)), turn(2, 0, -angles.vy));
+    const Rotation3 all = product(product(turn(1, 2, angles.vx), turn(0, 1, angles.vz)), turn(2, 0, angles.vy));
     MATRIX out{};
     for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 3; ++c)
@@ -659,4 +673,125 @@ TEST_CASE("texture store: a snapshot keeps the words of its moment, and what cha
     for (int i = 0; i < 1000; ++i)
         store.write({0, 0, 1, 1}, std::span(first).first(1));
     CHECK_FALSE(store.changes(before.generation, store.snapshot().generation));
+}
+
+namespace {
+// A model at world position x, y, z, unturned, as the game hands it seen from camera.
+MATRIX seen_model(const CameraPose &camera, s32 x, s32 y, s32 z) {
+    const MATRIX &view = camera.view;
+    MATRIX out = view;
+    const std::array<s32, 3> relative = {x - camera.position.vx, y - camera.position.vy, z - camera.position.vz};
+    for (int r = 0; r < 3; ++r)
+        out.t[r] = (view.m[r][0] * relative[0] + view.m[r][1] * relative[1] + view.m[r][2] * relative[2]) / 4096;
+    return out;
+}
+
+std::array<double, 3> translation_of(const MATRIX &model) {
+    return {static_cast<double>(model.t[0]), static_cast<double>(model.t[1]), static_cast<double>(model.t[2])};
+}
+
+CarriedModel carry_model(VertexCarry &carry, PartOwner owner, const MATRIX &model, const std::vector<SVECTOR> &vertices) {
+    return carry.carry_model(owner, model, translation_of(model), vertices);
+}
+
+constexpr PartOwner actor{256, 3};
+} // namespace
+
+TEST_CASE("carry: a model drawn again carries its place and each vertex's way back") {
+    VertexCarry carry;
+    const CameraPose camera = pose_at(0);
+    const std::vector<SVECTOR> before = {{0, 0, 0, 0}, {10, 0, 0, 0}}, after = {{0, 0, 0, 0}, {12, -4, 0, 0}};
+    carry.begin_update();
+    carry.seen_from(camera);
+    CHECK(carry_model(carry, actor, seen_model(camera, 1000, 0, 2000), before).part == 0);
+    carry.begin_update();
+    carry.seen_from(camera);
+    const CarriedModel carried = carry_model(carry, actor, seen_model(camera, 1100, 0, 2000), after);
+    REQUIRE(carried.part == 1);
+    REQUIRE(carried.back.size() == 2);
+    CHECK(carried.back[1][0] == -2);
+    CHECK(carried.back[1][1] == 4);
+    REQUIRE(carry.parts().size() == 1);
+    const auto &move = std::get<ModelMove>(carry.parts()[0]);
+    CHECK(move.before[3] == doctest::Approx(1000));
+    CHECK(move.now[3] == doctest::Approx(1100));
+    CHECK(move.now[11] == doctest::Approx(2000));
+}
+
+TEST_CASE("carry: a model's place is in the world, whichever way the camera turned") {
+    VertexCarry carry;
+    const CameraPose facing = pose_at(500, 0), turned = pose_at(500, 1024);
+    const std::vector<SVECTOR> vertices = {{0, 0, 0, 0}};
+    carry.begin_update();
+    carry.seen_from(facing);
+    (void)carry_model(carry, actor, seen_model(facing, 1000, 0, 2000), vertices);
+    carry.begin_update();
+    carry.seen_from(turned);
+    REQUIRE(carry_model(carry, actor, seen_model(turned, 1000, 0, 2000), vertices).part == 1);
+    const auto &move = std::get<ModelMove>(carry.parts()[0]);
+    for (const int i : {0, 3, 5, 10, 11})
+        CHECK(move.now[i] == doctest::Approx(move.before[i]).epsilon(1e-2));
+    CHECK(move.now[3] == doctest::Approx(1000).epsilon(1e-2));
+}
+
+TEST_CASE("carry: a new occupant, a warp or a nameless model carries nothing") {
+    VertexCarry carry;
+    const CameraPose camera = pose_at(0);
+    const std::vector<SVECTOR> vertices = {{0, 0, 0, 0}};
+    carry.begin_update();
+    carry.seen_from(camera);
+    (void)carry_model(carry, actor, seen_model(camera, 0, 0, 2000), vertices);
+    (void)carry_model(carry, {257, 3}, seen_model(camera, 0, 0, 2000), vertices);
+    (void)carry_model(carry, {0, 0}, seen_model(camera, 0, 0, 2000), vertices);
+    carry.begin_update();
+    carry.seen_from(camera);
+    CHECK(carry_model(carry, {256, 4}, seen_model(camera, 0, 0, 2000), vertices).part == 0);
+    CHECK(carry_model(carry, {257, 3}, seen_model(camera, 2500, 0, 2000), vertices).part == 0);
+    CHECK(carry_model(carry, {0, 0}, seen_model(camera, 0, 0, 2000), vertices).part == 0);
+    CHECK(carry.parts().empty());
+}
+
+TEST_CASE("carry: drawings under one tag are matched in order, past a 2D update") {
+    VertexCarry carry;
+    const CameraPose camera = pose_at(0);
+    const std::vector<SVECTOR> one = {{0, 0, 0, 0}}, two = {{0, 0, 0, 0}, {1, 0, 0, 0}};
+    carry.begin_update();
+    carry.seen_from(camera);
+    (void)carry_model(carry, actor, seen_model(camera, 0, 0, 2000), one);
+    (void)carry_model(carry, actor, seen_model(camera, 0, 0, 2000), two);
+    carry.begin_update();   // a menu: nothing carried, nothing lost
+    CHECK(carry_model(carry, actor, seen_model(camera, 0, 0, 2000), one).part == 0);
+    carry.begin_update();
+    carry.seen_from(camera);
+    CHECK(carry_model(carry, actor, seen_model(camera, 0, 0, 2000), one).part == 1);
+    CHECK(carry_model(carry, actor, seen_model(camera, 0, 0, 2000), two).part == 2);
+}
+
+TEST_CASE("carry: screen points carry their way back") {
+    VertexCarry carry;
+    const std::vector<std::array<float, 2>> before = {{10, 20}, {60, 20}}, after = {{10, 20}, {50, 20}};
+    carry.begin_update();
+    carry.seen_from(pose_at(0));
+    CHECK(carry.carry_screen({1312, 0}, before).empty());
+    carry.begin_update();
+    carry.seen_from(pose_at(0));
+    const auto back = carry.carry_screen({1312, 0}, after);
+    REQUIRE(back.size() == 2);
+    CHECK(back[0][0] == 0);
+    CHECK(back[1][0] == 10);
+    CHECK(carry.add_dial(286, 34) == 1);
+}
+
+TEST_CASE("smoothing: the backdrop turns with the view and stays at its distance") {
+    ViewSmoothing smoothing;
+    const std::vector<PartMove> parts = {Backdrop{}};
+    smoothing.take_update(pose_at(0), {0, 0, 0, 0}, {}, 0);
+    smoothing.take_update(pose_at(1000), {0, 0, 0, 0}, parts, 50 * ms);
+    const ShownView view = smoothing.view_at(75 * ms, {0, 512, 0, 0});
+    const auto &world = view.motions[0].to_shown, &sky = view.motions[1].to_shown;
+    CHECK(std::abs(world[3]) > 100);
+    for (const int i : {3, 7, 11})
+        CHECK(sky[i] == 0);
+    CHECK(sky[0] == doctest::Approx(world[0]));
+    CHECK(std::abs(sky[2]) == doctest::Approx(0.7071).epsilon(1e-2));
 }

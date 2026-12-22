@@ -162,6 +162,7 @@ add_library(kf_frontend STATIC
   port/src/renderer/texture_layers.cpp
   port/src/renderer/texture_mips.cpp
   port/src/renderer/textures.cpp
+  port/src/renderer/vertex_carry.cpp
   port/src/renderer/view_rotation.cpp
   port/src/renderer/view_smoothing.cpp)
 target_include_directories(kf_frontend PUBLIC port/include)
@@ -273,6 +274,7 @@ add_library(kf_port STATIC
   port/src/runtime/kernel.cpp
   port/src/runtime/mdec.cpp
   port/src/runtime/press.cpp
+  port/src/runtime/scene_recorder.cpp
   port/src/runtime/sound.cpp)
 target_include_directories(kf_port PUBLIC port/include)
 target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite cjson kf_frontend kf_vulkan)
@@ -485,6 +487,12 @@ if(doctest_FOUND)
   target_link_libraries(renderer_test PRIVATE kf_frontend doctest::doctest)
   target_compile_options(renderer_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME renderer COMMAND renderer_test)
+
+  add_executable(scene_recorder_test tests/scene_recorder_test.cpp port/src/runtime/scene_recorder.cpp)
+  target_include_directories(scene_recorder_test PRIVATE port/src/runtime)
+  target_link_libraries(scene_recorder_test PRIVATE kf_frontend doctest::doctest)
+  target_compile_options(scene_recorder_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME scene_recorder COMMAND scene_recorder_test)
 
   add_executable(display_picture_test tests/display_picture_test.cpp port/src/runtime/display_picture.cpp)
   target_include_directories(display_picture_test PRIVATE port/src/runtime)

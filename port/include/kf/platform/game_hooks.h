@@ -70,6 +70,34 @@ int kf_hook_picture_margin(void);
 // display.hud_at_edges off.
 int kf_hook_hud_shift(int x);
 
+// What the drawing packets leave out of the world's picture (runtime's
+// scene_recorder.h). The world's picture begins, seen from this VECTOR and
+// SVECTOR of angles through this MATRIX.
+void kf_hook_scene_begin(const void *position, const void *rotation, const void *view);
+// What is drawn from here on: things that have slots by their slot and the model in it.
+// A new picture starts at KF_DRAWN_VIEW, what moves with the view.
+enum KfDrawn {
+    KF_DRAWN_VIEW,
+    KF_DRAWN_SKY,
+    KF_DRAWN_MAP,
+    KF_DRAWN_CREATURE,
+    KF_DRAWN_OBJECT,
+    KF_DRAWN_EFFECT,
+    KF_DRAWN_PLACED
+};
+void kf_hook_drawing(enum KfDrawn what, int slot, int model);
+// A model's count vertices (SVECTOR), about to be projected, and how the
+// library's depth cue is bent into its fog; or about to be placed on the screen
+// without a projection.
+enum KfFogCurve { KF_FOG_NONE, KF_FOG_BENT, KF_FOG_SHIFTED };
+void kf_hook_vertices(const void *vertices, int count, enum KfFogCurve fog);
+void kf_hook_vertices_on_screen(void);
+// A packet was queued, its corners the vertices projected to these places (d
+// null: a triangle).
+void kf_hook_face(const void *packet, const void *a, const void *b, const void *c, const void *d);
+// One of the triangles of the polygon the library last cut, lit as *shade (CVECTOR).
+void kf_hook_clipped_face(const void *packet, int first, const void *shade);
+
 // A creature's turn at the player (actor_turn_toward_angle, its target within
 // a few units of the player's bearing): the top speed and acceleration it turns
 // with instead (kf/platform/enemy_turn.h).

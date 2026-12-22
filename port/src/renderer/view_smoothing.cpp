@@ -138,6 +138,10 @@ void ViewSmoothing::take_update(const std::optional<CameraPose> &camera, SVECTOR
             parts_.emplace_back(*dial);
             continue;
         }
+        if (std::holds_alternative<Backdrop>(part)) {
+            parts_.emplace_back(Backdrop{});
+            continue;
+        }
         const auto &model = std::get<ModelMove>(part);
         ModelStep step;
         std::array<double, 12> before{};
@@ -197,6 +201,10 @@ ShownView ViewSmoothing::seen_from(const CameraPose &b, const std::array<float, 
     for (const PartStep &part : parts_) {
         if (const auto *dial = std::get_if<DialTurn>(&part)) {
             view.motions.push_back(dial_motion(*dial, turned));
+            continue;
+        }
+        if (std::holds_alternative<Backdrop>(part)) {
+            view.motions.push_back(motion_of(multiply(shown_view, to_world), {}));
             continue;
         }
         const auto &model = std::get<ModelStep>(part);

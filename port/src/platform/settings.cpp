@@ -57,7 +57,8 @@ struct WholeOption {
     int &(*field)(Settings &);
     int lowest, highest;
 };
-constexpr std::array<WholeOption, 1> wholes = {{
+constexpr std::array<WholeOption, 2> wholes = {{
+    {"graphics.anisotropy", [](Settings &s) -> int & { return s.graphics.anisotropy; }, 1, 16},
     {"display.resolution_scale", [](Settings &s) -> int & { return s.display.resolution_scale; }, 1, 8},
 }};
 
@@ -66,6 +67,14 @@ struct ToggleOption {
     bool &(*field)(Settings &);
 };
 constexpr auto toggles = std::to_array<ToggleOption>({
+    {"graphics.mipmaps", [](Settings &s) -> bool & { return s.graphics.mipmaps; }},
+    {"graphics.pixel_lighting", [](Settings &s) -> bool & { return s.graphics.pixel_lighting; }},
+    {"graphics.perspective", [](Settings &s) -> bool & { return s.graphics.perspective; }},
+    {"graphics.subpixel", [](Settings &s) -> bool & { return s.graphics.subpixel; }},
+    {"graphics.depth_buffer", [](Settings &s) -> bool & { return s.graphics.depth_buffer; }},
+    {"display.dither", [](Settings &s) -> bool & { return s.display.dither; }},
+    {"display.downsample", [](Settings &s) -> bool & { return s.display.downsample; }},
+    {"display.crt", [](Settings &s) -> bool & { return s.display.crt; }},
     {"controls.analog.look_acceleration", [](Settings &s) -> bool & { return s.analog.look_acceleration; }},
     {"gameplay.hit_flash", [](Settings &s) -> bool & { return s.hit_flash.enabled; }},
     {"gameplay.gold_pickup", [](Settings &s) -> bool & { return s.gold_pickup.enabled; }},
@@ -118,6 +127,17 @@ constexpr std::array<Choice, 4> positional_choices = {{
     {"speakers", choice(PositionalMode::speakers)},
     {"headphones", choice(PositionalMode::headphones)},
 }};
+constexpr std::array<Choice, 4> occlusion_choices = {{
+    {"off", choice(AmbientOcclusion::off)},
+    {"low", choice(AmbientOcclusion::low)},
+    {"medium", choice(AmbientOcclusion::medium)},
+    {"high", choice(AmbientOcclusion::high)},
+}};
+constexpr std::array<Choice, 3> fog_choices = {{
+    {"corners", choice(FogMeasure::corners)},
+    {"depth", choice(FogMeasure::depth)},
+    {"distance", choice(FogMeasure::distance)},
+}};
 struct ChoiceOption {
     const char *key;
     const char *environment; // overrides the file for a run
@@ -125,7 +145,12 @@ struct ChoiceOption {
     int (*get)(const Settings &);
     void (*set)(Settings &, int);
 };
-constexpr std::array<ChoiceOption, 3> choice_options = {{
+constexpr std::array<ChoiceOption, 5> choice_options = {{
+    {"graphics.ambient_occlusion", "KF_AO", occlusion_choices,
+     [](const Settings &s) { return choice(s.graphics.ambient_occlusion); },
+     [](Settings &s, int value) { s.graphics.ambient_occlusion = static_cast<AmbientOcclusion>(value); }},
+    {"graphics.fog", "KF_FOG", fog_choices, [](const Settings &s) { return choice(s.graphics.fog); },
+     [](Settings &s, int value) { s.graphics.fog = static_cast<FogMeasure>(value); }},
     {"sound.interpolation", "KF_SPU_INTERP", interpolation_choices,
      [](const Settings &s) { return choice(s.sound.interpolation); },
      [](Settings &s, int value) { s.sound.interpolation = static_cast<Interpolation>(value); }},

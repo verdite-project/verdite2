@@ -124,14 +124,39 @@ struct ModelMove {
 struct DialTurn {
     float pivot_x, pivot_y;
 };
-using PartMove = std::variant<ModelMove, DialTurn>;
+// The sky, drawn about the camera: it turns with the view and stays at its distance.
+// Its vertices' model space is the update's camera space.
+struct Backdrop {};
+using PartMove = std::variant<ModelMove, DialTurn, Backdrop>;
 
-// How the game lit a run of faces .
+// How the game bends the geometry library's depth cue (0..4096) into its fog
+// (tmd_project_vertices_with_fog).
+enum class FogCurve : u8 {
+    none,
+    bent,    // steeper past 2800
+    shifted, // nothing up to 800, then twice as steep
+};
+[[nodiscard]] constexpr int fog_cue(FogCurve curve, int cue) {
+    switch (curve) {
+    case FogCurve::none: return 0;
+    case FogCurve::bent: return cue >= 2800 ? cue + (cue - 2800) * 2 : cue;
+    case FogCurve::shifted: return cue > 800 ? (cue - 800) * 2 : 0;
+    }
+    return 0;
+}
+// The library's cue at depth z is (16 H slope / z + 5120) / 4096, held to 0..1.
+struct Fog {
+    FogCurve curve = FogCurve::none;
+    float slope = 0;
+};
+
+// How the game lit and fogged a run of faces.
 struct LightSet {
     MATRIX lights;                // model-space normal to the three light dots, 4096 = 1
     MATRIX color_matrix;          // the dots to colour, 4096 = 1
     LightColor ambient;           // the game's back colour, 0..255
     MATRIX model;                 // model to the update's camera
+    Fog fog;                      // toward black
 };
 
 // One game update's picture, as the game built it: faces in the order they are
