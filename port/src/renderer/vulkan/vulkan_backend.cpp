@@ -126,6 +126,8 @@ public:
     void upload_frame(std::span<const GpuVertex> vertices, std::span<const DrawRun> runs, const FrameStyle &style,
                       const DepthCue &cue) override;
     void present(const FrameView &view, int window_width, int window_height, const verdite::ui::Frame *ui) override;
+    void copy_next_present() override { window_copy_ = WindowCopy::Wanted; }
+    std::optional<Image> take_window_copy() override;
     void draw(const FrameView &view) override;
     std::optional<Image> capture() override;
     bool keep(u8 slot) override;
@@ -167,6 +169,8 @@ private:
     void prepare_ui(VkCommandBuffer commands, const verdite::ui::Frame *ui);
     void draw_interface(VkCommandBuffer commands, const SwapchainImage &image, const verdite::ui::Frame *ui);
 
+    void copy_window(VkCommandBuffer commands, const SwapchainImage &image);
+
     std::unique_ptr<VulkanDevice> device_;
     SDL_Window *window_;
     WaitTick wait_tick_ = nullptr;
@@ -207,6 +211,10 @@ private:
     bool frame_drawn_ = false;
     std::unique_ptr<UiPass> ui_;   // made with the first frame of the interface to a window
     bool ui_failed_ = false;
+    enum class WindowCopy : std::uint8_t { None, Wanted, Made };
+    WindowCopy window_copy_ = WindowCopy::None;
+    GpuBuffer window_texels_;   // of the presented image, window_extent_ of them
+    VkExtent2D window_extent_{0, 0};
 };
 
 bool format_supports(VkPhysicalDevice physical, VkFormat format, VkFormatFeatureFlags features) {
@@ -1031,9 +1039,49 @@ void VulkanBackend::present(const FrameView &view, int window_width, int window_
         draw_world(slot->commands, view, *slot);
     show_picture(slot->commands, *image);
     draw_interface(slot->commands, *image, ui);
+    if (window_copy_ == WindowCopy::Wanted)
+        copy_window(slot->commands, *image);
     frame_drawn_ = end_frame(*slot, &*image);
     if (frame_drawn_)
         swapchain_->present(*image);
+}
+
+// The finished image, still to be presented, into window_texels_.
+void VulkanBackend::copy_window(VkCommandBuffer commands, const SwapchainImage &image) {
+    window_copy_ = WindowCopy::None;
+    window_extent_ = swapchain_->extent();
+    if (!swapchain_->readable())
+        return;
+    window_texels_ = GpuBuffer::create(device_->allocator(),
+                                       VkDeviceSize{window_extent_.width} * window_extent_.height * 4,
+                                       VK_BUFFER_USAGE_TRANSFER_DST_BIT, BufferAccess::HostReads);
+    if (!window_texels_ || !window_texels_.data())
+        return;
+    transition(commands, image.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+               VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    VkBufferImageCopy copy{};
+    copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    copy.imageExtent = {window_extent_.width, window_extent_.height, 1};
+    vkCmdCopyImageToBuffer(commands, image.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, window_texels_.buffer(), 1,
+                           &copy);
+    transition(commands, image.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+               VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+    window_copy_ = WindowCopy::Made;
+}
+
+std::optional<Image> VulkanBackend::take_window_copy() {
+    if (window_copy_ != WindowCopy::Made || !wait_for_frames())
+        return std::nullopt;
+    window_copy_ = WindowCopy::None;
+    window_texels_.invalidate();
+    const std::size_t count = std::size_t{window_extent_.width} * window_extent_.height;
+    Image out{window_extent_.width, window_extent_.height, std::vector<u8>(count * 4)};
+    std::memcpy(out.rgba.data(), window_texels_.data(), count * 4);
+    window_texels_ = {};
+    const bool blue_first = swapchain_->format() == VK_FORMAT_B8G8R8A8_UNORM;
+    for (std::size_t i = 0; blue_first && i < count; ++i)
+        std::swap(out.rgba[i * 4], out.rgba[i * 4 + 2]);
+    return out;
 }
 
 std::optional<Image> VulkanBackend::capture() {

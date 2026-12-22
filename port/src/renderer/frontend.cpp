@@ -239,6 +239,15 @@ void renderer_draw() {
               [](const FrameView &view) { frontend.backend->draw(view); });
 }
 
+void renderer_copy_next_present() {
+    if (frontend.backend)
+        frontend.backend->copy_next_present();
+}
+
+std::optional<Image> renderer_take_window_copy() {
+    return frontend.backend ? frontend.backend->take_window_copy() : std::nullopt;
+}
+
 std::optional<Image> renderer_capture() {
     if (!frontend.backend)
         return std::nullopt;

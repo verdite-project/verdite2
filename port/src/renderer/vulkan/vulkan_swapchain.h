@@ -44,6 +44,8 @@ public:
     // False when the swapchain must be rebuilt.
     bool present(const SwapchainImage &image);
     VkFormat format() const { return format_; }
+    // Whether its images can be read back (copy_next_present).
+    bool readable() const { return readable_; }
     // The pass that draws over an image; made with the first swapchain, for its format.
     const RenderPass &render_pass() const { return pass_; }
     VkExtent2D extent() const { return extent_; }
@@ -62,6 +64,7 @@ private:
     VkExtent2D extent_{0, 0};
     PresentPacing pacing_ = PresentPacing::Vsync;
     bool stale_ = false;
+    bool readable_ = false;
     bool turned_by_compositor_ = false;   // its transform is not the display's (Android, turned)
     std::vector<VkImage> images_;
     std::vector<VkImageView> views_;

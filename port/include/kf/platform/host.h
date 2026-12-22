@@ -54,6 +54,8 @@ MenuPointer &host_menu_pointer();
 // Moves the mouse to a place in the picture, in the game's pixels, through the
 // window's events: for the agent.
 void host_point(float x, float y);
+// The same in the window's pixels.
+void host_point_window(float x_px, float y_px);
 // While an item is held up the mouse is its hand, as it is the view in play:
 // captured, if mouse look is on. Off drops the motion nobody took.
 void host_set_mouse_for_item(bool held);
@@ -84,6 +86,8 @@ std::uint64_t host_pictures_shown();
 // Writes the display as drawn, at the renderer's resolution, as a PPM; false
 // when nothing is displayed or path cannot be written.
 bool host_write_picture(const char *path);
+// The same for the whole window, the interface over the picture.
+bool host_write_window(const char *path);
 [[noreturn]] void host_fail(const char *message);
 }
 

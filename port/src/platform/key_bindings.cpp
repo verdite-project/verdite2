@@ -14,23 +14,25 @@ struct DefaultKey {
     const char *key;
     Action action;
 };
-// A direct pad layout; the game decides what each button means.
-constexpr std::array<DefaultKey, 18> default_keys = {{
-    {"Up", Action::pad_up}, {"Down", Action::pad_down}, {"Left", Action::pad_left}, {"Right", Action::pad_right},
-    {"W", Action::pad_up}, {"S", Action::pad_down},
-    {"I", Action::pad_triangle}, {"L", Action::pad_circle}, {"K", Action::pad_cross}, {"J", Action::pad_square},
-    {"Q", Action::pad_l1}, {"E", Action::pad_r1}, {"1", Action::pad_l2}, {"3", Action::pad_r2},
-    {"Return", Action::pad_start}, {"Space", Action::pad_cross}, {"Backspace", Action::pad_select},
-    {"Escape", Action::pad_triangle},
+// Square swings, so it has the thumb; Cross uses what is in front; Triangle casts; Circle opens the menu and backs
+// out of it. Looking up and down is the mouse's alone, so L2 and R2 have no key.
+constexpr std::array<DefaultKey, 16> default_keys = {{
+    {"W", Action::pad_up}, {"Up", Action::pad_up}, {"S", Action::pad_down}, {"Down", Action::pad_down},
+    {"Left", Action::pad_left}, {"Right", Action::pad_right}, {"Space", Action::pad_square},
+    {"Mouse Left", Action::pad_square}, {"F", Action::pad_cross}, {"Mouse Middle", Action::pad_cross},
+    {"Q", Action::pad_triangle}, {"Mouse Right", Action::pad_triangle}, {"Tab", Action::pad_circle},
+    {"Escape", Action::pad_circle}, {"Return", Action::pad_start},
+    {"Right Shift", Action::pad_select},
 }};
+constexpr std::array<std::string_view, 5> mouse_buttons = {"Mouse Left", "Mouse Middle", "Mouse Right", "Mouse Back",
+                                                           "Mouse Forward"};
 // A PlayStation pad's layout on a modern gamepad.
-constexpr std::array<DefaultKey, 16> default_buttons = {{
+constexpr std::array<DefaultKey, 14> default_buttons = {{
     {"dpup", Action::pad_up}, {"dpdown", Action::pad_down}, {"dpleft", Action::pad_left},
     {"dpright", Action::pad_right}, {"y", Action::pad_triangle}, {"b", Action::pad_circle},
     {"a", Action::pad_cross}, {"x", Action::pad_square}, {"leftshoulder", Action::pad_l1},
     {"rightshoulder", Action::pad_r1}, {"start", Action::pad_start}, {"back", Action::pad_select},
-    {"leftstick", Action::pad_l2}, {"rightstick", Action::pad_r2}, {"lefttrigger", Action::pad_l2},
-    {"righttrigger", Action::pad_r2},
+    {"lefttrigger", Action::pad_l2}, {"righttrigger", Action::pad_r2},
 }};
 
 void add_player_lists(std::vector<KeyBinding> &bindings, const KeyLists &player) {
@@ -66,6 +68,8 @@ std::vector<KeyBinding> key_bindings(const KeyLists &player, bool mouse_look) {
     if (!chosen(d_action))
         bindings.push_back({"D", d_action});
     add_player_lists(bindings, player);
+    if (!mouse_look)
+        std::erase_if(bindings, [](const KeyBinding &binding) { return mouse_button_named(binding.name).has_value(); });
     return bindings;
 }
 
@@ -76,5 +80,16 @@ std::vector<KeyBinding> button_bindings(const KeyLists &player) {
             bindings.push_back({button.key, button.action});
     add_player_lists(bindings, player);
     return bindings;
+}
+
+std::string_view mouse_button_name(unsigned button) {
+    return button >= 1 && button <= mouse_buttons.size() ? mouse_buttons[button - 1] : std::string_view{};
+}
+
+std::optional<unsigned> mouse_button_named(std::string_view name) {
+    const auto at = std::ranges::find(mouse_buttons, name);
+    if (at == mouse_buttons.end())
+        return std::nullopt;
+    return static_cast<unsigned>(at - mouse_buttons.begin()) + 1;
 }
 } // namespace kf

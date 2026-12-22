@@ -22,6 +22,7 @@
 #include <kf/platform/gold_pickup.h>
 #include <kf/platform/shortcuts.h>
 #include <kf/platform/hit_flash.h>
+#include <kf/platform/interface_options.h>
 #include <kf/platform/item_turn.h>
 #include <kf/platform/key_bindings.h>
 #include <kf/platform/mouse_look.h>
@@ -98,6 +99,7 @@ struct Settings {
     HitFlashOptions hit_flash;
     GoldPickupOptions gold_pickup;
     ShortcutOptions shortcuts;
+    InterfaceOptions interface;
     bool pause_in_background = true; // gameplay.pause_in_background: still and silent without the focus
     SaveStateOptions save_states;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name

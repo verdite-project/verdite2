@@ -36,6 +36,7 @@ struct NumberOption {
 constexpr auto numbers = std::to_array<NumberOption>({
     {"graphics.render_distance", [](Settings &s) -> float & { return s.graphics.render_distance; }, 10.5f, 15.0f},
     {"graphics.enhancement_distance", [](Settings &s) -> float & { return s.graphics.enhancement_distance; }, 0.0f, 16.0f},
+    {"interface.scale", [](Settings &s) -> float & { return s.interface.scale; }, 0.5f, 3.0f},
     {"sound.volume", [](Settings &s) -> float & { return s.sound.volume; }, 0.0f, 1.0f},
     {"controls.analog.look_acceleration_max", [](Settings &s) -> float & { return s.analog.look_acceleration_max; }, 1.0f, 4.0f},
     {"controls.analog.look_acceleration_s", [](Settings &s) -> float & { return s.analog.look_acceleration_s; }, 0.0f, 2.0f},
@@ -82,6 +83,7 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"graphics.perspective", [](Settings &s) -> bool & { return s.graphics.perspective; }},
     {"graphics.subpixel", [](Settings &s) -> bool & { return s.graphics.subpixel; }},
     {"graphics.depth_buffer", [](Settings &s) -> bool & { return s.graphics.depth_buffer; }},
+    {"interface.show_fps", [](Settings &s) -> bool & { return s.interface.show_fps; }},
     {"display.dither", [](Settings &s) -> bool & { return s.display.dither; }},
     {"display.downsample", [](Settings &s) -> bool & { return s.display.downsample; }},
     {"display.crt", [](Settings &s) -> bool & { return s.display.crt; }},
@@ -223,13 +225,14 @@ void read_numbers(const cJSON *root, Settings &settings, std::vector<std::string
         const cJSON *item = find(root, option.key);
         if (!item)
             continue;
-        const double value = cJSON_IsNumber(item) ? item->valuedouble : NAN;
+        // As it is held: 0.1 in the file is no less than 0.1f.
+        const float value = cJSON_IsNumber(item) ? static_cast<float>(item->valuedouble) : NAN;
         if (!(value >= option.lowest && value <= option.highest)) {
             problems.push_back(std::string(option.key) + ": not a number from " + std::to_string(option.lowest) +
                                " to " + std::to_string(option.highest));
             continue;
         }
-        option.field(settings) = static_cast<float>(value);
+        option.field(settings) = value;
     }
 }
 
@@ -238,7 +241,8 @@ void read_wholes(const cJSON *root, Settings &settings, std::vector<std::string>
         const cJSON *item = find(root, option.key);
         if (!item)
             continue;
-        const double value = cJSON_IsNumber(item) ? item->valuedouble : NAN;
+        // As it is held: 0.1 in the file is no less than 0.1f.
+        const float value = cJSON_IsNumber(item) ? static_cast<float>(item->valuedouble) : NAN;
         if (!(value >= option.lowest && value <= option.highest) || value != std::floor(value)) {
             problems.push_back(std::string(option.key) + ": not a whole number from " + std::to_string(option.lowest) +
                                " to " + std::to_string(option.highest));

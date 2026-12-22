@@ -28,17 +28,25 @@ std::vector<std::string> keys_for(const std::vector<KeyBinding> &bindings, Actio
 
 int main() {
     const auto defaults = key_bindings({}, true);
-    expect(keys_for(defaults, Action::pad_cross) == std::vector<std::string>{"K", "Space"}, "cross: K and Space");
-    expect(keys_for(defaults, Action::pad_l1) == std::vector<std::string>{"A", "Q"}, "mouse look: A strafes");
+    expect(keys_for(defaults, Action::pad_cross) == std::vector<std::string>{"F", "Mouse Middle"}, "cross: F and the middle button");
+    expect(keys_for(defaults, Action::pad_l1) == std::vector<std::string>{"A"}, "mouse look: A strafes");
     expect(keys_for(key_bindings({}, false), Action::pad_left) == std::vector<std::string>{"A", "Left"},
            "no mouse look: A turns");
-    const auto mine = key_bindings({{"cross", {"F"}}, {"l1", {"Z"}}}, true);
-    expect(keys_for(mine, Action::pad_cross) == std::vector<std::string>{"F"}, "a named button takes only its keys");
+    expect(keys_for(defaults, Action::pad_square) == std::vector<std::string>{"Mouse Left", "Space"}, "square attacks");
+    expect(keys_for(defaults, Action::pad_circle) == std::vector<std::string>{"Escape", "Tab"}, "circle: the menu");
+    expect(keys_for(defaults, Action::pad_l2).empty(), "looking up is the mouse's");
+    expect(keys_for(key_bindings({}, false), Action::pad_square) == std::vector<std::string>{"Space"},
+           "no mouse look: no mouse buttons");
+    expect(mouse_button_named("Mouse Left") == 1u && mouse_button_name(3) == "Mouse Right" && mouse_button_name(0).empty() &&
+               mouse_button_name(6).empty() && !mouse_button_named("Left"),
+           "mouse button names");
+    const auto mine = key_bindings({{"cross", {"E"}}, {"l1", {"Z"}}}, true);
+    expect(keys_for(mine, Action::pad_cross) == std::vector<std::string>{"E"}, "a named button takes only its keys");
     expect(keys_for(mine, Action::pad_l1) == std::vector<std::string>{"Z"}, "and A no longer strafes left");
-    expect(keys_for(mine, Action::pad_square) == std::vector<std::string>{"J"}, "others keep the defaults");
+    expect(keys_for(mine, Action::pad_square) == std::vector<std::string>{"Mouse Left", "Space"}, "others keep the defaults");
     const auto pads = button_bindings({});
     expect(keys_for(pads, Action::pad_cross) == std::vector<std::string>{"a"}, "gamepad: a is Cross");
-    expect(keys_for(pads, Action::pad_l2) == std::vector<std::string>{"leftstick", "lefttrigger"}, "L2: stick and trigger");
+    expect(keys_for(pads, Action::pad_l2) == std::vector<std::string>{"lefttrigger"}, "L2: the trigger");
     const auto swapped = button_bindings({{"cross", {"b"}}, {"circle", {"a"}}});
     expect(keys_for(swapped, Action::pad_cross) == std::vector<std::string>{"b"} &&
                keys_for(swapped, Action::pad_circle) == std::vector<std::string>{"a"},

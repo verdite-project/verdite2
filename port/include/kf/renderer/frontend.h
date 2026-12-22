@@ -243,6 +243,10 @@ void renderer_draw();
 // size: no letterbox and no overlay, so it can be compared pixel for pixel with
 // another build (KF_CAPTURE). None if the backend cannot read back.
 std::optional<Image> renderer_capture();
+// The whole window as the next renderer_present shows it, the interface over the picture and the
+// letterbox with it: asked for before the present, taken after it. None without a window.
+void renderer_copy_next_present();
+std::optional<Image> renderer_take_window_copy();
 // Keeps the picture as last drawn, to be drawn under a later frame
 // (FrameStyle::kept). Kept until as many more as there are slots are. None if it cannot be.
 std::optional<u8> renderer_keep_picture();

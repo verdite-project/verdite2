@@ -14,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace kf {
 struct ShortcutKey {
@@ -28,6 +29,8 @@ using ShortcutKeys = std::map<std::string, ShortcutKey, std::less<>>;
 [[nodiscard]] bool shortcut_key_named(std::string_view name);
 // The player's keys, then the defaults of what they left alone, but for a key they chose.
 [[nodiscard]] ShortcutKeys shortcut_keys(const KeyLists &player);
+// The keys of one of those names, as shortcut_keys has them.
+[[nodiscard]] std::vector<std::string> shortcut_keys_for(const KeyLists &player, std::string_view name);
 } // namespace kf
 
 #endif // KF_PLATFORM_SHORTCUT_KEYS_H

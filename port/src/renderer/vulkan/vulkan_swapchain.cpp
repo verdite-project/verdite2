@@ -154,7 +154,8 @@ bool VulkanSwapchain::fit(uint32_t width, uint32_t height, PresentPacing pacing)
     info.imageColorSpace = format->colorSpace;
     info.imageExtent = swapchain_extent(capabilities, width, height);
     info.imageArrayLayers = 1;
-    info.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    info.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+                      (capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
     info.preTransform = transform;
     info.compositeAlpha = choose_alpha(capabilities.supportedCompositeAlpha);
@@ -174,6 +175,7 @@ bool VulkanSwapchain::fit(uint32_t width, uint32_t height, PresentPacing pacing)
     extent_ = info.imageExtent;
     pacing_ = pacing;
     stale_ = false;
+    readable_ = (info.imageUsage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
     turned_by_compositor_ = transform != capabilities.currentTransform;
     if (!get_images())
         return false;

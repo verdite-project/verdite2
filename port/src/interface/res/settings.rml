@@ -1,0 +1,39 @@
+<rml>
+<head>
+	<title>Settings</title>
+	<link type="text/rcss" href="style.rcss"/>
+</head>
+<!-- The settings window (port/src/interface/settings_window.cpp fills #tabs, #heading, #warning, #rows, #help and #prompts; body.aside, on
+     the pages that change the picture, leaves the left of it to be seen and has the help below the rows) -->
+<body>
+	<div id="shade"></div>
+	<div id="window">
+		<div id="rule-outer">
+			<div id="rule-inner">
+				<div id="main">
+					<div id="sidebar">
+						<div id="crest">
+							<div id="wordmark"><img id="logo" src="logo.alpha"/><div id="logo-two">2</div></div>
+							<div id="subtitle">Settings</div>
+						</div>
+						<div id="tabs"></div>
+					</div>
+					<div id="content">
+						<div id="heading"></div>
+						<div id="warning"></div>
+						<div id="page"><div id="rows"></div></div>
+						<div id="help-below"></div>
+					</div>
+					<div id="help"></div>
+				</div>
+				<div id="prompts"></div>
+			</div>
+		</div>
+		<img class="corner" id="corner-tl" src="corner_tl.alpha"/>
+		<img class="corner" id="corner-tr" src="corner_tr.alpha"/>
+		<img class="corner" id="corner-bl" src="corner_bl.alpha"/>
+		<img class="corner" id="corner-br" src="corner_br.alpha"/>
+		<div id="shut" data-action="close">x</div>
+	</div>
+</body>
+</rml>

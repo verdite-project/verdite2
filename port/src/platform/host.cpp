@@ -10,8 +10,10 @@
 #include <kf/platform/frame_schedule.h>
 #include <kf/platform/fuzz.h>
 #include <kf/audio/sound.h>
+#include <kf/platform/bound_key.h>
 #include <kf/platform/controls.h>
 #include <kf/platform/host.h>
+#include <kf/platform/interface.h>
 #include <kf/platform/look_lead.h>
 #include <kf/platform/map_key.h>
 #include <kf/platform/shortcuts.h>
@@ -37,7 +39,16 @@
 
 namespace kf {
 namespace {
+// The settings the bindings were made from.
+struct BoundInputs {
+    KeyLists keys, buttons;
+    std::string map_key;
+    bool mouse_look = true;
+    bool operator==(const BoundInputs &) const = default;
+};
+
 struct HostState {
+    BoundInputs bound;
     FarCells far_cells;
     float render_distance = FarCells::game_far_cells; // map cells
     bool hides_by_depth = false; // the picture has a depth buffer
@@ -49,7 +60,11 @@ struct HostState {
     SDL_Keycode map_key = SDLK_UNKNOWN; // controls.map_key, resolved
     Uint64 epoch, paused_ns, pause_start;
     bool focused;
-    bool paused; // the clock stands still: focus was lost, and gameplay.pause_in_background
+    bool paused; // the clock stands still: away from the window, or a window of the interface has every input
+    bool away;   // focus was lost, and gameplay.pause_in_background
+    bool covered = false;         // a window of the interface has every input
+    Uint64 change_shown_by_ms = 0; // a setting changed behind it: the game runs until this
+    int change_pictures_left = 0;  // or until it has given these
     bool turbo;
     std::uint64_t player_steered_ns; // when the player update last asked for an axis
     std::uint64_t look_updated_ns; // when the player update last asked for the turn
@@ -58,6 +73,7 @@ struct HostState {
     int frame_rate = DisplayOptions::original_frame_rate; // display.frame_rate
     bool world_shown = false; // the picture last submitted is the world's
     std::uint64_t pictures_shown = 0, picture_shown_ns = 0;
+    Uint64 interface_shown_ns = 0; // on the wall clock: the game's may stand still
     bool picture_new = false; // submitted, and not shown yet
     FrameSchedule frames;     // drawn between updates
     bool mouse_captured;
@@ -74,6 +90,7 @@ constexpr Uint64 ns_per_second = 1000000000;
 constexpr Uint64 ns_per_millisecond = 1000000;
 constexpr Uint64 clock_ticks_per_second = 60;
 constexpr Uint64 paused_poll_interval_ns = 16 * ns_per_millisecond;
+constexpr Uint64 change_shown_within_ms = 250;
 constexpr Uint64 maximum_wait_slice_ns = 8 * ns_per_millisecond;
 constexpr u32 gamepad_axis_control_first = 100;
 constexpr u32 gamepad_axis_positive_first = gamepad_axis_control_first + 1;
@@ -95,28 +112,30 @@ void platform_yield(Uint64 nanoseconds) {
 #endif
 }
 
+// What a name of controls.keys is: a key, or a mouse button.
+std::optional<Control> key_or_mouse_button(const std::string &name) {
+    if (const auto button = mouse_button_named(name))
+        return Control{InputDevice::mouse, *button};
+    const SDL_Keycode code = SDL_GetKeyFromName(name.c_str());
+    if (code == SDLK_UNKNOWN)
+        return std::nullopt;
+    return Control{InputDevice::keyboard, static_cast<u32>(code)};
+}
+
 void bind_inputs() {
     auto *input = &host.input;
-    // The keyboard: the defaults and the player's own (kf/platform/key_bindings.h).
+    input->binding_count = 0;
     const bool mouse_look = host.mouse_look.options().enabled;
     for (const auto &binding : key_bindings(settings().keys, mouse_look)) {
-        const SDL_Keycode code = SDL_GetKeyFromName(binding.name.c_str());
-        if (code == SDLK_UNKNOWN) {
+        if (const auto control = key_or_mouse_button(binding.name))
+            input_bind(input, *control, binding.action);
+        else
             std::fprintf(stderr, "kf2: controls.keys.%s: no key named \"%s\"\n", pad_action_name(binding.action),
                          binding.name.c_str());
-            continue;
-        }
-        input_bind(input, {InputDevice::keyboard, static_cast<u32>(code)}, binding.action);
     }
     host.map_key = settings().map_key.empty() ? SDLK_UNKNOWN : SDL_GetKeyFromName(settings().map_key.c_str());
     if (!settings().map_key.empty() && host.map_key == SDLK_UNKNOWN)
         std::fprintf(stderr, "kf2: controls.map_key: no key named \"%s\"\n", settings().map_key.c_str());
-    if (mouse_look) {
-        // The mouse's buttons attack (Cross), cast (Triangle) and open the menu (Circle).
-        input_bind(input, {InputDevice::mouse, SDL_BUTTON_LEFT}, Action::pad_cross);
-        input_bind(input, {InputDevice::mouse, SDL_BUTTON_RIGHT}, Action::pad_triangle);
-        input_bind(input, {InputDevice::mouse, SDL_BUTTON_MIDDLE}, Action::pad_circle);
-    }
     for (const u32 button : {SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT})
         if (const auto action = menu_mouse_button(button))
             input_bind(input, {InputDevice::mouse, menu_mouse_button_first + button}, *action);
@@ -192,11 +211,7 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
     if (event.down) {
         if (pressed_key != SDLK_UNKNOWN)
             return;
-        // Letter keys follow physical QWERTY positions in every layout.
-        if (event.scancode >= SDL_SCANCODE_A && event.scancode <= SDL_SCANCODE_Z)
-            pressed_key = SDLK_A + static_cast<SDL_Keycode>(event.scancode - SDL_SCANCODE_A);
-        else
-            pressed_key = SDL_GetKeyFromScancode(event.scancode, SDL_KMOD_NONE, false);
+        pressed_key = bound_key(event.scancode);
         if (pressed_key == SDLK_F11) {
             host_toggle_fullscreen();
             return;
@@ -314,7 +329,33 @@ void pause() {
 void resume() {
     host.paused_ns += SDL_GetTicksNS() - host.pause_start;
     host.paused = false;
-    sound_set_paused(false);
+    if (!host.covered)
+        sound_set_paused(false);
+}
+
+// Lets go of all the game was holding: it will not hear the releases.
+void clear_held_input() {
+    input_clear(&host.input);
+    shortcuts_pad_held(0);
+    host.pressed_keys.fill(SDLK_UNKNOWN);
+}
+
+// Under a window that has every input the game stands still, but for the one
+// update that shows a changed setting; the sound stays off for that.
+void update_pause() {
+    const bool covered = interface_claim() == InputClaim::all;
+    if (covered && !host.covered)
+        clear_held_input();
+    if (covered != host.covered) {
+        host.covered = covered;
+        host.change_shown_by_ms = 0;
+        sound_set_paused(covered || host.away);
+    }
+    const bool still = host.away || (covered && SDL_GetTicks() >= host.change_shown_by_ms);
+    if (still && !host.paused)
+        pause();
+    else if (!still && host.paused)
+        resume();
 }
 
 void process_event(const SDL_Event &event) {
@@ -324,6 +365,8 @@ void process_event(const SDL_Event &event) {
         std::fprintf(stderr, "kf2: input event %u key %d button %d\n", event.type,
                      event.type == SDL_EVENT_KEY_DOWN ? static_cast<int>(event.key.scancode) : -1,
                      event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? static_cast<int>(event.gbutton.button) : -1);
+    if (interface_event(event))
+        return;
     switch (event.type) {
     case SDL_EVENT_QUIT:
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -398,18 +441,14 @@ void process_event(const SDL_Event &event) {
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         if (host.focused) {
             host.focused = false;
-            if (settings().pause_in_background)
-                pause();
-            input_clear(&host.input);
-            shortcuts_pad_held(0);
-            host.pressed_keys.fill(SDLK_UNKNOWN);
+            host.away = settings().pause_in_background;
+            clear_held_input();
         }
         break;
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
         if (!host.focused) {
             host.focused = true;
-            if (host.paused)
-                resume();
+            host.away = false;
         }
         break;
     case SDL_EVENT_WINDOW_EXPOSED:
@@ -468,12 +507,21 @@ void present_now() {
     int width = 0, height = 0;
     SDL_GetWindowSizeInPixels(host.window, &width, &height);
     const std::uint64_t now = host_clock_ns();
-    renderer_present(now, pending_look(), width, height, nullptr);
+    renderer_present(now, pending_look(), width, height, interface_frame(width, height));
     ++host.pictures_shown;
     host.picture_shown_ns = now;
     host.picture_new = false;
     host.frames.frame_shown(now, frame_period_ns());
     capture_shown_picture();
+}
+
+// Something of the interface shows: its own pace, whatever pictures the game gives.
+void present_interface() {
+    const Uint64 now = SDL_GetTicksNS();
+    if (!interface_shown() || now - host.interface_shown_ns < paused_poll_interval_ns)
+        return;
+    host.interface_shown_ns = now;
+    present_now();
 }
 
 void wait_until_ns(std::uint64_t target) {
@@ -498,6 +546,8 @@ void wait_until_ns(std::uint64_t target) {
                 continue;
             }
             until = std::min(until, host.frames.due_ns());
+        } else {
+            present_interface();
         }
         platform_yield(std::min<Uint64>(until - now, maximum_wait_slice_ns));
     }
@@ -608,8 +658,10 @@ bool host_start(const char *title, const std::string &user_folder) {
     }
     apply_picture_options(settings());
     host.mouse_look.set_options(settings().mouse);
+    host.bound = {settings().keys, settings().buttons, settings().map_key, settings().mouse.enabled};
     bind_inputs();
     open_available_gamepad();
+    interface_start(host.window);
     host.epoch = SDL_GetTicksNS();
     host.focused = true;
     apply_window_mode(settings().display);
@@ -626,7 +678,17 @@ void host_apply_settings(const Settings &wanted) {
     const DisplayOptions &display = wanted.display;
     apply_picture_options(wanted);
     host.mouse_look.set_options(wanted.mouse);
+    if (BoundInputs inputs{wanted.keys, wanted.buttons, wanted.map_key, wanted.mouse.enabled}; inputs != host.bound) {
+        host.bound = std::move(inputs);
+        clear_held_input();
+        bind_inputs();
+    }
     apply_window_mode(display);
+    if (host.covered) {
+        host.change_shown_by_ms = SDL_GetTicks() + change_shown_within_ms;
+        // In a menu the first is the world drawn again for behind it (settings shown behind an open menu).
+        host.change_pictures_left = player_steering() ? 1 : 3;
+    }
 }
 
 void host_toggle_fullscreen() {
@@ -639,15 +701,21 @@ MenuPointer &host_menu_pointer() { return host.menu_pointer; }
 
 void host_point(float x, float y) {
     const auto picture = shown_picture();
-    const float density = SDL_GetWindowPixelDensity(host.window);
-    if (!picture || density <= 0)
+    if (!picture)
         return;
     const PicturePoint at = window_from_picture(picture->shape, picture->rect, {x, y});
+    host_point_window(at.x, at.y);
+}
+
+void host_point_window(float x_px, float y_px) {
+    const float density = SDL_GetWindowPixelDensity(host.window);
+    if (density <= 0)
+        return;
     SDL_Event event{};
     event.type = SDL_EVENT_MOUSE_MOTION;
     event.motion.windowID = SDL_GetWindowID(host.window);
-    event.motion.x = at.x / density;
-    event.motion.y = at.y / density;
+    event.motion.x = x_px / density;
+    event.motion.y = y_px / density;
     if (!SDL_PushEvent(&event))
         std::fprintf(stderr, "kf2: the mouse did not move: %s\n", SDL_GetError());
 }
@@ -666,6 +734,7 @@ HostWindow host_window() {
 
 void host_shutdown() {
     sound_shutdown();
+    interface_stop();
     if (host.gamepad)
         SDL_CloseGamepad(host.gamepad);
     renderer_stop();
@@ -690,6 +759,7 @@ namespace {
 // a lost focus let it go.
 void update_mouse_capture() {
     const bool wanted = host.mouse_look.options().enabled && host.focused && !host.turbo &&
+                        interface_claim() == InputClaim::none &&
                         (player_steering() || host.mouse_for_item);
     if (wanted == host.mouse_captured)
         return;
@@ -723,11 +793,13 @@ void host_poll() {
         agent_poll();
         fuzz_poll();
         save_states_poll();
+        update_pause();
         update_mouse_capture();
         update_menu_wheel();
         // Under turbo nothing waits for focus: the run is not a person's.
-        if (!host.paused || host.turbo)
+        if (!host.paused || (host.turbo && interface_claim() != InputClaim::all))
             return;
+        present_interface();
         platform_yield(paused_poll_interval_ns);
     }
 }
@@ -848,6 +920,8 @@ void host_submit(const GameFrame &frame) {
     renderer_submit(seen, host_clock_ns());
     host.world_shown = frame.camera.has_value();
     host.picture_new = true;
+    if (--host.change_pictures_left <= 0)
+        host.change_shown_by_ms = host.change_pictures_left = 0;
 }
 
 void host_present() {
@@ -856,11 +930,8 @@ void host_present() {
         present_now();
 }
 
-bool host_write_picture(const char *path) {
-    const std::optional<Image> captured = renderer_capture();
-    if (!captured)
-        return false;
-    const Image &image = *captured;
+namespace {
+bool write_ppm(const Image &image, const char *path) {
     std::FILE *file = std::fopen(path, "wb");
     if (!file)
         return false;
@@ -869,6 +940,19 @@ bool host_write_picture(const char *path) {
     for (std::size_t i = 0; i < image.rgba.size(); i += 4)
         written += std::fwrite(&image.rgba[i], 1, 3, file);
     return std::fclose(file) == 0 && written == image.rgba.size() / 4 * 3;
+}
+} // namespace
+
+bool host_write_picture(const char *path) {
+    const std::optional<Image> picture = renderer_capture();
+    return picture && write_ppm(*picture, path);
+}
+
+bool host_write_window(const char *path) {
+    renderer_copy_next_present();
+    present_now();
+    const std::optional<Image> window = renderer_take_window_copy();
+    return window && write_ppm(*window, path);
 }
 } // namespace kf
 

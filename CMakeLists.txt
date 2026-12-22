@@ -167,8 +167,10 @@ endif()
 add_library(cjson STATIC third_party/cjson/cJSON.c)
 target_include_directories(cjson SYSTEM PUBLIC third_party/cjson)
 
-add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp
-  libverdite/src/quick_history.cpp libverdite/src/state_file.cpp libverdite/src/state_store.cpp)
+add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/menu_model.cpp
+  libverdite/src/option_menu.cpp libverdite/src/options.cpp libverdite/src/quick_history.cpp
+  libverdite/src/rml_text.cpp libverdite/src/state_file.cpp libverdite/src/state_store.cpp
+  libverdite/src/state_trace.cpp libverdite/src/stick.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
 find_package(Threads REQUIRED) # the save states' writer
 target_link_libraries(verdite PUBLIC Threads::Threads)
@@ -176,6 +178,15 @@ target_compile_options(verdite PRIVATE -Wall -Wextra -Werror)
 if(WIN32)
   target_link_libraries(verdite PUBLIC ws2_32)
 endif()
+
+# libverdite's interface (verdite/ui.h) on RmlUi and FreeType: documents and canvases recorded as
+# triangles, which the renderer draws over the game's picture.
+include(cmake/rmlui.cmake)
+add_library(verdite_ui STATIC libverdite/src/ui.cpp libverdite/src/ui_canvas.cpp libverdite/src/ui_files.cpp
+  libverdite/src/ui_recorder.cpp libverdite/src/ui_keycaps.cpp libverdite/src/keycap_pictures.cpp
+  libverdite/src/keycap_letters.cpp libverdite/src/ui_sdl.cpp)
+target_link_libraries(verdite_ui PUBLIC verdite SDL3::SDL3 PRIVATE verdite_rmlui)
+target_compile_options(verdite_ui PRIVATE -Wall -Wextra -Werror)
 
 # The renderer's parts that know no graphics API: batching (on its own thread), video memory and its
 # texture layers, smoothing. Tested on their own.
@@ -242,7 +253,39 @@ target_include_directories(kf_vulkan PRIVATE ${KF_SHADER_OUT})
 target_link_libraries(kf_vulkan PUBLIC kf_vulkan_libraries kf_frontend SDL3::SDL3 verdite)
 target_compile_options(kf_vulkan PRIVATE -Wall -Wextra -Werror)
 
+# The interface's files (documents, the style sheet, fonts, alpha masks) as arrays in the binary.
+file(GLOB KF_UI_FONTS CONFIGURE_DEPENDS RELATIVE ${CMAKE_SOURCE_DIR}/libverdite/res
+  ${CMAKE_SOURCE_DIR}/libverdite/res/fonts/*.ttf)
+file(GLOB KF_UI_DOCUMENTS CONFIGURE_DEPENDS RELATIVE ${CMAKE_SOURCE_DIR}/port/src/interface/res
+  ${CMAKE_SOURCE_DIR}/port/src/interface/res/*.rml ${CMAKE_SOURCE_DIR}/port/src/interface/res/*.rcss
+  ${CMAKE_SOURCE_DIR}/port/src/interface/res/*.alpha)
+set(KF_UI_ENTRIES)
+set(KF_UI_FILES)
+foreach(name ${KF_UI_FONTS})
+  list(APPEND KF_UI_ENTRIES "${CMAKE_SOURCE_DIR}/libverdite/res|${name}")
+  list(APPEND KF_UI_FILES ${CMAKE_SOURCE_DIR}/libverdite/res/${name})
+endforeach()
+foreach(name ${KF_UI_DOCUMENTS})
+  list(APPEND KF_UI_ENTRIES "${CMAKE_SOURCE_DIR}/port/src/interface/res|${name}")
+  list(APPEND KF_UI_FILES ${CMAKE_SOURCE_DIR}/port/src/interface/res/${name})
+endforeach()
+string(REPLACE ";" "^" KF_UI_ENTRY_LIST "${KF_UI_ENTRIES}") # one argument: ui_assets.cmake splits at ^
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/generated
+  COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}/generated/ui_assets.cpp -DNAME=kf2_ui_assets
+    "-DENTRIES=${KF_UI_ENTRY_LIST}" -P ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake
+  DEPENDS ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake ${KF_UI_FILES} VERBATIM)
+
 add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
+  ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
+  port/src/interface/binding_capture.cpp
+  port/src/interface/commands.cpp
+  port/src/interface/menu_input.cpp
+  port/src/interface/notices.cpp
+  port/src/interface/settings_options.cpp
+  port/src/interface/settings_window.cpp
+  port/src/interface/shell.cpp
+  port/src/interface/windows.cpp
   port/src/audio/codec.cpp
   port/src/audio/xa.cpp
   port/src/audio/sound.cpp
@@ -258,6 +301,8 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/controls.cpp
   port/src/platform/agent.cpp
   port/src/platform/analog.cpp
+  port/src/platform/area_warp.cpp
+  port/src/platform/binding_rows.cpp
   port/src/platform/mouse_look.cpp
   port/src/platform/death_reload.cpp
   port/src/platform/bookmarks.cpp
@@ -332,7 +377,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/runtime/water_field.cpp
   port/src/runtime/mirror_plane.cpp)
 target_include_directories(kf_port PUBLIC port/include)
-target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite cjson kf_frontend kf_vulkan)
+target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite verdite_ui cjson kf_frontend kf_vulkan)
 target_compile_options(kf_port PRIVATE -Wall -Wextra -Werror)
 
 # ---- The four original programs ---------------------------------------------------------------------
@@ -573,10 +618,28 @@ set_tests_properties(memory_arena PROPERTIES TIMEOUT 30) # the unpatched compact
 find_package(doctest CONFIG QUIET)
 if(doctest_FOUND)
   add_executable(verdite_tests libverdite/tests/main.cpp libverdite/tests/agent.cpp
-    libverdite/tests/fuzz.cpp libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp
-    libverdite/tests/quick_history.cpp libverdite/tests/state_file.cpp)
-  target_link_libraries(verdite_tests PRIVATE verdite doctest::doctest)
+    libverdite/tests/fuzz.cpp libverdite/tests/menu_model.cpp libverdite/tests/option_menu.cpp
+    libverdite/tests/options.cpp libverdite/tests/quick_history.cpp libverdite/tests/state_file.cpp
+    libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp libverdite/tests/ui.cpp
+    libverdite/tests/ui_keycaps.cpp)
+  target_link_libraries(verdite_tests PRIVATE verdite verdite_ui verdite_rmlui doctest::doctest)
+  target_compile_definitions(verdite_tests PRIVATE
+    VERDITE_TEST_FONT="${CMAKE_SOURCE_DIR}/libverdite/res/fonts/Cabin-Regular.ttf")
   add_test(NAME libverdite COMMAND verdite_tests)
+
+  add_executable(notices_test tests/notices_test.cpp port/src/interface/notices.cpp)
+  target_include_directories(notices_test PRIVATE port/src/interface)
+  target_link_libraries(notices_test PRIVATE doctest::doctest)
+  target_compile_options(notices_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME notices COMMAND notices_test)
+
+  add_executable(settings_options_test tests/settings_options_test.cpp port/src/interface/settings_options.cpp
+    port/src/platform/binding_rows.cpp port/src/platform/key_bindings.cpp port/src/platform/settings.cpp
+    port/src/platform/settings_file.cpp port/src/platform/shortcut_keys.cpp)
+  target_include_directories(settings_options_test PRIVATE port/include port/src/interface)
+  target_link_libraries(settings_options_test PRIVATE verdite cjson doctest::doctest)
+  target_compile_options(settings_options_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME settings_options COMMAND settings_options_test)
 
   add_executable(renderer_test tests/renderer_test.cpp)
   target_include_directories(renderer_test PRIVATE port/src/renderer)

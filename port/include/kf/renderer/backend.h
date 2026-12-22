@@ -160,6 +160,10 @@ public:
     // (verdite/ui_frame.h; null for none) over it, and presents. A window of size 0
     // (minimised) draws nothing.
     virtual void present(const FrameView &view, int window_width, int window_height, const verdite::ui::Frame *ui) = 0;
+    // Copies the whole window as the next present shows it, the interface over the picture, for
+    // take_window_copy: none until then, without a window, or if the window cannot be read.
+    virtual void copy_next_present() {}
+    virtual std::optional<Image> take_window_copy() { return std::nullopt; }
     // Draws the uploaded frame from view, presenting nothing.
     virtual void draw(const FrameView &view) = 0;
     // The game's picture as last drawn (renderer_capture).

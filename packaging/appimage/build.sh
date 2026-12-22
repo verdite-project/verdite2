@@ -38,6 +38,12 @@ iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAABFUlEQVR42u3BMQEAAADCoPVP7WsIoAAA
 PNG
 cp "$repo/LICENSE" "$licenses/$NAME.txt"
 cp "$repo/third_party/cjson/LICENSE" "$licenses/cJSON.txt"
+cp "$repo/third_party/rmlui/LICENSE.txt" "$licenses/RmlUi.txt"
+cp "$repo/third_party/rmlui/Include/RmlUi/Core/Containers/LICENSE.txt" "$licenses/RmlUi-containers.txt"
+cp "$repo/third_party/freetype/FTL.TXT" "$licenses/FreeType.txt"
+cp "$repo/third_party/barlow/OFL.txt" "$licenses/Barlow.txt"
+cp "$repo/libverdite/res/fonts/Cabin-OFL.txt" "$licenses/Cabin.txt"
+cp "$repo/libverdite/res/fonts/CC0-Kenney-Input-Prompts.txt" "$licenses/Kenney-Input-Prompts.txt"
 cp /opt/deps/share/licenses/SDL3/LICENSE.txt "$licenses/SDL3.txt"
 for library in vulkan-headers volk vma vk-bootstrap; do
   cp -r "/opt/deps/licenses/$library" "$licenses/"

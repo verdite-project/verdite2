@@ -125,7 +125,6 @@ void set_stick_mode(Settings &s, double mode) {
     s.analog.mode = mode == tank ? StickMode::tank : StickMode::twin;
     s.analog.look_acceleration = mode == twin_accelerated;
 }
-constexpr std::array<double, verdite::state_slot_count> state_slots = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
 
 constexpr std::array<double, 9> stick_steps = {0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3};
 constexpr std::array<double, 11> mouse_steps = {0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5};
@@ -234,11 +233,6 @@ constexpr std::array rows = {
                 [](double value) { return value <= 1 ? "ORIGINAL" : "X" + number(value); },
                 [](const Settings &s) -> double { return s.enemy_turn.multiplier; },
                 [](Settings &s, double value) { s.enemy_turn.multiplier = static_cast<float>(value); }},
-
-    // main has the slot on its settings window's save states page.
-    SettingsRow{SettingsTopic::gameplay, "STATE SLOT", state_slots, number,
-                [](const Settings &s) -> double { return s.save_states.slot; },
-                [](Settings &s, double value) { s.save_states.slot = static_cast<int>(value); }},
 
     SettingsRow{SettingsTopic::controls, "CONTROLS", stick_modes,
                 [](double value) { return named(std::array{"2D", "2D ACCEL", "3D"}, value); },

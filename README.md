@@ -17,6 +17,18 @@ scripts/run-linux.sh --disc "/path/to/King's Field (USA).cue"
 
 Without `--disc` the game asks for the image and remembers it.
 
+| | keyboard and mouse | gamepad |
+|---|---|---|
+| Walk, strafe | W A S D | left stick |
+| Turn and look | mouse (the arrows walk and turn) | right stick |
+| Attack | left button or Space | X |
+| Cast | right button or Q | Y |
+| Use, open, confirm | middle button or F | A |
+| Menu, back | Tab or Escape | B |
+| Settings, with the controls to change | F1 | |
+| Save and load a state | F2, F4 | |
+| Full screen | F11 | |
+
 See [AGENTS.md](AGENTS.md) for the layout and [docs/verdite-port.md](docs/verdite-port.md)
 for what works, what does not, and what comes next.
 

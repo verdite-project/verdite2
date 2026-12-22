@@ -6,6 +6,7 @@
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/hit_flash.h>
 #include <kf/platform/host.h>
+#include <kf/platform/interface.h>
 #include <kf/platform/machine_state.h>
 #include <kf/platform/save_states.h>
 #include <kf/platform/screen_message.h>
@@ -71,7 +72,10 @@ void say(const char *title, const std::string &text) {
     std::printf("kf2: %s: %s\n", title, text.c_str());
     std::fflush(stdout);
     verdite::agent_note("{\"saveState\":" + verdite::json_quote(text) + "}");
-    screen_message(title, text);
+    if (states.in_play)
+        screen_message(title, text);
+    else // at the title or in a movie the game has no messages
+        interface_notice(std::string(title) + ": " + text);
 }
 
 std::string name_of(verdite::StatePlace place) {

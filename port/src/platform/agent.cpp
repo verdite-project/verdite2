@@ -1,4 +1,5 @@
 #include <kf/platform/agent.h>
+#include <kf/platform/area_warp.h>
 #include <kf/platform/death_reload.h>
 #include <kf/platform/crash_report.h>
 #include <kf/platform/bow_rumble.h>
@@ -12,6 +13,7 @@
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
+#include <kf/platform/interface_commands.h>
 #include <kf/platform/save_states.h>
 #include <kf/platform/settings.h>
 
@@ -82,9 +84,12 @@ void push_mouse_button(Uint8 button, bool down) {
     event.button.clicks = 1;
     SDL_PushEvent(&event);
 }
+// What is pressed through the window's events is let go by the wall clock: the
+// game's stands still under a window of the interface.
+std::uint64_t held_until_ns(long hold_ms) { return SDL_GetTicksNS() + static_cast<std::uint64_t>(hold_ms) * ns_per_ms; }
+
 bool quit_requested;
 bool game_updating; // GAME has reached its update loop since its program started
-std::optional<int> warp_request; // a region, loaded between updates
 bool save_menu_request;          // the save point's menu, opened between updates
 std::optional<int> hold_request; // an item held up as a pickup holds it, between updates
 bool kill_request;               // the player dies between updates
@@ -189,12 +194,13 @@ std::string do_mouse(verdite::AgentArgs args) {
     return verdite::json_ok("mouse");
 }
 
-void push_key(SDL_Keycode key, bool down) {
+void push_key(SDL_Keycode key, bool down, SDL_Keymod mod = SDL_KMOD_NONE) {
     SDL_Event event{};
     event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
     event.key.key = key;
     event.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
     event.key.down = down;
+    event.key.mod = mod;
     event.key.windowID = 0;
     SDL_PushEvent(&event);
 }
@@ -225,8 +231,8 @@ std::string do_key(verdite::AgentArgs args) {
     release_key_hold();
     if (shift)
         push_key(SDLK_LSHIFT, true);
-    push_key(key, true);
-    key_hold = {key, shift, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
+    push_key(key, true, shift ? SDL_KMOD_LSHIFT : SDL_KMOD_NONE);
+    key_hold = {key, shift, held_until_ns(hold)};
     return verdite::json_ok("key", ",\"key\":" + verdite::json_quote(args[0]));
 }
 
@@ -306,7 +312,7 @@ std::string do_pad_button(verdite::AgentArgs args) {
     if (pad_button_hold)
         set_pad_control(pad_button_hold->control, false);
     set_pad_control(*control, true);
-    pad_button_hold = {*control, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
+    pad_button_hold = {*control, held_until_ns(hold)};
     return verdite::json_ok("padbutton", ",\"button\":" + verdite::json_quote(args[0]));
 }
 
@@ -382,7 +388,7 @@ std::string do_click(verdite::AgentArgs args) {
     if (mouse_button_hold.button != 0)
         push_mouse_button(mouse_button_hold.button, false);
     push_mouse_button(button, true);
-    mouse_button_hold = {button, host_clock_ns() + static_cast<std::uint64_t>(default_hold_ms) * ns_per_ms};
+    mouse_button_hold = {button, held_until_ns(default_hold_ms)};
     return verdite::json_ok("click");
 }
 
@@ -414,6 +420,12 @@ std::string do_release(verdite::AgentArgs) {
     return verdite::json_ok("release");
 }
 
+void note_warp(int region, const char *why) {
+    verdite::agent_note(why ? "{\"warp\":" + std::to_string(region) + ",\"error\":" + verdite::json_quote(why) + "}"
+                            : "{\"warp\":" + std::to_string(region) + ",\"region\":" +
+                                  std::to_string(kf_game_player().region) + "}");
+}
+
 std::string do_warp(verdite::AgentArgs args) {
     char *end = nullptr;
     const long region = args.size() == 1 ? std::strtol(args[0].c_str(), &end, 10) : -1;
@@ -421,7 +433,8 @@ std::string do_warp(verdite::AgentArgs args) {
         return verdite::json_error("warp <region 0..7>");
     if (!in_area())
         return verdite::json_error("no area is loaded");
-    warp_request = static_cast<int>(region);
+    if (!area_warp_request(static_cast<int>(region), note_warp))
+        return verdite::json_error("no such region");
     return verdite::json_ok("warp", ",\"region\":" + std::to_string(region));
 }
 
@@ -734,6 +747,8 @@ void agent_start() {
     };
     for (verdite::AgentCommand &command : debug_commands())
         commands.push_back(std::move(command));
+    for (verdite::AgentCommand &command : interface_commands())
+        commands.push_back(std::move(command));
     verdite::agent_start(config, std::move(commands));
 }
 
@@ -751,15 +766,15 @@ void agent_poll() {
         if (!streaming)
             gyro_stream = {};
     }
-    if (mouse_button_hold.button != 0 && host_clock_ns() >= mouse_button_hold.until_ns) {
+    if (mouse_button_hold.button != 0 && SDL_GetTicksNS() >= mouse_button_hold.until_ns) {
         push_mouse_button(mouse_button_hold.button, false);
         mouse_button_hold = {};
     }
-    if (pad_button_hold && host_clock_ns() >= pad_button_hold->until_ns) {
+    if (pad_button_hold && SDL_GetTicksNS() >= pad_button_hold->until_ns) {
         set_pad_control(pad_button_hold->control, false);
         pad_button_hold.reset();
     }
-    if (key_hold.key != SDLK_UNKNOWN && host_clock_ns() >= key_hold.until_ns)
+    if (key_hold.key != SDLK_UNKNOWN && SDL_GetTicksNS() >= key_hold.until_ns)
         release_key_hold();
     if (quit_requested) {
         // Let the client thread send the reply first.
@@ -810,12 +825,5 @@ extern "C" void kf_hook_game_between_updates(void) {
         verdite::agent_note(why ? "{\"savemenu\":\"closed\",\"error\":" + verdite::json_quote(why) + "}"
                                 : "{\"savemenu\":\"closed\"}");
     }
-    if (!kf::warp_request)
-        return;
-    const int region = *kf::warp_request;
-    kf::warp_request.reset();
-    const char *why = kf_game_warp(region);
-    verdite::agent_note(why ? "{\"warp\":" + std::to_string(region) + ",\"error\":" + verdite::json_quote(why) + "}"
-                            : "{\"warp\":" + std::to_string(region) + ",\"region\":" +
-                                  std::to_string(kf_game_player().region) + "}");
+    kf::area_warp_between_updates();
 }

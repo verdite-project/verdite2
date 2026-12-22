@@ -56,11 +56,10 @@ tools/         patches.py: apply and save the patches
 - **Not carried from the decomp**: its wasm build and launcher package, and the decomp's `port-notes.md`
   is read in place rather than copied. `tools/patches.py upgrade` is also not carried: moving the pin
   means changing `patches/BASE` and redoing the patches by hand.
-- **libverdite is not carried.** Verdite1's `libverdite/` names Verdite1 directly (its `places.h`,
-  `content_ids.h`, `pickup_feed.h` and mods read King's Field 1 structures) and needs RmlUi, FreeType,
-  libchdr and Lua vendored, none of which this first step builds. It comes over when the first Verdite2
-  feature needs a piece of it, with the KF1-specific parts left behind.
-- **No `third_party/`**: SDL3, the Vulkan headers, volk, VMA, vk-bootstrap and glslang come from the nix shell.
+- **`libverdite/`** holds what is not about King's Field II, piece by piece from Verdite1's as a feature needs it:
+  the agent channel, the option table and its menu, the interface layer, save state files.
+- **`third_party/`**: RmlUi 6.3, FreeType 2.14.3, cJSON and the keys' letters (Barlow), each with its licence and
+  where it came from. SDL3, the Vulkan headers, volk, VMA, vk-bootstrap and glslang come from the nix shell.
 
 ## Remotes
 
@@ -299,7 +298,7 @@ captures the mouse (relative mode); menus, loading and a lost focus release it. 
 updates becomes that update's turn and pitch through `kf_hook_player_axis`, ahead of the sticks, with
 no easing; the update after the mouse stops answers 0 once, so the game's D-pad decay carries nothing.
 With mouse look on, A and D strafe (L1, R1) and the arrows still turn; the mouse's left button is
-Cross (attack), right Triangle (magic), middle Circle (menu). Settings `controls.mouse.look` (on),
+Square (attack), right Triangle (cast), middle Cross (use), as `main` has them. Settings `controls.mouse.look` (on),
 `turn_per_pixel` and `pitch_per_pixel` (1.5 angle units, 4096 a turn), `invert_pitch`.
 
 The agent's `mouse <dx> <dy>` feeds the same motion. Checked 2026-12-02: 100 pixels right turned 150
@@ -637,23 +636,22 @@ display with scaling.
 
 ## Key bindings
 
-Carried 2026-12-02 (`kf/platform/key_bindings.h`). The keyboard's layout is a table of SDL key names
-per pad button; `controls.keys` in `settings.json` names a button and its keys, which replace that
-button's defaults, e.g. `{"cross": ["F"], "circle": ["Escape"]}`. An unknown button or a value that is
-not a list of names is reported and ignored; a key name SDL does not know is reported at start. With
-mouse look on, A and D strafe unless the player rebinds L1 or R1. The agent's `key <name> [holdMs]`
-pushes SDL key events, so it goes the way a keyboard does. Checked 2026-12-02: with Cross bound to F
-alone, twelve presses of K at the title did nothing and F started the game; with the defaults K
-started it. `tests/key_bindings_test.cpp`, and the settings test's `keys`.
+`main`'s layout (its `patches/KeyLayout.cs`), since 2026-12-22: W and S walk, A and D strafe, the arrows walk and turn,
+Space or the left button attacks (Square), F or the middle button uses (Cross), Q or the right button casts (Triangle),
+Tab or Escape opens the menu and backs out (Circle), Enter is Start, right Shift Select. Nothing on the keyboard looks up
+or down: that is the mouse's. Before that date the port had a layout of its own in which a left click was Cross, so it
+used doors and never swung.
 
-The gamepad the same way, 2026-12-02: `controls.buttons` names a pad button and SDL's names for the
-gamepad's buttons (`a` is the bottom face button, `b`, `x`, `y`, `dpup`, `leftshoulder`, `back`...;
-`lefttrigger` and `righttrigger` are the trigger axes), e.g. `{"cross": ["b"], "circle": ["a"]}`.
-An unknown name is reported at start. The agent's `padbutton <name> [holdMs]` presses a button of an
-SDL virtual gamepad, attached on first use, so it goes through the host's gamepad path. Checked
-2026-12-02: with Cross on `b` and Circle on `y`, eleven presses of `a` at the title did nothing and `b`
-started the game; with the defaults `a` started it; under the sanitizers, no new reports. Not yet: a
-page to rebind in the game.
+`controls.keys` in `settings.json` names a pad button and its keys and mouse buttons ("Mouse Left", "Mouse Middle",
+"Mouse Right", "Mouse Back", "Mouse Forward"), which replace that button's defaults, e.g.
+`{"cross": ["E", "Mouse Middle"]}` (`kf/platform/key_bindings.h`). Letters are places on a QWERTY keyboard in every
+layout. `controls.buttons` is the same for the gamepad, by SDL's names (`a` is the bottom face button, `b`, `x`, `y`,
+`dpup`, `leftshoulder`, `back`...; `lefttrigger` and `righttrigger` are the trigger axes). An unknown button or a value
+that is not a list of names is reported and ignored; a name SDL does not know is reported when it is bound. The settings
+window changes all of these (`kf/platform/binding_rows.h`), and a change is in force at once.
+
+The agent's `key <name> [holdMs]` pushes SDL key events and `padbutton <name> [holdMs]` presses a button of an SDL virtual
+gamepad, attached on first use, so both go the way a player's do.
 
 ## Map key
 
@@ -1104,10 +1102,11 @@ has it. The options so far:
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false,
   "look_acceleration": false, "look_acceleration_max": 2.2, "look_acceleration_s": 0.5},
  "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
- "keys": {"cross": ["K", "Space"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true, "rumble": true,
+ "keys": {"cross": ["E", "Mouse Middle"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true, "rumble": true,
   "item_turn": true, "shortcut_keys": {"hotkey2": ["F"]}},
  "debug": {"enabled": false, "hotkeys": true, "noclip_speed": 7000, "noclip_fast": 4,
-  "noclip_invert_vertical": false, "noclip_invert_strafe": false, "speed_multiplier": 2}}
+  "noclip_invert_vertical": false, "noclip_invert_strafe": false, "speed_multiplier": 2},
+ "interface": {"scale": 1.0, "show_fps": false}}
 ```
 
 **Saving**, 2026-12-22 (`main`'s rules, `docs/SETTINGS.md` there). `settings.h` holds what the game runs
@@ -1121,9 +1120,8 @@ says so on stderr and leaves the change live and unsaved.
 
 After every change `apply_settings` (`settings_apply.cpp`) hands the options to their features, so a new
 feature's `..._set_options` goes there. The renderer remakes its target for a new resolution or aspect
-(`renderer_set_target`), and GAME's clipping window reads the margin when it clips. Read at the start only:
-`controls.keys`, `controls.buttons`, `controls.map_key` and `controls.mouse.look`, which no page has a row
-for. The agent's `option <key> <JSON value>` changes any option live and saves it.
+(`renderer_set_target`), and GAME's clipping window reads the margin when it clips. The bindings are made
+again when they change. The agent's `option <key> <JSON value>` changes any option live and saves it.
 
 Checked 2026-12-22: `tests/settings_test.cpp` (unknown keys, defaults, a broken file, a folder that cannot be
 written, every kind read back). In the first area, 1x at 4:3 changed to 2x at 21:9 live gave the same
@@ -1161,6 +1159,37 @@ a value changed on three of them with nothing written until SAVE CHANGES, then o
 RETURN back to the page; DISCARD CHANGES leaving the file as it was; Circle closing the menu after. Not
 checked: the sounds by ear.
 
+## The settings window
+
+F1 opens `main`'s settings window: Gameplay (save states with it), Video, Audio, Keyboard and mouse, Gamepad, Interface,
+with `main`'s order, labels and tooltips. Mouse, keys (arrows or W A S D, Enter, Delete to empty a slot, Q and E for the
+pages, Escape) and pad all move about it. Every change is live and saved at once.
+
+- **A setting** is a row in `port/src/interface/settings_options.cpp`, an option table (`verdite/options.h`) over
+  `Settings`; its id is its key in `settings.json`, which `tests/settings_options_test.cpp` checks, with its range.
+- **The game stands still behind it**, which `main`'s does not: its runs on. When a setting changes the game goes on,
+  silent and with no input, for as long as it takes to give the picture that shows it (one update in play, three
+  pictures in a menu, a quarter of a second at most: `update_pause` in `host.cpp`). The Video page stands to the right,
+  with the picture beside it. What a sound setting does is heard once the window closes.
+- **Controls** are rows of slots, three to a pad button. A slot listens for five seconds (`binding_capture.h`); a
+  control given to one button leaves the one it was on. F1, F2, F4 and F11 are the port's and cannot be bound.
+- **Save and Load** close the window first, as both need the game to go on.
+- **The layer**: RmlUi documents in `port/src/interface/res/`, carried in the binary, drawn by libverdite's
+  `verdite/ui.h` as triangles the Vulkan backend puts over the picture. A window is a class (`window.h`) and two
+  entries in `windows.cpp`. `interface_notice` puts a line at the top right; save states use it where the game has no
+  messages (the title, the movies). Show FPS is drawn there too.
+- **The agent**: `ui` says what is open and focused; `ui open|close <window>`, `ui point <x> <y>` (then `click left`),
+  `ui type <text>`, `ui snap <path>` for the whole window, which `snap` does not show.
+
+Checked 2026-12-22 in the game, by keys, by pad and by mouse: every page's picture; a key and a trigger rebound, used in
+play and in the file; a slot left to give up; every Video row changed over the game's own open menu, which stays drawn;
+a state saved and loaded from the rows; the window over the title; scale 1.5. In a real window on a private virtual
+Wayland display: mouse look, a left click swinging the sword, a click in the window not reaching the game, fullscreen.
+Not checked: a real pad, Windows.
+
+To do, from `main`'s: the interface's colours, a language, mute and separate volumes, the save slot for the reload on
+death, the parts of Cursor memory and NPC dialogue `main` splits into rows, choosing the gamepad, HD rumble.
+
 ## Checking a feature
 
 [PARITY.md](PARITY.md) lists `main`'s features and where each stands here. The pieces, 2026-12-22:
@@ -1186,8 +1215,6 @@ Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against
 port of the RecompOne patch.
 
 - **Audio**: mute, separate volumes for the game and the movies.
-- **Input**: pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
-  bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
   mouse's drag of the item preview. Enemy turn speed, the map key,
   cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.

@@ -41,4 +41,13 @@ ShortcutKeys shortcut_keys(const KeyLists &player) {
                     keys.emplace(key, row.does);
     return keys;
 }
+
+std::vector<std::string> shortcut_keys_for(const KeyLists &player, std::string_view name) {
+    std::vector<std::string> keys;
+    if (const auto *row = std::ranges::find(rows, name, &KeyRow::name); row != rows.end())
+        for (const auto &[key, does] : shortcut_keys(player))
+            if (does == row->does)
+                keys.push_back(key);
+    return keys;
+}
 } // namespace kf

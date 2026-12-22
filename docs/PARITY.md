@@ -68,7 +68,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Gold picked up without a press | off | in |
 | Pause in the background | on | in |
 | Message fade length | x1 | in, MESSAGE FADE |
-| Save states: F2, F4, ten slots, history | on | in; `main`'s page waits for the settings window, so the slot is a STATE SLOT row on GAMEPLAY; files are not compressed; a state of an older layout is refused, not upgraded |
+| Save states: F2, F4, ten slots, history | on | in, on the settings window's Gameplay page as `main`'s; files are not compressed; a state of an older layout is refused, not upgraded |
 | Shortcuts: hands, hotkeys, the cross on the HUD | off | in, with `main`'s files, schemes and keys; every blade is drawn guard down, which `main` misses for some |
 | Menus and messages draw the world live | on | in: a kept picture at full size, drawn again when a setting changes; the dimming behind a message is the game's own |
 
@@ -77,12 +77,13 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | main's setting | default | status |
 |---|---|---|
 | 2D, 2D with acceleration, 3D | 2D | in; "2D with acceleration" is `controls.analog.look_acceleration` |
-| Inverted camera; stick and mouse sensitivity | off; x1 | in, from `settings.json` |
+| Inverted camera; stick and mouse sensitivity | off; x1 | in |
+| Keyboard and mouse layout: W A S D, Space attacks, F uses, Q casts, Tab and Escape the menu | | in since 2026-12-22; before that a layout of its own, in which a left click did not attack |
 | Gyro: held item, drawn bow | on | in |
 | Rumble; HD rumble | on; on | in without HD |
 | Item turned by hand on pickup and in the preview | on | in; to do: dragging the menu's preview with the mouse |
 | Menu pointer: pointing at a row, clicks, the wheel | on | in |
-| Rebinding from a page | | to do |
+| Rebinding from a page | | in, the settings window's; to do: choosing between two gamepads |
 | Map key | M | in |
 
 ## Sound
@@ -92,7 +93,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Positional audio: original, speakers, headphones | headphones | in; nobody has listened. Save states, when they come, must carry `positional.cpp`'s placed voices, as `main`'s do |
 | Reverb: original, enhanced | enhanced | in; nobody has listened |
 | Voice interpolation: gaussian, cubic, sinc; the movies' sound resampled the same way | sinc | in; nobody has listened |
-| Master volume | 0.5 | in, from `settings.json` |
+| Master volume | 0.5 | in |
 | Mute; separate volumes for the game and the movies | off; 1 | to do |
 
 ## Menus, text, language
@@ -100,7 +101,8 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | feature | status |
 |---|---|
 | The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: RUN SETUP; LANGUAGE, FONT; RUMBLE's HD |
-| The settings window | to do |
+| The settings window | in, F1 (`verdite-port.md`, "The settings window"); the game stands still behind it, which `main`'s does not. To do: colour presets, and rows waiting for their feature |
+| Show FPS | in, off |
 | First-run setup with its tiers | to do |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | to do |
 | Languages: English, Retranslation, Japanese | to do |
@@ -134,4 +136,4 @@ On local branches only, none pushed or reviewed:
 | branch | worktree | state |
 |---|---|---|
 | `parity/wip-text` | `v2d-text` | fonts and the Retranslation done; Japanese in part, with uncommitted changes; `.chd` images to do |
-| `parity/wip-interface` | `v2d-ui` | RmlUi vendored; the window, debug panel, setup and map are to do, with uncommitted changes |
+| `parity/wip-interface` | `v2d-ui` | the debug panel and the first-run setup in part; the interface layer under them is in |
