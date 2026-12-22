@@ -3,6 +3,7 @@
 
 #include <kf/platform/analog.h>
 #include <kf/platform/gyro.h>
+#include <kf/platform/item_turn.h>
 #include <kf/platform/types.h>
 
 namespace kf {
@@ -48,6 +49,11 @@ MenuPointer &host_menu_pointer();
 // Moves the mouse to a place in the picture, in the game's pixels, through the
 // window's events: for the agent.
 void host_point(float x, float y);
+// While an item is held up the mouse is its hand, as it is the view in play:
+// captured, if mouse look is on. Off drops the motion nobody took.
+void host_set_mouse_for_item(bool held);
+// The mouse's motion since the last call, scaled and inverted as the look's.
+MouseTurn host_take_mouse_turn();
 // Held PlayStation digital pad buttons, active-high, in the documented bit layout.
 u32 host_read_pad();
 // The gamepad's sticks (or the agent's), -1 to 1, right and down positive.

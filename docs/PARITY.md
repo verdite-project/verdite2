@@ -74,11 +74,11 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | main's setting | default | status |
 |---|---|---|
-| 2D, 2D with acceleration, 3D | 2D | in without the acceleration |
+| 2D, 2D with acceleration, 3D | 2D | in; "2D with acceleration" is `controls.analog.look_acceleration` |
 | Inverted camera; stick and mouse sensitivity | off; x1 | in, from `settings.json` |
 | Gyro: held item, drawn bow | on | in |
 | Rumble; HD rumble | on; on | in without HD |
-| Item turned by hand on pickup and in the preview | on | in without the mouse and the pickup's tip |
+| Item turned by hand on pickup and in the preview | on | in; to do: dragging the menu's preview with the mouse |
 | Menu pointer: pointing at a row, clicks, the wheel | on | in |
 | Rebinding from a page | | to do |
 | Map key | M | in |

@@ -17,6 +17,7 @@ namespace kf_game {
 #include <kf/game/map_object.h>
 #include <kf/game/menu.h>
 #include <kf/game/event_state.h>
+#include <kf/game/event_stream.h>
 #include <kf/game/player.h>
 #include <kf/game/resources.h>
 
@@ -259,6 +260,15 @@ extern "C" int kf_game_find_pickups(KfTalker *pickups, int capacity) {
         ++index;
     }
     return found;
+}
+
+extern "C" const char *kf_game_hold_item(int item) {
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    if (item < 0 || item >= ITEM_ID_COUNT)
+        return "no such item";
+    event_map_object_interact(NULL, static_cast<s32>(item));
+    return nullptr;
 }
 
 extern "C" KfCreature kf_game_wound_nearest(int damage) {

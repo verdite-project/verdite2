@@ -105,19 +105,31 @@ void kf_hook_talk_line_closed(unsigned int buttons, unsigned int interact_mask, 
 int kf_hook_talk_next_line(void);
 int kf_hook_talk_ended_by_cancel(void);
 
-// The menu's item preview turned by hand (kf/platform/item_turn.h): asked
-// each time it is drawn. While holding, yaw_step replaces the spin's step; tilt
-// is added to the drawn x angle.
-typedef struct KfPreviewTurn {
+// An item turned by hand (kf/platform/item_turn.h). While holding, yaw_step
+// replaces the game's spin; tilt is about the camera's right.
+struct KfItemTurn {
     int holding;
     int yaw_step;
     int tilt;
-} KfPreviewTurn;
-KfPreviewTurn kf_hook_item_preview_turn(void);
-// The item held up on pickup (event_map_object_interact), each frame it is
-// held: while holding, yaw_step replaces the spin's step. Its tilt is not
-// used: the game turns that model about its own x inside the yaw.
-KfPreviewTurn kf_hook_item_pickup_turn(void);
+};
+// The menu's item preview, asked each time it is drawn; tilt is added to the
+// drawn x angle.
+struct KfItemTurn kf_hook_item_preview_turn(int item);
+// The item held up on pickup (event_map_object_interact): it begins, each frame
+// it is held, each frame of its way back, and it is put away.
+void kf_hook_held_item_begin(void);
+struct KfItemTurn kf_hook_held_item_turn(void);
+void kf_hook_held_item_returning(void);
+void kf_hook_held_item_end(void);
+// The held item's drawn angles, tipped for a camera facing view_yaw.
+void kf_hook_held_item_tip(int view_yaw, short *x, short *y, short *z);
+// GAME's side (port/game/held_item.cpp): which map object is held up (null:
+// none) and how far its middle has come to the centre of the view, 0 to 4096;
+// whether object is the one held up, its angles then tipped; and the place, a
+// VECTOR, that one is drawn at.
+void kf_game_held_item_show(const void *object, int centred_q12);
+int kf_game_held_item_pose(const void *object, int asset_index, short *x, short *y, short *z);
+const void *kf_game_held_item_position(void);
 
 // The gear comparison, GAME's side (port/game/gear_compare.cpp,
 // kf/platform/gear_compare.h): the equipment page's category while it is open

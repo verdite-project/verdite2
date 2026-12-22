@@ -46,6 +46,7 @@ struct HostState {
     MouseLook mouse_look;
     bool mouse_captured;
     MenuPointer menu_pointer;
+    bool mouse_for_item; // an item is held up, and the mouse turns it
     WheelSteps menu_wheel; // the wheel in the menus (menu_mouse.h)
     GyroAccumulator gyro;
     GyroAim gyro_aim;
@@ -495,10 +496,12 @@ void host_shutdown() {
 }
 
 namespace {
-// The mouse is the view while the player is being steered; menus, loading and
+// The mouse is the view while the player is being steered, and the hand while
+// an item is held up; menus, loading and
 // a lost focus let it go.
 void update_mouse_capture() {
-    const bool wanted = host.mouse_look.options().enabled && host.focused && !host.turbo && player_steering();
+    const bool wanted = host.mouse_look.options().enabled && host.focused && !host.turbo &&
+                        (player_steering() || host.mouse_for_item);
     if (wanted == host.mouse_captured)
         return;
     if (!SDL_SetWindowRelativeMouseMode(host.window, wanted))
@@ -566,6 +569,17 @@ void host_set_turbo(bool turbo) { host.turbo = turbo; }
 bool host_turbo() { return host.turbo; }
 
 void host_mouse_motion(float dx, float dy) { host.mouse_look.add_motion(dx, dy); }
+
+void host_set_mouse_for_item(bool held) {
+    host.mouse_for_item = held;
+    host.mouse_look.clear();
+}
+
+MouseTurn host_take_mouse_turn() {
+    // The look's signs are the game's buttons': left and up.
+    return {static_cast<float>(-host.mouse_look.velocity(AnalogAxis::turn).value_or(0)),
+            static_cast<float>(-host.mouse_look.velocity(AnalogAxis::pitch).value_or(0))};
+}
 
 void host_wait_frame() {
     host_wait_until_tick(host_clock_tick() + 1);

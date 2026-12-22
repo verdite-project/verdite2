@@ -678,7 +678,7 @@ index 1c5bf452c220695cece4c46b952f62e9be0860fa..626549e588fed1808a05816a9045588d
  
              size = SquareRoot12(size * ((size * size) >> 12));
 diff --git a/src/game/event_pose_interpolate.cpp b/src/game/event_pose_interpolate.cpp
-index 6517212832540461698519f74b74559ab46cf727..6b5bfbd4a7865a88ce4b49715cd6cd24deae986b 100644
+index 6517212832540461698519f74b74559ab46cf727..e45b957b2d5f33daddf2c66ff5cdb66127e1b630 100644
 --- a/src/game/event_pose_interpolate.cpp
 +++ b/src/game/event_pose_interpolate.cpp
 @@ -23,6 +23,7 @@
@@ -689,20 +689,63 @@ index 6517212832540461698519f74b74559ab46cf727..6b5bfbd4a7865a88ce4b49715cd6cd24
  
  u8 event_magic_unlock_ids_5a[8] = {
      7, 8, 9, 10, 0xff, 0, 0, 0
-@@ -651,7 +652,11 @@ void event_map_object_interact(MapObject *object, ...)
+@@ -609,6 +610,7 @@ void event_map_object_interact(MapObject *object, ...)
+     } else if (first_yaw < EVENT_POSE_YAW_SNAP_HIGH) {
+         target_yaw = EVENT_POSE_YAW_SNAP_HIGH;
+     }
++    kf_hook_held_item_begin(); /* PC extension: the item in the player's hand. */
+     previous_buttons = PadRead(1);
+     target_render_depth_offset = (-object_template->params.pose.depth_offset) / 4 - 200;
+ 
+@@ -638,6 +640,7 @@ void event_map_object_interact(MapObject *object, ...)
+                 initial_render_depth_offset, target_render_depth_offset, fraction);
+             cur_avatar_status.camera_rotation.angles[0] = angle_lerp_shortest_q12(
+                 first_yaw, target_yaw, fraction);
++            kf_game_held_item_show(object, fraction); /* PC extension: held by its middle. */
+             cd_request_service_vab();
+             cd_request_service_stream();
+             render_game_frame(NULL, (const SVECTOR *)&cur_avatar_status.camera_rotation);
+@@ -651,7 +654,12 @@ void event_map_object_interact(MapObject *object, ...)
              break;
          }
          previous_buttons = buttons;
 -        object->rotation.vy += EVENT_POSE_SPIN_STEP;
-+        /* Port: the right stick turns the item by hand (kf/platform/item_turn.h). */
++        kf_game_held_item_show(object, FIXED12_ONE);
++        /* Port: the player turns the item by hand (kf/platform/item_turn.h). */
 +        {
-+            KfPreviewTurn turn = kf_hook_item_pickup_turn();
++            KfItemTurn turn = kf_hook_held_item_turn();
 +            object->rotation.vy += turn.holding ? turn.yaw_step : EVENT_POSE_SPIN_STEP;
 +        }
          hold_steps = hold_steps < EVENT_POSE_HOLD_LIMIT ? hold_steps + EVENT_POSE_HOLD_STEP : hold_steps;
          cd_request_service_vab();
          cd_request_service_stream();
-@@ -952,6 +957,10 @@ enum {
+@@ -702,6 +710,7 @@ return_pose:
+     while (!angle_within_tolerance(object->rotation.vy,
+                                    first_angles.vy, EVENT_POSE_RETURN_TOLERANCE)) {
+         object->rotation.vy = (object->rotation.vy + EVENT_POSE_RETURN_STEP) & ANGLE_WRAP_MASK;
++        kf_hook_held_item_returning();
+         render_game_frame(NULL, (const SVECTOR *)&cur_avatar_status.camera_rotation);
+     }
+     object->rotation.vy = first_angles.vy;
+@@ -718,6 +727,8 @@ interpolate_back:
+             target_yaw, first_yaw, fraction);
+         object->render_depth_offset = value_approach(
+             target_render_depth_offset, initial_render_depth_offset, fraction);
++        kf_hook_held_item_returning();
++        kf_game_held_item_show(object, FIXED12_ONE - fraction);
+         render_game_frame(NULL, (const SVECTOR *)&cur_avatar_status.camera_rotation);
+     }
+     if (buttons) {
+@@ -726,6 +737,8 @@ interpolate_back:
+         object->object_id = OBJECT_GUARDING_WEAPON_PLACED;
+     }
+ finish:
++    kf_game_held_item_show(NULL, 0);
++    kf_hook_held_item_end();
+     player_clear_motion();
+ }
+ 
+@@ -952,6 +965,10 @@ enum {
      EVENT_WORLD_SAVE_LIST_END = 0xff
  };
  
@@ -713,7 +756,7 @@ index 6517212832540461698519f74b74559ab46cf727..6b5bfbd4a7865a88ce4b49715cd6cd24
  EventState cur_evt_state;
  
  void event_state_initialize(void)
-@@ -1001,7 +1010,7 @@ void event_saved_offsets_decode(u8 **pointers)
+@@ -1001,7 +1018,7 @@ void event_saved_offsets_decode(u8 **pointers)
      }
  }
  
@@ -722,7 +765,7 @@ index 6517212832540461698519f74b74559ab46cf727..6b5bfbd4a7865a88ce4b49715cd6cd24
  {
      MemoryBlock *block = &cur_evt_state.arena.first_block;
  
-@@ -1010,7 +1019,8 @@ void event_arena_owner_pointers_add_delta(s32 delta)
+@@ -1010,7 +1027,8 @@ void event_arena_owner_pointers_add_delta(s32 delta)
          u32 step;
          if (kind < MEMORY_BLOCK_KIND_COUNT) {
              if (kind != MEMORY_BLOCK_FREE) {
@@ -732,7 +775,7 @@ index 6517212832540461698519f74b74559ab46cf727..6b5bfbd4a7865a88ce4b49715cd6cd24
              }
          }
          step = block->size + sizeof(*block);
-@@ -1035,7 +1045,7 @@ void event_saved_offsets_encode(u8 **pointers)
+@@ -1035,7 +1053,7 @@ void event_saved_offsets_encode(u8 **pointers)
      }
  }
  
@@ -741,7 +784,7 @@ index 6517212832540461698519f74b74559ab46cf727..6b5bfbd4a7865a88ce4b49715cd6cd24
  {
      MemoryBlock *block = &cur_evt_state.arena.first_block;
  
-@@ -1044,7 +1054,9 @@ void event_arena_owner_pointers_subtract_delta(s32 delta)
+@@ -1044,7 +1062,9 @@ void event_arena_owner_pointers_subtract_delta(s32 delta)
          u32 step;
          if (kind < MEMORY_BLOCK_KIND_COUNT) {
              if (kind != MEMORY_BLOCK_FREE) {
@@ -752,7 +795,7 @@ index 6517212832540461698519f74b74559ab46cf727..6b5bfbd4a7865a88ce4b49715cd6cd24
              }
          }
          step = block->size + sizeof(*block);
-@@ -1054,7 +1066,7 @@ void event_arena_owner_pointers_subtract_delta(s32 delta)
+@@ -1054,7 +1074,7 @@ void event_arena_owner_pointers_subtract_delta(s32 delta)
  
  void event_world_state_save_slot(s32 save_slot)
  {
@@ -761,7 +804,7 @@ index 6517212832540461698519f74b74559ab46cf727..6b5bfbd4a7865a88ce4b49715cd6cd24
      u8 payload[3072];
      u8 *write = payload;
      Actor *actor = actor_status.actors;
-@@ -1186,18 +1198,22 @@ void event_world_state_save_slot(s32 save_slot)
+@@ -1186,18 +1206,22 @@ void event_world_state_save_slot(s32 save_slot)
      }
  
      event_saved_offsets_decode(saved);
@@ -1049,7 +1092,7 @@ index 900bea7af02a799640702607b9ae29f06dae511c..b073ca8812c7e29b5894baece490bfcc
  }
  
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..66d54d6a303259bead8dad49aeb7775395709bca 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b1fdd8c63bdbda820b5b49c395d8649359d975be 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
 @@ -23,6 +23,9 @@
@@ -1397,7 +1440,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..66d54d6a303259bead8dad49aeb77753
 +    /* Port: the player may turn the preview (kf/platform/item_turn.h). The
 +       game's angles keep its own spin; the tip is only drawn. */
 +    {
-+        KfPreviewTurn turn = kf_hook_item_preview_turn();
++        KfItemTurn turn = kf_hook_item_preview_turn((u8)item_id);
 +        SVECTOR drawn;
 +
 +        menu_item_preview_rotation.vy += turn.holding ? turn.yaw_step : menu_item_preview_rotation_step;
@@ -1821,7 +1864,7 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..18cf7780670385b03e1b206cb69c75a2
          MulMatrix2(world_matrix, &model);
      }
 diff --git a/src/game/render_scene.cpp b/src/game/render_scene.cpp
-index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..6837006e92a43e46a1ac352fe2f788b11982b3b7 100644
+index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..054d53f16acfee25abf25bcccb9722fc127a40f2 100644
 --- a/src/game/render_scene.cpp
 +++ b/src/game/render_scene.cpp
 @@ -22,6 +22,7 @@
@@ -1849,6 +1892,34 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..6837006e92a43e46a1ac352fe2f788b1
      resource_tmd_update_range(RESOURCE_ARCHIVE_MO, 0, ACTOR_MODEL_REGISTRY_BASE, ACTOR_MODEL_COUNT, tmd_flags);
      resource_vab_update_range(RESOURCE_ARCHIVE_VAB, ACTOR_VAB_ENTRY, 2, ACTOR_VAB_COUNT, vab_flags);
  
+@@ -216,6 +220,7 @@ actor_radius_check:
+             RenderQueueMode render_mode;
+             MapObjectTemplate *object_template;
+             SVECTOR *scale;
++            const VECTOR *drawn_position = &object->position;
+             if ((object->collision_flags & MAP_OBJECT_FLAG_RADIUS_VISIBLE) != MAP_OBJECT_FLAGS_NONE) {
+                 goto map_radius_check;
+             }
+@@ -232,13 +237,18 @@ map_ordinary_visible:
+                 rotation.x = object->rotation.vx;
+                 rotation.y = object->rotation.vy + ANGLE_HALF_TURN;
+                 rotation.z = object->rotation.vz;
++                /* PC extension: the item held up on pickup, tipped and centred. */
++                if (kf_game_held_item_pose(object, enum_encode<u16>(object->object_id) + MAP_OBJECT_MODEL_REGISTRY_BASE,
++                                           &rotation.x, &rotation.y, &rotation.z)) {
++                    drawn_position = (const VECTOR *)kf_game_held_item_position();
++                }
+                 render_mode = object->render_queue_mode;
+                 if ((object->collision_flags & MAP_OBJECT_FLAG_NEAR_CLIP) != MAP_OBJECT_FLAGS_NONE) {
+                     render_mode = (visibility & MAP_LAYER_NEAR_CLIPPED) != MAP_LAYER_NONE
+                         ? RENDER_QUEUE_CLIPPED : RENDER_QUEUE_TEXTURED;
+                 }
+                 render_world_model(object->layer_mask, enum_encode<u16>(object->object_id) + MAP_OBJECT_MODEL_REGISTRY_BASE,
+-                               &object->position, &rotation, scale,
++                               drawn_position, &rotation, scale,
+                                &object->tail.animation_cache,
+                                &scene_display_sys.render_state.view_matrix,
+                                object->asset_clip_selector, object->phase_q12,
 diff --git a/src/game/render_tmd_clipping.cpp b/src/game/render_tmd_clipping.cpp
 index 9de1bd63ebc5fb441db6bc3f28c844f47fea21e7..d9594eb3a9e3d79157ce98944841cb50463298b0 100644
 --- a/src/game/render_tmd_clipping.cpp

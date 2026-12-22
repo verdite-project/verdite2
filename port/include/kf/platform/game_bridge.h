@@ -66,6 +66,9 @@ struct KfGold {
     int x, y, z;
 };
 int kf_game_find_gold(struct KfGold *piles, int capacity);
+// For testing: holds an item up as a pickup does, until a pad button, and gives
+// it. Only from kf_hook_game_between_updates. Null, or why not.
+const char *kf_game_hold_item(int item);
 // For testing: the live creature nearest the player, damage taken off its HP
 // as a hit takes it, but never the last; actor is -1 when there is none.
 struct KfCreature {

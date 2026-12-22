@@ -259,6 +259,11 @@ moved exactly as far as the D-pad's Up in 1.5 s (9,452), half about 40%, back th
 right stick turned 630 angle units in 0.6 s, as D-pad right does, and looked up and down.
 `tests/analog_test.cpp` covers the signs, easing, carry, tank mode and the off switch.
 
+**Look acceleration** (`controls.analog.look_acceleration`, off), 2026-12-22: `main`'s "2D with
+acceleration". The right stick held past 0.8 speeds the look up to 2.2 times over half a second and falls
+back three times as fast (libverdite's `LookAcceleration`). Checked 2026-12-22: a held stick turned 1,213
+units in half a second against 551 with it off.
+
 ## Mouse look
 
 Carried 2026-12-02 (`kf/platform/mouse_look.h`). While the player update is steering, the window
@@ -548,22 +553,26 @@ three Interacts each going straight to the next line, Cancel ending it with no m
 
 ## Turning the item preview
 
-Verdite2's ItemTurn, carried 2026-12-02 for the menu's item preview (`kf/platform/item_turn.h`,
-`controls.item_turn`, on). While the right stick is pushed, `menu_update_item_preview` takes the
-player's step on the yaw in place of the game's spin, and draws the item tipped toward or away from the
-eye by up to a quarter turn: the tip is added to the drawn x angle only, which PSY-Q's `RotMatrix`
-applies outermost, about the camera's right, since the preview's camera is the identity. Let go, the
-spin resumes and the tip eases back. Checked 2026-12-02: the Earth Herb tipped to show its top with the
-stick held down, then eased upright and spun again; under the sanitizers only the known reports.
-`tests/item_turn_test.cpp`.
+Verdite2's ItemTurn, carried 2026-12-02 and finished 2026-12-22 (`kf/platform/item_turn.h`,
+`controls.item_turn`, on), for the menu's item preview (`menu_update_item_preview`) and the item held up on
+pickup (`event_map_object_interact`). The right stick, shaped, scaled and inverted as the look is, the
+gyroscope and, on a pickup, the captured mouse turn the item in place of the game's spin and tip it up to a
+quarter turn. Moving right brings the side nearest the eye to the right, down brings it down. It stays
+where it was left; the spin is back 1.5 s after the last turn.
 
-The item held up on pickup (`event_map_object_interact`) turns the same way, 2026-12-02: while the stick
-is pushed, its step replaces the hold's spin (`kf_hook_item_pickup_turn`). No tip there: the game
-builds that model's rotation with x inside the yaw, so a tip would roll the item once it had turned;
-Verdite2's camera-relative tip needs its own rotation. Checked 2026-12-02: a herb on the first area's
-shore picked up with the stick held right; the hook turned it by hand (-96 a frame against the game's
-+64) for the stick's 2.5 s, then the game's spin resumed; no new sanitizer reports. The agent's `npcs`
-now lists the items lying to pick up too.
+- **The signs were wrong until 2026-12-22**: the preview tipped the other way from `main` for the stick and
+  the gyro, and the pickup turned the other way, since a map object's yaw turns against `RotMatrix`'s.
+- **The pickup's tip** is about the camera's right, outside the object's own rotation
+  (`item_angles_tipped`), and only drawn: the object keeps the game's angles. It eases off on the way back.
+- **The held item's middle** is drawn at the centre of the view, `main`'s ItemEye (`port/game/held_item.cpp`):
+  the game puts its origin there, which is its foot. Blended in with the fly-in and out with the fly-back.
+- **The mouse** stays captured while an item is held up, and is dropped after, so the view does not jump.
+
+Checked 2026-12-22 with the agent's `hold <item>`, in pictures: a sword and a map scroll held at the centre
+of the picture, turned by mouse and stick and tipped by the mouse, the near end going the way it was
+pushed; in the menu the scroll's near end going down with the stick. A herb in region 1 picked up with Cross flew
+in, was put back with Triangle and then taken, the view where it had been. `tests/item_turn_test.cpp`. To do:
+dragging the preview with the mouse, which waits for the menu pointer. Not checked: a real mouse and pad.
 
 The gyroscope turns both, 2026-12-02 (`port/include/kf/platform/gyro.h`): the host streams a pad's
 gyroscope if it has one, integrates its rates into angle units (under 0.05 rad/s is a still hand, as
@@ -574,7 +583,7 @@ and `tests/item_turn_test.cpp`. The agent's virtual gamepad has a gyroscope and 
 <ms>` streams it. Checked 2026-12-02: the herb picked up with the virtual pad turning right at 3 rad/s
 for 2.5 s turned 65 units a draw (3 rad/s at about 30 draws a second) and the spin resumed after;
 under the sanitizers only the known reports. Not tried with a real pad, so which way reads as natural
-in the hand is not judged. Not yet: the tip on pickup, the mouse.
+in the hand is not judged.
 
 **Gyro aim with a drawn bow** (`controls.gyro_aim`, on), 2026-12-02: while the Bow or the Arbalest is
 drawn (`kf_game_bow_drawn`: the weapon 16 or 17, `weapon_attack_phase` 0 or more and
@@ -780,7 +789,8 @@ has it. The options so far:
  "sound": {"interpolation": "sinc", "reverb": "enhanced", "positional": "headphones", "volume": 0.5},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
-  "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false},
+  "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false,
+  "look_acceleration": false, "look_acceleration_max": 2.2, "look_acceleration_s": 0.5},
  "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
  "keys": {"cross": ["K", "Space"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true, "rumble": true,
   "item_turn": true},
@@ -870,7 +880,7 @@ port of the RecompOne patch.
 - **Input**: pointing at a menu row with the mouse, rebinding from a page in the game. The twin-stick controls, mouse look, key
   bindings and the settings file are in.
 - **Gameplay**: area warp (the agent has a warp), the
-  tip of an item held up on pickup. Enemy turn speed, the map key,
+  mouse's drag of the item preview. Enemy turn speed, the map key,
   cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods**: `main`'s mod support (`patches/` as C# hooks, `mods/`, `packaging/`). Not carried.
 - **Tools and launcher**: the

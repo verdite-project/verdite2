@@ -79,6 +79,7 @@ void push_mouse_button(Uint8 button, bool down) {
 bool quit_requested;
 std::optional<int> warp_request; // a region, loaded between updates
 bool save_menu_request;          // the save point's menu, opened between updates
+std::optional<int> hold_request; // an item held up as a pickup holds it, between updates
 bool kill_request;               // the player dies between updates
 
 struct ButtonName {
@@ -505,6 +506,17 @@ std::string do_save_menu(verdite::AgentArgs) {
     return verdite::json_ok("savemenu");
 }
 
+std::string do_hold(verdite::AgentArgs args) {
+    if (args.size() != 1)
+        return verdite::json_error("hold <item id>");
+    char *end = nullptr;
+    const long item = std::strtol(args[0].c_str(), &end, 10);
+    if (*end || item < 0 || item > 0xFF)
+        return verdite::json_error("hold <item id>");
+    hold_request = static_cast<int>(item);
+    return verdite::json_ok("hold");
+}
+
 std::string do_kill(verdite::AgentArgs) {
     if (!kf_game_player().in_area)
         return verdite::json_error("no area is loaded");
@@ -570,6 +582,7 @@ void agent_start() {
         {"crash", "crash - die of SIGSEGV now, to test the crash report", do_crash},
         {"give", "give <item id> [count=1] - set how many of an item the player holds (testing)", do_give},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
+        {"hold", "hold <item id> - hold an item up as a pickup does, before the next update; cross takes it (testing)", do_hold},
         {"kill", "kill - the player dies before the next update, as a hit taking the last HP kills", do_kill},
         {"snap", "snap <path.ppm> - write the picture on display, as drawn, with no spaces in the path", do_snap},
         {"window", "window - the window's size in pixels and whether it covers the screen", do_window},
@@ -629,6 +642,13 @@ extern "C" void kf_hook_game_between_updates(void) {
     kf::bow_rumble_between_updates();
     kf::fuzz_between_updates();
     kf::death_reload_between_updates();
+    if (kf::hold_request) {
+        const int item = *kf::hold_request;
+        kf::hold_request.reset();
+        const char *why = kf_game_hold_item(item);
+        verdite::agent_note(why ? "{\"hold\":\"refused\",\"error\":" + verdite::json_quote(why) + "}"
+                                : "{\"hold\":\"put away\"}");
+    }
     if (kf::kill_request) {
         kf::kill_request = false;
         const char *why = kf_game_kill_player();
