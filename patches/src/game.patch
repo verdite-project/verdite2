@@ -217,7 +217,7 @@ index d56a9387dd13764291954f30323a0d91ad997311..ff16f6d6c55f36813a560eac52ee2c92
  }
  
 diff --git a/src/game/display_pool_fade.cpp b/src/game/display_pool_fade.cpp
-index a5b367da760ec2a9eba31345235cc59ec8c9f21c..8cc2589a82f50befce4bc6efc83a881cc7e5f4cc 100644
+index a5b367da760ec2a9eba31345235cc59ec8c9f21c..8ca14304c8d16f190f9776cc9ac1692917809d1c 100644
 --- a/src/game/display_pool_fade.cpp
 +++ b/src/game/display_pool_fade.cpp
 @@ -26,6 +26,8 @@
@@ -229,7 +229,18 @@ index a5b367da760ec2a9eba31345235cc59ec8c9f21c..8cc2589a82f50befce4bc6efc83a881c
  
  enum {
      MENU_FADE_NEUTRAL_SHADE = 128
-@@ -288,6 +290,8 @@ void menu_show_transition_image(u16 archive_slot, u16 archive_entry)
+@@ -216,6 +218,10 @@ s32 menu_fade_transition(s32 level, s32 step)
+ 
+         DrawSync(0);
+         display_present_frame();
++        /* PC extension: a slower fade. */
++        for (s32 held = kf_hook_message_fade_vblanks(); held > 1; held--) {
++            VSync(0);
++        }
+         level += step;
+         if (level <= 0 || level >= 120) {
+             break;
+@@ -288,6 +294,8 @@ void menu_show_transition_image(u16 archive_slot, u16 archive_entry)
              break;
          }
      }
@@ -1264,7 +1275,7 @@ index 900bea7af02a799640702607b9ae29f06dae511c..b073ca8812c7e29b5894baece490bfcc
  }
  
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..ec6d6c15ec4f4cf749e2f2bf6c6a9c4026f400f4 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..b4bc7ad85996118fab6354eca3e8cce92c957896 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
 @@ -23,6 +23,9 @@
@@ -1634,7 +1645,15 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..ec6d6c15ec4f4cf749e2f2bf6c6a9c40
      scene_display_sys.display_state.buffer_index =
          display_next_buffer(scene_display_sys.display_state.buffer_index);
      scene_display_sys.display_state.primitive_buffer =
-@@ -5033,8 +5157,10 @@ void menu_present_frame(void)
+@@ -5026,6 +5150,7 @@ void menu_frame_begin(void)
+ 
+ void menu_present_frame(void)
+ {
++    kf_hook_menu_showing(); /* PC extension: the world behind it in the look chosen */
+     DrawSync(0);
+     VSync(0);
+     PutDrawEnv(&scene_display_sys.display_draw_environments[
+@@ -5033,8 +5158,10 @@ void menu_present_frame(void)
      PutDispEnv(&scene_display_sys.display_disp_environments[
                     enum_encode<u8>(scene_display_sys.display_state.buffer_index)]);
      LoadImage(&menu_frame_upload_rect, menu_frame_upload_pixels);
@@ -2234,7 +2253,7 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..f98a6407601ad060ae4f5b93c1987c8f
      model.t[1] = 0;
      model.t[0] = 0;
 diff --git a/src/game/render_scene.cpp b/src/game/render_scene.cpp
-index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..122b8d043cfd1f1bc79f2dabd79db5ce988f1c54 100644
+index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2ebf0f97ecb 100644
 --- a/src/game/render_scene.cpp
 +++ b/src/game/render_scene.cpp
 @@ -22,6 +22,7 @@
@@ -2312,6 +2331,15 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..122b8d043cfd1f1bc79f2dabd79db5ce
      resource_tmd_update_range(RESOURCE_ARCHIVE_MO, 0, ACTOR_MODEL_REGISTRY_BASE, ACTOR_MODEL_COUNT, tmd_flags);
      resource_vab_update_range(RESOURCE_ARCHIVE_VAB, ACTOR_VAB_ENTRY, 2, ACTOR_VAB_COUNT, vab_flags);
  
+@@ -201,7 +226,7 @@ actor_radius_check:
+                         distance = object->tail.params.ambient_sound.maximum_volume * distance >> 13;
+                         volume -= distance;
+                     }
+-                    if (volume > 19) {
++                    if (volume > 19 && !kf_hook_redrawing()) { /* PC extension */
+                         audio_play_sound(object->tail.params.ambient_sound.sound_id, volume);
+                     }
+                 }
 @@ -216,36 +241,54 @@ actor_radius_check:
              RenderQueueMode render_mode;
              MapObjectTemplate *object_template;
@@ -2908,6 +2936,38 @@ index 06119897b3e97bebe83d7ed7adcbc49369d0281c..aba775ed70a4889645a6f05a98b6a5a3
              }
              break;
          }
+diff --git a/src/game/resource_archive_loading.cpp b/src/game/resource_archive_loading.cpp
+index 4574546e8bae2c1c8812ad118819a47fa7df13aa..aa49b3e5819d301d78d48a51b9f93d37a79b70fa 100644
+--- a/src/game/resource_archive_loading.cpp
++++ b/src/game/resource_archive_loading.cpp
+@@ -7,6 +7,7 @@
+ #include <kf/lib/types.h>
+ #include <psyq/sdk.h>
+ #include <kf/lib/null.h>
++#include <kf/platform/game_hooks.h>
+ 
+ void resource_tmd_queue_read(s32 archive_slot, s32 archive_entry, s32 registry_index)
+ {
+@@ -29,6 +30,9 @@ void resource_vab_update_range(s32 archive_slot, s32 archive_entry, s32 vab_slot
+ {
+     s32 end = count + archive_entry;
+ 
++    if (kf_hook_redrawing()) { /* PC extension: the picture before asked for it all. */
++        return;
++    }
+     while (archive_entry < end) {
+         AudioVabSlot *slot = &sound_status.vab_slots[vab_slot];
+         AudioVabStreamSlot *state = slot->stream_slot;
+@@ -52,6 +56,9 @@ void resource_tmd_update_range(s32 archive_slot, s32 archive_entry, s32 registry
+ {
+     s32 end = count + archive_entry;
+ 
++    if (kf_hook_redrawing()) { /* PC extension: the picture before asked for it all. */
++        return;
++    }
+     while (archive_entry < end) {
+         u8 *block;
+ 
 diff --git a/src/game/resource_startup.cpp b/src/game/resource_startup.cpp
 index e99e520b7b15155e62075a5c6ed36b989bcd9660..a53b0dd30437df1c41590f23b4d86e38856690e9 100644
 --- a/src/game/resource_startup.cpp

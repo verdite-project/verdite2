@@ -58,6 +58,10 @@ void whole_numbers() {
     const SettingsRead half = settings_parse(R"({"display": {"resolution_scale": 2.5}})");
     expect(half.problems.size() == 1 && half.settings.display.resolution_scale == 4, "a fraction keeps the default");
     expect(settings_parse(R"({"display": {"resolution_scale": 9}})").problems.size() == 1, "past 8: a problem");
+    expect(settings_parse("{}").settings.conversation.fade_vblanks == 1, "a message fades as the game has it");
+    expect(settings_parse(R"({"gameplay": {"message_fade": 4}})").settings.conversation.fade_vblanks == 4,
+           "or up to 4 times as long");
+    expect(settings_parse(R"({"gameplay": {"message_fade": 0}})").problems.size() == 1, "never no time at all");
 }
 
 void aspects() {

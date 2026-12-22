@@ -284,6 +284,16 @@ void kf_hook_spatial_sound_end(void);
 // The listener's place and yaw, once an update.
 void kf_hook_listener_moved(int x, int y, int z, int yaw);
 
+// A menu's picture is about to be shown. If the look of the picture was changed in it, the world
+// behind it is drawn again.
+void kf_hook_menu_showing(void);
+// The world as last drawn, into one more picture (port/game/world_redraw.cpp).
+void kf_game_redraw_world(void);
+// Nonzero while it is: nothing is to be heard or loaded for it.
+int kf_hook_redrawing(void);
+// Vertical blanks each step of a message's fade is shown for: 1, or more to slow it (gameplay.message_fade).
+int kf_hook_message_fade_vblanks(void);
+
 #ifdef __cplusplus
 }
 #endif

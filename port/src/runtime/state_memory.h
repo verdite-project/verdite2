@@ -35,6 +35,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <vector>
 
 namespace kf::psx {
 // Before any program runs: notes what the linker pointed GAME's variables at.
@@ -53,6 +54,17 @@ std::optional<SavedAddress> address_save(const void *address);
 // The address here; nothing when this program has no such place, or fewer than
 // bytes are left in the region after it.
 std::optional<void *> address_load(SavedAddress saved, std::size_t bytes);
+
+// All of that memory as it is now, to be put back within the same run, before any time has passed for GAME.
+class MemoryCopy {
+public:
+    MemoryCopy();
+    // Writes only what has changed since.
+    void put_back() const;
+
+private:
+    std::vector<char> bytes_;
+};
 }
 
 #endif // KF_RUNTIME_STATE_MEMORY_H

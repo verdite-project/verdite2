@@ -36,3 +36,6 @@ extern "C" int kf_hook_talk_next_line(void) {
 extern "C" int kf_hook_talk_ended_by_cancel(void) {
     return kf::options.enabled && kf::last_close == kf::LineClose::cancel ? 1 : 0;
 }
+
+// Game thread: menu_fade_transition.
+extern "C" int kf_hook_message_fade_vblanks(void) { return kf::options.fade_vblanks; }

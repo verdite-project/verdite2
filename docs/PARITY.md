@@ -67,10 +67,10 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Enemies flash when hit | off | in |
 | Gold picked up without a press | off | in |
 | Pause in the background | on | in |
-| Message fade length | x1 | to do |
+| Message fade length | x1 | in, MESSAGE FADE |
 | Save states: F2, F4, ten slots, history | on | in; `main`'s page waits for the settings window, so the slot is a STATE SLOT row on GAMEPLAY; files are not compressed; a state of an older layout is refused, not upgraded |
 | Shortcuts: hands, hotkeys, the cross on the HUD | off | to do |
-| Menus and messages draw the world live | on | to do |
+| Menus and messages draw the world live | on | in: a kept picture at full size, drawn again when a setting changes; the dimming behind a message is the game's own |
 
 ## Controls
 

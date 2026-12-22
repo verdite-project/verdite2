@@ -246,6 +246,8 @@ std::optional<Image> renderer_capture();
 // Keeps the picture as last drawn, to be drawn under a later frame
 // (FrameStyle::kept). Kept until as many more as there are slots are. None if it cannot be.
 std::optional<u8> renderer_keep_picture();
+// Keeps it in place of the one kept in slot. False if it cannot be: that one stays.
+[[nodiscard]] bool renderer_replace_kept(u8 slot);
 } // namespace kf
 
 #endif // KF_RENDERER_FRONTEND_H

@@ -18,12 +18,14 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <span>
 #include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 // Graphics library calls. Ordering tables are walked synchronously by DrawOTag;
@@ -42,6 +44,7 @@ struct ScreenCopy {
     std::vector<u16> words;
     std::optional<TextureArea> moved_to;
     u8 kept;
+    bool of_world; // GAME can draw it again
 };
 
 struct GpuState {
@@ -65,6 +68,9 @@ struct GpuState {
     const u8 *tim_cursor;
     DrawingOptions options;
     MirrorPlane mirror;
+    std::optional<std::vector<std::byte>> world_geometry; // geometry_part's, as the world was last drawn
+    bool look_changed = false; // since the world was last drawn
+    bool redrawing = false;
 };
 GpuState gpu;
 
@@ -125,6 +131,52 @@ std::optional<u8> keep(const DisplayPicture &picture) {
     if (kept) // the slot's copy before is gone
         std::erase_if(gpu.copies, [&](const ScreenCopy &copy) { return copy.kept == *kept; });
     return kept;
+}
+
+std::vector<std::byte> geometry_now() {
+    verdite::ByteWriter out;
+    static_cast<void>(geometry_part.capture(out)); // it never refuses
+    return out.take();
+}
+
+void set_geometry(const std::vector<std::byte> &saved) {
+    verdite::ByteReader in(saved);
+    if (const auto put_back = geometry_part.read(in))
+        put_back();
+}
+
+// The world behind the menu that is open, as the options now have it, in place of the copy of the
+// screen the menu took. GAME draws it from where it stood, and is then as it was.
+void redraw_behind_menu() {
+    const auto copy = std::ranges::find_if(gpu.copies.rbegin(), gpu.copies.rend(),
+                                           [](const ScreenCopy &held) { return !held.moved_to; });
+    if (copy == gpu.copies.rend() || !copy->of_world || !gpu.world_geometry || !gpu.drawn)
+        return;
+    const MemoryCopy memory;
+    const std::vector<std::byte> menu_geometry = geometry_now();
+    const u32 water_pictures = water().pictures();
+    const u16 menu_tpage = gpu.draw_mode_tpage;
+    DisplayPicture world(gpu.drawn->area().x, gpu.drawn->area().y);
+    world.fill({0, 0, world.width(), display_buffer_height}, {0, 0, 0});
+    DisplayPicture *const menu_drawn = std::exchange(gpu.drawn, &world);
+
+    gpu.redrawing = true;
+    if (water_pictures > 0) // the water stands where it did: the picture about to begin moves it on
+        water().set_pictures(water_pictures - 1);
+    set_geometry(*gpu.world_geometry);
+    kf_game_redraw_world();
+    gpu.redrawing = false;
+
+    gpu.drawn = menu_drawn;
+    gpu.draw_mode_tpage = menu_tpage;
+    water().set_pictures(water_pictures);
+    set_geometry(menu_geometry);
+    memory.put_back();
+    submit(world);
+    renderer_draw();
+    gpu.submitted = {};
+    if (!renderer_replace_kept(copy->kept))
+        std::fprintf(stderr, "kf2: the world behind the menu keeps its look: it could not be drawn again\n");
 }
 
 // The buffer's original pixels out of the picture last drawn, a sample each.
@@ -560,12 +612,20 @@ void kf::drawing_set_options(const DrawingOptions &options) {
     scene_recorder().judge_faces({options.subpixel, options.between_updates});
     glowing_effects().set_enabled(options.in_world && options.effect_lights);
     gpu.options = options;
+    gpu.look_changed = true;
 }
 
 std::optional<float> kf::drawing_mirror_height() { return gpu.mirror.height(); }
 
 extern "C" void kf_hook_texture_scrolled(int x, int y, int width, int height, int rows) {
     scrolling_textures().moved({x, y, width, height}, rows);
+}
+
+extern "C" int kf_hook_redrawing(void) { return gpu.redrawing ? 1 : 0; }
+
+extern "C" void kf_hook_menu_showing(void) {
+    if (std::exchange(gpu.look_changed, false))
+        redraw_behind_menu();
 }
 
 extern "C" int kf_hook_blends_tiles(void) { return gpu.options.in_world && gpu.options.blend_tiles; }
@@ -653,6 +713,8 @@ void DrawOTag(u_int *p) {
     Scene scene = scene_recorder().finish();
     scene.water = water().time();
     if (of_world) {
+        gpu.world_geometry = geometry_now();
+        gpu.look_changed = false;
         scene.point_lights = glowing_effects().finish_picture();
         scene.mirror_height = gpu.mirror.choose();
         scene_recorder().mirror_at(scene.mirror_height);
@@ -661,7 +723,7 @@ void DrawOTag(u_int *p) {
         return;
     gpu.drawn->set_scene(std::move(scene));
     gpu.drawn->set_textures(renderer_textures().snapshot());
-    if (gpu.drawn->scene().camera && host_draws_between_updates()) {
+    if (gpu.drawn->scene().camera && host_draws_between_updates() && !gpu.redrawing) {
         gpu.ahead = gpu.drawn;
         show(*gpu.ahead);
     }
@@ -710,7 +772,7 @@ int StoreImage(RECT *rect, u_int *p) {
         const std::optional<u8> kept = keep(buffer);
         words = captured_words(buffer.width());
         if (kept)
-            gpu.copies.push_back({words, std::nullopt, *kept});
+            gpu.copies.push_back({words, std::nullopt, *kept, buffer.scene().camera.has_value()});
     }
     std::memcpy(p, words.data(), words.size() * sizeof(u16));
     return 0;
@@ -732,7 +794,7 @@ int MoveImage(RECT *rect, int x, int y) {
     }
     write_words(to, words);
     if (kept)
-        gpu.copies.push_back({{}, to, *kept});
+        gpu.copies.push_back({{}, to, *kept, false});
     for (DisplayPicture &buffer : gpu.buffers)
         if (const auto part = buffer.part_of(to))
             buffer.upload(*part);

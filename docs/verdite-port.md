@@ -383,6 +383,10 @@ Vulkan 1.1; without it the game says why and does not start. `KF_RENDERER=null` 
   renderer keeps such a picture on the GPU (`renderer_keep_picture`), and the words the game puts back only name
   it, so what is behind a menu keeps its resolution and its wide sides. Pixels the runtime does not
   know are drawn as a texture.
+- **The world behind a menu** is that picture until an option changes while the menu is open. GAME then draws its world
+  once more (`port/game/world_redraw.cpp`) and the kept picture is replaced (`redraw_behind_menu`). GAME's memory, the
+  geometry library's state and the water's time are put back after it; it plays no sound and asks for no loads.
+  `main` draws the world again every menu frame, since its menus put back a copy 320 columns wide.
 - **Textures.** Video memory is 16-bit words (`TextureStore`); each update takes a snapshot, a thread batches
   the update, and only the pages whose words changed are decoded again.
 - **Frontend and backend.** `frontend.h` is what the runtime calls; `backend.h` is what draws. Interpolation,
@@ -631,10 +635,6 @@ OPTION, the weapon list with its models, and YES and NO (a sword equipped by mou
 backing out; a pad press taking the cursor back. Not checked: the shops, the save menu, a real mouse, a
 display with scaling.
 
-Found on the way, there before this: in widescreen the menus flicker at the sides. The game puts its stored
-320-column picture back each frame, and the margins keep what each of the two buffers last held, one with
-the HUD and one without.
-
 ## Key bindings
 
 Carried 2026-12-02 (`kf/platform/key_bindings.h`). The keyboard's layout is a table of SDL key names
@@ -753,6 +753,10 @@ animations in between. A conversation ended with Cancel keeps Cancel in both pad
 held, so it does not open the menu. Checked 2026-12-02 with the fisherman in the first area: one talk,
 three Interacts each going straight to the next line, Cancel ending it with no menu after.
 `tests/conversation_test.cpp`. The agent gains `npcs` and `teleport x z yaw` for tests like this one.
+
+**Message fade** (`gameplay.message_fade`, 1 to 4, MESSAGE FADE on the GAMEPLAY page; `main`'s MenuWorld has the same
+length). Each step of `menu_fade_transition` is held for that many vertical blanks. Measured 2026-12-22 with the
+fisherman's line: 17, 33 and 67 ms between steps at 1, 2 and 4.
 
 ## Turning the item preview
 

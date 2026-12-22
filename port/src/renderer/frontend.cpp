@@ -252,4 +252,6 @@ std::optional<u8> renderer_keep_picture() {
     frontend.next_kept = static_cast<u8>((slot + 1) % kept_picture_count);
     return slot;
 }
+
+bool renderer_replace_kept(u8 slot) { return frontend.backend && frontend.backend->keep(slot); }
 } // namespace kf

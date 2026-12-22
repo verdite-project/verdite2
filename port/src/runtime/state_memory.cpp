@@ -62,6 +62,12 @@ __attribute__((no_sanitize("address"))) void copy_bytes(char *to, const char *fr
         to[i] = from[i];
 }
 
+__attribute__((no_sanitize("address"))) void write_changed(char *to, const char *from, std::size_t size) {
+    for (std::size_t i = 0; i < size; ++i)
+        if (to[i] != from[i])
+            to[i] = from[i];
+}
+
 bool within(Word address, const char *start, const char *stop) {
     return address >= reinterpret_cast<Word>(start) && address < reinterpret_cast<Word>(stop);
 }
@@ -204,6 +210,23 @@ std::function<void()> read_memory(verdite::ByteReader &in) {
 } // namespace
 
 const MachinePart memory_part = {"memory", capture_memory, read_memory};
+
+MemoryCopy::MemoryCopy() {
+    for (const Region &region : regions()) {
+        const std::size_t before = bytes_.size(), size = size_of(region);
+        bytes_.resize(before + size);
+        copy_bytes(bytes_.data() + before, region.start, size);
+    }
+}
+
+void MemoryCopy::put_back() const {
+    const char *from = bytes_.data();
+    for (const Region &region : regions()) {
+        const std::size_t size = size_of(region);
+        write_changed(region.start, from, size);
+        from += size;
+    }
+}
 
 void state_memory_start() {
     fixed = {};

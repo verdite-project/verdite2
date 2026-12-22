@@ -34,6 +34,7 @@ constexpr double custom_pair = 0.5;
 constexpr double custom_sensitivity = -1;
 
 constexpr std::array<double, 2> off_on = {0, 1};
+constexpr std::array<double, 4> message_fades = {1, 2, 3, 4};
 std::string off_on_text(double value) { return same(value, custom_pair) ? "CUSTOM" : value != 0 ? "ON" : "OFF"; }
 
 constexpr double windowed = 0, fullscreen = 1, borderless = 2;
@@ -218,6 +219,10 @@ constexpr std::array rows = {
     SettingsRow{SettingsTopic::gameplay, "NPC DIALOGUE", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.conversation.enabled; },
                 [](Settings &s, double value) { s.conversation.enabled = value != 0; }},
+    SettingsRow{SettingsTopic::gameplay, "MESSAGE FADE", message_fades,
+                [](double value) { return value <= 1 ? "ORIGINAL" : "X" + number(value); },
+                [](const Settings &s) -> double { return s.conversation.fade_vblanks; },
+                [](Settings &s, double value) { s.conversation.fade_vblanks = static_cast<int>(value); }},
     SettingsRow{SettingsTopic::gameplay, "ENEMY TURN", enemy_turns,
                 [](double value) { return value <= 1 ? "ORIGINAL" : "X" + number(value); },
                 [](const Settings &s) -> double { return s.enemy_turn.multiplier; },

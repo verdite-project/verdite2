@@ -15,6 +15,7 @@
 namespace kf {
 struct ConversationOptions {
     bool enabled = false; // gameplay.npc_dialogue, off as in Verdite2
+    int fade_vblanks = 1; // gameplay.message_fade, 1 to 4: how long each step of a message's fade is shown
 };
 void conversation_set_options(const ConversationOptions &options);
 
