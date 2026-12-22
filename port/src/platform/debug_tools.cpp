@@ -28,7 +28,7 @@ constexpr double cinematic_trail_s = 0.25;
 constexpr verdite::StickShape flight_stick{0.15f, 1.0f};
 // The creatures' ranges are 16-bit: past them all, and still a distance the
 // 80-tile map could give.
-constexpr long across_the_map = 0x20000;
+constexpr int across_the_map = 0x20000;
 constexpr int most_held = 99; // the game's own limit
 constexpr KfStat first_rating = KF_STAT_STR_POWER;
 
@@ -496,7 +496,7 @@ void debug_tools_pad_button_down(int button) {
 } // namespace kf
 
 // Game thread: every HP change that is not a hit, and a hit's loss.
-extern "C" long kf_hook_player_hp_change(long delta) { return delta < 0 && kf::invincible() ? 0 : delta; }
+extern "C" int kf_hook_player_hp_change(int delta) { return delta < 0 && kf::invincible() ? 0 : delta; }
 
 // Game thread: player_death_begin, the one way into the death.
 extern "C" int kf_hook_player_may_die(void) {
@@ -504,17 +504,18 @@ extern "C" int kf_hook_player_may_die(void) {
 }
 
 // Game thread: actor_select_best_target, a creature choosing what to do.
-extern "C" long kf_hook_enemy_player_distance(long distance) {
+extern "C" int kf_hook_enemy_player_distance(int distance) {
     return kf::debug_switch_on(kf::DebugSwitch::peaceful) ? kf::across_the_map : distance;
 }
 
 // Game thread: player_update_camera_rotation, before the update's turn and walk.
-extern "C" long kf_hook_player_step_limit(long limit) {
+extern "C" int kf_hook_player_step_limit(int limit) {
     using namespace kf;
     if (limit <= 0 || !debug_switch_on(DebugSwitch::speed) || debug_switch_on(DebugSwitch::noclip))
         return limit;
-    constexpr long most = 0x7FFF; // the velocities are 16-bit
-    return std::clamp(std::lround(static_cast<float>(limit) * debug.options.speed_multiplier), 1L, most);
+    constexpr float most = 0x7FFF; // the velocities are 16-bit
+    return static_cast<int>(
+        std::lround(std::clamp(static_cast<float>(limit) * debug.options.speed_multiplier, 1.0f, most)));
 }
 
 // Game thread: the end of player_recalculate_combat_stats.

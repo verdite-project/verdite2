@@ -64,6 +64,18 @@ std::string aspect_text(double margin) {
 
 constexpr std::array<double, 12> enemy_turns = {1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3, 4, 5, 6, 8};
 
+constexpr double twin = 0, twin_accelerated = 1, tank = 2;
+constexpr std::array<double, 3> stick_modes = {twin, twin_accelerated, tank};
+double stick_mode(const Settings &s) {
+    if (s.analog.mode == StickMode::tank)
+        return tank;
+    return s.analog.look_acceleration ? twin_accelerated : twin;
+}
+void set_stick_mode(Settings &s, double mode) {
+    s.analog.mode = mode == tank ? StickMode::tank : StickMode::twin;
+    s.analog.look_acceleration = mode == twin_accelerated;
+}
+
 constexpr std::array<double, 9> stick_steps = {0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3};
 constexpr std::array<double, 11> mouse_steps = {0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5};
 std::string sensitivity_text(double value) { return value < 0 ? "CUSTOM" : "X" + number(value); }
@@ -116,11 +128,9 @@ constexpr std::array rows = {
                 [](const Settings &s) -> double { return s.enemy_turn.multiplier; },
                 [](Settings &s, double value) { s.enemy_turn.multiplier = static_cast<float>(value); }},
 
-    // main's 2D ACCEL waits for the look acceleration.
-    SettingsRow{SettingsTopic::controls, "CONTROLS", off_on,
-                [](double value) -> std::string { return value != 0 ? "3D" : "2D"; },
-                [](const Settings &s) -> double { return s.analog.mode == StickMode::tank; },
-                [](Settings &s, double value) { s.analog.mode = value != 0 ? StickMode::tank : StickMode::twin; }},
+    SettingsRow{SettingsTopic::controls, "CONTROLS", stick_modes,
+                [](double value) { return named(std::array{"2D", "2D ACCEL", "3D"}, value); },
+                stick_mode, set_stick_mode},
     SettingsRow{SettingsTopic::controls, "INVERTED CAMERA", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.analog.invert_pitch; },
                 [](Settings &s, double value) { s.analog.invert_pitch = value != 0; },
