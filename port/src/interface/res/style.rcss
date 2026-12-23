@@ -5,7 +5,8 @@
    recorder draws no transforms, masks or filters (libverdite/src/ui_recorder.h). The logo and corners are alpha masks,
    coloured here by image-color.
 
-   Colours:  window #10121e to #07080e   sidebar #0d0f19 to #06070c   frame #545a7a / #262a3e   gold #e8cc8a
+   Colours (a theme changes them: a new one goes into theme.cpp's table too):
+             window #10121e to #07080e   sidebar #0d0f19 to #06070c   frame #545a7a / #262a3e   gold #e8cc8a
              text #e6e0cc   dim #8f8b9c   off #55536a   key #34384e   ember #d27a5a   corners #a88f5c */
 
 /* (RmlUi has no default style sheet: every element is inline until it says otherwise) */

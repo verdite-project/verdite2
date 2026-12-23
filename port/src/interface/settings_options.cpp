@@ -144,7 +144,18 @@ constexpr Condition needs_acceleration = {
 OptionPage interface_page(const RowMaker &rows) {
     return {"Interface",
             {{"",
-              {rows.toggle({"interface.show_fps", "Show FPS", "Pictures shown a second, at the top left."},
+              {rows.choice({"interface.accent", "Accent colour", "Titles, values and what is chosen."},
+                           {{0, "Gold"}, {1, "Blue"}, {2, "Purple"}, {3, "Crimson"}, {4, "Emerald"}, {5, "Amber"},
+                            {6, "Teal"}, {7, "Slate"}},
+                           [](const Settings &s) { return static_cast<int>(s.interface.accent); },
+                           [](Settings &s, int value) { s.interface.accent = static_cast<InterfaceAccent>(value); }),
+               rows.choice({"interface.background", "Background colour", "The windows, and the text to go with them."},
+                           {{0, "Navy"}, {1, "Dark"}, {2, "Black"}, {3, "Gray"}, {4, "Light"}},
+                           [](const Settings &s) { return static_cast<int>(s.interface.background); },
+                           [](Settings &s, int value) {
+                               s.interface.background = static_cast<InterfaceBackground>(value);
+                           }),
+               rows.toggle({"interface.show_fps", "Show FPS", "Pictures shown a second, at the top left."},
                            [](Settings &s) -> bool & { return s.interface.show_fps; }),
                rows.number({"interface.scale", "UI scale", "Scales the whole interface."},
                            [](Settings &s) -> float & { return s.interface.scale; }, {0.5, 3, 0.05, "%.2fx"})}},

@@ -1295,8 +1295,11 @@ a state saved and loaded from the rows; the window over the title; scale 1.5. In
 Wayland display: mouse look, a left click swinging the sword, a click in the window not reaching the game, fullscreen.
 The Windows build under Wine: the window opened, a key rebound and saved. Not checked: a real pad, real Windows.
 
-To do, from `main`'s: the interface's colours, a language, the save slot for the reload on
-death, the parts of Cursor memory and NPC dialogue `main` splits into rows, choosing the gamepad, HD rumble.
+- **Colours** (`interface.accent`, `interface.background`; `port/src/interface/theme.h`): `main`'s seven accents and
+  four backgrounds, after the port's own gold on navy, the default. The style sheet is written in one palette and read
+  through the theme, which moves text until it stands out 4.5 to 1. `main`'s free colour pickers are left out.
+
+To do, from `main`'s: a language, choosing the gamepad, HD rumble.
 
 ## The first run's setup
 

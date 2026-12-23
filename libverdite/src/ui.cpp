@@ -571,6 +571,13 @@ void Screen::remove_folder(std::string_view prefix) {
     state_->files.remove_folder(prefix);
 }
 
+void Screen::restyle(std::function<std::string(std::string_view)> change) {
+    state_->files.set_sheet_change(std::move(change));
+    for (const auto &[document, path] : state_->actions.names) {
+        document->ReloadStyleSheet();
+    }
+}
+
 Document *Screen::load(std::string_view path) {
     auto found = state_->documents.find(path);
     if (found != state_->documents.end()) {

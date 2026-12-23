@@ -1,5 +1,6 @@
 // The interface's one screen, its windows and its notices (kf/platform/interface.h).
 #include "notices.h"
+#include "theme.h"
 #include "window.h"
 
 #include <kf/platform/settings.h>
@@ -47,6 +48,7 @@ struct Shell {
     Notices notices;
     std::vector<std::unique_ptr<InterfaceWindow>> windows = make_interface_windows();
     std::set<std::string_view> documents_shown;
+    Theme theme;                                 // the screen's now
     int pictures = 0; // since counted_since_ms, for the frame rate
     Uint64 counted_since_ms = 0;
     double frame_rate = 0;
@@ -84,6 +86,21 @@ verdite::ui::Screen *screen() {
     if (shell->failed)
         std::fprintf(stderr, "kf2: the interface did not start: the game runs without it\n");
     return shell->screen.get();
+}
+
+// A colour of the port's own palette, in the theme.
+verdite::ui::Colour themed(u32 rgb, float alpha = 1) {
+    const u32 now = themed_colour(rgb, shell->theme);
+    const auto part = [now](u32 shift) { return static_cast<float>((now >> shift) & 0xFFu) / 255.0f; };
+    return {part(16), part(8), part(0), alpha};
+}
+
+void follow_theme(verdite::ui::Screen &on) {
+    const Theme wanted{settings().interface.accent, settings().interface.background};
+    if (wanted == shell->theme)
+        return;
+    shell->theme = wanted;
+    on.restyle([wanted](std::string_view rcss) { return themed_sheet(rcss, wanted); });
 }
 
 // A dp in pixels: the largest window (style.rcss: 1200 x 760 dp) with a margin
@@ -236,7 +253,7 @@ void give_actions(verdite::ui::Screen &on) {
 void draw_notices(verdite::ui::Screen &on, int width_px) {
     using verdite::ui::Colour;
     constexpr float width_dp = 330, margin_dp = 12, gap_dp = 8, pad_dp = 10, bar_dp = 3, text_dp = 16;
-    constexpr Colour ground{0.063f, 0.071f, 0.118f, 0.96f}, gold{0.91f, 0.80f, 0.54f, 1}, cream{0.90f, 0.88f, 0.80f, 1};
+    const Colour ground = themed(0x10121E, 0.96f), accent = themed(0xE8CC8A), words = themed(0xE6E0CC);
     const float dp = on.px_per_dp();
     verdite::ui::Canvas &canvas = on.canvas(verdite::ui::Layer::Front);
     float top = margin_dp * dp;
@@ -248,10 +265,10 @@ void draw_notices(verdite::ui::Screen &on, int width_px) {
         const float away = (1.0f - notice.in_place) * (width + 2 * margin_dp * dp);
         const float left = static_cast<float>(width_px) - margin_dp * dp - width + away;
         canvas.rect({left, top, width, height}, ground, verdite::ui::Fill::Solid);
-        canvas.rect({left, top, bar_dp * dp, height}, gold, verdite::ui::Fill::Solid);
+        canvas.rect({left, top, bar_dp * dp, height}, accent, verdite::ui::Fill::Solid);
         for (std::size_t i = 0; i < lines.size(); ++i)
             canvas.text({left + (bar_dp + pad_dp) * dp, top + pad_dp * dp + line_height * static_cast<float>(i)},
-                        lines[i], cream, text_dp * dp);
+                        lines[i], words, text_dp * dp);
         top += height + gap_dp * dp;
     }
 }
@@ -341,6 +358,7 @@ const verdite::ui::Frame *interface_frame(int width_px, int height_px) {
     if (!on)
         return nullptr;
     on->resize(width_px, height_px, px_per_dp(width_px, height_px));
+    follow_theme(*on);
     give_actions(*on);
     show_documents(*on);
     for (const auto &window : shell->windows)

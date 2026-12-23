@@ -188,15 +188,37 @@ constexpr std::array<Choice, 3> language_choices = {{
     {"retranslation", choice(TextLanguage::retranslation)},
     {"japanese", choice(TextLanguage::japanese)},
 }};
+constexpr std::array<Choice, 8> accent_choices = {{
+    {"gold", choice(InterfaceAccent::gold)},
+    {"blue", choice(InterfaceAccent::blue)},
+    {"purple", choice(InterfaceAccent::purple)},
+    {"crimson", choice(InterfaceAccent::crimson)},
+    {"emerald", choice(InterfaceAccent::emerald)},
+    {"amber", choice(InterfaceAccent::amber)},
+    {"teal", choice(InterfaceAccent::teal)},
+    {"slate", choice(InterfaceAccent::slate)},
+}};
+constexpr std::array<Choice, 5> background_choices = {{
+    {"navy", choice(InterfaceBackground::navy)},
+    {"dark", choice(InterfaceBackground::dark)},
+    {"black", choice(InterfaceBackground::black)},
+    {"gray", choice(InterfaceBackground::gray)},
+    {"light", choice(InterfaceBackground::light)},
+}};
 constexpr std::array<Choice, 2> shortcut_label_choices = {{{"keyboard", 1}, {"controller", 0}}};
 struct ChoiceOption {
     const char *key;
-    const char *environment; // overrides the file for a run
+    const char *environment; // overrides the file for a run; may be null
     std::span<const Choice> choices;
     int (*get)(const Settings &);
     void (*set)(Settings &, int);
 };
-constexpr std::array<ChoiceOption, 9> choice_options = {{
+constexpr std::array<ChoiceOption, 11> choice_options = {{
+    {"interface.accent", nullptr, accent_choices, [](const Settings &s) { return choice(s.interface.accent); },
+     [](Settings &s, int value) { s.interface.accent = static_cast<InterfaceAccent>(value); }},
+    {"interface.background", nullptr, background_choices,
+     [](const Settings &s) { return choice(s.interface.background); },
+     [](Settings &s, int value) { s.interface.background = static_cast<InterfaceBackground>(value); }},
     {"text.language", "KF_LANGUAGE", language_choices, [](const Settings &s) { return choice(s.text.language); },
      [](Settings &s, int value) { s.text.language = static_cast<TextLanguage>(value); }},
     {"text.font", "KF_FONT", font_choices, [](const Settings &s) { return choice(s.text.font); },
@@ -325,7 +347,7 @@ void read_choices(const cJSON *root, Settings &settings, std::vector<std::string
 
 void read_environment(Settings &settings, std::vector<std::string> &problems) {
     for (const auto &option : choice_options)
-        if (const char *name = std::getenv(option.environment); name && *name)
+        if (const char *name = option.environment ? std::getenv(option.environment) : nullptr; name && *name)
             choose(option, option.environment, name, settings, problems);
 }
 

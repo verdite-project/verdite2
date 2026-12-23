@@ -32,6 +32,8 @@ public:
 
     void add_folder(std::string_view prefix, const std::filesystem::path &root);
     void remove_folder(std::string_view prefix);
+    // What every .rcss is read through (Screen::restyle); null for none.
+    void set_sheet_change(std::function<std::string(std::string_view)> change);
     // The whole of a file, from the assets or a folder; nothing if missing.
     [[nodiscard]] std::optional<std::span<const std::byte>> asset(std::string_view path) const;
 
@@ -58,6 +60,7 @@ private:
 
     std::span<const Asset> assets_;
     Log log_;
+    std::function<std::string(std::string_view)> sheet_change_;
     std::vector<Folder> folders_;
     std::vector<Reading> open_;   // a handle is its place plus one
 };

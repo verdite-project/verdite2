@@ -67,6 +67,8 @@ void Files::remove_folder(std::string_view prefix) {
     std::erase_if(folders_, [&](const Folder &folder) { return folder.prefix == prefix; });
 }
 
+void Files::set_sheet_change(std::function<std::string(std::string_view)> change) { sheet_change_ = std::move(change); }
+
 std::optional<std::vector<std::byte>> Files::folder_bytes(std::string_view path) const {
     for (const Folder &folder : folders_) {
         if (path.size() <= folder.prefix.size() + 1 || !path.starts_with(folder.prefix) ||
@@ -119,6 +121,14 @@ Rml::FileHandle Files::Open(const Rml::String &path) {
             log_("no file " + path);
         }
         return 0;
+    }
+    if (sheet_change_ && path.ends_with(".rcss")) {
+        const std::span<const std::byte> sheet = opened.bytes();
+        const std::string changed =
+            sheet_change_(std::string_view(reinterpret_cast<const char *>(sheet.data()), sheet.size()));
+        const std::span<const std::byte> bytes = std::as_bytes(std::span(changed));
+        opened.asset = {};
+        opened.disk.assign(bytes.begin(), bytes.end());
     }
     // (a closed place is used again: documents open and close their sheets)
     for (size_t i = 0; i < open_.size(); i++) {

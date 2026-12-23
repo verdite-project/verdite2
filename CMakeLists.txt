@@ -295,6 +295,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/interface/setup_spec.cpp
   port/src/interface/setup_window.cpp
   port/src/interface/shell.cpp
+  port/src/interface/theme.cpp
   port/src/interface/windows.cpp
   port/src/audio/codec.cpp
   port/src/audio/xa.cpp
@@ -690,6 +691,12 @@ if(doctest_FOUND)
   target_link_libraries(notices_test PRIVATE doctest::doctest)
   target_compile_options(notices_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME notices COMMAND notices_test)
+
+  add_executable(theme_test tests/theme_test.cpp port/src/interface/theme.cpp)
+  target_include_directories(theme_test PRIVATE port/include port/src/interface)
+  target_link_libraries(theme_test PRIVATE doctest::doctest)
+  target_compile_options(theme_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME theme COMMAND theme_test)
 
   add_executable(settings_options_test tests/settings_options_test.cpp port/src/interface/settings_options.cpp
     port/src/platform/binding_rows.cpp port/src/platform/key_bindings.cpp port/src/platform/settings.cpp

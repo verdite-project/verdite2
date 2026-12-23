@@ -26,6 +26,7 @@
 // One Screen at a time (RmlUi is one library-wide state); game thread only.
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -161,6 +162,10 @@ public:
     Document *load(std::string_view path);
     // Lets a document go (a mod reloaded): its pointer is no longer valid.
     void unload(std::string_view path);
+
+    // Every style sheet (.rcss) is read through change, sheet in, sheet out,
+    // from now on, the loaded documents' too: a theme. Null reads them as they are.
+    void restyle(std::function<std::string(std::string_view rcss)> change);
 
     // The frame's size and how many pixels a dp is (the display's scale times
     // the player's interface scale): RmlUi's dp unit and the default font size

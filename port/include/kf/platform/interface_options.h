@@ -3,9 +3,17 @@
 
 // The interface's settings (kf/platform/interface.h), apart so what only reads settings needs no SDL.
 
+#include <kf/platform/types.h>
+
 namespace kf {
+// gold on navy is the port's own; the others are main's.
+enum class InterfaceAccent : u8 { gold, blue, purple, crimson, emerald, amber, teal, slate };
+enum class InterfaceBackground : u8 { navy, dark, black, gray, light };
+
 struct InterfaceOptions {
     float scale = 1.0f;    // interface.scale: every window's size, 0.5 to 3
+    InterfaceAccent accent = InterfaceAccent::gold;             // interface.accent
+    InterfaceBackground background = InterfaceBackground::navy; // interface.background
     bool show_fps = false; // interface.show_fps: pictures shown a second, top left
     int setup_seen = 0;    // interface.setup_seen: the setup's version last finished or skipped
 };
