@@ -21,6 +21,7 @@
 #include <kf/platform/pad_rumble.h>
 #include <kf/platform/shortcuts.h>
 #include <kf/platform/update_check.h>
+#include <kf/platform/window_icon.h>
 #include <kf/platform/menu_mouse.h>
 #include <kf/platform/menu_pointer.h>
 #include <kf/platform/preview_drag.h>
@@ -775,6 +776,11 @@ bool host_start(const char *title, const std::string &user_folder) {
         return false;
     }
     return true;
+}
+
+void host_set_icon(const CardIcon &icon) {
+    if (host.window)
+        window_icon_show(host.window, icon);
 }
 
 void host_apply_settings(const Settings &wanted) {

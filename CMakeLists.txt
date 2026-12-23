@@ -365,6 +365,9 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/desktop_dialog.cpp
   port/src/platform/disc_dialog.cpp
   port/src/platform/language_choice.cpp
+  port/src/platform/card_icon.cpp
+  port/src/platform/desktop_entry.cpp
+  port/src/platform/window_icon.cpp
   port/src/platform/update_check.cpp
   port/src/platform/update_news.cpp
   port/src/platform/web_page.cpp
@@ -755,6 +758,12 @@ if(doctest_FOUND)
   target_link_libraries(language_choice_test PRIVATE doctest::doctest)
   target_compile_options(language_choice_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME language_choice COMMAND language_choice_test)
+  add_executable(card_icon_test tests/card_icon_test.cpp port/src/platform/card_icon.cpp
+    port/src/platform/desktop_entry.cpp port/src/platform/chd_source.cpp port/src/platform/disc_image.cpp)
+  target_include_directories(card_icon_test PRIVATE port/include)
+  target_link_libraries(card_icon_test PRIVATE verdite_libchdr doctest::doctest)
+  target_compile_options(card_icon_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME card_icon COMMAND card_icon_test)
   add_executable(update_news_test tests/update_news_test.cpp port/src/platform/update_news.cpp)
   target_include_directories(update_news_test PRIVATE port/include)
   target_link_libraries(update_news_test PRIVATE cjson doctest::doctest)

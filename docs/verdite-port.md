@@ -1177,7 +1177,7 @@ virtual display with a stand-in for `zenity`: quitting, a wrong Japanese disc, t
 that asks nothing, going back. Not checked: the real boxes, Windows.
 
 The first run's setup comes after both, over the game's window
-("The first run's setup"). To do: the window's icon read off the disc.
+("The first run's setup").
 
 Checked 2026-12-22: `tests/disc_test.cpp` (images made in the test: each refusal, a damaged directory, the
 asking). With no disc and a stand-in for `zenity`: a wrong file, asked again, the right one, the title; the
@@ -1399,6 +1399,25 @@ Checked with a stand-in `curl` and browser on the `PATH`: the notice by keys, sk
 without an earlier answer, and quitting during a request (0.2 s); once against GitHub. `tests/update_news_test.cpp`. A test
 that opens the page must have no desktop bus: SDL asks the desktop's portal before `xdg-open`. Not checked: Windows.
 
+## The icon
+
+`main`'s CardIcon, 2026-12-22 (`kf/platform/card_icon.h`, `window_icon.h`). The window wears the icon a save shows in the
+console's memory card browser, read off the player's disc at each start; the port ships no picture.
+
+- **Where it is:** 16x16 in sixteen colours in `CD/COM/FDAT.T` at `0x14D210`, the palette, then at `0x30` past it three
+  frames a row at a time. `GAME.EXE` has the palette again at `0x56DB4`. The archive is searched for that one when the
+  usual place does not hold it. The first colour is the background, so clear.
+- **The window** gets 16, 32, 48, 64, 128 and 256 pixels, whole multiples, through SDL. That works on Wayland too where the
+  desktop has `xdg_toplevel_icon_v1`, which `main`'s window library did not speak.
+- **The icon theme** (Linux) gets the same six as `$XDG_DATA_HOME/icons/hicolor/NxN/apps/verdite2.png`, the name the
+  AppImage's entry asks for. A file that already shows the same picture is left alone. An entry,
+  `applications/verdite2.desktop`, is written only for an AppImage and only when none is known; `main` writes one for a
+  checkout too.
+- `KF_ICON=0`, `1` or `2` picks the frame, `off` none; `KF_ICON_INSTALL=0` keeps it out of the theme.
+
+Checked: all six sizes are `main`'s pixel for pixel; a second start writes nothing; on a private KWin the window hands over
+its icon. `tests/card_icon_test.cpp`. Not checked: a real taskbar, X11, Windows.
+
 ## Not yet carried from Verdite2 (`main`)
 
 Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
@@ -1406,7 +1425,7 @@ port of the RecompOne patch.
 
 - **Gameplay**: area warp (the agent has a warp). Enemy turn speed, the map key, cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods** and the **remaster** tools: not wanted here. `main`'s debug and map mods are built in as features.
-- **Launcher**: the window's icon read off the disc.
+- **Launcher**: giving the Windows shortcuts the disc's icon.
 - **Text**: the Retranslation's workbook import.
 
 ## Order

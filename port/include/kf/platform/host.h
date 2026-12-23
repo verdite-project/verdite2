@@ -13,11 +13,14 @@
 namespace kf {
 struct GameFrame;
 struct Settings;
+class CardIcon;
 class MenuPointer;
 class PreviewDrag;
 struct PictureRect;
 
 // user_folder: where compiled shader pipelines are kept between runs; "" keeps none.
+// The window's icon, once it is there.
+void host_set_icon(const CardIcon &icon);
 bool host_start(const char *title, const std::string &user_folder);
 void host_shutdown();
 // F11: covers the screen or goes back to a window, saved at once.

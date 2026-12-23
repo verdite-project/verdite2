@@ -12,6 +12,7 @@
 #include <kf/platform/host.h>
 #include <kf/platform/update_check.h>
 #include <kf/platform/user_folder.h>
+#include <kf/platform/window_icon.h>
 #include <kf/text/japanese_disc.h>
 #include <kf/text/lettering.h>
 
@@ -130,6 +131,27 @@ bool ask_language() {
     return true;
 }
 
+// The game's memory card icon, off the disc at path. KF_ICON=0 to 2 is another of its three frames, =off
+// none; KF_ICON_INSTALL=0 keeps it out of the desktop's icons.
+void show_icon(const std::string &path) {
+    const char *asked = std::getenv("KF_ICON");
+    const std::string_view which = asked ? asked : "";
+    if (which == "off")
+        return;
+    const auto opened = kf::DiscImage::open(path);
+    const auto *disc = std::get_if<kf::DiscImage>(&opened);
+    const int frame = which == "1" ? 1 : which == "2" ? 2 : 0;
+    const auto icon = disc ? kf::card_icon_on(*disc, frame) : std::nullopt;
+    if (!icon) {
+        std::fprintf(stderr, "kf2: the disc's icon was not found: the window has none\n");
+        return;
+    }
+    kf::host_set_icon(*icon);
+    const char *install = std::getenv("KF_ICON_INSTALL");
+    if (!install || std::string_view(install) != "0")
+        kf::desktop_icon_publish(*icon);
+}
+
 // Opens the disc that was named, or else the player's (kf/platform/disc_choice.h),
 // which it remembers. Its path; nothing when there is none to play.
 std::optional<std::string> open_disc(const std::string &named) {
@@ -202,6 +224,7 @@ int main(int argc, char **argv) {
     kf::fuzz_configure();
     if (!kf::host_start("King's Field II", folder.path))
         return 1;
+    show_icon(*disc);
     kf::update_check_start(folder.path, version);
     start_watchdog();
     kf::agent_start();
