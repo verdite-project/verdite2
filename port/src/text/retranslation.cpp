@@ -809,7 +809,7 @@ constexpr std::array<LabelWords, 203> labels = {{
     {u"PHANTOM ROD", u"Phantom Staff"},
     {u"PIRATE'S KEY", u"Pirates' Key"},
     {u"PIRATE'S MAP", u"Pirates' Map"},
-    {u"PLEASE INSERT A NEW CARDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAGGER", u"Insert a new card"},
+    {u"PLEASE INSERT A NEW CARD", u"Insert a new card"},
     {u"PLEASE WAIT", u"Please wait"},
     {u"POISON", u"Poison"},
     {u"PSYCPROS COLLAR", u"Cyclops Collar"},

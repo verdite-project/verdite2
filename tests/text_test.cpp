@@ -262,7 +262,7 @@ void test_retranslation() {
     expect(std::ranges::is_sorted(retranslated_pictures(), {}, key), "pictures in order, to be searched");
     expect(retranslated_hud_messages().size() == hud_message_count, "messages");
     for (const LabelWords &label : retranslated_labels())
-        expect(label.words.size() < menu_label_cells &&
+        expect(label.us.size() <= menu_label_cells && label.words.size() < menu_label_cells &&
                    std::ranges::all_of(label.words, [](char16_t c) { return menu_cell(c).has_value(); }),
                "a label the menus can draw");
     // A cell for every letter is the widest a line can be set.
