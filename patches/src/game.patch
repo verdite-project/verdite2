@@ -143,6 +143,48 @@ index cff2af7c4b035111e7243127dc26545b7e9d7c6e..a54f68813dee2a429332a55f9a6fa9a7
  }
  
  b32 animation_sample_vertex(s32 asset_index, AnimationClip clip, s32 phase,
+diff --git a/src/game/audio_runtime.cpp b/src/game/audio_runtime.cpp
+index dee2eb26ddb287e6215d165b7cb7b8d6550e2a8b..bf3d85eab2837a1558fd672046f06860f37c5ab3 100644
+--- a/src/game/audio_runtime.cpp
++++ b/src/game/audio_runtime.cpp
+@@ -24,7 +24,7 @@ char ss_sep_area[SS_SEQ_TABSIZ * AUDIO_SEQUENCE_CAPACITY * AUDIO_TRACKS_PER_SEQU
+ 
+ u8 sound_bank_transfer_buffer[AUDIO_VAB_STREAM_BUFFER_COUNT][AUDIO_VAB_STREAM_BUFFER_BYTES];
+ typedef char audio_vab_stream_buffers_size[
+-        sizeof(sound_bank_transfer_buffer) == 0x6000 ? 1 : -1];
++        sizeof(sound_bank_transfer_buffer) == AUDIO_VAB_STREAM_BUFFER_COUNT * AUDIO_VAB_STREAM_BUFFER_BYTES ? 1 : -1];
+ 
+ u8 unused_slots_b9dc[0xb40];
+ 
+diff --git a/src/game/audio_vab_stream.cpp b/src/game/audio_vab_stream.cpp
+index 71812f82bc3d4e9638baf61dc5323544447c7adb..2e8d0fce19c09d02073aa77b9c9aa1d23799a0ad 100644
+--- a/src/game/audio_vab_stream.cpp
++++ b/src/game/audio_vab_stream.cpp
+@@ -35,6 +35,9 @@ void audio_vab_stream_callback(CdRequest *request)
+         vab_slot->vab_id = SsVabOpenHead(
+             request->payload.vab.stream_slot->buffer, -1);
+         if (vab_slot->vab_id == AUDIO_VAB_ID_NONE) {
++            /* Port: as a bank whose samples do not load. */
++            vab_slot->vab_id = AUDIO_VAB_ID_STREAM_PENDING;
++            request->payload.vab.stream_slot->state = AUDIO_VAB_STREAM_IN_USE;
+             cd_request_advance(request);
+             return;
+         }
+@@ -71,9 +74,13 @@ void cd_request_service_vab(void)
+             transfer_result = SsVabTransBodyPartly((u8 *)request->destination,
+                 CD_VAB_BODY_CHUNK_BYTES, vab_slot->vab_id);
+             if (transfer_result == -1) {
++                /* Port: a bank that will not load is silent while it is wanted, and its
++                   buffer can be taken back. Retail tried the closed bank again, for ever. */
+                 SsVabClose(vab_slot->vab_id);
++                vab_slot->vab_id = AUDIO_VAB_ID_STREAM_PENDING;
++                request->payload.vab.stream_slot->state = AUDIO_VAB_STREAM_IN_USE;
+                 cd_request_advance(request);
+-                continue;
++                return;
+             }
+             if (transfer_result == AUDIO_VAB_TRANSFER_MORE_DATA) {
+                 request->phase = CD_REQUEST_PHASE_SEEK;
 diff --git a/src/game/audio_voices.cpp b/src/game/audio_voices.cpp
 index bef814e3c6640fe708d0c6bef37e029b3deef482..6a5d0d966e1142da9a23bed5ed74e8f2761a80e1 100644
 --- a/src/game/audio_voices.cpp
@@ -2618,7 +2660,7 @@ index aecc3560724057c62bfedd4f4b16d3439e6cfce9..f98a6407601ad060ae4f5b93c1987c8f
      model.t[1] = 0;
      model.t[0] = 0;
 diff --git a/src/game/render_scene.cpp b/src/game/render_scene.cpp
-index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2ebf0f97ecb 100644
+index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..29740cec20975711fc2e58bb601999079d7bc67e 100644
 --- a/src/game/render_scene.cpp
 +++ b/src/game/render_scene.cpp
 @@ -22,6 +22,7 @@
@@ -2629,10 +2671,13 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2eb
  
  enum {
      ACTOR_MODEL_COUNT = 128,
-@@ -40,6 +41,15 @@ enum {
+@@ -40,6 +41,18 @@ enum {
      ORDERING_TABLE_LAST_INDEX = MAP_OT_DEPTH_LIMIT - 1
  };
  
++/* PC fix: each of these, and the weapon, can hold one posed model. */
++static_assert(ACTOR_CAPACITY + MAP_OBJECT_CAPACITY + EFFECT_CAPACITY + 1 <= ANIMATION_CACHE_CAPACITY);
++
 +/* Port: whether the view can turn to a thing before the next update. It is drawn if its model is at hand;
 +   the game's own upkeep (what is loaded, what counts as seen) goes by its own view. */
 +static b32 view_can_turn_to(const VECTOR *position, s32 radius, MapLayerMask layer)
@@ -2645,7 +2690,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2eb
  void render_scene_and_update_resources(void)
  {
      struct EulerAngles rotation;
-@@ -63,7 +73,10 @@ void render_scene_and_update_resources(void)
+@@ -63,7 +76,10 @@ void render_scene_and_update_resources(void)
          EnumStorage<MapLayerMask, u32> layer;
          TargetGroup *group;
          const VECTOR *position;
@@ -2656,7 +2701,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2eb
          if (actor->lifecycle != ACTOR_LIFECYCLE_ACTIVE) {
              continue;
          }
-@@ -76,11 +89,15 @@ void render_scene_and_update_resources(void)
+@@ -76,11 +92,15 @@ void render_scene_and_update_resources(void)
              goto actor_radius_check;
          }
          if ((map_cell_layer_mask(&actor->position) & layer) == MAP_LAYER_NONE) {
@@ -2673,7 +2718,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2eb
              if ((actor->flags & ACTOR_FLAG_RENDER_WITH_IDENTITY_MATRIX) != ACTOR_FLAGS_NONE) {
                  rotation.z = 0;
                  rotation.y = 0;
-@@ -104,6 +121,9 @@ actor_visible:
+@@ -104,6 +124,9 @@ actor_visible:
                                 actor->render_mode, (s8)actor->render_depth);
              }
          }
@@ -2683,7 +2728,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2eb
          group = &actor_status.target_groups[actor->group_index];
          vab_flags[group->vab_resource_indices[0]] = TRUE;
          vab_flags[group->vab_resource_indices[1]] = TRUE;
-@@ -114,7 +134,12 @@ actor_radius_check:
+@@ -114,7 +137,12 @@ actor_radius_check:
               actor->current_map_layer) != MAP_LAYER_NONE) {
              goto actor_visible;
          }
@@ -2696,7 +2741,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2eb
      resource_tmd_update_range(RESOURCE_ARCHIVE_MO, 0, ACTOR_MODEL_REGISTRY_BASE, ACTOR_MODEL_COUNT, tmd_flags);
      resource_vab_update_range(RESOURCE_ARCHIVE_VAB, ACTOR_VAB_ENTRY, 2, ACTOR_VAB_COUNT, vab_flags);
  
-@@ -201,7 +226,7 @@ actor_radius_check:
+@@ -201,7 +229,7 @@ actor_radius_check:
                          distance = object->tail.params.ambient_sound.maximum_volume * distance >> 13;
                          volume -= distance;
                      }
@@ -2705,7 +2750,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2eb
                          audio_play_sound(object->tail.params.ambient_sound.sound_id, volume);
                      }
                  }
-@@ -216,36 +241,54 @@ actor_radius_check:
+@@ -216,36 +244,54 @@ actor_radius_check:
              RenderQueueMode render_mode;
              MapObjectTemplate *object_template;
              SVECTOR *scale;
@@ -2765,7 +2810,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2eb
              }
              continue;
  map_radius_check:
-@@ -255,6 +298,11 @@ map_radius_check:
+@@ -255,6 +301,11 @@ map_radius_check:
              if ((visibility & object->layer_mask) != MAP_LAYER_NONE) {
                  goto map_ordinary_visible;
              }
@@ -2777,7 +2822,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2eb
              break;
          }
          }
-@@ -269,9 +317,18 @@ map_radius_check:
+@@ -269,9 +320,18 @@ map_radius_check:
              continue;
          }
          if ((effect->render_flags & EFFECT_RENDER_VISIBILITY_MASK) != EFFECT_RENDER_ALWAYS_VISIBLE &&
@@ -2797,7 +2842,7 @@ index d30e8e63165c16a51f30b0e14b5b5f6d4c8580df..dec0907c4d5fcc93eb8699bf8b71c2eb
          switch (effect->render_flags & EFFECT_RENDER_TRANSFORM_MASK) {
          case EFFECT_RENDER_WORLD_TRANSFORM:
              rotation.x = effect->rotation.vx;
-@@ -327,7 +384,10 @@ map_radius_check:
+@@ -327,7 +387,10 @@ map_radius_check:
          EnumStorage<MapLayerMask, u32> visibility;
          if (placed->model_index != MAP_PLACED_NONE) {
              visibility = map_cell_layer_mask(&placed->position);

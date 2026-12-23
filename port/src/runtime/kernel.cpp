@@ -449,6 +449,16 @@ void kf_psx_free(void *allocation) {
     }
 }
 
+int kf_psx_heap_used(void) {
+    std::size_t used = 0;
+    for (std::size_t offset = 0; offset + heap_header <= heap_storage.size();) {
+        const HeapBlock &block = *heap_block(offset);
+        used += block.used ? heap_header + block.size : 0;
+        offset += heap_header + block.size;
+    }
+    return static_cast<int>(used);
+}
+
 // --------------------------------------------------------------- C library
 void *kf_psx_memcpy(void *destination, const void *source, std::size_t size) {
     return std::memmove(destination, source, size);

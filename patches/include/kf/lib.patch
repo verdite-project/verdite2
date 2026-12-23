@@ -96,7 +96,7 @@ index 6ebf5bd0e4ec1d76120cc6d3df7102ac2616abe4..1d1115fb98fe3f4ae0e1cf468dad6a45
  void strSetDefDecEnv(void);
  void strInit(CdlLOC *loc);
 diff --git a/include/kf/lib/overlay.h b/include/kf/lib/overlay.h
-index b0d48e55718fe378bcc85b33fbe4327cea4103b7..6bb61a17d0489407547c7dbae67a7eb71601cfc3 100644
+index b0d48e55718fe378bcc85b33fbe4327cea4103b7..551d684be2bc455638869b84f230e9000fe788fd 100644
 --- a/include/kf/lib/overlay.h
 +++ b/include/kf/lib/overlay.h
 @@ -11,8 +11,10 @@ enum {
@@ -112,13 +112,14 @@ index b0d48e55718fe378bcc85b33fbe4327cea4103b7..6bb61a17d0489407547c7dbae67a7eb7
  
  extern u8 BSS_END[];
  
-@@ -20,6 +22,10 @@ enum {
+@@ -20,6 +22,11 @@ enum {
      OVERLAY_STACK_BYTES = 0x8000
  };
  
 +/* Port: GAME's retail heap ran from BSS_END (0x801da018) to the stack bottom.
-+ * The runtime owns the host allocation; only its size is retained. */
-+#define KF_GAME_HEAP_BYTES (0x801f8000u - 0x801da018u)
++ * The runtime owns the host allocation.
++ * PC fix: that was 0x1dfe8 bytes, for twelve posed models; this has room for all in view. */
++#define KF_GAME_HEAP_BYTES 0x80000u
 +
  #define OVERLAY_RAM_END (0x80000000u + MAIN_RAM_BYTES)
  #define OVERLAY_STACK_BOTTOM (OVERLAY_RAM_END - OVERLAY_STACK_BYTES)

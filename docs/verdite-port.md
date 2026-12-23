@@ -841,6 +841,35 @@ handle by retrying later. Checked 2026-12-02: `tests/memory_arena_test.cpp` comp
 marker intact, and a reclaimable block is reused. Against the unpatched source the same test never
 finished, so it has a 30 s timeout. 4 sanitizer fuzz runs of 5 game minutes were clean.
 
+## Room for a wider view
+
+GAME's tables were sized for what the console drew. The port draws more: a wide picture, up to 15 cells, and, for the
+frames between updates, all that stands around the eye. What asked a full table went without. Since 2026-12-22, in `patches/`:
+
+| table | original | now | when it was full |
+|---|---|---|---|
+| posed models (`ANIMATION_CACHE_CAPACITY`) | 12 | 896, one for all there can be | **the weapon's arm was not drawn**, creatures stood still |
+| their vertices (`KF_GAME_HEAP_BYTES`) | 120 KB | 512 KB | all were dropped and posed again |
+| models (`GAME_RESOURCE_ARENA_CAPACITY`) | 380 KB | 1 MB | a creature or object was missing |
+| creatures' sound banks (`AUDIO_VAB_STREAM_POOL_COUNT`) | 5 | 12 | a creature was silent |
+| effects (`EFFECT_CAPACITY`) | 128 | 255 | a spell did not start |
+| packets (`GAME_PRIMITIVE_BUFFER_BYTES`) | 100 KB, then 400 | 800 KB | the last things drawn were missing |
+
+Verdite1 had the first of these (its `ab41b434`). Left as they were: the ten voices for sound effects, where the least important
+gives way and more would pile up repeated sounds; the disc's queue of 16, never past 4; and the distance at which creatures wake
+and appear, which is the game's difficulty, so at a long render distance they still appear nearer than the view reaches.
+
+The agent's `pools` says how full each is, and `scripts/pool_check.py` tours the regions at 21:9 and 15 cells and fails if one
+fills. Checked 2026-12-22, 320 views: at most 18 posed models, 51 KB of vertices, 305 KB of models, 5 banks, 108 effects, 391 KB
+of packets. In eight of the busiest views (16 to 21 posed models) of regions 0 and 7, the old build drew no whole arm in six and
+the new one drew it in all.
+
+**A sound bank could freeze the game.** Bank 41, a creature's in region 3, has leftover bytes in a sample, past where the console stops
+playing. The port's decoder refused the bank, and GAME's loader (`cd_request_service_vab`) tried a refused one again for ever. The
+decoder now reads a block's flags and filter as the console does, and a bank that fails is silent. `tests/codec_test.cpp`.
+
+These change the layout of GAME's variables, so save states made before are refused; memory card saves are not affected.
+
 ## The final blow does not crash
 
 Verdite2's HitGuard, carried 2026-12-02 as a fix in the source (`actor_select_target_type_in_own_group`,

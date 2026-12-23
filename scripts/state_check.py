@@ -97,9 +97,9 @@ UNSET_PADS = {
     "sound_status": [(20 + 12, 4)],  # listener_position.pad
     # render_state.view_position.pad; and current_tmd_vertices, which can be left pointing at a stack
     # frame that has ended (as a real pointer it is in the region's links, which are compared)
-    "scene_display_sys": [(88136 + 12, 4), (70488, 8)],
+    "scene_display_sys": [(116424 + 12, 4), (70488, 8)],
     # each EffectRecord's position.pad, rotation.pad and direction.pad
-    "effect_status": [(1664 + 88 * record + offset, size) for record in range(128)
+    "effect_status": [(1664 + 88 * record + offset, size) for record in range(255)
                       for offset, size in ((20 + 12, 4), (36 + 6, 2), (52 + 6, 2))],
 }
 # The geometry block's three matrices (gte.cpp): the bytes that round each one's 3x3 up, and the

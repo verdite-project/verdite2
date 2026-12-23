@@ -104,10 +104,26 @@ index c80465180308be30169cb4f47e0aec2ee9a44ab9..a5dc66cbb2f1c87796db7f45776e0825
  enum {
      ACTOR_DEATH_STATE_ANIMATE = 0,
 diff --git a/include/kf/game/audio.h b/include/kf/game/audio.h
-index 35324320c0a0660013496f16942ef92ab0917ddd..c5bd4c0a03e89b284f53475fc99c0f6b33113af9 100644
+index 35324320c0a0660013496f16942ef92ab0917ddd..f4fa0c111709435836c4dcb435cc3262bc32e404 100644
 --- a/include/kf/game/audio.h
 +++ b/include/kf/game/audio.h
-@@ -52,18 +52,18 @@ typedef struct AudioVabStreamSlot {
+@@ -38,10 +38,11 @@ AUDIO_VAB_STREAM_LOADING = 3
+ 
+     enum {
+     AUDIO_VAB_ID_STREAM_PENDING = 0xfe,
+-    AUDIO_VAB_STREAM_POOL_COUNT = 5,
+-    AUDIO_VAB_STREAM_SLOT_FOR_VAB_1 = 5,
+-    AUDIO_VAB_STREAM_SLOT_FOR_VAB_0 = 6,
+-    AUDIO_VAB_STREAM_SLOT_COUNT = 7
++    /* PC fix: 5 in retail; a creature past the fifth kind in view was silent. LIBSND holds 16 banks. */
++    AUDIO_VAB_STREAM_POOL_COUNT = 12,
++    AUDIO_VAB_STREAM_SLOT_FOR_VAB_1 = AUDIO_VAB_STREAM_POOL_COUNT,
++    AUDIO_VAB_STREAM_SLOT_FOR_VAB_0,
++    AUDIO_VAB_STREAM_SLOT_COUNT
+ };
+ 
+ struct EulerAngles;
+@@ -52,18 +53,18 @@ typedef struct AudioVabStreamSlot {
  } AudioVabStreamSlot;
  
  typedef char audio_vab_stream_slot_size[
@@ -130,12 +146,14 @@ index 35324320c0a0660013496f16942ef92ab0917ddd..c5bd4c0a03e89b284f53475fc99c0f6b
  
  typedef struct AudioVoiceHandle {
      s16 voice_id;
-@@ -101,27 +101,27 @@ typedef struct GameAudioState {
+@@ -101,27 +102,29 @@ typedef struct GameAudioState {
      AudioVabStreamSlot vab_stream_slots[AUDIO_VAB_STREAM_SLOT_COUNT];
  } GameAudioState;
  
 -typedef char game_audio_state_size[sizeof(GameAudioState) == 0xe9c ? 1 : -1];
-+typedef char game_audio_state_size[KF_HOST_LAYOUT || sizeof(GameAudioState) == 0xe9c ? 1 : -1];
++/* PC fix: retail's size and what the added stream slots take. */
++typedef char game_audio_state_size[KF_HOST_LAYOUT || sizeof(GameAudioState) ==
++        0xe9c + (AUDIO_VAB_STREAM_SLOT_COUNT - 7) * sizeof(AudioVabStreamSlot) ? 1 : -1];
  typedef char game_audio_sequence_active_offset[
 -        offsetof(GameAudioState, sequence_active) == 8 ? 1 : -1];
 +        KF_HOST_LAYOUT || offsetof(GameAudioState, sequence_active) == 8 ? 1 : -1];
@@ -293,10 +311,20 @@ index 0cc8435cc7b4b55bd4c65f558148678629de83c1..8fba16be6ac2ee145811607457247e2b
  extern char cd_path_prefix[5];
  extern char cd_version_suffix[3];
 diff --git a/include/kf/game/effect.h b/include/kf/game/effect.h
-index 96bc1f4c12e4446b88c759b0ee95ff5ce8bbd8ce..ee43ccd18491588c176a559dffa4f195a496b256 100644
+index 96bc1f4c12e4446b88c759b0ee95ff5ce8bbd8ce..20b26a731c509a0fb85f71304cbd604668e7c6d4 100644
 --- a/include/kf/game/effect.h
 +++ b/include/kf/game/effect.h
-@@ -150,9 +150,9 @@ typedef struct EffectTrailState {
+@@ -15,7 +15,8 @@
+ struct PoolRecord;
+ 
+ enum {
+-    EFFECT_CAPACITY = 128,
++    /* PC fix: 128 in retail; with all taken a spell does not start. A record is named by a byte. */
++    EFFECT_CAPACITY = 255,
+     MAGIC_RECORD_COUNT = 64
+ };
+ 
+@@ -150,9 +151,9 @@ typedef struct EffectTrailState {
      u8 actor_index;
  } EffectTrailState;
  
@@ -309,7 +337,16 @@ index 96bc1f4c12e4446b88c759b0ee95ff5ce8bbd8ce..ee43ccd18491588c176a559dffa4f195
  
  typedef struct EffectLowerBoundRipplePayload {
      s16 amplitude;
-@@ -358,15 +358,15 @@ typedef union EffectKindPayload {
+@@ -180,7 +181,7 @@ typedef char effect_attached_release_attachment_phase_offset[offsetof(EffectAtta
+ 
+ typedef struct EffectLinkedColumnState {
+     EnumStorage<EffectStage, s8> phase;
+-    s8 linked_effect_index;
++    u8 linked_effect_index; /* PC fix: signed in retail, which had no record past 127. */
+     u16 age_q12;
+ } EffectLinkedColumnState;
+ 
+@@ -358,15 +359,15 @@ typedef union EffectKindPayload {
      EffectRelaySeekerAim relay_seeker;
  } EffectKindPayload;
  
@@ -328,7 +365,7 @@ index 96bc1f4c12e4446b88c759b0ee95ff5ce8bbd8ce..ee43ccd18491588c176a559dffa4f195
  
  typedef struct EffectRecord {
      EffectType type;
-@@ -396,7 +396,7 @@ typedef struct EffectRecord {
+@@ -396,7 +397,7 @@ typedef struct EffectRecord {
      EffectCacheTail cache_tail;
  } EffectRecord;
  
@@ -337,7 +374,7 @@ index 96bc1f4c12e4446b88c759b0ee95ff5ce8bbd8ce..ee43ccd18491588c176a559dffa4f195
  typedef char effect_damage_multiplier_offset[offsetof(EffectRecord, damage_multiplier_tenths) == 0x06 ? 1 : -1];
  typedef char effect_render_flags_offset[offsetof(EffectRecord, render_flags) == 0x08 ? 1 : -1];
  typedef char effect_map_layer_mask_offset[offsetof(EffectRecord, map_layer_mask) == 0x0a ? 1 : -1];
-@@ -409,9 +409,9 @@ typedef char effect_position_offset[offsetof(EffectRecord, position) == 0x14 ? 1
+@@ -409,9 +410,9 @@ typedef char effect_position_offset[offsetof(EffectRecord, position) == 0x14 ? 1
  typedef char effect_scale_offset[offsetof(EffectRecord, scale_x) == 0x2c ? 1 : -1];
  typedef char effect_scale_threshold_offset[offsetof(EffectRecord, scale_threshold) == 0x32 ? 1 : -1];
  typedef char effect_direction_offset[offsetof(EffectRecord, direction) == 0x34 ? 1 : -1];
@@ -349,17 +386,19 @@ index 96bc1f4c12e4446b88c759b0ee95ff5ce8bbd8ce..ee43ccd18491588c176a559dffa4f195
  
  typedef struct MagicRecord {
      u8 menu_available;
-@@ -437,10 +437,10 @@ typedef struct EffectState {
+@@ -437,10 +438,12 @@ typedef struct EffectState {
      s32 current_index;
  } EffectState;
  
 -typedef char effect_state_size[sizeof(EffectState) == 0x2a8c ? 1 : -1];
-+typedef char effect_state_size[KF_HOST_LAYOUT || sizeof(EffectState) == 0x2a8c ? 1 : -1];
++/* PC fix: the offsets past the records are retail's and what the added records take. */
++enum { EFFECT_ADDED_BYTES = (EFFECT_CAPACITY - 128) * sizeof(EffectRecord) };
++typedef char effect_state_size[KF_HOST_LAYOUT || sizeof(EffectState) == 0x2a8c + EFFECT_ADDED_BYTES ? 1 : -1];
  typedef char effect_records_offset[offsetof(EffectState, records) == 0x680 ? 1 : -1];
 -typedef char effect_current_magic_offset[offsetof(EffectState, current_magic) == 0x2a80 ? 1 : -1];
 -typedef char effect_current_index_offset[offsetof(EffectState, current_index) == 0x2a88 ? 1 : -1];
-+typedef char effect_current_magic_offset[KF_HOST_LAYOUT || offsetof(EffectState, current_magic) == 0x2a80 ? 1 : -1];
-+typedef char effect_current_index_offset[KF_HOST_LAYOUT || offsetof(EffectState, current_index) == 0x2a88 ? 1 : -1];
++typedef char effect_current_magic_offset[KF_HOST_LAYOUT || offsetof(EffectState, current_magic) == 0x2a80 + EFFECT_ADDED_BYTES ? 1 : -1];
++typedef char effect_current_index_offset[KF_HOST_LAYOUT || offsetof(EffectState, current_index) == 0x2a88 + EFFECT_ADDED_BYTES ? 1 : -1];
  
  extern EffectState effect_status;
  
@@ -380,7 +419,7 @@ index 20d82bf2dfaaf3d3d75a47f87f3c8394127eb407..5a274ae666390ff91b71b10ac631d2db
  void event_world_state_restore_slot(s32 save_slot);
  
 diff --git a/include/kf/game/graphics.h b/include/kf/game/graphics.h
-index 69d1bedc443b33b8646db032e286fea7e0bf1935..794e2669d49c61ce72474999a7d0e08453d7fb9f 100644
+index 69d1bedc443b33b8646db032e286fea7e0bf1935..6b59280837a8bc9db3723a9a73a992fd067e014d 100644
 --- a/include/kf/game/graphics.h
 +++ b/include/kf/game/graphics.h
 @@ -19,7 +19,8 @@ enum {
@@ -388,8 +427,8 @@ index 69d1bedc443b33b8646db032e286fea7e0bf1935..794e2669d49c61ce72474999a7d0e084
      DISPLAY_WIDTH = 320,
      GAME_ORDERING_TABLE_LENGTH = 0x2000,
 -    GAME_PRIMITIVE_BUFFER_BYTES = 0x19000,
-+    /* PC extension: four times the original 0x19000, for a wide or long view. */
-+    GAME_PRIMITIVE_BUFFER_BYTES = 0x64000,
++    /* PC extension: eight times the original 0x19000, for a wide or long view. */
++    GAME_PRIMITIVE_BUFFER_BYTES = 0xc8000,
      GAME_TMD_SLOT_COUNT = 4,
  
      ASSET_REGISTRY_EXTENT = 0x240,
@@ -419,23 +458,26 @@ index 69d1bedc443b33b8646db032e286fea7e0bf1935..794e2669d49c61ce72474999a7d0e084
  typedef char floor_item_update_interval_offset[
          offsetof(FloorItem, update_interval) == 1 ? 1 : -1];
  typedef char floor_item_frames_until_update_offset[
-@@ -271,14 +272,14 @@ typedef char collision_filter_payload_filter_offset[
+@@ -270,15 +271,17 @@ typedef char collision_filter_payload_filter_offset[
+         offsetof(CollisionFilterPayload, filter) == 38 ? 1 : -1];
  typedef char collision_default_row_size[
          sizeof(CollisionDefaultRow) == 44 ? 1 : -1];
++/* PC fix: the offsets past the pool records are retail's and what the added records take. */
++enum { POOL_ADDED_BYTES = (ANIMATION_CACHE_CAPACITY - 12) * sizeof(PoolRecord) };
  typedef char collision_rows_offset[
 -        offsetof(GraphicsRuntimeGame, collision_rows) == 0x1506c ? 1 : -1];
-+        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, collision_rows) == 0x1506c ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, collision_rows) == 0x1506c + POOL_ADDED_BYTES ? 1 : -1];
  typedef char collision_control_offset[
 -        offsetof(GraphicsRuntimeGame, color_overlay_red_sum) == 0x14cc6 ? 1 : -1];
 -typedef char graphics_runtime_size[sizeof(GraphicsRuntimeGame) == 0x17cf0 ? 1 : -1];
-+        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, color_overlay_red_sum) == 0x14cc6 ? 1 : -1];
-+typedef char graphics_runtime_size[KF_HOST_LAYOUT || sizeof(GraphicsRuntimeGame) == 0x17cf0 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, color_overlay_red_sum) == 0x14cc6 + POOL_ADDED_BYTES ? 1 : -1];
++typedef char graphics_runtime_size[KF_HOST_LAYOUT || sizeof(GraphicsRuntimeGame) == 0x17cf0 + POOL_ADDED_BYTES ? 1 : -1];
  typedef char animation_vertex_scratch_offset[
 -        offsetof(GraphicsRuntimeGame, animation_vertex_scratch) == 0x12a54 ? 1 : -1];
-+        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, animation_vertex_scratch) == 0x12a54 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, animation_vertex_scratch) == 0x12a54 + POOL_ADDED_BYTES ? 1 : -1];
  typedef char clip_result_vertices_offset[
 -        offsetof(GraphicsRuntimeGame, clip_result_vertices) == 0x14994 ? 1 : -1];
-+        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, clip_result_vertices) == 0x14994 ? 1 : -1];
++        KF_HOST_LAYOUT || offsetof(GraphicsRuntimeGame, clip_result_vertices) == 0x14994 + POOL_ADDED_BYTES ? 1 : -1];
  
  typedef char clip_evector_size[sizeof(EVECTOR) == 0x2c ? 1 : -1];
  typedef char clip_evector_depth_offset[
@@ -529,7 +571,7 @@ index e7f2a7f40c39f2d834dde9e5af31b4d168374f75..237b107156f8d582aca4ec6da80536b9
  extern MapObjectStateGame map_objects_slots;
  
 diff --git a/include/kf/game/memory.h b/include/kf/game/memory.h
-index 98817f6843057bd3124159345d740df984847ee9..b0bfe74b816fe445da9120cf294672edd4a99a17 100644
+index 98817f6843057bd3124159345d740df984847ee9..0152d48013bca480274bcff4e36226988eb7cd13 100644
 --- a/include/kf/game/memory.h
 +++ b/include/kf/game/memory.h
 @@ -2,6 +2,7 @@
@@ -540,7 +582,7 @@ index 98817f6843057bd3124159345d740df984847ee9..b0bfe74b816fe445da9120cf294672ed
  
  enum class MemoryBlockKind:u8 {
  MEMORY_BLOCK_FREE = 0,
-@@ -17,7 +18,7 @@ MEMORY_BLOCK_END = 0xff
+@@ -17,12 +18,14 @@ MEMORY_BLOCK_END = 0xff
      u8 flags;
      u16 tag;
      u32 size;
@@ -549,6 +591,14 @@ index 98817f6843057bd3124159345d740df984847ee9..b0bfe74b816fe445da9120cf294672ed
  } MemoryBlock;
  
  typedef char memory_block_size[sizeof(MemoryBlock) == 12 ? 1 : -1];
+ 
+-#define GAME_RESOURCE_ARENA_CAPACITY 0x5f000
++/* PC fix: 0x5f000 in retail. A longer or wider view has more models in it, and what is out
++   of view stays loaded while there is room. */
++#define GAME_RESOURCE_ARENA_CAPACITY 0x100000
+ extern u8 g_resource_space[GAME_RESOURCE_ARENA_CAPACITY];
+ #define GAME_RESOURCE_ARENA_BASE ((MemoryBlock *)g_resource_space)
+ 
 diff --git a/include/kf/game/menu.h b/include/kf/game/menu.h
 index ed2ca21f184c0fafd6cede7f0203df6328cbac03..659bb27aa4342d9cdc4a3709c6513fdb66cd5996 100644
 --- a/include/kf/game/menu.h
@@ -748,10 +798,22 @@ index 7b58a7c71b4aa8165b19cdb3322731282e3aa64d..5a0aaf54da1ab0c9674886a941d576d4
  extern PlayerLevelGrowth player_lv_grow_list[PLAYER_LEVEL_GROWTH_COUNT];
  extern PlayerState cur_avatar_status;
 diff --git a/include/kf/game/pool.h b/include/kf/game/pool.h
-index d5866fc306333089e3e06ecbbab78179152efb1b..364f3df7931746c890d64625d80ca386ea3d64eb 100644
+index d5866fc306333089e3e06ecbbab78179152efb1b..3ac3bb004c473367c07d1f756a6bde12b63cc93d 100644
 --- a/include/kf/game/pool.h
 +++ b/include/kf/game/pool.h
-@@ -38,7 +38,7 @@ typedef struct PoolRecord {
+@@ -6,7 +6,10 @@
+ #include <psyq/sdk.h>
+ 
+ enum {
+-    ANIMATION_CACHE_CAPACITY = 12
++    /* PC fix: 12 in retail, shared by all that is drawn moving; the weapon, which asks at each
++       swing, was not drawn when they were taken. Now one each for all there can be
++       (render_scene.cpp checks it). */
++    ANIMATION_CACHE_CAPACITY = 896
+ };
+ 
+ enum class AnimationCacheState:u8 {
+@@ -38,7 +41,7 @@ typedef struct PoolRecord {
      struct PoolRecord **owner_slot;
  } PoolRecord;
  

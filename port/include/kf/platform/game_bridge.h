@@ -92,6 +92,19 @@ struct KfThing {
     int x, y, z;
 };
 int kf_game_find_things(enum KfThingKind kind, struct KfThing *things, int capacity);
+// For testing: how full GAME's fixed pools were in the last picture. What asks a full one goes
+// without: a swing draws no weapon, a creature stands still or makes no sound.
+struct KfPool {
+    int used, room;
+};
+struct KfPools {
+    struct KfPool animations; // posed models: creatures, objects, effects, the weapon
+    struct KfPool heap_bytes; // their vertices, mostly
+    struct KfPool model_bytes, sound_banks; // of what is in view; more is kept while there is room
+    struct KfPool effects, packet_bytes, disc_requests;
+    struct KfPool voices; // sound effects; when all are taken the least important stops, as on the console
+};
+struct KfPools kf_game_pools(void);
 // For testing: holds an item up as a pickup does, until a pad button, and gives
 // it. Only from kf_hook_game_between_updates. Null, or why not.
 const char *kf_game_hold_item(int item);

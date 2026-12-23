@@ -618,6 +618,24 @@ std::string do_nearby(verdite::AgentArgs args) {
     return verdite::json_ok("nearby", fields);
 }
 
+std::string do_pools(verdite::AgentArgs) {
+    if (!in_area())
+        return verdite::json_error("no area is loaded");
+    const KfPools pools = kf_game_pools();
+    const std::array<std::pair<const char *, KfPool>, 8> named = {{{"animations", pools.animations},
+                                                                   {"heapBytes", pools.heap_bytes},
+                                                                   {"modelBytes", pools.model_bytes},
+                                                                   {"soundBanks", pools.sound_banks},
+                                                                   {"voices", pools.voices},
+                                                                   {"effects", pools.effects},
+                                                                   {"packetBytes", pools.packet_bytes},
+                                                                   {"discRequests", pools.disc_requests}}};
+    std::string fields;
+    for (const auto &[name, pool] : named)
+        fields += std::format(",\"{}\":[{},{}]", name, pool.used, pool.room);
+    return verdite::json_ok("pools", fields);
+}
+
 // How the last load went, once it has.
 std::string save_load_answer() {
     switch (save_load.state) {
@@ -886,6 +904,7 @@ void agent_start() {
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
         {"npcs", "npcs - the actors with a talk script and the items lying to pick up, with their positions (testing)", do_npcs},
         {"nearby", "nearby [radius=8192] - what is within radius units of the player, the nearest first, 16 of each table: objects, entities (creatures and people), effects, sprites", do_nearby},
+        {"pools", "pools - how full the game's fixed pools are, each [used, room]; what asks a full one is not drawn or heard (testing)", do_pools},
         {"load", "load [slot 1..3] - load a save from the memory card before the next update, as the menu does; load alone says how it went", do_load},
         {"gold", "gold - the area's gold: each pile's amount and place, and whether a chest still shuts it away (testing)", do_gold},
         {"wound", "wound <damage> - take damage off the nearest live creature's HP, never the last; 0 only looks (testing)", do_wound},

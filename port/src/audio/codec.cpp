@@ -25,11 +25,11 @@ AdpcmHeader adpcm_header(Bytes bytes)
 {
     Reader reader(bytes);
     const auto predictor_shift = reader.byte(), flags = reader.byte();
+    // As the SPU reads them: the flags' other bits do nothing, and there is no filter past the last.
+    // King's Field II's bank 41 has a sample whose blocks set both, before its end mark.
     constexpr u8 end = 1, repeat = 2, loop_start = 4;
-    require((flags & ~(end | repeat | loop_start)) == 0, "unknown ADPCM flags");
     constexpr std::array<std::pair<s32, s32>, 5> filters {{{0, 0}, {60, 0}, {115, -52}, {98, -55}, {122, -60}}};
-    const auto filter = field<4, 4>(predictor_shift);
-    require(filter < filters.size(), "invalid ADPCM filter");
+    const auto filter = std::min<std::size_t>(field<4, 4>(predictor_shift), filters.size() - 1);
     const auto [positive, negative] = filters[filter];
     const u8 shift = field<0, 4>(predictor_shift);
     return {positive, negative, shift <= 12 ? shift : u8(9),

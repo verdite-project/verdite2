@@ -21,6 +21,7 @@ void *memcpy(void *destination, const void *source, __SIZE_TYPE__ size) KF_PSX_S
 void *memset(void *destination, int value, __SIZE_TYPE__ size) KF_PSX_SYMBOL(memset);
 void *malloc(__SIZE_TYPE__ size) KF_PSX_SYMBOL(malloc);
 void free(void *allocation) KF_PSX_SYMBOL(free);
+int kf_psx_heap_used(void); // bytes in use, headers and all
 int rand(void) KF_PSX_SYMBOL(rand);
 void srand(unsigned int seed) KF_PSX_SYMBOL(srand);
 int printf(const char *format, ...) KF_PSX_SYMBOL(printf);

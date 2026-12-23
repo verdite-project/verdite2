@@ -50,9 +50,13 @@ bool reverb_on;
 
 u16 le16(const u8 *bytes) { return static_cast<u16>(bytes[0] | (bytes[1] << 8)); }
 
-// LIBSND's _svm_vab_pg holds one program-table pointer per VAB id; area module
-// FDAT11 tests the high byte of id 9's to see whether that bank is open.
+// LIBSND's _svm_vab_pg holds one program-table pointer per VAB id; area modules
+// FDAT11 and FDAT17 set an event's flag when the high byte of id 9's is set. The
+// console never had more than seven banks open, so theirs alone are told.
 void mark_bank_open(std::size_t id, bool open) {
+    constexpr std::size_t console_banks = 7;
+    if (id >= console_banks)
+        return;
     ::kf_game::_svm_vab_pg[id * 4 + 3] = open ? 0x80 : 0;
 }
 
