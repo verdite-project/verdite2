@@ -289,14 +289,19 @@ OptionSection water_section(const RowMaker &rows) {
 }
 
 OptionSection text_section(const RowMaker &rows) {
-    constexpr Condition modern{[](const Settings &s) { return s.text.font == TextFont::modern; }, "Needs the Modern font."};
+    constexpr Condition modern{[](const Settings &s) { return modern_lettering(s.text); }, "Needs the Modern font."};
+    constexpr Condition original{[](const Settings &s) { return s.text.language != TextLanguage::retranslation; },
+                                 "The Retranslation is always in the Modern font."};
+    constexpr Condition retranslated{[](const Settings &s) { return s.text.language == TextLanguage::retranslation; },
+                                     "Needs the Retranslation, the Language on the Gameplay page."};
     return {"Text",
             {rows.choice({"text.font", "Font",
                           "Modern: the port's lettering, with lower case, even spacing and redrawn signs and "
                           "dialogue. Classic: the game's own letters."},
                          {{0, "Classic"}, {1, "Modern"}},
-                         [](const Settings &s) { return s.text.font == TextFont::modern ? 1 : 0; },
-                         [](Settings &s, int value) { s.text.font = value != 0 ? TextFont::modern : TextFont::classic; }),
+                         [](const Settings &s) { return modern_lettering(s.text) ? 1 : 0; },
+                         [](Settings &s, int value) { s.text.font = value != 0 ? TextFont::modern : TextFont::classic; },
+                         original),
              rows.toggle({"text.pictures", "Signs and dialogue in the new fonts",
                           "Signs, dialogue, descriptions and place cards redrawn. Off shows the disc's own."},
                          [](Settings &s) -> bool & { return s.text.pictures; }, modern),
@@ -314,7 +319,13 @@ OptionSection text_section(const RowMaker &rows) {
                          [](Settings &s) -> bool & { return s.text.shadow_pictures; }, modern),
              rows.toggle({"text.shadow_menus", "Shadow under menu text",
                           "The same for menu labels, numbers and the short messages in play."},
-                         [](Settings &s) -> bool & { return s.text.shadow_menus; }, modern)}};
+                         [](Settings &s) -> bool & { return s.text.shadow_menus; }, modern),
+             rows.toggle({"text.retranslated_pictures", "Retranslated signs and dialogue",
+                          "The Retranslation's signs, dialogue, descriptions and place cards."},
+                         [](Settings &s) -> bool & { return s.text.retranslated_pictures; }, retranslated),
+             rows.toggle({"text.retranslated_labels", "Retranslated menus and names",
+                          "The Retranslation's menu labels, item names and short messages."},
+                         [](Settings &s) -> bool & { return s.text.retranslated_labels; }, retranslated)}};
 }
 
 OptionSection experimental_section(const RowMaker &rows) {
@@ -567,6 +578,12 @@ OptionSection play_section(const RowMaker &rows) {
              rows.toggle({"gameplay.reload_on_death", "Reload the last save on death",
                           "Puts you back at your last save instead of the menus."},
                          [](Settings &s) -> bool & { return s.death_reload.enabled; }),
+             rows.choice({"text.language", "Language",
+                          "The game's own English, or the Retranslation: a new English translation made from the "
+                          "Japanese release, by PerdueEgg."},
+                         {{0, "English"}, {1, "Retranslation"}},
+                         [](const Settings &s) { return static_cast<int>(s.text.language); },
+                         [](Settings &s, int value) { s.text.language = static_cast<TextLanguage>(value); }),
              rows.choice({"map.enabled", "Map",
                           "A map of the area you are in: the whole floor plan, or only what you "
                           "have seen. G opens it, and the world stops while it is up; N shows a "

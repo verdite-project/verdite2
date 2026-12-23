@@ -9,8 +9,11 @@
 
 namespace kf {
 enum class TextFont { classic, modern };
+// The words: the disc's, or the Retranslation's, which is always in the modern font.
+enum class TextLanguage { english, retranslation };
 
 struct TextOptions {
+    TextLanguage language = TextLanguage::english;
     TextFont font = TextFont::modern;
     // With the modern font:
     bool pictures = true;               // signs, dialogue and descriptions lettered again
@@ -19,8 +22,15 @@ struct TextOptions {
     bool proportional_menus = true;
     bool shadow_pictures = false;       // a drop shadow a pixel down and right
     bool shadow_menus = false;
+    // The Retranslation's parts:
+    bool retranslated_pictures = true;
+    bool retranslated_labels = true; // menus, names and short messages
     bool operator==(const TextOptions &) const = default;
 };
+// Whether the text is in the modern font.
+[[nodiscard]] inline bool modern_lettering(const TextOptions &options) {
+    return options.font == TextFont::modern || options.language == TextLanguage::retranslation;
+}
 
 // The fonts' folder, where the player can edit them. Before the options.
 void lettering_start(const std::filesystem::path &fonts_folder);

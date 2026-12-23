@@ -6,6 +6,7 @@
 #include <kf/text/hud_text.h>
 #include <kf/text/menu_text.h>
 #include <kf/text/picture_text.h>
+#include <kf/text/retranslation.h>
 #include <kf/text/letter_case.h>
 #include <kf/text/picture_reader.h>
 
@@ -254,6 +255,32 @@ void test_hud() {
     expect(inked(0, 14) && !inked(127, 14), "a message too wide stays in its cell");
 }
 
+
+void test_retranslation() {
+    const auto key = [](const PictureWords &picture) { return (picture.archive * 1000) + picture.entry; };
+    expect(std::ranges::is_sorted(retranslated_pictures(), {}, key), "pictures in order, to be searched");
+    expect(retranslated_hud_messages().size() == hud_message_count, "messages");
+    for (const LabelWords &label : retranslated_labels())
+        expect(label.words.size() < menu_label_cells &&
+                   std::ranges::all_of(label.words, [](char16_t c) { return menu_cell(c).has_value(); }),
+               "a label the menus can draw");
+    // A cell for every letter is the widest a line can be set.
+    const Font dialogue(8, 14, {}, {}), sign(9, 17, {}, {});
+    for (const PictureWords &picture : retranslated_pictures()) {
+        const bool card = picture_style(picture.archive, picture.entry) == PictureStyle::card;
+        const LineSetting setting{card ? sign : dialogue, card ? PictureStyle::card : PictureStyle::dialogue,
+                                  LetterSpacing::fixed};
+        const std::size_t most_lines = card ? 15 : 18;
+        expect(picture_lines(picture.words, setting).size() <= most_lines, "the words fit their picture");
+    }
+    const PictureWords *words = picture_words(retranslated_pictures(), item_archive, 545);
+    expect(words && words->words == u"Laboratory", "a picture's words");
+    expect(!picture_words(retranslated_pictures(), item_archive, 5000), "one with none");
+    expect(retranslated_label(u"CHOP", LabelPlace::elsewhere) == u"Strike", "a label");
+    expect(retranslated_label(u"QUIT", LabelPlace::window) == u"Quit Game", "a menu's own");
+    expect(retranslated_label(u"QUIT", LabelPlace::elsewhere) == u"Quit", "the same words elsewhere");
+    expect(!retranslated_label(u"CHOPS", LabelPlace::elsewhere), "an unknown label");
+}
 } // namespace
 
 int main() {
@@ -268,6 +295,7 @@ int main() {
     test_labels();
     test_cells();
     test_hud();
+    test_retranslation();
     if (failures == 0)
         std::puts("text: ok");
     return failures == 0 ? 0 : 1;

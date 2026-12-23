@@ -67,7 +67,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Enemies flash when hit | off | in |
 | Gold picked up without a press | off | in |
 | Pause in the background | on | in |
-| Message fade length | x1 | in, MESSAGE FADE |
+| Message fade length | x1 | in, on the settings window as on `main` |
 | Save states: F2, F4, ten slots, history | on | in, on the settings window's Gameplay page as `main`'s; files are not compressed; a state of an older layout is refused, not upgraded |
 | Shortcuts: hands, hotkeys, the cross on the HUD | off | in, with `main`'s files, schemes and keys; every blade is drawn guard down, which `main` misses for some |
 | Menus and messages draw the world live | on | in: a kept picture at full size, drawn again when a setting changes; the dimming behind a message is the game's own |
@@ -105,7 +105,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Show FPS | in, off |
 | First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: its row for HD rumble, other languages |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | in, modern by default, with `main`'s finer switches ("The text's fonts" in the port doc); to do: its two buttons, restore the fonts and rebuild them from the disc |
-| Languages: English, Retranslation, Japanese | to do |
+| Languages: English, Retranslation, Japanese | the first two in, English by default; to do: Japanese, and importing the Retranslation's workbook |
 
 ## main's own mods, as features
 

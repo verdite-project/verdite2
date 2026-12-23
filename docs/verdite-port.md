@@ -713,6 +713,24 @@ difference left is the disc's own text where the table has a slip (lost full sto
 its labels come out the same by the rule. `tests/text_test.cpp`. In the game: dialogue, a sign, two messages, the menu
 in both fonts and with shadows. Not checked: beside `main`, state traces in both fonts.
 
+## The Retranslation
+
+A new English translation made from the Japanese release, by PerdueEgg
+(https://github.com/PerdueEgg/verdite2-mods), as on `main` at its `12df02b`: 655 pictures, 203 labels and names and the 36
+short messages (`retranslation.h`; the tables are the only game script in this repository, by the owner's decision of
+2026-12-22). Off by default: `text.language`, LANGUAGE on the GAMEPLAY page, Language on the settings window's Gameplay
+page, `KF_LANGUAGE=retranslation` for a run. Its parts, pictures and labels, switch apart on the Video page.
+
+- **Always in the modern font**: FONT shows MODERN, dark, and the player's own choice comes back with English.
+- **A label is translated as it is drawn**, by its US words; `main` rewrites the game's strings in memory. Four items
+  the US release all names "A" cannot be told apart that way and keep that name.
+- **It changes at once**, the menu that is open included.
+- To do: `main`'s import of the translation's workbook (`.ods`). Its Encyclopedia names wait for an Encyclopedia.
+
+Checked 2026-12-22: `tests/text_test.cpp`, with every text inside its picture at the widest spacing; in the game: two
+lines of dialogue, a sign, a place card, a message, the menu, and English and back with the menu open. Not checked:
+beside `main`, a shop, the wording.
+
 ## The End stays up
 
 Verdite2's EndingHold, carried 2026-12-02 (`patches/src/end.patch`). END.EXE's `main` plays the two
@@ -799,7 +817,7 @@ held, so it does not open the menu. Checked 2026-12-02 with the fisherman in the
 three Interacts each going straight to the next line, Cancel ending it with no menu after.
 `tests/conversation_test.cpp`. The agent gains `npcs` and `teleport x z yaw` for tests like this one.
 
-**Message fade** (`gameplay.message_fade`, 1 to 4, MESSAGE FADE on the GAMEPLAY page; `main`'s MenuWorld has the same
+**Message fade** (`gameplay.message_fade`, 1 to 4, on the settings window; `main`'s MenuWorld has the same
 length). Each step of `menu_fade_transition` is held for that many vertical blanks. Measured 2026-12-22 with the
 fisherman's line: 17, 33 and 67 ms between steps at 1, 2 and 4.
 
@@ -1304,7 +1322,7 @@ port of the RecompOne patch.
 - **Mods** and the **remaster** tools: not wanted here. `main`'s debug and map mods are built in as features.
 - **Tools and launcher**: the
   launcher's language step and check for a newer release.
-- **Text**: Japanese text and the retranslation (`docs/JAPANESE.md`, `patches/japanese`, `patches/text`).
+- **Text**: Japanese text (`docs/JAPANESE.md`, `patches/japanese`), the Retranslation's workbook import.
 
 ## Order
 

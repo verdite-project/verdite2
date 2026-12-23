@@ -104,6 +104,8 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"text.proportional_pictures", [](Settings &s) -> bool & { return s.text.proportional_pictures; }},
     {"text.proportional_menus", [](Settings &s) -> bool & { return s.text.proportional_menus; }},
     {"text.shadow_pictures", [](Settings &s) -> bool & { return s.text.shadow_pictures; }},
+    {"text.retranslated_pictures", [](Settings &s) -> bool & { return s.text.retranslated_pictures; }},
+    {"text.retranslated_labels", [](Settings &s) -> bool & { return s.text.retranslated_labels; }},
     {"text.shadow_menus", [](Settings &s) -> bool & { return s.text.shadow_menus; }},
     {"map.enabled", [](Settings &s) -> bool & { return s.map.enabled; }},
     {"map.fill_in", [](Settings &s) -> bool & { return s.map.fill_in; }},
@@ -175,6 +177,10 @@ constexpr std::array<Choice, 2> font_choices = {{
     {"classic", choice(TextFont::classic)},
     {"modern", choice(TextFont::modern)},
 }};
+constexpr std::array<Choice, 2> language_choices = {{
+    {"english", choice(TextLanguage::english)},
+    {"retranslation", choice(TextLanguage::retranslation)},
+}};
 constexpr std::array<Choice, 2> shortcut_label_choices = {{{"keyboard", 1}, {"controller", 0}}};
 struct ChoiceOption {
     const char *key;
@@ -183,7 +189,9 @@ struct ChoiceOption {
     int (*get)(const Settings &);
     void (*set)(Settings &, int);
 };
-constexpr std::array<ChoiceOption, 8> choice_options = {{
+constexpr std::array<ChoiceOption, 9> choice_options = {{
+    {"text.language", "KF_LANGUAGE", language_choices, [](const Settings &s) { return choice(s.text.language); },
+     [](Settings &s, int value) { s.text.language = static_cast<TextLanguage>(value); }},
     {"text.font", "KF_FONT", font_choices, [](const Settings &s) { return choice(s.text.font); },
      [](Settings &s, int value) { s.text.font = static_cast<TextFont>(value); }},
     {"gameplay.shortcuts_pad", "KF_SHORTCUTS_PAD", pad_scheme_choices,

@@ -113,7 +113,7 @@ struct Settings {
 };
 
 // Before host_start: reads path, the file later changes are saved to, then the
-// environment variables that override it for this run (KF_FONT, KF_SPU_INTERP, KF_REVERB,
+// environment variables that override it for this run (KF_LANGUAGE, KF_FONT, KF_SPU_INTERP, KF_REVERB,
 // KF_POSAUDIO). Returns
 // what it could not use, one line each ("settings.json: not JSON"), for the log.
 std::vector<std::string> settings_load(const std::string &path);

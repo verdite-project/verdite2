@@ -41,7 +41,6 @@ void set_shortcut_pad(Settings &s, double value) {
     if (value > 0) // off leaves the buttons kept
         s.shortcuts.pad = static_cast<PadScheme>(static_cast<int>(value) - 1);
 }
-constexpr std::array<double, 4> message_fades = {1, 2, 3, 4};
 std::string off_on_text(double value) { return same(value, custom_pair) ? "CUSTOM" : value != 0 ? "ON" : "OFF"; }
 
 constexpr double windowed = 0, fullscreen = 1, borderless = 2;
@@ -137,6 +136,8 @@ constexpr std::array<double, 3> positional_modes = {static_cast<double>(Position
 constexpr float mouse_unit = MouseLookOptions{}.turn_per_pixel;
 
 // main's pages and rows (its patches/PortSettings.cs), those whose feature is here.
+constexpr std::array<double, 2> languages = {0, 1}; // TextLanguage
+
 constexpr std::array rows = {
     SettingsRow{SettingsTopic::display, "DISPLAY", window_modes,
                 [](double value) {
@@ -226,23 +227,23 @@ constexpr std::array rows = {
     SettingsRow{SettingsTopic::gameplay, "NPC DIALOGUE", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.conversation.enabled; },
                 [](Settings &s, double value) { s.conversation.enabled = value != 0; }},
-    SettingsRow{SettingsTopic::gameplay, "MESSAGE FADE", message_fades,
-                [](double value) { return value <= 1 ? "ORIGINAL" : "X" + number(value); },
-                [](const Settings &s) -> double { return s.conversation.fade_vblanks; },
-                [](Settings &s, double value) { s.conversation.fade_vblanks = static_cast<int>(value); }},
     SettingsRow{SettingsTopic::gameplay, "ENEMY TURN", enemy_turns,
                 [](double value) { return value <= 1 ? "ORIGINAL" : "X" + number(value); },
                 [](const Settings &s) -> double { return s.enemy_turn.multiplier; },
                 [](Settings &s, double value) { s.enemy_turn.multiplier = static_cast<float>(value); }},
+    SettingsRow{SettingsTopic::gameplay, "LANGUAGE", languages,
+                [](double value) { return named(std::array{"ENGLISH", "RETRANSLATION"}, value); },
+                [](const Settings &s) { return static_cast<double>(s.text.language); },
+                [](Settings &s, double value) { s.text.language = static_cast<TextLanguage>(static_cast<int>(value)); }},
+    SettingsRow{SettingsTopic::gameplay, "FONT", off_on,
+                [](double value) -> std::string { return value != 0 ? "MODERN" : "CLASSIC"; },
+                [](const Settings &s) -> double { return modern_lettering(s.text); },
+                [](Settings &s, double value) { s.text.font = value != 0 ? TextFont::modern : TextFont::classic; },
+                [](const Settings &s) { return s.text.language != TextLanguage::retranslation; }},
 
     SettingsRow{SettingsTopic::controls, "CONTROLS", stick_modes,
                 [](double value) { return named(std::array{"2D", "2D ACCEL", "3D"}, value); },
                 stick_mode, set_stick_mode},
-    SettingsRow{SettingsTopic::gameplay, "FONT", off_on,
-                [](double value) -> std::string { return value != 0 ? "MODERN" : "CLASSIC"; },
-                [](const Settings &s) -> double { return s.text.font == TextFont::modern; },
-                [](Settings &s, double value) { s.text.font = value != 0 ? TextFont::modern : TextFont::classic; }},
-
     SettingsRow{SettingsTopic::controls, "INVERTED CAMERA", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.analog.invert_pitch; },
                 [](Settings &s, double value) { s.analog.invert_pitch = value != 0; },

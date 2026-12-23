@@ -53,8 +53,9 @@ void bad_values_keep_defaults() {
 }
 
 void text_options() {
-    const SettingsRead read = settings_parse(R"({"text": {"font": "classic", "shadow_menus": true}})");
+    const SettingsRead read = settings_parse(R"({"text": {"font": "classic", "language": "retranslation", "shadow_menus": true}})");
     expect(read.problems.empty() && read.settings.text.font == TextFont::classic, "a named choice");
+    expect(read.settings.text.language == TextLanguage::retranslation, "a language");
     expect(read.settings.text.shadow_menus && !read.settings.text.shadow_pictures, "one shadow");
     const SettingsRead odd = settings_parse(R"({"text": {"font": "gothic"}})");
     expect(odd.problems.size() == 1 && odd.settings.text.font == TextFont::modern, "not one of the names");

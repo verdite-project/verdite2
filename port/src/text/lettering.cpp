@@ -5,6 +5,7 @@
 #include <kf/text/lettering.h>
 #include <kf/text/menu_text.h>
 #include <kf/text/picture_reader.h>
+#include <kf/text/retranslation.h>
 #include <kf/text/text_hooks.h>
 
 #include "../runtime/runtime.h"
@@ -73,8 +74,10 @@ const Lettering *lettering() {
     return &*state.lettering;
 }
 
-// The lettering while the modern font is chosen.
-const Lettering *modern() { return state.options.font == TextFont::modern ? lettering() : nullptr; }
+// The lettering while the text is in the modern font.
+const Lettering *modern() { return modern_lettering(state.options) ? lettering() : nullptr; }
+
+bool retranslated(bool part) { return state.options.language == TextLanguage::retranslation && part; }
 
 LetterSpacing spacing_of(bool proportional) {
     return proportional ? LetterSpacing::proportional : LetterSpacing::fixed;
@@ -92,6 +95,10 @@ void upload(const IndexedImage &image, int x, int y) {
 
 std::array<std::u16string, hud_message_count> message_words(const Lettering &own) {
     auto messages = own.messages;
+    if (retranslated(state.options.retranslated_labels)) {
+        std::ranges::copy(retranslated_hud_messages(), messages.begin());
+        return messages;
+    }
     if (state.options.normal_case)
         for (std::u16string &message : messages)
             message = message_in_normal_case(message);
@@ -102,11 +109,11 @@ void upload_modern_pages(const Lettering &own) {
     for (const PagePatch &patch :
          {menu_letters_patch(own.fonts.menu), menu_digits_patch(own.fonts.menu, own.menu_page)})
         upload(patch.image, menu_page_x + (patch.x / 4), menu_page_y + patch.y);
-    if (std::ranges::any_of(own.messages, &std::u16string::empty)) { // one could not be read: the disc's all stay
+    const auto words = message_words(own);
+    if (std::ranges::any_of(words, &std::u16string::empty)) { // one could not be read: the disc's all stay
         upload(own.hud_page, hud_page_x, hud_page_y);
         return;
     }
-    const auto words = message_words(own);
     HudMessages messages{};
     std::ranges::copy(words, messages.begin());
     upload(letter_hud_page(messages, own.fonts.menu, own.menu_page.palette, own.hud_page.palette,
@@ -133,6 +140,7 @@ std::optional<std::u16string> label_text(std::span<const u8> cells) {
 }
 
 // The status page's Condition value, which the game right-aligns in ten cells.
+constexpr std::size_t condition_cells = 10;
 bool is_condition(std::u16string_view label) {
     constexpr std::array<std::u16string_view, 6> conditions = {u"  PARALYZE", u"     CURSE", u"      SLOW",
                                                                u"    POISON", u"      DARK", u"      GOOD"};
@@ -149,14 +157,39 @@ KfMenuLetter letter_of(const MenuLetter &letter) {
     return drawn;
 }
 
+// The label in the Retranslation's words, after the spaces it had.
+std::optional<std::u16string> retranslated_words(const std::u16string &label, LabelSpaces spaces) {
+    const std::size_t start = label.find_first_not_of(u' ');
+    if (!retranslated(state.options.retranslated_labels) || start == std::u16string::npos)
+        return std::nullopt;
+    const std::size_t length = label.find_last_not_of(u' ') + 1 - start;
+    const auto words = retranslated_label(std::u16string_view(label).substr(start, length),
+                                          spaces == LabelSpaces::align_right ? LabelPlace::window
+                                                                             : LabelPlace::elsewhere);
+    if (!words)
+        return std::nullopt;
+    const std::size_t indent =
+        spaces == LabelSpaces::condition ? condition_cells - std::min(words->size(), condition_cells) : start;
+    return std::u16string(indent, u' ').append(*words);
+}
+
 std::vector<MenuLetter> letters_of(const Lettering &own, const std::u16string &label, KfLabelSpaces spaces) {
     LabelSpaces meaning = spaces == KF_LABEL_ALIGN_RIGHT ? LabelSpaces::align_right : LabelSpaces::indent;
     if (is_condition(label))
         meaning = LabelSpaces::condition;
+    if (const auto words = retranslated_words(label, meaning))
+        return lay_label(own.fonts.menu, *words, meaning, spacing_of(state.options.proportional_menus));
     return lay_label(own.fonts.menu, state.options.normal_case ? label_in_normal_case(label) : label, meaning,
                      spacing_of(state.options.proportional_menus));
 }
 
+// The words to letter a picture again with; nothing to show it as it is.
+std::optional<std::u16string> words_of_picture(int archive, int entry, const IndexedImage &picture) {
+    if (retranslated(state.options.retranslated_pictures))
+        if (const PictureWords *words = picture_words(retranslated_pictures(), archive, entry))
+            return std::u16string(words->words);
+    return state.options.pictures ? read_picture(picture) : std::nullopt;
+}
 } // namespace
 
 void lettering_start(const std::filesystem::path &fonts_folder) { state.fonts_folder = fonts_folder; }
@@ -201,7 +234,7 @@ extern "C" int kf_hook_picture_shadow(void) { return kf::state.options.shadow_pi
 
 extern "C" void kf_hook_message_picture(int archive, int entry, void *tim) {
     using namespace kf;
-    const Lettering *own = state.options.pictures ? modern() : nullptr;
+    const Lettering *own = modern();
     if (!own)
         return;
     // A message picture's whole size: two headers, a palette and the pixels.
@@ -214,9 +247,9 @@ extern "C" void kf_hook_message_picture(int archive, int entry, void *tim) {
     const std::span<u8> packed = bytes.subspan(layout->pixels_at, pixel_bytes);
     const IndexedImage picture{picture_size, picture_size, unpack_pixels(packed),
                                read_palette(bytes.subspan(layout->palette_at))};
-    const auto words = read_picture(picture);
+    const auto words = words_of_picture(archive, entry, picture);
     if (!words)
-        return; // it stays as it is
+        return;
     const PictureStyle style = picture_style(archive, entry);
     const Font &font = style == PictureStyle::card ? own->fonts.sign : own->fonts.dialogue;
     pack_pixels(letter_picture(picture, *words,

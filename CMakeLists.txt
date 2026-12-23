@@ -397,7 +397,9 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/text/lettering.cpp
   port/src/text/menu_text.cpp
   port/src/text/picture_reader.cpp
-  port/src/text/picture_text.cpp)
+  port/src/text/picture_text.cpp
+  port/src/text/retranslation.cpp
+  port/src/text/script.cpp)
 # The port's fonts are part of the program (#embed, a C23 directive Clang has in C++ too).
 set_source_files_properties(port/src/text/font_files.cpp PROPERTIES COMPILE_OPTIONS -Wno-c23-extensions)
 target_include_directories(kf_port PUBLIC port/include)
@@ -667,7 +669,8 @@ if(doctest_FOUND)
 
   add_executable(text_test tests/text_test.cpp port/src/text/character_map.cpp port/src/text/disc_letters.cpp
     port/src/text/disc_text.cpp port/src/text/font.cpp port/src/text/hud_text.cpp port/src/text/letter_case.cpp
-    port/src/text/menu_text.cpp port/src/text/picture_reader.cpp port/src/text/picture_text.cpp)
+    port/src/text/menu_text.cpp port/src/text/picture_reader.cpp port/src/text/picture_text.cpp port/src/text/retranslation.cpp
+    port/src/text/script.cpp)
   target_include_directories(text_test PRIVATE port/include)
   target_link_libraries(text_test PRIVATE cjson)
   target_compile_options(text_test PRIVATE -Wall -Wextra -Werror)

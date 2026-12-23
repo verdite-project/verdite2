@@ -59,12 +59,14 @@ TEST_CASE("every row has its own id and changes what it shows") {
         if (row.kind == OptionKind::Action || row.kind == OptionKind::Status)
             return;
         CHECK(!row.help.empty());
+        const OptionValue before = row.get();
         const OptionValue wanted = another(row);
         row.set(wanted);
         if (row.kind == OptionKind::Number)
             CHECK(std::get<double>(row.get()) == doctest::Approx(std::get<double>(wanted)));
         else
             CHECK(row.get() == wanted);
+        row.set(before); // a language can hold another row's value
     });
 }
 

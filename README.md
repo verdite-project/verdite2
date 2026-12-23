@@ -33,5 +33,7 @@ See [AGENTS.md](AGENTS.md) for the layout and [docs/verdite-port.md](docs/verdit
 for what works, what does not, and what comes next.
 
 Built on the [King's Field II decompilation](https://github.com/Voicedrew11/kings-field-2-decomp).
+The Retranslation, an optional new English text, is by
+[PerdueEgg](https://github.com/PerdueEgg/verdite2-mods).
 Licensed under the [MIT License](LICENSE). The decomp is CC0; King's Field is the
 property of FromSoftware.
