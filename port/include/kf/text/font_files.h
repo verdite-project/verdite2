@@ -10,6 +10,8 @@
 #include <kf/text/font.h>
 
 #include <filesystem>
+#include <optional>
+#include <string>
 
 namespace kf::text {
 struct Fonts {
@@ -21,6 +23,9 @@ struct Fonts {
 // The fonts in folder. A font with no map there is written from the port's own
 // first; one whose files cannot be read uses the port's own, and the log says so.
 [[nodiscard]] Fonts load_fonts(const std::filesystem::path &folder, const Palette &menu_palette);
+// Writes the port's own fonts over the folder's, a player's edits included. What
+// went wrong, or nothing.
+[[nodiscard]] std::optional<std::string> restore_fonts(const std::filesystem::path &folder);
 } // namespace kf::text
 
 #endif // KF_TEXT_FONT_FILES_H

@@ -304,7 +304,7 @@ OptionSection water_section(const RowMaker &rows) {
                      [](Settings &s) -> bool & { return s.graphics.waves; })}};
 }
 
-OptionSection text_section(const RowMaker &rows) {
+OptionSection text_section(const RowMaker &rows, const std::shared_ptr<const SettingsAccess> &access) {
     constexpr Condition modern{[](const Settings &s) { return modern_lettering(s.text); }, "Needs the Modern font."};
     constexpr Condition original{[](const Settings &s) { return s.text.language != TextLanguage::retranslation; },
                                  "The Retranslation is always in the Modern font."};
@@ -341,7 +341,11 @@ OptionSection text_section(const RowMaker &rows) {
                          [](Settings &s) -> bool & { return s.text.retranslated_pictures; }, retranslated),
              rows.toggle({"text.retranslated_labels", "Retranslated menus and names",
                           "The Retranslation's menu labels, item names and short messages."},
-                         [](Settings &s) -> bool & { return s.text.retranslated_labels; }, retranslated)}};
+                         [](Settings &s) -> bool & { return s.text.retranslated_labels; }, retranslated),
+             rows.action({"text.restore_fonts", "Restore the port's fonts",
+                          "The Modern font's letters are pictures in the fonts folder beside the settings, for you to "
+                          "redraw. This writes the port's own over them, your changes included."},
+                         [access] { access->restore_fonts(); })}};
 }
 
 OptionSection experimental_section(const RowMaker &rows) {
@@ -731,7 +735,7 @@ std::vector<OptionPage> settings_option_pages(SettingsAccess access) {
     pages.push_back({"Gameplay", {play_section(rows), shortcuts_section(rows), save_states_section(rows, shared)}});
     pages.push_back(
         {"Video",
-         {picture_section(rows), enhancements_section(rows), water_section(rows), text_section(rows), experimental_section(rows)}});
+         {picture_section(rows), enhancements_section(rows), water_section(rows), text_section(rows, shared), experimental_section(rows)}});
     pages.push_back(audio_page(rows));
     pages.push_back(keyboard_page(rows));
     pages.push_back(gamepad_page(rows));

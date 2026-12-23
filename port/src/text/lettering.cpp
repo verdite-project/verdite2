@@ -290,6 +290,15 @@ std::optional<std::u16string> words_of_picture(int archive, int entry, const Ind
 
 void lettering_start(const std::filesystem::path &fonts_folder) { state.fonts_folder = fonts_folder; }
 
+std::optional<std::string> lettering_restore_fonts() {
+    auto problem = restore_fonts(state.fonts_folder);
+    if (problem || !state.lettering)
+        return problem;
+    state.lettering->fonts = load_fonts(state.fonts_folder, state.lettering->menu_page.palette);
+    lettering_set_options(state.options);
+    return std::nullopt;
+}
+
 void lettering_set_options(const TextOptions &options) {
     state.options = options;
     if (!state.pages_uploaded)

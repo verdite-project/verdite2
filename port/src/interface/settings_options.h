@@ -27,6 +27,7 @@ struct SettingsAccess {
     std::function<void(verdite::StatePlace)> load_state;
     std::vector<std::string> slots;        // what each slot holds, as the window opened
     std::vector<SavedStateChoice> earlier; // newest first
+    std::function<void()> restore_fonts = nullptr;
 };
 
 [[nodiscard]] std::vector<verdite::OptionPage> settings_option_pages(SettingsAccess access);

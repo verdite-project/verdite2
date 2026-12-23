@@ -6,6 +6,7 @@
 // changes the game's data, so play is the same in every choice.
 
 #include <filesystem>
+#include <optional>
 #include <string>
 
 namespace kf {
@@ -37,6 +38,9 @@ struct TextOptions {
 
 // The fonts' folder, where the player can edit them. Before the options.
 void lettering_start(const std::filesystem::path &fonts_folder);
+// Puts the port's own fonts back in the folder, over a player's edits, and in
+// use. What went wrong, or nothing.
+[[nodiscard]] std::optional<std::string> lettering_restore_fonts();
 // Applied at once, the pages in video memory included.
 void lettering_set_options(const TextOptions &options);
 } // namespace kf

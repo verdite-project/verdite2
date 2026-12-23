@@ -6,6 +6,7 @@
 
 #include <kf/platform/binding_rows.h>
 #include <kf/platform/save_states.h>
+#include <kf/text/lettering.h>
 
 #include <verdite/option_menu.h>
 #include <verdite/rml_text.h>
@@ -162,6 +163,10 @@ void SettingsWindow::opened() {
     access.load_state = [this](verdite::StatePlace place) { leave_for([place] { save_states_request_load(place); }); };
     access.slots = describe_slots();
     access.earlier = describe_earlier();
+    access.restore_fonts = [] {
+        const auto problem = lettering_restore_fonts();
+        interface_notice(problem ? "The fonts were not restored: " + *problem : "The port's fonts are back");
+    };
     menu_ = std::make_unique<Menu>(std::move(access), slots_);
     menu_->model.open_at(tab_);
     inputs_.reset();

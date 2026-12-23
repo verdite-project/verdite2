@@ -138,13 +138,10 @@ fs::path file_of(const fs::path &folder, const FontSource &source, const char *s
     return folder / (std::string(source.name) + suffix);
 }
 
-// The port's own files where the folder has no map for the font.
-void write_missing(const fs::path &folder, const FontSource &source) {
+// The port's own files for the font, over any there. What went wrong, or nothing.
+std::optional<std::string> write_own(const fs::path &folder, const FontSource &source) {
     std::error_code error;
-    if (fs::exists(file_of(folder, source, map_suffix), error) &&
-        fs::exists(file_of(folder, source, positions_suffix), error))
-        return;
-    fs::create_directories(folder, error);
+    fs::create_directories(folder, error); // a failure shows when the files are written
     struct Own {
         const char *suffix;
         std::span<const u8> bytes;
@@ -157,11 +154,20 @@ void write_missing(const fs::path &folder, const FontSource &source) {
         std::ofstream file(file_of(folder, source, suffix), std::ios::binary | std::ios::trunc);
         file << text_of(bytes);
         file.close();
-        if (file.fail()) {
-            std::fprintf(stderr, "kf2: fonts: cannot write %s\n", file_of(folder, source, suffix).string().c_str());
-            return;
-        }
+        if (file.fail())
+            return "cannot write " + file_of(folder, source, suffix).string();
     }
+    return std::nullopt;
+}
+
+// The port's own files where the folder has no map for the font.
+void write_missing(const fs::path &folder, const FontSource &source) {
+    std::error_code error;
+    if (fs::exists(file_of(folder, source, map_suffix), error) &&
+        fs::exists(file_of(folder, source, positions_suffix), error))
+        return;
+    if (const auto problem = write_own(folder, source))
+        std::fprintf(stderr, "kf2: fonts: %s\n", problem->c_str());
 }
 
 std::optional<GlyphMap> read_glyphs(std::string_view png, std::string_view positions, const MapFormat &format) {
@@ -201,5 +207,12 @@ Font load_font(const fs::path &folder, const FontSource &source, const Palette *
 Fonts load_fonts(const fs::path &folder, const Palette &menu_palette) {
     return {load_font(folder, dialogue_source(), nullptr), load_font(folder, sign_source(), nullptr),
             load_font(folder, menu_source(), &menu_palette)};
+}
+
+std::optional<std::string> restore_fonts(const fs::path &folder) {
+    for (const FontSource &source : {dialogue_source(), sign_source(), menu_source()})
+        if (auto problem = write_own(folder, source))
+            return problem;
+    return std::nullopt;
 }
 } // namespace kf::text
