@@ -48,23 +48,35 @@ std::vector<u8> read_sectors(u32 lba, std::size_t sectors) {
     return bytes;
 }
 
-// FDAT.T's entry with the text pages.
-std::vector<u8> read_shared_pages() {
+// An archive's entry; empty when it cannot be read.
+std::vector<u8> read_entry(const char *archive, std::size_t entry) {
     u32 lba = 0, size = 0;
-    if (!psx::disc_find("CD\\COM\\FDAT.T;1", &lba, &size))
+    if (!psx::disc_find(archive, &lba, &size))
         return {};
     const std::vector<u8> table = read_sectors(lba, 1);
-    const auto span = archive_extent(table, shared_pages_entry);
+    const auto span = archive_extent(table, entry);
     if (!span || (span->first + span->count) * disc_sector_bytes > size)
         return {};
     return read_sectors(lba + static_cast<u32>(span->first), span->count);
+}
+
+std::optional<IndexedImage> read_text_picture(PictureArchive archive, int entry) {
+    const std::vector<u8> tim = read_entry(archive == PictureArchive::talk ? "CD\\COM\\TALK.T;1" : "CD\\COM\\ITEM.T;1",
+                                           static_cast<std::size_t>(entry));
+    const auto layout = tim_layout(tim);
+    if (!layout)
+        return std::nullopt;
+    const std::span<const u8> bytes(tim);
+    const std::size_t packed = static_cast<std::size_t>(layout->width) * static_cast<std::size_t>(layout->height) / 2;
+    return IndexedImage{layout->width, layout->height, unpack_pixels(bytes.subspan(layout->pixels_at, packed)),
+                        read_palette(bytes.subspan(layout->palette_at))};
 }
 
 Lettering *lettering() {
     if (state.looked)
         return state.lettering ? &*state.lettering : nullptr;
     state.looked = true;
-    const std::vector<u8> pages = read_shared_pages();
+    const std::vector<u8> pages = read_entry("CD\\COM\\FDAT.T;1", shared_pages_entry);
     auto menu_page = video_block(pages, menu_page_x, menu_page_y);
     auto hud_page = video_block(pages, hud_page_x, hud_page_y);
     if (!menu_page || !hud_page) {
@@ -286,17 +298,35 @@ std::optional<std::u16string> words_of_picture(int archive, int entry, const Ind
             return std::u16string(words->words);
     return state.options.pictures ? read_picture(picture) : std::nullopt;
 }
+
+void use_fonts_in_folder() {
+    if (!state.lettering)
+        return;
+    state.lettering->fonts = load_fonts(state.fonts_folder, state.lettering->menu_page.palette);
+    lettering_set_options(state.options);
+}
 } // namespace
 
 void lettering_start(const std::filesystem::path &fonts_folder) { state.fonts_folder = fonts_folder; }
 
 std::optional<std::string> lettering_restore_fonts() {
     auto problem = restore_fonts(state.fonts_folder);
-    if (problem || !state.lettering)
-        return problem;
-    state.lettering->fonts = load_fonts(state.fonts_folder, state.lettering->menu_page.palette);
-    lettering_set_options(state.options);
-    return std::nullopt;
+    if (!problem)
+        use_fonts_in_folder();
+    return problem;
+}
+
+std::optional<std::string> lettering_rebuild_fonts() {
+    if (japanese_game()) // whose pictures have none of these letters
+        return "choose English and restart first";
+    const Lettering *own = lettering();
+    const auto letters = own ? cut_disc_fonts(read_text_picture, own->menu_page) : std::nullopt;
+    if (!letters)
+        return "the letters are not where they are on the US disc";
+    auto problem = write_disc_fonts(state.fonts_folder, *letters, own->menu_page.palette);
+    if (!problem)
+        use_fonts_in_folder();
+    return problem;
 }
 
 void lettering_set_options(const TextOptions &options) {

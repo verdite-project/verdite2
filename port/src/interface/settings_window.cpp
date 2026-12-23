@@ -174,6 +174,10 @@ void SettingsWindow::opened() {
         const auto problem = lettering_restore_fonts();
         interface_notice(problem ? "The fonts were not restored: " + *problem : "The port's fonts are back");
     };
+    access.rebuild_fonts = [] {
+        const auto problem = lettering_rebuild_fonts();
+        interface_notice(problem ? "The fonts were not rebuilt: " + *problem : "The fonts are now the disc's letters");
+    };
     menu_ = std::make_unique<Menu>(std::move(access), slots_);
     menu_->model.open_at(tab_);
     inputs_.reset();

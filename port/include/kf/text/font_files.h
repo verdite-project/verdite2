@@ -6,6 +6,7 @@
 // NAME_spacing.json the spacing, NAME_template.png an empty map to draw a new
 // font in.
 
+#include <kf/text/disc_fonts.h>
 #include <kf/text/disc_text.h>
 #include <kf/text/font.h>
 
@@ -26,6 +27,10 @@ struct Fonts {
 // Writes the port's own fonts over the folder's, a player's edits included. What
 // went wrong, or nothing.
 [[nodiscard]] std::optional<std::string> restore_fonts(const std::filesystem::path &folder);
+// Writes maps of the disc's letters over the folder's; the spacing stays. What
+// went wrong, or nothing.
+[[nodiscard]] std::optional<std::string> write_disc_fonts(const std::filesystem::path &folder, const DiscFonts &fonts,
+                                                          const Palette &menu_palette);
 } // namespace kf::text
 
 #endif // KF_TEXT_FONT_FILES_H

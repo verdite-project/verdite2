@@ -407,6 +407,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/text/disc_letters.cpp
   port/src/text/disc_text.cpp
   port/src/text/font.cpp
+  port/src/text/disc_fonts.cpp
   port/src/text/font_files.cpp
   port/src/text/hud_text.cpp
   port/src/text/japanese_disc.cpp
@@ -723,7 +724,7 @@ if(doctest_FOUND)
   target_compile_options(settings_options_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME settings_options COMMAND settings_options_test)
 
-  add_executable(text_test tests/text_test.cpp port/src/text/character_map.cpp port/src/text/disc_letters.cpp
+  add_executable(text_test tests/text_test.cpp port/src/text/character_map.cpp port/src/text/disc_fonts.cpp port/src/text/disc_letters.cpp
     port/src/text/disc_text.cpp port/src/text/font.cpp port/src/text/hud_text.cpp port/src/text/letter_case.cpp
     port/src/text/menu_text.cpp port/src/text/picture_reader.cpp port/src/text/picture_text.cpp port/src/text/retranslation.cpp
     port/src/text/script.cpp)

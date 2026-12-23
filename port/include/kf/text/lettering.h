@@ -41,6 +41,8 @@ void lettering_start(const std::filesystem::path &fonts_folder);
 // Puts the port's own fonts back in the folder, over a player's edits, and in
 // use. What went wrong, or nothing.
 [[nodiscard]] std::optional<std::string> lettering_restore_fonts();
+// The same with the game's own letters, cut from the disc.
+[[nodiscard]] std::optional<std::string> lettering_rebuild_fonts();
 // Applied at once, the pages in video memory included.
 void lettering_set_options(const TextOptions &options);
 } // namespace kf

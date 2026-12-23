@@ -708,8 +708,11 @@ disc's own letters; the finer switches are under Text on the settings window's V
   (`kf_hook_menu_label`), so the game's strings are never changed.
 - **The fonts are files** (`port/fonts/`, built into the program), written to `fonts/` beside settings.json, where a
   player can redraw them; they are read at the start. One that cannot be read falls back to the port's own. "Restore the
-  port's fonts" on the Video page writes the port's over them, and they are in use at once. To do: `main`'s "Rebuild from
-  the disc", which fills them with the disc's own letters.
+  port's fonts" on the Video page writes the port's over them, and they are in use at once.
+- **"Rebuild the fonts from the disc"** (`kf/text/disc_fonts.h`) writes maps of the game's own letters instead, each cut
+  from the picture on the US disc that shows it best (`main`'s FontData). Letters the disc lacks are drawn, in
+  `port/fonts/*_drawn.png`: maps like the others. The spacing stays. Refused, with nothing written, in a Japanese run or
+  when a letter is not where the US disc has it. Checked 2026-12-22: pixel for pixel what `main`'s own code writes.
 - The agent's `message <archive> <entry>` and `notice <id> [amount]` show any picture or short message.
 
 Checked 2026-12-22: all 655 pictures and 36 short messages of the US disc read, against `main`'s table: every

@@ -362,7 +362,11 @@ OptionSection text_section(const RowMaker &rows, const std::shared_ptr<const Set
              rows.action({"text.restore_fonts", "Restore the port's fonts",
                           "The Modern font's letters are pictures in the fonts folder beside the settings, for you to "
                           "redraw. This writes the port's own over them, your changes included."},
-                         [access] { access->restore_fonts(); })}};
+                         [access] { access->restore_fonts(); }),
+             rows.action({"text.rebuild_fonts", "Rebuild the fonts from the disc",
+                          "Writes the game's original letters, cut from your disc, over the fonts folder's, your changes "
+                          "included."},
+                         [access] { access->rebuild_fonts(); })}};
 }
 
 OptionSection experimental_section(const RowMaker &rows) {

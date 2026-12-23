@@ -26,6 +26,10 @@ struct MapFormat {
 // a letter, positions_json says where they are. Nothing when neither does.
 [[nodiscard]] std::optional<GlyphMap> read_character_map(const RgbImage &image, std::string_view positions_json,
                                                          const MapFormat &format);
+// blank with the letters painted in the cells positions_json lists, for
+// read_character_map to read back. A letter bigger than its cell is cut off.
+[[nodiscard]] RgbImage paint_character_map(RgbImage blank, std::string_view positions_json, const GlyphMap &glyphs,
+                                           const Palette *menu_palette);
 // defaults with what the text says over them; nothing when it is not JSON. A
 // comma before a closing bracket is let through.
 [[nodiscard]] std::optional<SpacingRules> read_spacing(std::string_view json, SpacingRules defaults);

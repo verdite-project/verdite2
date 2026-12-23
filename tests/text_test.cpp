@@ -1,6 +1,7 @@
 // Unit tests for the port's lettering: fonts, disc pictures, menu labels, the
 // short messages and their words (port/include/kf/text).
 #include <kf/text/character_map.h>
+#include <kf/text/disc_fonts.h>
 #include <kf/text/disc_text.h>
 #include <kf/text/font.h>
 #include <kf/text/hud_text.h>
@@ -281,6 +282,59 @@ void test_retranslation() {
     expect(retranslated_label(u"QUIT", LabelPlace::elsewhere) == u"Quit", "the same words elsewhere");
     expect(!retranslated_label(u"CHOPS", LabelPlace::elsewhere), "an unknown label");
 }
+
+// ---- the disc's own letters ----
+
+// Everywhere a light pixel on every even row and a dark one on every odd; no colour as common as the background.
+IndexedImage striped_picture() {
+    IndexedImage picture{256, 256, std::vector<u8>(std::size_t{256} * 256, 0), {}};
+    picture.palette[1] = 0x7FFF;
+    picture.palette[2] = 0x3DEF;
+    for (int y = 0; y < 256; ++y)
+        for (int x = y % 4; x < 256; x += 4)
+            picture.at(x, y) = y % 2 == 0 ? 1 : 2;
+    return picture;
+}
+
+void test_disc_fonts() {
+    IndexedImage page{256, 256, std::vector<u8>(std::size_t{256} * 256, 7), {}};
+    page.at(8, 0) = 9; // the corner of B's cell
+    const auto fonts = cut_disc_fonts([](PictureArchive, int) { return striped_picture(); }, page);
+    expect(fonts.has_value(), "the letters are cut");
+    if (!fonts)
+        return;
+    const Glyph &letter = fonts->dialogue.at(u'A');
+    expect(letter.width == 8 && letter.height == 14, "a dialogue cell");
+    expect(std::ranges::count(letter.pixels, u8{232}) + std::ranges::count(letter.pixels, u8{112}) == 28,
+           "inks in greys by their brightness");
+    expect(fonts->sign.at(u'→').width == 18, "an arrow is two cells");
+    expect(fonts->dialogue.contains(u';') && fonts->dialogue.at(u',').at(2, 9) == 179, "the comma is touched up");
+    expect(fonts->menu.at(u'B').at(0, 0) == 9 && fonts->menu.at(u'A').at(0, 0) == 7, "the menu's cells");
+    expect(std::ranges::all_of(fonts->menu.at(u'a').pixels, [](u8 ink) { return ink == 0 || ink == 1 || ink == 12 || ink == 15; }),
+           "its lower case in its colours");
+
+    expect(!cut_disc_fonts([](PictureArchive, int) { return std::nullopt; }, page), "no pictures");
+    const auto one_blank = [](PictureArchive archive, int entry) {
+        IndexedImage picture = striped_picture();
+        if (archive == PictureArchive::item && entry == 190)
+            std::ranges::fill(picture.pixels, u8{0});
+        return std::optional(picture);
+    };
+    expect(!cut_disc_fonts(one_blank, page), "a letter that is not there");
+    expect(!cut_disc_fonts([](PictureArchive, int) { return IndexedImage{4, 4, std::vector<u8>(16, 1), {}}; }, page),
+           "pictures too small");
+}
+
+void test_painted_map() {
+    const RgbImage blank{12, 6, std::vector<u8>(std::size_t{12} * 6 * 3)};
+    constexpr std::string_view positions =
+        R"({"letters": [{"char": "a", "x": 1, "y": 1, "w": 4, "h": 3}, {"char": "b", "x": 10, "y": 4, "w": 4, "h": 3}]})";
+    const GlyphMap glyphs = {{u'a', box(4, 3, 1, 2)}, {u'b', box(6, 6, 0, 6)}, {u'c', box(4, 3, 0, 1)}};
+    const RgbImage map = paint_character_map(blank, positions, glyphs, nullptr);
+    const auto read = read_character_map(map, positions, {u"ab", nullptr});
+    expect(read && read->at(u'a').pixels == glyphs.at(u'a').pixels, "a painted letter reads back");
+    expect(read && std::ranges::count(read->at(u'b').pixels, u8{232}) == 4, "a cell past the edge is cut off");
+}
 } // namespace
 
 int main() {
@@ -296,6 +350,8 @@ int main() {
     test_cells();
     test_hud();
     test_retranslation();
+    test_disc_fonts();
+    test_painted_map();
     if (failures == 0)
         std::puts("text: ok");
     return failures == 0 ? 0 : 1;

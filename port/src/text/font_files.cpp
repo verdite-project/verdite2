@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -30,6 +31,9 @@ constexpr u8 dialogue_spacing[] = {
 constexpr u8 dialogue_template[] = {
 #embed "../../fonts/dialogue_template.png"
 };
+constexpr u8 dialogue_drawn[] = { // the letters the disc lacks
+#embed "../../fonts/dialogue_drawn.png"
+};
 constexpr u8 sign_map[] = {
 #embed "../../fonts/sign.png"
 };
@@ -41,6 +45,9 @@ constexpr u8 sign_spacing[] = {
 };
 constexpr u8 sign_template[] = {
 #embed "../../fonts/sign_template.png"
+};
+constexpr u8 sign_drawn[] = { // the letters the disc lacks
+#embed "../../fonts/sign_drawn.png"
 };
 constexpr u8 menu_map[] = {
 #embed "../../fonts/menu.png"
@@ -54,6 +61,9 @@ constexpr u8 menu_spacing[] = {
 constexpr u8 menu_template[] = {
 #embed "../../fonts/menu_template.png"
 };
+constexpr u8 menu_drawn[] = { // the letters the disc lacks
+#embed "../../fonts/menu_drawn.png"
+};
 
 constexpr const char *map_suffix = ".png";
 constexpr const char *positions_suffix = ".json";
@@ -65,7 +75,7 @@ struct FontSource {
     int cell_width, cell_height;
     std::u16string_view letters;
     SpacingRules spacing;
-    std::span<const u8> own_map, own_positions, own_spacing, own_template;
+    std::span<const u8> own_map, own_positions, own_spacing, own_template, drawn;
 };
 
 #define KF_TEXT_LETTERS                                                                                                \
@@ -84,15 +94,15 @@ SpacingRules spacing_rules(int gap, int space, int line_gap) {
 
 FontSource dialogue_source() {
     return {"dialogue",         8, 14, picture_letters, spacing_rules(1, 4, 1), dialogue_map, dialogue_positions,
-            dialogue_spacing, dialogue_template};
+            dialogue_spacing, dialogue_template, dialogue_drawn};
 }
 FontSource sign_source() {
     return {"sign",       9, 18, picture_letters, spacing_rules(2, 6, 2), sign_map, sign_positions,
-            sign_spacing, sign_template};
+            sign_spacing, sign_template, sign_drawn};
 }
 FontSource menu_source() {
     return {"menu",       8, 15, menu_letters, spacing_rules(1, 5, 0), menu_map, menu_positions,
-            menu_spacing, menu_template};
+            menu_spacing, menu_template, menu_drawn};
 }
 
 std::string_view text_of(std::span<const u8> bytes) {
@@ -123,6 +133,27 @@ std::optional<RgbImage> read_png(std::span<const u8> file) {
     return image;
 }
 
+// Empty when it cannot be made.
+std::string png_of(const RgbImage &image) {
+    const Surface surface(SDL_CreateSurface(image.width, image.height, SDL_PIXELFORMAT_RGB24));
+    SDL_IOStream *stream = surface ? SDL_IOFromDynamicMem() : nullptr;
+    if (!stream)
+        return {};
+    const std::size_t row_bytes = static_cast<std::size_t>(image.width) * 3;
+    for (std::size_t y = 0; y < static_cast<std::size_t>(image.height); ++y)
+        std::memcpy(static_cast<u8 *>(surface->pixels) + (y * static_cast<std::size_t>(surface->pitch)),
+                    image.pixels.data() + (y * row_bytes), row_bytes);
+    std::string bytes;
+    if (SDL_SavePNG_IO(surface.get(), stream, false)) {
+        const Sint64 size = SDL_TellIO(stream);
+        const void *made = SDL_GetPointerProperty(SDL_GetIOProperties(stream), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER,
+                                                  nullptr);
+        if (made && size > 0)
+            bytes.assign(static_cast<const char *>(made), static_cast<std::size_t>(size));
+    }
+    return SDL_CloseIO(stream) ? bytes : std::string{};
+}
+
 std::optional<std::string> read_file(const fs::path &path) {
     constexpr std::uintmax_t largest = 1 << 20;
     std::error_code error;
@@ -138,26 +169,32 @@ fs::path file_of(const fs::path &folder, const FontSource &source, const char *s
     return folder / (std::string(source.name) + suffix);
 }
 
-// The port's own files for the font, over any there. What went wrong, or nothing.
-std::optional<std::string> write_own(const fs::path &folder, const FontSource &source) {
+struct FontFile {
+    const char *suffix;
+    std::string_view bytes;
+};
+// Over any there. What went wrong, or nothing.
+std::optional<std::string> write_files(const fs::path &folder, const FontSource &source,
+                                       std::span<const FontFile> files) {
     std::error_code error;
     fs::create_directories(folder, error); // a failure shows when the files are written
-    struct Own {
-        const char *suffix;
-        std::span<const u8> bytes;
-    };
-    const std::array<Own, 4> own = {{{map_suffix, source.own_map},
-                                     {positions_suffix, source.own_positions},
-                                     {spacing_suffix, source.own_spacing},
-                                     {template_suffix, source.own_template}}};
-    for (const auto &[suffix, bytes] : own) {
+    for (const auto &[suffix, bytes] : files) {
         std::ofstream file(file_of(folder, source, suffix), std::ios::binary | std::ios::trunc);
-        file << text_of(bytes);
+        file << bytes;
         file.close();
         if (file.fail())
             return "cannot write " + file_of(folder, source, suffix).string();
     }
     return std::nullopt;
+}
+
+// The port's own files for the font.
+std::optional<std::string> write_own(const fs::path &folder, const FontSource &source) {
+    const std::array<FontFile, 4> own = {{{map_suffix, text_of(source.own_map)},
+                                          {positions_suffix, text_of(source.own_positions)},
+                                          {spacing_suffix, text_of(source.own_spacing)},
+                                          {template_suffix, text_of(source.own_template)}}};
+    return write_files(folder, source, own);
 }
 
 // The port's own files where the folder has no map for the font.
@@ -197,6 +234,24 @@ SpacingRules spacing_of(const fs::path &folder, const FontSource &source) {
     return source.spacing;
 }
 
+// The disc's letters with the drawn ones, as a map in the port's own grid.
+std::optional<std::string> write_letters(const fs::path &folder, const FontSource &source, GlyphMap glyphs,
+                                         const Palette *menu_palette) {
+    const std::string_view positions = text_of(source.own_positions);
+    const auto drawn = read_glyphs(text_of(source.drawn), positions, {source.letters, menu_palette});
+    auto blank = read_png(source.own_template);
+    if (!drawn || !blank)
+        return "the port's own letters cannot be read";
+    for (const auto &[letter, glyph] : *drawn)
+        glyphs.insert_or_assign(letter, glyph);
+    const std::string map = png_of(paint_character_map(*std::move(blank), positions, glyphs, menu_palette));
+    if (map.empty())
+        return "cannot make " + file_of(folder, source, map_suffix).string();
+    const std::array<FontFile, 3> files = {
+        {{map_suffix, map}, {positions_suffix, positions}, {template_suffix, text_of(source.own_template)}}};
+    return write_files(folder, source, files);
+}
+
 Font load_font(const fs::path &folder, const FontSource &source, const Palette *menu_palette) {
     write_missing(folder, source);
     return {source.cell_width, source.cell_height, glyphs_of(folder, source, {source.letters, menu_palette}),
@@ -214,5 +269,14 @@ std::optional<std::string> restore_fonts(const fs::path &folder) {
         if (auto problem = write_own(folder, source))
             return problem;
     return std::nullopt;
+}
+
+std::optional<std::string> write_disc_fonts(const fs::path &folder, const DiscFonts &fonts,
+                                            const Palette &menu_palette) {
+    if (auto problem = write_letters(folder, dialogue_source(), fonts.dialogue, nullptr))
+        return problem;
+    if (auto problem = write_letters(folder, sign_source(), fonts.sign, nullptr))
+        return problem;
+    return write_letters(folder, menu_source(), fonts.menu, &menu_palette);
 }
 } // namespace kf::text

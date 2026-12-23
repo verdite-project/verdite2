@@ -148,6 +148,26 @@ Glyph read_glyph(const RgbImage &image, const Cell &cell, const MapFormat &forma
     return glyph;
 }
 
+Rgb colour_of(u8 ink, const Palette *menu_palette) {
+    if (ink == 0)
+        return {0, 0, 0};
+    return menu_palette ? rgb_of((*menu_palette)[ink & 15]) : Rgb{ink, ink, ink};
+}
+
+void paint_glyph(RgbImage &image, const Cell &cell, const Glyph &glyph, const Palette *menu_palette) {
+    const int right = std::min(cell.x + std::min(cell.width, glyph.width), image.width);
+    const int bottom = std::min(cell.y + std::min(cell.height, glyph.height), image.height);
+    for (int y = cell.y; y < bottom; ++y)
+        for (int x = cell.x; x < right; ++x) {
+            const Rgb colour = colour_of(glyph.at(x - cell.x, y - cell.y), menu_palette);
+            const std::size_t at = 3 * ((static_cast<std::size_t>(y) * static_cast<std::size_t>(image.width)) +
+                                        static_cast<std::size_t>(x));
+            image.pixels[at] = static_cast<u8>(colour.red);
+            image.pixels[at + 1] = static_cast<u8>(colour.green);
+            image.pixels[at + 2] = static_cast<u8>(colour.blue);
+        }
+}
+
 // ---- the spacing ----
 
 constexpr double most_pixels = 64; // more is a mistake, not a spacing
@@ -204,6 +224,14 @@ std::optional<GlyphMap> read_character_map(const RgbImage &image, std::string_vi
     if (glyphs.empty())
         return std::nullopt;
     return glyphs;
+}
+
+RgbImage paint_character_map(RgbImage blank, std::string_view positions_json, const GlyphMap &glyphs,
+                             const Palette *menu_palette) {
+    for (const auto &[letter, cell] : listed_cells(positions_json))
+        if (const auto found = glyphs.find(letter); found != glyphs.end())
+            paint_glyph(blank, cell, found->second, menu_palette);
+    return blank;
 }
 
 std::optional<SpacingRules> read_spacing(std::string_view json, SpacingRules defaults) {
