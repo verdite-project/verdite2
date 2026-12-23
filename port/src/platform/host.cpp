@@ -988,10 +988,13 @@ bool player_steering() {
     return host.player_steered_ns != 0 && host_clock_ns() - host.player_steered_ns < player_steering_lapse_ns;
 }
 
+// Full before the end of the stick's travel, as on main: many pads never report
+// their corners or their very edge.
 float stick_axis(SDL_GamepadAxis axis) {
+    constexpr float gain = 1.3f;
     if (!host.gamepad || !host.focused)
         return 0.0f;
-    return std::clamp(SDL_GetGamepadAxis(host.gamepad, axis) / stick_full_scale, -1.0f, 1.0f);
+    return std::clamp(SDL_GetGamepadAxis(host.gamepad, axis) * gain / stick_full_scale, -1.0f, 1.0f);
 }
 
 RawSticks read_sticks() {
@@ -1003,7 +1006,7 @@ RawSticks read_sticks() {
 
 // The left stick as the D-pad, for menus, or for play with the sticks off.
 u32 left_stick_as_dpad() {
-    if (!host.gamepad || !host.focused || (analog_options().enabled && player_steering()))
+    if (!host.gamepad || !host.focused || (analog_has_left_stick() && player_steering()))
         return 0;
     const Sint16 x = SDL_GetGamepadAxis(host.gamepad, SDL_GAMEPAD_AXIS_LEFTX);
     const Sint16 y = SDL_GetGamepadAxis(host.gamepad, SDL_GAMEPAD_AXIS_LEFTY);

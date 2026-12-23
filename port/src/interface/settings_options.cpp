@@ -141,6 +141,10 @@ constexpr Condition needs_acceleration = {
     [](const Settings &s) { return s.analog.mode != StickMode::tank && s.analog.look_acceleration; },
     "Needs Look acceleration."};
 
+constexpr Condition needs_look_ease = {
+    [](const Settings &s) { return s.analog.mode != StickMode::tank && s.analog.look_ease; },
+    "Needs Stick eases in and out."};
+
 OptionSection updates_section(const RowMaker &rows, const std::shared_ptr<const SettingsAccess> &access) {
     OptionSection section{
         "Updates",
@@ -481,7 +485,13 @@ OptionPage keyboard_page(const RowMaker &rows) {
 OptionSection stick_section(const RowMaker &rows) {
     return {
         "Analog sticks",
-        {rows.number({"controls.analog.turn_sensitivity", "Turn sensitivity",
+        {rows.toggle({"controls.analog.look", "Right stick turns and looks",
+                      "Off, the right stick does nothing while you walk; L2, R2 and the D-pad still look and turn."},
+                     [](Settings &s) -> bool & { return s.analog.look; }, needs_right_stick),
+         rows.toggle({"controls.analog.move", "Left stick walks",
+                      "And strafes, or in 3D turns. Off, it is the D-pad again, all or nothing."},
+                     [](Settings &s) -> bool & { return s.analog.move; }),
+         rows.number({"controls.analog.turn_sensitivity", "Turn sensitivity",
                       "1.0 is the original's speed: a full push turns as fast as the "
                       "D-pad does. Past 1.0 the camera "
                       "turns faster than the game ever let it, which changes how its "
@@ -530,6 +540,13 @@ OptionSection stick_section(const RowMaker &rows) {
              {"controls.analog.look_acceleration_s", "Acceleration time (s)", "How long it takes to get there."},
              [](Settings &s) -> float & { return s.analog.look_acceleration_s; }, {0.1, 2, 0.1, "%.1f"},
              needs_acceleration),
+         rows.toggle({"controls.analog.look_ease", "Stick eases in and out",
+                      "Off, the view turns at the stick's speed at once and stops when you let go. On, it takes a moment "
+                      "to reach full speed and to stop, as it does on the D-pad. The top speed is the same."},
+                     [](Settings &s) -> bool & { return s.analog.look_ease; }, needs_right_stick),
+         rows.toggle({"controls.analog.look_stops", "Camera stops on release",
+                      "With the easing, the view still stops at once when you let go."},
+                     [](Settings &s) -> bool & { return s.analog.look_stops; }, needs_look_ease),
          rows.toggle(
              {"controls.analog.invert_pitch", "Invert look Y",
               "Reverses the right stick's up and down, like a plane's flight "
@@ -537,7 +554,11 @@ OptionSection stick_section(const RowMaker &rows) {
               "back to look up."},
              [](Settings &s) -> bool & { return s.analog.invert_pitch; }, needs_right_stick),
          rows.toggle({"controls.analog.invert_turn", "Invert turn", "Push left to turn right."},
-                     [](Settings &s) -> bool & { return s.analog.invert_turn; })}};
+                     [](Settings &s) -> bool & { return s.analog.invert_turn; }),
+         rows.toggle({"controls.analog.invert_strafe", "Invert strafe", "Push left to step right."},
+                     [](Settings &s) -> bool & { return s.analog.invert_strafe; }, needs_right_stick),
+         rows.toggle({"controls.analog.invert_forward", "Invert forward", "Pull back to walk forward."},
+                     [](Settings &s) -> bool & { return s.analog.invert_forward; })}};
 }
 
 // The buttons the game reads nothing from, and Select. The touchpad opens the game's own map.

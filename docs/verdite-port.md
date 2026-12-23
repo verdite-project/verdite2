@@ -276,8 +276,8 @@ runs of 10 under ASan and UBSan; the only sanitizer reports were the three known
 Twin stick, carried 2026-12-02 after Verdite1's `analog.h`: the left stick walks and strafes, the right
 turns and looks; tank mode puts walk and turn on the left. GAME's `player_update_camera_rotation` and
 `player_update_horizontal_motion` each ask `kf_hook_player_axis` first, one line per axis in
-`patches/`, and run their own D-pad branches when it says the stick is centred, so a released stick
-decays as a released button does. Full deflection is the D-pad's rate, eased by its step; a small one
+`patches/`, and run their own D-pad branches when it says the stick is centred, so a released walk
+decays as a released button's does. Full deflection is the D-pad's rate; a small one
 carries its fraction from update to update (libverdite's `verdite/stick.h`, copied unchanged). While
 the player update is asking (it stops in menus and loading), the left stick is not also the D-pad.
 
@@ -285,6 +285,17 @@ The agent's `stick <lx> <ly> <rx> <ry> [holdMs]` holds the sticks. Checked 2026-
 moved exactly as far as the D-pad's Up in 1.5 s (9,452), half about 40%, back the opposite way; the
 right stick turned 630 angle units in 0.6 s, as D-pad right does, and looked up and down.
 `tests/analog_test.cpp` covers the signs, easing, carry, tank mode and the off switch.
+
+**As `main`'s sticks**, 2026-12-22. Until then every axis was eased by the D-pad's step, which `main`
+turned off by default because the view lagged the thumb. Now the walk and the look are the stick's at
+once and a released look stops dead; `look_ease` gives the ease back, `look_stops` stops an eased look
+when it is let go. The stick is full at 77% of its travel (`main`'s gain of 1.3). The walk never passes
+the game's own speed. On one stick (3D) the left stick's axes have a deadzone of 0.3 each, the turn is
+squared and eased as the D-pad's, and the right stick is not read. `look` and `move` switch either stick
+off, and `invert_strafe` and `invert_forward` join the other two. In play, plain and sanitized: a held
+turn of 0.6 s moved 315 units and nothing after the release, eased 315 with some of it after the
+release, eased and stopping 255; 3D's right stick did nothing, and a stick a little off forward walked
+straight. Not checked: a real pad.
 
 **Look acceleration** (`controls.analog.look_acceleration`, off), 2026-12-22: `main`'s "2D with
 acceleration". The right stick held past 0.8 speeds the look up to 2.2 times over half a second and falls
@@ -1000,8 +1011,8 @@ The process uses the same CPU as before (14% of a core, the whole game).
 
 Two fuzz seeds of 4 game minutes gave the same trace as the mixer before this change.
 `tests/sound_dsp_test.cpp` covers each part. **Nobody has listened to any of it.** Not carried: `main`'s
-probe line (clamps, underruns). Vibrato is not played: the library starts it from a tone flag, and the
-bank decoder would reject a bank that sets it; none was rejected in these runs.
+probe line (clamps, underruns). Vibrato is not played, and is not
+missed: the library starts it from a tone flag, and none of the 281 tones in the disc's 55 banks sets it.
 
 ## Positional audio
 
@@ -1433,7 +1444,6 @@ its icon. `tests/card_icon_test.cpp`. Not checked: a real taskbar, X11, Windows.
 Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
 port of the RecompOne patch.
 
-- **Gameplay**: area warp (the agent has a warp). Enemy turn speed, the map key, cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods** and the **remaster** tools: not wanted here. `main`'s debug and map mods are built in as features.
 - **Launcher**: giving the Windows shortcuts the disc's icon.
 

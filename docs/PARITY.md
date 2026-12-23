@@ -35,7 +35,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | HUD at edges | off | in |
 | Frame rate: original, 30 to 360, uncapped | 60 | in |
 | Smooth motion (view, objects, animation, fluids, menus, loading figure, flames, compass, gauges) | on | in (the row above). Flames, menus and the loading figure keep the game's own clock at every rate |
-| UI scale | | to do |
+| UI scale | 1 | in, on the settings window's Interface page (`interface.scale`) |
 
 ## Graphics
 
@@ -101,7 +101,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | feature | status |
 |---|---|
 | The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question |
-| The settings window | in, F1 (`verdite-port.md`, "The settings window"); the game stands still behind it, which `main`'s does not. `main`'s colour presets, without its free colour pickers. To do: rows waiting for their feature |
+| The settings window | in, F1 (`verdite-port.md`, "The settings window"); the game stands still behind it, which `main`'s does not. `main`'s colour presets, without its free colour pickers. |
 | Show FPS | in, off |
 | First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: other languages |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | in, modern by default, with `main`'s finer switches ("The text's fonts" in the port doc), and its button that rebuilds them from the disc's letters |
