@@ -915,12 +915,15 @@ number style and window. "After" is the game's own `player_recalculate_combat_st
 candidate in its slot; the slot and the 19 stats it rebuilds are put back, and no equip call is made.
 The slot comes from the equipment page's category (`kf_game_gear_compare_category`), or in a shop from
 the item's range, a ring taking an empty ring slot first. The rows are chosen by
-`kf_gear_compare_rows`, plain C so GAME's freestanding side can call it. The window is at least 94 px
-tall: `menu_draw_nine_slice_panel` stretches its middle by (height - 94), and a shorter one folds over
-itself. Its thin tile seams are the game's own; its status windows show them too. Checked 2026-12-02:
+`kf_gear_compare_rows`, plain C so GAME's freestanding side can call it. The layouts are `main`'s
+(2026-12-22): NOW and NEW over the columns, NO CHANGE when nothing would, and in the shops (buying, trading
+for crystals, the made-to-order stock) two columns of three-letter names under GOLD and NUMBER.
+`menu_draw_nine_slice_panel` stretches its middle by (height - 94), and a shorter window folds over itself, so
+a shorter one is put together from the ends of the same pictures. Its thin tile seams are the game's own; its status windows show them too. Checked 2026-12-02:
 Morning Star against the equipped Dagger showed SLASH 39 to 0, CHOP 6 to 33, STAB 14 to 68 and
-the total 59 to 101; under the sanitizers only the known reports. `tests/gear_compare_test.cpp`. Not
-checked: a shop's buy page, which needs a shop.
+the total 59 to 101; under the sanitizers only the known reports. `tests/gear_compare_test.cpp`. Checked
+2026-12-22, the pictures, in English in both fonts, the Retranslation and Japanese: three weapons on the equipment
+page; a sword, two helms and a shield in two shops. Not checked: the trading and made-to-order pages.
 
 ## Sound quality
 

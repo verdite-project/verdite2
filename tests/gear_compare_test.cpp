@@ -39,7 +39,7 @@ int main() {
     expect(kf_gear_compare_rows(&before, &after, rows, 3) == 3, "cut to capacity");
 
     kf::gear_compare_set_options({false});
-    expect(kf_gear_compare_rows(&before, &after, rows, 32) == 0, "off: no rows");
+    expect(kf_gear_compare_rows(&before, &after, rows, 32) == -1, "off: no panel");
     if (failures == 0)
         std::printf("gear compare: all passed\n");
     return failures == 0 ? 0 : 1;

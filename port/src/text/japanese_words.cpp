@@ -11,7 +11,7 @@ struct PortWords {
     std::u16string_view english, japanese;
 };
 // clang-format off
-constexpr std::array<PortWords, 82> port_words = {{
+constexpr std::array<PortWords, 98> port_words = {{
     {u"PORT SETTINGS", u"PCせってい"},
     {u"SAVE CHANGES", u"へんこうをほぞん"},
     {u"DISCARD CHANGES", u"へんこうを捨てる"},
@@ -94,6 +94,22 @@ constexpr std::array<PortWords, 82> port_words = {{
     {u"POISON", u"毒"},
     {u"DARK MAGIC", u"魔の魔法"},
     {u"TOTAL", u"ごうけい"},
+    {u"NOW", u"いま"},
+    {u"NEW", u"あと"},
+    {u"NO CHANGE", u"へんかなし"},
+    {u"STR", u"体力"},
+    {u"MAG", u"魔力"},
+    {u"SLA", u"切る"},
+    {u"CHP", u"打つ"},
+    {u"STB", u"刺す"},
+    {u"HLY", u"聖"},
+    {u"FIR", u"炎"},
+    {u"ERT", u"土"},
+    {u"WND", u"風"},
+    {u"WTR", u"水"},
+    {u"PSN", u"毒"},
+    {u"DRK", u"魔"},
+    {u"TOT", u"けい"},
 }};
 // clang-format on
 

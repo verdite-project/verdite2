@@ -57,7 +57,7 @@ void gear_compare_set_options(const GearCompareOptions &changed) { options = cha
 extern "C" int kf_gear_compare_rows(const KfGearStats *before, const KfGearStats *after, KfGearRow *rows,
                                     int capacity) {
     if (!kf::options.enabled || !before || !after)
-        return 0;
+        return -1;
     kf::RowWriter out(rows, capacity);
     for (const int stat : std::array<int, 2>{KF_GEAR_POWER, KF_GEAR_MAGIC})
         if (kf::changes(*before, *after, stat))

@@ -60,7 +60,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | main's setting | default | status |
 |---|---|---|
 | Reload on death | on | in |
-| Compare gear | on | in; a shop's page is not checked |
+| Compare gear | on | in, with `main`'s two layouts; the trading and made-to-order pages are not checked |
 | Cursor memory | off | in |
 | NPC dialogue | off | in |
 | Enemy turn speed, tracking while standing | original | in, to x8 |

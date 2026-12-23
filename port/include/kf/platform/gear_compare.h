@@ -34,7 +34,7 @@ typedef struct KfGearRow {
 
 /* The rows to show: each stat that changes, power and magic first, then the
    offense and the defense stats under their headings, each group with its
-   total. Returns how many were written; 0 when nothing changes or the
+   total. Returns how many were written, 0 when nothing changes; -1 when the
    comparison is off (gameplay.gear_compare). */
 int kf_gear_compare_rows(const KfGearStats *before, const KfGearStats *after, KfGearRow *rows, int capacity);
 
