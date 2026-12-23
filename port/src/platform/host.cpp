@@ -604,18 +604,22 @@ void present_interface() {
     present_now();
 }
 
-void wait_until_ns(std::uint64_t target) {
-    if (host.turbo) {
-        host_poll();
-        while (frames_wanted() && host.frames.due_ns() < target) {
-            host.turbo_clock_ns = std::max(host.turbo_clock_ns, host.frames.due_ns());
-            present_now();
-        }
-        host.turbo_clock_ns = std::max<std::uint64_t>(host.turbo_clock_ns, target);
-        return;
+// Turbo's wait: the clock goes to target at once, by the pictures due before it.
+void jump_to_ns(std::uint64_t target) {
+    while (frames_wanted() && host.frames.due_ns() < target) {
+        host.turbo_clock_ns = std::max(host.turbo_clock_ns, host.frames.due_ns());
+        present_now();
     }
+    host.turbo_clock_ns = std::max(host.turbo_clock_ns, target);
+}
+
+void wait_until_ns(std::uint64_t target) {
     for (;;) {
         host_poll();
+        if (host.turbo) { // asked after the poll, which can switch it
+            jump_to_ns(target);
+            return;
+        }
         const auto now = host_clock_ns();
         if (now >= target)
             return;
@@ -913,7 +917,17 @@ void host_wait_until_ns(std::uint64_t target_ns) { wait_until_ns(target_ns); }
 
 void host_idle_ns(std::uint64_t idle_ns) { wait_until_ns(host_clock_ns() + idle_ns); }
 
-void host_set_turbo(bool turbo) { host.turbo = turbo; }
+void host_set_turbo(bool turbo) {
+    if (turbo == host.turbo)
+        return;
+    // The clock goes on from where it is.
+    const std::uint64_t clock = host_clock_ns();
+    host.turbo = turbo;
+    if (turbo)
+        host.turbo_clock_ns = clock;
+    else
+        host.epoch += host_clock_ns() - clock; // back by what turbo was ahead, unsigned
+}
 
 bool host_turbo() { return host.turbo; }
 

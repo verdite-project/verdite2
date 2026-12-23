@@ -395,6 +395,13 @@ std::string do_bow(verdite::AgentArgs) {
     return verdite::json_ok("bow", ",\"drawn\":" + std::to_string(kf_game_bow_drawn()));
 }
 
+std::string do_turbo(verdite::AgentArgs args) {
+    if (args.size() != 1 || (args[0] != "on" && args[0] != "off"))
+        return verdite::json_error("turbo <on|off>");
+    host_set_turbo(args[0] == "on");
+    return verdite::json_ok("turbo");
+}
+
 std::string do_rumble(verdite::AgentArgs) {
     const RumbleSeen seen = rumble_seen;
     rumble_seen = {};
@@ -792,6 +799,7 @@ void agent_start() {
         {"equip", "equip <weapon id> - equip a weapon the player holds (testing)", do_equip},
         {"spell", "spell <spell id> - put a spell on the cast button, with the magic and the charge for it (testing)", do_spell},
         {"bow", "bow - whether a bow is drawn (testing)", do_bow},
+        {"turbo", "turbo <on|off> - run the game as fast as it goes, not by the clock (testing)", do_turbo},
         {"rumble", "rumble - the virtual gamepad's rumble: the last asked, the strongest since the last rumble", do_rumble},
         {"click", "click <left|right|wheelup|wheeldown> - a mouse click or a wheel notch, as SDL events", do_click},
         {"point", "point <x> <y> - move the mouse to a place in the picture, in the game's pixels (320x240), as an SDL event; click clicks there", do_point},

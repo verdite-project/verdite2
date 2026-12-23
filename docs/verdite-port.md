@@ -769,6 +769,9 @@ but here a picture reaches the window only when the program waits for a frame, s
 window dead on "The End". The patch calls `kf_hook_program_idle` (a `VSync(0)`) in the spin. Checked
 2026-12-02: `KF_START_PROGRAM=END.EXE` in turbo, the last 40 captures (12,000 presented frames) were
 the same "The End" picture, and the run exited cleanly; under the sanitizers, no reports.
+At 16:9, 2026-12-22 (the agent's `turbo on`, 30 minutes of game time in one): the side bars are black from the first
+movie to "The End", but for the first pictures, white all over as END.EXE clears both buffers before the movie, which
+starts white.
 
 ## Cursor memory
 
