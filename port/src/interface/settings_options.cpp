@@ -523,13 +523,38 @@ OptionRow map_button(const RowMaker &rows) {
                        {[](const Settings &s) { return s.map.enabled; }, "Needs the Map, on the Gameplay page."});
 }
 
-OptionPage gamepad_page(const RowMaker &rows) {
+// By model, so it is the same one at the next start; one that is unplugged keeps its place.
+OptionRow gamepad_choice(const std::shared_ptr<const SettingsAccess> &access) {
+    OptionRow row;
+    row.id = "controls.gamepad";
+    row.kind = OptionKind::Choice;
+    row.label = "Gamepad";
+    row.help = "The one you play with, when several are plugged in. Automatic takes the first found. With one chosen, "
+               "the others do nothing.";
+    row.choices = {{OptionValue(std::string()), "Automatic"}};
+    const auto listed = [&row](const std::string &model) {
+        return std::ranges::find(row.choices, OptionValue(model), &verdite::OptionChoice::value) != row.choices.end();
+    };
+    for (const GamepadDevice &pad : access->gamepads)
+        if (!listed(pad.model))
+            row.choices.push_back({OptionValue(pad.model), pad.name});
+    if (const std::string &chosen = access->now().gamepad; !listed(chosen))
+        row.choices.push_back({OptionValue(chosen), "Not connected"});
+    row.get = [access] { return OptionValue(access->now().gamepad); };
+    row.set = [access](const OptionValue &value) {
+        access->change([model = std::get<std::string>(value)](Settings &s) { s.gamepad = model; });
+    };
+    return row;
+}
+
+OptionPage gamepad_page(const RowMaker &rows, const std::shared_ptr<const SettingsAccess> &access) {
     OptionSection controls{"Pad buttons", rows.bindings(BindingList::buttons)};
     controls.rows.push_back(rows.change({"reset.buttons", "Reset to defaults", "A PlayStation pad's layout."},
                                         [](Settings &s) { reset_bindings(s, BindingList::buttons); }));
     return {"Gamepad",
             {{"",
-              {rows.choice(
+              {gamepad_choice(access),
+               rows.choice(
                    {"controls.analog.sticks", "Controls",
                     "2D: the left stick walks and strafes, the right stick turns and "
                     "looks. 3D: one stick, as tank "
@@ -738,7 +763,7 @@ std::vector<OptionPage> settings_option_pages(SettingsAccess access) {
          {picture_section(rows), enhancements_section(rows), water_section(rows), text_section(rows, shared), experimental_section(rows)}});
     pages.push_back(audio_page(rows));
     pages.push_back(keyboard_page(rows));
-    pages.push_back(gamepad_page(rows));
+    pages.push_back(gamepad_page(rows, shared));
     pages.push_back(interface_page(rows));
     return pages;
 }

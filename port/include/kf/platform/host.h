@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace kf {
 struct GameFrame;
@@ -69,6 +70,12 @@ MouseTurn host_take_mouse_turn();
 u32 host_read_pad();
 // The gamepad's sticks (or the agent's), -1 to 1, right and down positive.
 RawSticks host_read_sticks();
+// A gamepad that is plugged in. Two of one model cannot be told apart from run to run.
+struct GamepadDevice {
+    std::string model; // SDL's GUID: what controls.gamepad keeps
+    std::string name;
+};
+[[nodiscard]] std::vector<GamepadDevice> host_gamepads();
 // Whether a keyboard key (an SDL keycode) or a gamepad button (an
 // SDL_GamepadButton) is held, whatever it is bound to.
 bool host_key_down(u32 key);

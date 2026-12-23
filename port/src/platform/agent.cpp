@@ -278,9 +278,8 @@ std::optional<PadControl> pad_control_named(const std::string &name) {
     return PadControl{button, SDL_GAMEPAD_AXIS_INVALID};
 }
 
-bool attach_virtual_pad() {
-    if (virtual_pad)
-        return true;
+// Plugs one in; 0 when it could not be.
+SDL_JoystickID plug_in_virtual_pad(const char *name) {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -288,12 +287,19 @@ bool attach_virtual_pad() {
     desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
     desc.button_mask = (1u << SDL_GAMEPAD_BUTTON_COUNT) - 1;
     desc.axis_mask = (1u << SDL_GAMEPAD_AXIS_COUNT) - 1;
-    desc.name = "kf2 agent gamepad";
+    desc.name = name;
     static const SDL_VirtualJoystickSensorDesc sensors[] = {{SDL_SENSOR_GYRO, 200.0f}};
     desc.nsensors = 1;
     desc.Rumble = virtual_pad_rumble;
     desc.sensors = sensors;
-    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    return SDL_AttachVirtualJoystick(&desc);
+}
+
+// The one the agent's presses are on.
+bool attach_virtual_pad() {
+    if (virtual_pad)
+        return true;
+    const SDL_JoystickID id = plug_in_virtual_pad("kf2 agent gamepad");
     if (id == 0)
         return false;
     virtual_pad = SDL_OpenJoystick(id);
@@ -320,6 +326,19 @@ std::string do_pad_button(verdite::AgentArgs args) {
     set_pad_control(*control, true);
     pad_button_hold = {*control, held_until_ns(hold)};
     return verdite::json_ok("padbutton", ",\"button\":" + verdite::json_quote(args[0]));
+}
+
+std::string do_plug_pad(verdite::AgentArgs args) {
+    if (args.size() != 1)
+        return verdite::json_error("plugpad <name>");
+    if (plug_in_virtual_pad(args[0].c_str()) == 0)
+        return verdite::json_error(std::string("no virtual gamepad: ") + SDL_GetError());
+    std::string list;
+    for (const GamepadDevice &pad : host_gamepads()) {
+        list += list.empty() ? "[" : ",[";
+        list.append(verdite::json_quote(pad.model)).append(",").append(verdite::json_quote(pad.name)).append("]");
+    }
+    return verdite::json_ok("plugpad", ",\"gamepads\":[" + list + "]");
 }
 
 std::string do_pad_gyro(verdite::AgentArgs args) {
@@ -760,6 +779,7 @@ void agent_start() {
         {"stick", "stick <leftX> <leftY> <rightX> <rightY> [holdMs=150] - hold the analog sticks, -1..1, right and down positive", do_stick},
         {"key", "key [shift+]<SDL key name> [holdMs=150] - press a keyboard key through the window's events, as a person would", do_key},
         {"padbutton", "padbutton <SDL gamepad button or trigger name> [holdMs=150] - press a button of a virtual gamepad, as a person would", do_pad_button},
+        {"plugpad", "plugpad <name> - plug in another virtual gamepad, which nothing presses, and list them as [model, name] (testing)", do_plug_pad},
         {"padgyro", "padgyro <pitch rad/s> <yaw rad/s> <ms> - turn the virtual gamepad's gyroscope", do_pad_gyro},
         {"equip", "equip <weapon id> - equip a weapon the player holds (testing)", do_equip},
         {"spell", "spell <spell id> - put a spell on the cast button, with the magic and the charge for it (testing)", do_spell},

@@ -1312,7 +1312,12 @@ The Windows build under Wine: the window opened, a key rebound and saved. Not ch
   four backgrounds, after the port's own gold on navy, the default. The style sheet is written in one palette and read
   through the theme, which moves text until it stands out 4.5 to 1. `main`'s free colour pickers are left out.
 
-To do, from `main`'s: a language, choosing the gamepad, HD rumble.
+- **Gamepad** (`controls.gamepad`, on the Gamepad page): Automatic, the first found, or one of those plugged in, kept by
+  its model (SDL's GUID), so two of one model are one entry. While the chosen one is unplugged no other plays, as on
+  `main`. The list is read as the window opens. Checked 2026-12-22 with two virtual pads (the agent's `plugpad`): only the
+  chosen one turned the player, and a change while a button was held let it go. Not checked: real pads.
+
+To do, from `main`'s: a language, HD rumble.
 
 ## The first run's setup
 

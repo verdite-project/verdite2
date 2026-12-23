@@ -251,7 +251,8 @@ struct TextOption {
     const char *key;
     std::string &(*field)(Settings &);
 };
-constexpr std::array<TextOption, 4> text_options = {{
+constexpr std::array<TextOption, 5> text_options = {{
+    {"controls.gamepad", [](Settings &s) -> std::string & { return s.gamepad; }},
     {"map.pad_button", [](Settings &s) -> std::string & { return s.map.pad_button; }},
     {"controls.map_key", [](Settings &s) -> std::string & { return s.map_key; }},
     {"disc.image", [](Settings &s) -> std::string & { return s.disc_image; }},

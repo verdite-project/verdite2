@@ -83,7 +83,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Rumble; HD rumble | on; on | in without HD |
 | Item turned by hand on pickup and in the preview | on | in; to do: dragging the menu's preview with the mouse |
 | Menu pointer: pointing at a row, clicks, the wheel | on | in |
-| Rebinding from a page | | in, the settings window's; to do: choosing between two gamepads |
+| Rebinding from a page | | in, the settings window's, where the gamepad is chosen too |
 | Map key | M | in |
 
 ## Sound

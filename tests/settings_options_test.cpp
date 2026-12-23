@@ -148,3 +148,29 @@ TEST_CASE("the map's key and the pad buttons' keys are one keyboard; shortcuts "
     CHECK(bound_controls(s, row_of("controls.buttons.circle")).empty());
     CHECK(!binding_row("controls.keys.jump"));
 }
+
+TEST_CASE("the gamepad is one that is plugged in, the first found, or the chosen one while it is unplugged") {
+    Settings settings;
+    const auto row_now = [&settings] {
+        SettingsAccess access;
+        access.now = [&settings]() -> const Settings & { return settings; };
+        access.change = [&settings](const std::function<void(Settings &)> &change) { change(settings); };
+        access.gamepads = {{"030a", "DualSense"}, {"030a", "DualSense"}, {"0501", "Pro Controller"}};
+        const verdite::OptionTable table(settings_option_pages(std::move(access)));
+        const OptionRow *row = table.find("controls.gamepad");
+        REQUIRE(row);
+        return *row;
+    };
+    const auto labels = [](const OptionRow &row) {
+        Names names;
+        for (const verdite::OptionChoice &choice : row.choices)
+            names.push_back(choice.label);
+        return names;
+    };
+    CHECK(labels(row_now()) == Names{"Automatic", "DualSense", "Pro Controller"});
+    row_now().set(OptionValue(std::string("0501")));
+    CHECK(settings.gamepad == "0501");
+    settings.gamepad = "gone";
+    CHECK(labels(row_now()).back() == "Not connected");
+    CHECK(row_now().get() == OptionValue(std::string("gone")));
+}

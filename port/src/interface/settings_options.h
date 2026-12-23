@@ -6,6 +6,7 @@
 // row's id is its settings.json key. A new setting is a new row here. Reads and
 // changes only through SettingsAccess, so it tests on its own.
 
+#include <kf/platform/host.h>
 #include <kf/platform/settings.h>
 
 #include <verdite/options.h>
@@ -28,6 +29,7 @@ struct SettingsAccess {
     std::vector<std::string> slots;        // what each slot holds, as the window opened
     std::vector<SavedStateChoice> earlier; // newest first
     std::function<void()> restore_fonts = nullptr;
+    std::vector<GamepadDevice> gamepads = {}; // plugged in as the window opened
 };
 
 [[nodiscard]] std::vector<verdite::OptionPage> settings_option_pages(SettingsAccess access);

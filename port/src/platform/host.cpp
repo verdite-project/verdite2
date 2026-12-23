@@ -56,6 +56,7 @@ struct HostState {
     bool hides_by_depth = false; // the picture has a depth buffer
     SDL_Window *window;
     SDL_Gamepad *gamepad;
+    std::string gamepad_model; // controls.gamepad: the only one opened, or "" for any
     InputState input;
     std::array<SDL_Keycode, SDL_SCANCODE_COUNT> pressed_keys;
     bool fullscreen = false, borderless = false; // as last asked of the window
@@ -181,13 +182,53 @@ void enable_gyro() {
         std::fprintf(stderr, "kf2: the gamepad's gyroscope: %s\n", SDL_GetError());
 }
 
-void open_available_gamepad() {
+std::string gamepad_model(SDL_JoystickID id) {
+    std::array<char, 33> text{}; // 32 hexadecimal digits
+    SDL_GUIDToString(SDL_GetGamepadGUIDForID(id), text.data(), static_cast<int>(text.size()));
+    return text.data();
+}
+
+std::vector<SDL_JoystickID> gamepad_ids() {
     int count = 0;
-    auto *ids = SDL_GetGamepads(&count);
-    for (int i = 0; i < count && !host.gamepad; ++i)
-        host.gamepad = SDL_OpenGamepad(ids[i]);
+    SDL_JoystickID *ids = SDL_GetGamepads(&count);
+    if (!ids) {
+        std::fprintf(stderr, "kf2: the gamepads: %s\n", SDL_GetError());
+        return {};
+    }
+    std::vector<SDL_JoystickID> found(ids, ids + count);
     SDL_free(ids);
+    return found;
+}
+
+bool gamepad_wanted(SDL_JoystickID id) {
+    return host.gamepad_model.empty() || gamepad_model(id) == host.gamepad_model;
+}
+
+// Opens the first gamepad that is wanted, unless one is open.
+void open_available_gamepad() {
+    if (host.gamepad)
+        return;
+    for (const SDL_JoystickID id : gamepad_ids()) {
+        if (gamepad_wanted(id))
+            host.gamepad = SDL_OpenGamepad(id);
+        if (host.gamepad)
+            break;
+    }
     enable_gyro();
+}
+
+void close_gamepad() {
+    SDL_CloseGamepad(host.gamepad);
+    host.gamepad = nullptr;
+    input_disconnect(&host.input, InputDevice::gamepad);
+    shortcuts_pad_held(0);
+}
+
+void choose_gamepad(const std::string &model) {
+    host.gamepad_model = model;
+    if (host.gamepad)
+        close_gamepad();
+    open_available_gamepad();
 }
 
 // The pad's buttons for a set of actions.
@@ -412,9 +453,7 @@ void process_event(const SDL_Event &event) {
             process_keyboard_event(event.key);
         break;
     case SDL_EVENT_GAMEPAD_ADDED:
-        if (!host.gamepad)
-            host.gamepad = SDL_OpenGamepad(event.gdevice.which);
-        enable_gyro();
+        open_available_gamepad();
         break;
     case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
         if (host.focused && host.gamepad && event.gsensor.which == SDL_GetGamepadID(host.gamepad) &&
@@ -428,10 +467,7 @@ void process_event(const SDL_Event &event) {
         break;
     case SDL_EVENT_GAMEPAD_REMOVED:
         if (host.gamepad && event.gdevice.which == SDL_GetGamepadID(host.gamepad)) {
-            SDL_CloseGamepad(host.gamepad);
-            host.gamepad = nullptr;
-            input_disconnect(&host.input, InputDevice::gamepad);
-            shortcuts_pad_held(0);
+            close_gamepad();
             open_available_gamepad();
         }
         break;
@@ -694,7 +730,7 @@ bool host_start(const char *title, const std::string &user_folder) {
     host.mouse_look.set_options(settings().mouse);
     host.bound = {settings().keys, settings().buttons, settings().map_key, settings().mouse.enabled};
     bind_inputs();
-    open_available_gamepad();
+    choose_gamepad(settings().gamepad);
     interface_start(host.window);
     host.epoch = SDL_GetTicksNS();
     host.focused = true;
@@ -717,6 +753,8 @@ void host_apply_settings(const Settings &wanted) {
         clear_held_input();
         bind_inputs();
     }
+    if (wanted.gamepad != host.gamepad_model)
+        choose_gamepad(wanted.gamepad);
     if (!host.covers_screen_by_ms)
         apply_window_mode(display);
     if (host.covered) {
@@ -923,6 +961,15 @@ u32 left_stick_as_dpad() {
 } // namespace
 
 RawSticks host_read_sticks() { return read_sticks(); }
+
+std::vector<GamepadDevice> host_gamepads() {
+    std::vector<GamepadDevice> devices;
+    for (const SDL_JoystickID id : gamepad_ids()) {
+        const char *name = SDL_GetGamepadNameForID(id);
+        devices.push_back({gamepad_model(id), name ? name : "Gamepad"});
+    }
+    return devices;
+}
 
 bool host_key_down(u32 key) {
     return key != SDLK_UNKNOWN && std::find(host.pressed_keys.begin(), host.pressed_keys.end(), key) != host.pressed_keys.end();

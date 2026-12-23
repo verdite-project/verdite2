@@ -108,6 +108,7 @@ struct Settings {
     SaveStateOptions save_states;
     KeyLists keys; // controls.keys: the player's keys for the pad buttons they name
     KeyLists buttons; // controls.buttons: the player's gamepad buttons, likewise
+    std::string gamepad; // controls.gamepad: the model played with (host.h's GamepadDevice), or "" for the first found
     std::string map_key = "M"; // controls.map_key: an SDL key name, or "" for none
     std::string disc_image; // disc.image: the image the player chose, or "" before they have
 };
