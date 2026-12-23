@@ -895,7 +895,8 @@ interpolation, and pitches and volumes of its own design.
   its half-band filters, which "original" leaves out, as on `main`. `KF_REVERB` overrides.
 - **Movies** go through the mixer at 44.1 kHz with the same interpolation ("gaussian" is a straight
   line there, as on `main`), instead of SDL's own.
-- **Host output**: `sound.volume`, 0.5 as on `main`, and not in captures. SDL resamples to the device.
+- **Host output**: `sound.volume`, 1 as `main` starts with, and `sound.muted`; neither is in captures.
+  `sound.game_volume` and `sound.movie_volume` are in the mix, and in captures. SDL resamples to the device.
   Measured from 44.1 to 48 kHz: flat to 15 kHz, images 80 dB down for sounds up to 12 kHz, 40 dB at
   15 kHz and 20 dB at 18 kHz. `main` asks OpenAL for its best resampler; SDL has no such choice.
 - **`KF_CAPTURE_AUDIO=mix.wav`** writes the mix, and the reverb's return beside it as `mix-wet.wav`.
@@ -1154,7 +1155,7 @@ has it. The options so far:
               "hit_flash": false, "gold_pickup": false, "pause_in_background": true,
               "shortcuts": false, "shortcuts_pad": "original", "shortcuts_labels": "keyboard",
               "shortcuts_fade": true},
- "sound": {"interpolation": "sinc", "reverb": "enhanced", "positional": "headphones", "volume": 0.5},
+ "sound": {"interpolation": "sinc", "reverb": "enhanced", "positional": "headphones", "volume": 1, "muted": false, "game_volume": 1, "movie_volume": 1},
  "controls": {"analog": {"enabled": true, "sticks": "twin", "turn_sensitivity": 1.0,
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false,
@@ -1246,7 +1247,7 @@ a state saved and loaded from the rows; the window over the title; scale 1.5. In
 Wayland display: mouse look, a left click swinging the sword, a click in the window not reaching the game, fullscreen.
 The Windows build under Wine: the window opened, a key rebound and saved. Not checked: a real pad, real Windows.
 
-To do, from `main`'s: the interface's colours, a language, mute and separate volumes, the save slot for the reload on
+To do, from `main`'s: the interface's colours, a language, the save slot for the reload on
 death, the parts of Cursor memory and NPC dialogue `main` splits into rows, choosing the gamepad, HD rumble.
 
 ## The first run's setup
@@ -1297,7 +1298,6 @@ the one switch for it here; HD rumble waits for its feature; English only.
 Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
 port of the RecompOne patch.
 
-- **Audio**: mute, separate volumes for the game and the movies.
 - **Gameplay**: area warp (the agent has a warp), the
   mouse's drag of the item preview. Enemy turn speed, the map key,
   cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.

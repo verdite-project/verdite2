@@ -15,7 +15,11 @@ struct SoundOptions {
     // Where sound effects are heard from (kf/audio/positional.h).
     PositionalMode positional = PositionalMode::headphones;
     // Everything's level on the way to the device, 0 to 1; not in a capture.
-    float volume = 0.5f;
+    float volume = 1;
+    bool muted = false; // the same, but it keeps the level
+    // In the mix, and so in a capture:
+    float game_volume = 1;  // effects and music, their reverb with them
+    float movie_volume = 1; // the sound streamed off the disc
 };
 }
 

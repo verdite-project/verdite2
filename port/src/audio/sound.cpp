@@ -306,13 +306,14 @@ static MixedFrame mix_frame() {
             send.right += out.right;
         }
     }
+    StereoFrame wet = sound.reverb.process(send);
+    wet = {wet.left * sound.reverb_left * sound.game_volume, wet.right * sound.reverb_right * sound.game_volume};
+    dry = {dry.left * sound.game_volume, dry.right * sound.game_volume};
     const StereoFrame cd = sound.cd.next(sound.interpolation);
     if (sound.cd_mixed) {
-        dry.left += cd.left * sound.cd_left;
-        dry.right += cd.right * sound.cd_right;
+        dry.left += cd.left * sound.cd_left * sound.movie_volume;
+        dry.right += cd.right * sound.cd_right * sound.movie_volume;
     }
-    StereoFrame wet = sound.reverb.process(send);
-    wet = {wet.left * sound.reverb_left, wet.right * sound.reverb_right};
     return {{std::clamp((dry.left + wet.left) * sound.master_left, -1.0f, 1.0f),
         std::clamp((dry.right + wet.right) * sound.master_right, -1.0f, 1.0f)}, wet};
 }
@@ -385,7 +386,9 @@ void sound_set_options(const SoundOptions &options) {
     sound_poll();
     sound.interpolation = options.interpolation;
     sound.reverb.set_mode(options.reverb);
-    sound.host_volume = options.volume;
+    sound.host_volume = options.muted ? 0 : options.volume;
+    sound.game_volume = options.game_volume;
+    sound.movie_volume = options.movie_volume;
     if (sound.stream && !SDL_SetAudioStreamGain(sound.stream, sound.host_volume))
         std::fprintf(stderr, "Audio: %s\n", SDL_GetError());
 }

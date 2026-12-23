@@ -98,6 +98,10 @@ void sound_choices() {
            "sound: main's originals");
     expect(settings_parse(R"({"sound": {"reverb": "hardware", "volume": 0.25}})").settings.sound.volume == 0.25f,
            "sound: the volume");
+    expect(defaults.sound.volume == 1 && !defaults.sound.muted, "sound: full volume by default");
+    const Settings apart = settings_parse(R"({"sound": {"muted": true, "game_volume": 0.5, "movie_volume": 2}})").settings;
+    expect(apart.sound.muted && apart.sound.game_volume == 0.5f && apart.sound.movie_volume == 1,
+           "sound: mute, and a volume out of range left at the default");
     expect(defaults.sound.positional == PositionalMode::headphones, "sound: headphones by default");
     expect(settings_parse(R"({"sound": {"positional": "speakers"}})").settings.sound.positional == PositionalMode::speakers,
            "sound: speakers");

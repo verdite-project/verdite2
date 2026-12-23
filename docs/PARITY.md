@@ -93,8 +93,8 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Positional audio: original, speakers, headphones | headphones | in; nobody has listened. Save states, when they come, must carry `positional.cpp`'s placed voices, as `main`'s do |
 | Reverb: original, enhanced | enhanced | in; nobody has listened |
 | Voice interpolation: gaussian, cubic, sinc; the movies' sound resampled the same way | sinc | in; nobody has listened |
-| Master volume | 0.5 | in |
-| Mute; separate volumes for the game and the movies | off; 1 | to do |
+| Master volume | 1 | in |
+| Mute; separate volumes for the game and the movies | off; 1 | in |
 
 ## Menus, text, language
 

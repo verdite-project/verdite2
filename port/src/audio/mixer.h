@@ -92,6 +92,7 @@ struct SoundState {
     float reverb_left, reverb_right;
     Interpolation interpolation = SoundOptions{}.interpolation;
     float host_volume = SoundOptions{}.volume;
+    float game_volume = 1, movie_volume = 1;
     float master_left, master_right;
     bool failed, paused;
     CdInput cd;
