@@ -124,6 +124,7 @@ void Setup::start(SetupScreen &screen) {
     step_ = SetupStep::Welcome;
     page_ = 0;
     staged_.clear();
+    touched_.clear();
     show();
 }
 
@@ -134,12 +135,10 @@ bool Setup::choose_preset(std::string_view preset) {
     if (found == spec_.presets.end())
         return false;
     staged_.clear();
+    touched_.clear();
     if (!found->tier.empty())
         for (const SetupPage &page : spec_.pages)
-            for (const SetupItem &item : page.items)
-                if (const auto *group = std::get_if<SetupGroup>(&item))
-                    if (const auto choice = choice_for(*group, found->tier))
-                        stage_choice(group->choices[*choice]);
+            stage_tier(page, found->tier);
     for (const SetupValue &value : found->values)
         stage(value);
     step_ = shown_pages().empty() ? SetupStep::Summary : SetupStep::Page;
@@ -155,6 +154,7 @@ bool Setup::choose(std::string_view group, std::size_t choice) {
     if (!found || choice >= found->choices.size())
         return false;
     stage_choice(found->choices[choice]);
+    touch(page_now());
     show();
     return true;
 }
@@ -171,6 +171,7 @@ bool Setup::keep(std::string_view group) {
                    std::ranges::find(choice.suggests, staged.option, &SetupValue::option) != choice.suggests.end();
         });
     });
+    touch(page_now());
     show();
     return true;
 }
@@ -181,13 +182,8 @@ bool Setup::choose_page_tier(std::string_view tier) {
     const SetupPage &page = *shown_pages()[page_];
     if (page.tiers != SetupPageTiers::Offered || std::ranges::find(spec_.tiers, tier, &SetupTier::id) == spec_.tiers.end())
         return false;
-    for (const SetupItem &item : page.items) {
-        const auto *group = std::get_if<SetupGroup>(&item);
-        if (!group || !item_shown(item))
-            continue;
-        if (const auto choice = choice_for(*group, tier))
-            stage_choice(group->choices[*choice]);
-    }
+    stage_tier(page, tier);
+    touch(page);
     show();
     return true;
 }
@@ -206,6 +202,7 @@ bool Setup::set_option(std::string_view option, const OptionValue &value) {
     if (!checked)
         return false;
     stage({std::string(option), *checked});
+    touch(page);
     show();
     return true;
 }
@@ -215,6 +212,8 @@ bool Setup::next() {
         return false;
     if (++page_ >= shown_pages().size())
         step_ = SetupStep::Summary;
+    else
+        follow(page_now());
     show();
     return true;
 }
@@ -326,15 +325,52 @@ SetupPageView Setup::view() const {
         return view;
     for (const SetupTier &tier : spec_.tiers)
         view.tiers.push_back(&tier);
-    for (std::size_t t = 0; t < spec_.tiers.size() && !view.page_tier; ++t) {
-        const bool all_at_tier = std::ranges::all_of(view.items, [&](const SetupItemView &item) {
-            const auto *group = std::get_if<SetupGroupView>(&item);
-            return !group || (group->chosen && serves(group->group->choices[*group->chosen], spec_.tiers[t].id));
-        });
-        if (all_at_tier)
-            view.page_tier = t;
-    }
+    view.page_tier = tier_of(page);
     return view;
+}
+
+// The first tier every group the page shows is at; none for a page without groups.
+std::optional<std::size_t> Setup::tier_of(const SetupPage &page) const {
+    std::vector<const SetupChoice *> choices;
+    for (const SetupItem &item : page.items) {
+        const auto *group = std::get_if<SetupGroup>(&item);
+        if (!group || !item_shown(item))
+            continue;
+        const auto at = chosen(*group);
+        if (!at)
+            return std::nullopt;
+        choices.push_back(&group->choices[*at]);
+    }
+    if (choices.empty())
+        return std::nullopt;
+    for (std::size_t t = 0; t < spec_.tiers.size(); ++t)
+        if (std::ranges::all_of(choices, [&](const SetupChoice *choice) { return serves(*choice, spec_.tiers[t].id); }))
+            return t;
+    return std::nullopt;
+}
+
+void Setup::stage_tier(const SetupPage &page, std::string_view tier) {
+    for (const SetupItem &item : page.items)
+        if (const auto *group = std::get_if<SetupGroup>(&item))
+            if (const auto choice = choice_for(*group, tier))
+                stage_choice(group->choices[*choice]);
+}
+
+void Setup::touch(const SetupPage &page) {
+    if (!touched(page.id))
+        touched_.push_back(page.id);
+}
+
+bool Setup::touched(std::string_view page) const { return std::ranges::find(touched_, page) != touched_.end(); }
+
+void Setup::follow(const SetupPage &page) {
+    if (page.follows.empty() || touched(page.id) || !touched(page.follows))
+        return;
+    const auto followed = std::ranges::find(spec_.pages, page.follows, &SetupPage::id);
+    if (followed == spec_.pages.end())
+        return;
+    if (const auto tier = tier_of(*followed))
+        stage_tier(page, spec_.tiers[*tier].id);
 }
 
 bool Setup::usable(std::string_view option) const {

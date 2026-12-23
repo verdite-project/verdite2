@@ -222,6 +222,44 @@ TEST_CASE("an option shown while a value is staged follows it") {
     CHECK_FALSE(run.setup.set_option("enemy.turn_speed", 3.0));
 }
 
+TEST_CASE("a page that follows another takes the tier the player gives that one, until it is changed itself") {
+    Run run;
+    run.setup_spec.pages.back().follows = "looks";
+    const auto turn = [&run] { return std::get<SetupGroupView>(run.setup.view().items[0]).chosen; };
+    REQUIRE(run.setup.choose_preset("modern"));
+    REQUIRE(run.setup.next());
+    REQUIRE(run.setup.choose_page_tier("original"));
+    REQUIRE(run.setup.next());
+    CHECK(turn() == 0);
+    REQUIRE(run.setup.choose("turning", 1));
+    REQUIRE(run.setup.back());
+    REQUIRE(run.setup.choose_page_tier("balanced"));
+    REQUIRE(run.setup.next());
+    CHECK(turn() == 1); // theirs now
+    REQUIRE(run.setup.back());
+    REQUIRE(run.setup.back());
+    REQUIRE(run.setup.back());
+    REQUIRE(run.setup.choose_preset("custom")); // from the settings again
+    REQUIRE(run.setup.next());
+    REQUIRE(run.setup.next());
+    CHECK(turn() == 0);
+}
+
+TEST_CASE("a followed page the player left alone, or at no tier, moves nothing") {
+    Run run;
+    run.setup_spec.pages.back().follows = "looks";
+    run.game.turn = "auto"; // while the looks are the original's
+    const auto turn = [&run] { return std::get<SetupGroupView>(run.setup.view().items[0]).chosen; };
+    REQUIRE(run.setup.choose_preset("custom"));
+    REQUIRE(run.setup.next());
+    REQUIRE(run.setup.next());
+    CHECK(turn() == 1);
+    REQUIRE(run.setup.back());
+    REQUIRE(run.setup.choose("lighting", 1)); // rough but lit: no tier
+    REQUIRE(run.setup.next());
+    CHECK(turn() == 1);
+}
+
 TEST_CASE("back walks to the welcome; skip sets nothing but marks seen") {
     Run run;
     CHECK_FALSE(run.setup.back());

@@ -1332,7 +1332,10 @@ Checked 2026-12-22: `tests/setup_spec_test.cpp`; a first run by keys, and by pad
 Wayland display, whose size it took up; then from the game's menu, left with Escape and finished as Original, seen
 in the menu's picture at once.
 
-Not as `main`: turning does not follow the Gameplay page's style once past the welcome; the enemy turn speed for
+The turning page follows the Gameplay page (`SetupPage::follows`): a style given to that one is given to it too, until
+the player changes something on it.
+
+Not as `main`: a re-run left at Custom keeps its own turning unless the Gameplay page is changed; the enemy turn speed for
 accelerated turning is x2.25, a step of its row, where `main` writes x2.2; there is no Motion row, as the frame rate is
 the one switch for it here; HD rumble waits for its feature; English only.
 

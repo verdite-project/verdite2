@@ -361,7 +361,9 @@ SetupPage turning_page() {
                           {number("controls.analog.sticks", twin), on("controls.analog.look_acceleration")},
                           false,
                           {number("gameplay.enemy_turn", 2.25)}}}},
-             SetupOptionItem{"gameplay.enemy_turn", {}}}};
+             SetupOptionItem{"gameplay.enemy_turn", {}}},
+            verdite::SetupPageTiers::Hidden,
+            "gameplay"};
 }
 
 verdite::SetupWelcome welcome(SetupRun run) {

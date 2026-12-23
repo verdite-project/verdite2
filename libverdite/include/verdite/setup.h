@@ -96,6 +96,9 @@ struct SetupPage {
     std::string text;   // a paragraph under the title; may be empty
     std::vector<SetupItem> items;
     SetupPageTiers tiers = SetupPageTiers::Hidden;
+    // The id of an earlier page. Once the player has changed that one, and while they have not
+    // changed this one, going on to this page puts its groups at the tier the other is at.
+    std::string follows = {};
 };
 
 // A welcome card. A preset with a tier puts every group at that tier's choice;
@@ -242,6 +245,12 @@ private:
     bool item_available(const SetupItem &item) const;   // this platform can show it
     bool item_shown(const SetupItem &item) const;       // and shows it now
     std::vector<const SetupPage *> shown_pages() const;
+    const SetupPage &page_now() const { return *shown_pages()[page_]; }
+    std::optional<std::size_t> tier_of(const SetupPage &page) const;   // every shown group's
+    void stage_tier(const SetupPage &page, std::string_view tier);
+    void touch(const SetupPage &page);
+    bool touched(std::string_view page) const;
+    void follow(const SetupPage &page);
     const SetupGroup *group_on_page(std::string_view group) const;
     template <typename Read>
     std::optional<std::size_t> chosen_by(const SetupGroup &group, Read read) const;
@@ -259,6 +268,7 @@ private:
     SetupStep step_ = SetupStep::Welcome;
     std::size_t page_ = 0;            // into shown_pages()
     std::vector<SetupValue> staged_;  // in the order staged, applied in that order on Finish
+    std::vector<std::string_view> touched_;   // the pages the player changed since the preset
 };
 
 } // namespace verdite

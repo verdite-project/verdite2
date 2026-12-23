@@ -131,6 +131,21 @@ TEST_CASE("Modern after Original turns everything back on") {
     CHECK(s.display.resolution_scale == 1); // not a first run: the display stays as set
 }
 
+TEST_CASE("the turning page follows the Gameplay page's style") {
+    Player player;
+    Walk walk(player, SetupRun::first, wide_monitor);
+    REQUIRE(walk.setup.choose_preset("modern"));
+    while (walk.setup.view().spec_page->id != "gameplay")
+        REQUIRE(walk.setup.next());
+    REQUIRE(walk.setup.choose_page_tier("original"));
+    walk.to_summary();
+    REQUIRE(walk.setup.finish());
+    CHECK(player.settings.analog.mode == StickMode::tank);
+    CHECK_FALSE(player.settings.analog.look_acceleration);
+    CHECK(player.settings.enemy_turn.multiplier == 1);
+    CHECK(player.settings.analog.enabled); // the Controls page's, as it was
+}
+
 TEST_CASE("a first run starts from the monitor, unless the display was already set") {
     Player fresh;
     Walk(fresh, SetupRun::first, wide_monitor).take("modern");
