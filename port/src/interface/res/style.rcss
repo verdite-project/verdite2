@@ -445,6 +445,13 @@ slot keycap img {
 	color: #d9a05a;
 }
 
+/* the sticks as they are now, under the Gamepad page */
+#readout {
+	padding: 8dp 0;
+	font-size: 14dp;
+	color: #8f8b9c;
+}
+
 /* ---- Aside: the pages that change the picture leave the left of it to be seen (settings_window.cpp) ------------------ */
 body.aside {
 	justify-content: flex-end;

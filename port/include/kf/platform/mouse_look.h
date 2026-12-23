@@ -13,11 +13,16 @@
 #include <optional>
 
 namespace kf {
+// A key that lets the pointer go while the player walks, and takes it back. main's short list:
+// one the game or the port uses would be lost to them.
+enum class CaptureKey : u8 { none, escape, tab, grave, f9, f10, f12 };
+
 struct MouseLookOptions {
     bool enabled = true;
     float turn_per_pixel = 1.5f;  // angle units (4096 a turn) per pixel of motion
     float pitch_per_pixel = 1.5f;
     bool invert_pitch = false;
+    CaptureKey capture_key = CaptureKey::none;
     bool gyro_aim = true; // controls.gyro_aim: a pad's gyroscope aims a drawn bow (gyro.h)
 };
 

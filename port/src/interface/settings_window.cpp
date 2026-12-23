@@ -6,6 +6,7 @@
 #include "update_window.h"
 
 #include <kf/platform/binding_rows.h>
+#include <kf/platform/host.h>
 #include <kf/platform/save_states.h>
 #include <kf/platform/update_check.h>
 #include <kf/text/lettering.h>
@@ -19,6 +20,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <format>
 #include <memory>
 #include <utility>
 
@@ -237,6 +240,14 @@ void SettingsWindow::action(const verdite::ui::Action &action) {
     }
 }
 
+// Where the sticks rest and reach, before any deadzone: what a deadzone is set by.
+std::string sticks_text() {
+    const RawSticks at = host_read_sticks();
+    const auto shown = [](float value) { return std::format("{:+.2f}", std::abs(value) < 0.005f ? 0.0f : value); };
+    return std::format("Left stick {}, {}. Right stick {}, {}.", shown(at.left_x), shown(at.left_y),
+                       shown(at.right_x), shown(at.right_y));
+}
+
 std::string prompts_rml() {
     using verdite::ui::keycap_rml;
     const auto prompt = [](const std::string &keys, const char *does) {
@@ -262,6 +273,7 @@ void SettingsWindow::frame(verdite::ui::Screen &screen) {
     const std::string title = menu_->options.tab_title(model.tab());
     page->set_text("heading", title);
     page->set_text("warning", title == "Gamepad" && !SDL_HasGamepad() ? "No gamepad is connected." : "");
+    page->set_text("readout", title == "Gamepad" ? sticks_text() : "");
     page->set_rml("tabs", menu_->options.tabs_rml(model));
     page->set_rml("rows", menu_->options.rows_rml(model));
     const std::string help = menu_->options.help_rml(model);

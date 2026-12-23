@@ -86,6 +86,7 @@ struct HostState {
     bool picture_new = false; // submitted, and not shown yet
     FrameSchedule frames;     // drawn between updates
     bool mouse_captured;
+    bool pointer_let_go; // by the capture key, until it or a click takes it back
     MenuPointer menu_pointer;
     PreviewDrag preview_drag;
     std::optional<MenuPoint> mouse_at; // in the game's pixels, also outside the picture
@@ -267,6 +268,30 @@ void gamepad_control(Control control, bool down) {
     shortcuts_pad_held(pad_bits(held));
 }
 
+bool player_steering();
+
+SDL_Keycode capture_keycode(CaptureKey key) {
+    switch (key) {
+    case CaptureKey::none: break;
+    case CaptureKey::escape: return SDLK_ESCAPE;
+    case CaptureKey::tab: return SDLK_TAB;
+    case CaptureKey::grave: return SDLK_GRAVE;
+    case CaptureKey::f9: return SDLK_F9;
+    case CaptureKey::f10: return SDLK_F10;
+    case CaptureKey::f12: return SDLK_F12;
+    }
+    return SDLK_UNKNOWN;
+}
+
+// In menus the key keeps what it means there.
+bool capture_key_taken(SDL_Keycode pressed) {
+    const MouseLookOptions &mouse = host.mouse_look.options();
+    if (pressed == SDLK_UNKNOWN || pressed != capture_keycode(mouse.capture_key) || !mouse.enabled || !player_steering())
+        return false;
+    host.pointer_let_go = !host.pointer_let_go;
+    return true;
+}
+
 void process_keyboard_event(const SDL_KeyboardEvent &event) {
     if (event.repeat || event.scancode <= SDL_SCANCODE_UNKNOWN || event.scancode >= SDL_SCANCODE_COUNT)
         return;
@@ -279,6 +304,8 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
             host_toggle_fullscreen();
             return;
         }
+        if (capture_key_taken(pressed_key))
+            return;
         const bool shift = host_key_down(SDLK_LSHIFT) || host_key_down(SDLK_RSHIFT);
         if (pressed_key != SDLK_UNKNOWN && debug_tools_key_down({pressed_key, shift}))
             return;
@@ -305,8 +332,6 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
         input_button(&host.input, {InputDevice::keyboard, released_key}, false);
     }
 }
-
-bool player_steering();
 
 // Covers the screen the window is on, or uncovers it. The window system answers
 // later, with a size event.
@@ -526,6 +551,8 @@ void process_event(const SDL_Event &event) {
     case SDL_EVENT_MOUSE_BUTTON_UP:
         if (host.mouse_captured)
             input_button(&host.input, {InputDevice::mouse, event.button.button}, event.button.down);
+        else if (host.pointer_let_go && event.button.down)
+            host.pointer_let_go = false; // the click only takes the pointer back
         else
             menu_mouse_button_event(event.button);
         break;
@@ -876,7 +903,9 @@ namespace {
 // an item is held up; menus, loading and
 // a lost focus let it go.
 void update_mouse_capture() {
-    const bool wanted = host.mouse_look.options().enabled && host.focused && !host.turbo &&
+    // The game's menu, once closed, takes the pointer back as well.
+    host.pointer_let_go = host.pointer_let_go && player_steering();
+    const bool wanted = host.mouse_look.options().enabled && host.focused && !host.turbo && !host.pointer_let_go &&
                         interface_claim() == InputClaim::none &&
                         (player_steering() || host.mouse_for_item);
     if (wanted == host.mouse_captured)
@@ -1020,6 +1049,7 @@ u32 left_stick_as_dpad() {
 } // namespace
 
 RawSticks host_read_sticks() { return read_sticks(); }
+bool host_mouse_captured() { return host.mouse_captured; }
 
 std::vector<GamepadDevice> host_gamepads() {
     std::vector<GamepadDevice> devices;

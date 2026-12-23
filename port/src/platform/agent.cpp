@@ -126,8 +126,8 @@ std::string snapshot() {
     const KfGamePlayer player = kf_game_player();
     const bool playing = in_area();
     char text[384];
-    int n = std::snprintf(text, sizeof text, "{\"inArea\":%s,\"clockMs\":%llu,\"picturesShown\":%llu",
-                          playing ? "true" : "false",
+    int n = std::snprintf(text, sizeof text, "{\"inArea\":%s,\"mouseCaptured\":%s,\"clockMs\":%llu,\"picturesShown\":%llu",
+                          playing ? "true" : "false", host_mouse_captured() ? "true" : "false",
                           static_cast<unsigned long long>(host_clock_ns() / ns_per_ms),
                           static_cast<unsigned long long>(host_pictures_shown()));
     if (playing)

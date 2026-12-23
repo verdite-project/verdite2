@@ -485,7 +485,14 @@ OptionPage keyboard_page(const RowMaker &rows) {
                    [](Settings &s) -> float & { return s.mouse.pitch_per_pixel; }, {0.1, 5, 0.05, "%.2f"}, {},
                    MouseLookOptions{}.pitch_per_pixel),
                rows.toggle({"controls.mouse.invert_pitch", "Invert look Y", "Push the mouse away to look down."},
-                           [](Settings &s) -> bool & { return s.mouse.invert_pitch; })}},
+                           [](Settings &s) -> bool & { return s.mouse.invert_pitch; }),
+               rows.choice({"controls.mouse.capture_key", "Capture key",
+                            "Lets the pointer go while you walk, and takes it back; a click on the picture takes it "
+                            "back too. The key then does nothing else in play: Escape and Tab no longer open the "
+                            "game's menu from there."},
+                           {{0, "None"}, {1, "Escape"}, {2, "Tab"}, {3, "`"}, {4, "F9"}, {5, "F10"}, {6, "F12"}},
+                           [](const Settings &s) { return static_cast<int>(s.mouse.capture_key); },
+                           [](Settings &s, int value) { s.mouse.capture_key = static_cast<CaptureKey>(value); })}},
              std::move(controls),
              std::move(shortcuts)}};
 }

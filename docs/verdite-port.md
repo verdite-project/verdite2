@@ -312,6 +312,11 @@ With mouse look on, A and D strafe (L1, R1) and the arrows still turn; the mouse
 Square (attack), right Triangle (cast), middle Cross (use), as `main` has them. Settings `controls.mouse.look` (on),
 `turn_per_pixel` and `pitch_per_pixel` (1.5 angle units, 4096 a turn), `invert_pitch`.
 
+**The capture key** (`controls.mouse.capture_key`, none), 2026-12-22, lets the pointer go while the player walks and takes
+it back; `main`'s choices are Escape, Tab, `` ` ``, F9, F10 and F12. A click on the picture takes the pointer back too, without
+attacking, and so does closing the game's menu. In menus the key keeps its meaning there. Checked with F9 and Escape on a
+private KWin, by the agent's `state`, which now has `mouseCaptured`. Not checked: a real mouse, Windows.
+
 The agent's `mouse <dx> <dy>` feeds the same motion. Checked 2026-12-02: 100 pixels right turned 150
 and stopped there, back again returned to the same yaw, 50 up and down pitched 75 and back.
 `tests/mouse_look_test.cpp` covers the signs, the stop, the carry and the off switch. Not checked:
@@ -1266,7 +1271,7 @@ has it. The options so far:
   "pitch_sensitivity": 1.0, "move_sensitivity": 1.0, "look_deadzone": 0.15, "move_deadzone": 0.15,
   "look_curve": 1.35, "move_curve": 1.0, "invert_turn": false, "invert_pitch": false,
   "look_acceleration": false, "look_acceleration_max": 2.2, "look_acceleration_s": 0.5},
- "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false},
+ "mouse": {"look": true, "turn_per_pixel": 1.5, "pitch_per_pixel": 1.5, "invert_pitch": false, "capture_key": "none"},
  "keys": {"cross": ["E", "Mouse Middle"]}, "buttons": {"cross": ["a"]}, "map_key": "M", "gyro_aim": true, "rumble": true,
   "item_turn": true, "shortcut_keys": {"hotkey2": ["F"]}},
  "debug": {"enabled": false, "hotkeys": true, "noclip_speed": 7000, "noclip_fast": 4,
@@ -1343,6 +1348,7 @@ pages, Escape) and pad all move about it. Every change is live and saved at once
   document sets. The words are `main`'s where it has the text, else written here and read by no native speaker yet. A
   text without words shows in English, and `tests/words_test.cpp` fails for a row, choice or setup page without them.
   The debug panel, the game's own menu pages and the save states' messages are English.
+- **The Gamepad page** ends with where the sticks are now, before any deadzone, to set a deadzone by.
 - **Controls** are rows of slots, three to a pad button. A slot listens for five seconds (`binding_capture.h`); a
   control given to one button leaves the one it was on. F1, F2, F4 and F11 are the port's and cannot be bound.
 - **Save and Load** close the window first, as both need the game to go on.

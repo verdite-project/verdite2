@@ -198,6 +198,15 @@ constexpr std::array<Choice, 3> language_choices = {{
     {"retranslation", choice(TextLanguage::retranslation)},
     {"japanese", choice(TextLanguage::japanese)},
 }};
+constexpr std::array<Choice, 7> capture_key_choices = {{ // as SDL names them, less "none"
+    {"none", choice(CaptureKey::none)},
+    {"Escape", choice(CaptureKey::escape)},
+    {"Tab", choice(CaptureKey::tab)},
+    {"`", choice(CaptureKey::grave)},
+    {"F9", choice(CaptureKey::f9)},
+    {"F10", choice(CaptureKey::f10)},
+    {"F12", choice(CaptureKey::f12)},
+}};
 constexpr std::array<Choice, 3> interface_language_choices = {{ // main's codes
     {"en", choice(InterfaceLanguage::english)},
     {"pt-BR", choice(InterfaceLanguage::portuguese)},
@@ -228,7 +237,10 @@ struct ChoiceOption {
     int (*get)(const Settings &);
     void (*set)(Settings &, int);
 };
-constexpr std::array<ChoiceOption, 12> choice_options = {{
+constexpr std::array<ChoiceOption, 13> choice_options = {{
+    {"controls.mouse.capture_key", nullptr, capture_key_choices,
+     [](const Settings &s) { return choice(s.mouse.capture_key); },
+     [](Settings &s, int value) { s.mouse.capture_key = static_cast<CaptureKey>(value); }},
     {"interface.language", nullptr, interface_language_choices,
      [](const Settings &s) { return choice(s.interface.language); },
      [](Settings &s, int value) { s.interface.language = static_cast<InterfaceLanguage>(value); }},

@@ -116,7 +116,8 @@ TEST_CASE("every row and page of the windows has its words") {
     for (const char *written : {"Settings", "Setup", "Ready", "These choices will be applied:", "Set everything to",
                                 "Keep as is", "Custom", "Step 1 of 6", "Update available", "Open the download page",
                                 "Skip this version", "Later", "Verdite2 v0.9 is out. You have v0.8.",
-                                "Area 3, upper floor", "R3 or G to close", "No gamepad is connected."})
+                                "Area 3, upper floor", "R3 or G to close", "No gamepad is connected.",
+                                "Left stick -0.50, +0.25. Right stick +0.00, +1.00."})
         texts.add(std::string(written));
     const std::string table = shipped_table();
     REQUIRE(texts.all.size() > 300);

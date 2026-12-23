@@ -76,6 +76,8 @@ MouseTurn host_take_mouse_turn();
 u32 host_read_pad();
 // The gamepad's sticks (or the agent's), -1 to 1, right and down positive.
 RawSticks host_read_sticks();
+// Whether the mouse is the view now, and not a pointer.
+[[nodiscard]] bool host_mouse_captured();
 // A gamepad that is plugged in. Two of one model cannot be told apart from run to run.
 struct GamepadDevice {
     std::string model; // SDL's GUID: what controls.gamepad keeps

@@ -78,7 +78,8 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 |---|---|---|
 | 2D, 2D with acceleration, 3D | 2D | in; "2D with acceleration" is `controls.analog.look_acceleration` |
 | Inverted camera; stick and mouse sensitivity | off; x1 | in |
-| Stick turns at once; its ease, dead stop, either stick off, four inverts | on; the rest off | in, on the Gamepad page; without `main`'s live readout of the sticks |
+| Stick turns at once; its ease, dead stop, either stick off, four inverts | on; the rest off | in, on the Gamepad page, with `main`'s live readout of the sticks |
+| Capture key: lets the pointer go in play and takes it back | none | in, `main`'s seven choices |
 | Keyboard and mouse layout: W A S D, Space attacks, F uses, Q casts, Tab and Escape the menu | | in since 2026-12-22; before that a layout of its own, in which a left click did not attack |
 | Gyro: held item, drawn bow | on | in |
 | Rumble; HD rumble | on; on | in; HD not felt on a real pad |

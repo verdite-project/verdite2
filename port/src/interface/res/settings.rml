@@ -3,7 +3,7 @@
 	<title>Settings</title>
 	<link type="text/rcss" href="style.rcss"/>
 </head>
-<!-- The settings window (port/src/interface/settings_window.cpp fills #tabs, #heading, #warning, #rows, #help and #prompts; body.aside, on
+<!-- The settings window (port/src/interface/settings_window.cpp fills #tabs, #heading, #warning, #rows, #readout, #help and #prompts; body.aside, on
      the pages that change the picture, leaves the left of it to be seen and has the help below the rows) -->
 <body>
 	<div id="shade"></div>
@@ -22,6 +22,7 @@
 						<div id="heading"></div>
 						<div id="warning"></div>
 						<div id="page"><div id="rows"></div></div>
+						<div id="readout"></div>
 						<div id="help-below"></div>
 					</div>
 					<div id="help"></div>

@@ -1926,3 +1926,23 @@ Se aplicarán estas opciones:
 Update available
 Atualização disponível
 Actualización disponible
+
+Left stick {}, {}. Right stick {}, {}.
+Analógico esquerdo {}, {}. Analógico direito {}, {}.
+Stick izquierdo {}, {}. Stick derecho {}, {}.
+
+Capture key
+Tecla de captura
+Tecla de captura
+
+Lets the pointer go while you walk, and takes it back; a click on the picture takes it back too. The key then does nothing else in play: Escape and Tab no longer open the game's menu from there.
+Solta o ponteiro enquanto você anda e o prende de novo; um clique na imagem também o prende. A tecla não faz mais nada durante o jogo: Escape e Tab deixam de abrir o menu do jogo.
+Suelta el puntero mientras caminas y lo vuelve a capturar; un clic en la imagen también lo captura. La tecla no hace nada más durante el juego: Escape y Tab dejan de abrir el menú del juego.
+
+Escape
+Escape
+Escape
+
+Tab
+Tab
+Tab
