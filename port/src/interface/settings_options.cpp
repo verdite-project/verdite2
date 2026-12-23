@@ -164,7 +164,15 @@ OptionSection updates_section(const RowMaker &rows, const std::shared_ptr<const 
 OptionPage interface_page(const RowMaker &rows, const std::shared_ptr<const SettingsAccess> &access) {
     return {"Interface",
             {{"",
-              {rows.choice({"interface.accent", "Accent colour", "Titles, values and what is chosen."},
+              {rows.choice({"interface.language", "Interface language",
+                            "The language of these windows and the setup. The game's own is Language, on the Gameplay "
+                            "page."},
+                           {{0, "English"}, {1, "Português (Brasil)"}, {2, "Español (Latinoamérica)"}},
+                           [](const Settings &s) { return static_cast<int>(s.interface.language); },
+                           [](Settings &s, int value) {
+                               s.interface.language = static_cast<InterfaceLanguage>(value);
+                           }),
+               rows.choice({"interface.accent", "Accent colour", "Titles, values and what is chosen."},
                            {{0, "Gold"}, {1, "Blue"}, {2, "Purple"}, {3, "Crimson"}, {4, "Emerald"}, {5, "Amber"},
                             {6, "Teal"}, {7, "Slate"}},
                            [](const Settings &s) { return static_cast<int>(s.interface.accent); },

@@ -198,6 +198,11 @@ constexpr std::array<Choice, 3> language_choices = {{
     {"retranslation", choice(TextLanguage::retranslation)},
     {"japanese", choice(TextLanguage::japanese)},
 }};
+constexpr std::array<Choice, 3> interface_language_choices = {{ // main's codes
+    {"en", choice(InterfaceLanguage::english)},
+    {"pt-BR", choice(InterfaceLanguage::portuguese)},
+    {"es-419", choice(InterfaceLanguage::spanish)},
+}};
 constexpr std::array<Choice, 8> accent_choices = {{
     {"gold", choice(InterfaceAccent::gold)},
     {"blue", choice(InterfaceAccent::blue)},
@@ -223,7 +228,10 @@ struct ChoiceOption {
     int (*get)(const Settings &);
     void (*set)(Settings &, int);
 };
-constexpr std::array<ChoiceOption, 11> choice_options = {{
+constexpr std::array<ChoiceOption, 12> choice_options = {{
+    {"interface.language", nullptr, interface_language_choices,
+     [](const Settings &s) { return choice(s.interface.language); },
+     [](Settings &s, int value) { s.interface.language = static_cast<InterfaceLanguage>(value); }},
     {"interface.accent", nullptr, accent_choices, [](const Settings &s) { return choice(s.interface.accent); },
      [](Settings &s, int value) { s.interface.accent = static_cast<InterfaceAccent>(value); }},
     {"interface.background", nullptr, background_choices,

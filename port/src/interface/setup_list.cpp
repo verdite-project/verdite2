@@ -307,7 +307,7 @@ std::string SetupList::help_rml(int row) const {
     if (line->kind == LineKind::tier) {
         std::string out = help_block(tier_label, "");
         for (const verdite::SetupTier *tier : view_.tiers)
-            out += "<p><b>" + rml_escaped(tier->label) + "</b>: " + rml_escaped(tier->help) + "</p>";
+            out += "<p><b>" + rml_escaped(tier->label) + "</b>: <span>" + rml_escaped(tier->help) + "</span></p>";
         return out;
     }
     if (line->kind == LineKind::option)

@@ -104,7 +104,8 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question |
 | The settings window | in, F1 (`verdite-port.md`, "The settings window"); the game stands still behind it, which `main`'s does not. `main`'s colour presets, without its free colour pickers. |
 | Show FPS | in, off |
-| First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: Brazilian Portuguese and Latin American Spanish, which all 114 of `main`'s setup texts and part of its settings pages have |
+| The windows' language: English, Brazilian Portuguese, Latin American Spanish | in, English by default, on the Interface page; the whole window and the setup, where `main` has the setup and part of its pages. `main`'s framework menus also in Japanese, Chinese and French: not carried, the port has none of those menus |
+| First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs) |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | in, modern by default, with `main`'s finer switches ("The text's fonts" in the port doc), and its button that rebuilds them from the disc's letters |
 | Languages: English, Retranslation, Japanese | in, English by default; Japanese from the player's own disc, at the next start ("Japanese" in the port doc). The Retranslation's workbook can be imported, and setup asks for the language and the Japanese disc |
 

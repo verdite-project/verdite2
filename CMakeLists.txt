@@ -260,7 +260,7 @@ file(GLOB KF_UI_FONTS CONFIGURE_DEPENDS RELATIVE ${CMAKE_SOURCE_DIR}/libverdite/
   ${CMAKE_SOURCE_DIR}/libverdite/res/fonts/*.ttf)
 file(GLOB KF_UI_DOCUMENTS CONFIGURE_DEPENDS RELATIVE ${CMAKE_SOURCE_DIR}/port/src/interface/res
   ${CMAKE_SOURCE_DIR}/port/src/interface/res/*.rml ${CMAKE_SOURCE_DIR}/port/src/interface/res/*.rcss
-  ${CMAKE_SOURCE_DIR}/port/src/interface/res/*.alpha)
+  ${CMAKE_SOURCE_DIR}/port/src/interface/res/*.alpha ${CMAKE_SOURCE_DIR}/port/src/interface/res/*.txt)
 set(KF_UI_ENTRIES)
 set(KF_UI_FILES)
 foreach(name ${KF_UI_FONTS})
@@ -289,6 +289,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/interface/menu_input.cpp
   port/src/interface/notices.cpp
   port/src/interface/rml.cpp
+  port/src/interface/words.cpp
   port/src/interface/settings_options.cpp
   port/src/interface/settings_window.cpp
   port/src/interface/setup_list.cpp
@@ -719,6 +720,16 @@ if(doctest_FOUND)
   target_link_libraries(theme_test PRIVATE doctest::doctest)
   target_compile_options(theme_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME theme COMMAND theme_test)
+
+  add_executable(words_test tests/words_test.cpp port/src/interface/words.cpp
+    port/src/interface/settings_options.cpp port/src/interface/setup_list.cpp port/src/interface/setup_spec.cpp
+    port/src/platform/binding_rows.cpp port/src/platform/key_bindings.cpp port/src/platform/settings.cpp
+    port/src/platform/settings_file.cpp port/src/platform/shortcut_keys.cpp)
+  target_include_directories(words_test PRIVATE port/include port/src/interface)
+  target_compile_definitions(words_test PRIVATE KF_WORDS="${CMAKE_SOURCE_DIR}/port/src/interface/res/words.txt")
+  target_link_libraries(words_test PRIVATE verdite cjson doctest::doctest)
+  target_compile_options(words_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME words COMMAND words_test)
 
   add_executable(settings_options_test tests/settings_options_test.cpp port/src/interface/settings_options.cpp
     port/src/platform/binding_rows.cpp port/src/platform/key_bindings.cpp port/src/platform/settings.cpp

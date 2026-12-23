@@ -2,6 +2,7 @@
 #include "notices.h"
 #include "theme.h"
 #include "window.h"
+#include "words.h"
 
 #include <kf/platform/settings.h>
 
@@ -49,6 +50,8 @@ struct Shell {
     std::vector<std::unique_ptr<InterfaceWindow>> windows = make_interface_windows();
     std::set<std::string_view> documents_shown;
     Theme theme;                                 // the screen's now
+    InterfaceLanguage language = InterfaceLanguage::english; // the words' now
+    std::unique_ptr<const Words> words;          // none in English
     int pictures = 0; // since counted_since_ms, for the frame rate
     Uint64 counted_since_ms = 0;
     double frame_rate = 0;
@@ -101,6 +104,29 @@ void follow_theme(verdite::ui::Screen &on) {
         return;
     shell->theme = wanted;
     on.restyle([wanted](std::string_view rcss) { return themed_sheet(rcss, wanted); });
+}
+
+std::unique_ptr<const Words> words_in(InterfaceLanguage language) {
+    if (language == InterfaceLanguage::english)
+        return nullptr;
+    const auto assets = kf2_ui_assets();
+    const auto table = std::ranges::find(assets, "words.txt", &verdite::ui::Asset::path);
+    if (table == assets.end())
+        return nullptr;
+    const std::string_view text(reinterpret_cast<const char *>(table->bytes.data()), table->bytes.size());
+    return std::make_unique<const Words>(text, language);
+}
+
+// The documents are let go, to be written again in the new language.
+void follow_language(verdite::ui::Screen &on) {
+    if (shell->language == settings().interface.language)
+        return;
+    shell->language = settings().interface.language;
+    shell->words = words_in(shell->language);
+    on.translate([](std::string_view text) { return shell->words ? shell->words->said(text) : std::nullopt; });
+    for (const auto &window : shell->windows)
+        on.unload(window->document());
+    shell->documents_shown.clear();
 }
 
 // A dp in pixels: the largest window (style.rcss: 1200 x 760 dp) with a margin
@@ -259,7 +285,7 @@ void draw_notices(verdite::ui::Screen &on, int width_px) {
     float top = margin_dp * dp;
     for (const Notices::Shown &notice : shell->notices.at(SDL_GetTicks())) {
         const float width = std::min(width_dp * dp, static_cast<float>(width_px) - 2 * margin_dp * dp);
-        const auto lines = canvas.wrap(notice.text, width - (2 * pad_dp + bar_dp) * dp, text_dp * dp);
+        const auto lines = canvas.wrap(interface_said(notice.text), width - (2 * pad_dp + bar_dp) * dp, text_dp * dp);
         const float line_height = canvas.text_size("X", text_dp * dp).y;
         const float height = line_height * static_cast<float>(lines.size()) + 2 * pad_dp * dp;
         const float away = (1.0f - notice.in_place) * (width + 2 * margin_dp * dp);
@@ -368,6 +394,7 @@ const verdite::ui::Frame *interface_frame(int width_px, int height_px) {
     on->resize(width_px, height_px, px_per_dp(width_px, height_px));
     follow_theme(*on);
     give_actions(*on);
+    follow_language(*on);
     show_documents(*on);
     for (const auto &window : shell->windows)
         if (window->is_open())
@@ -377,6 +404,13 @@ const verdite::ui::Frame *interface_frame(int width_px, int height_px) {
         draw_frame_rate(*on);
     follow_typing(on->wants_text());
     return &on->draw();
+}
+
+std::string interface_said(std::string_view english) {
+    if (shell && shell->words)
+        if (auto said = shell->words->said(english))
+            return *std::move(said);
+    return std::string(english);
 }
 
 void interface_notice(std::string_view text) {

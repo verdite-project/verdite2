@@ -60,8 +60,25 @@ public:
     }
     void SetClipboardText(const Rml::String &text) override { host_.set_clipboard(text); }
     void GetClipboardText(Rml::String &text) override { text = host_.clipboard(); }
+    int TranslateString(Rml::String &translated, const Rml::String &input) override {
+        translated = input;
+        const char *space = " \t\r\n";
+        const std::size_t start = input.find_first_not_of(space);
+        if (!say_ || start == Rml::String::npos) {
+            return 0;
+        }
+        const std::size_t end = input.find_last_not_of(space) + 1;
+        const std::optional<std::string> said = say_(Rml::StringUtilities::DecodeRml(input.substr(start, end - start)));
+        if (!said) {
+            return 0;
+        }
+        translated.replace(start, end - start, rml_escaped(*said));
+        return 1;
+    }
+    void set_say(std::function<std::optional<std::string>(std::string_view)> say) { say_ = std::move(say); }
 
 private:
+    std::function<std::optional<std::string>(std::string_view)> say_;
     ScreenHost &host_;
 };
 
@@ -576,6 +593,10 @@ void Screen::restyle(std::function<std::string(std::string_view)> change) {
     for (const auto &[document, path] : state_->actions.names) {
         document->ReloadStyleSheet();
     }
+}
+
+void Screen::translate(std::function<std::optional<std::string>(std::string_view)> say) {
+    state_->ties.set_say(std::move(say));
 }
 
 Document *Screen::load(std::string_view path) {

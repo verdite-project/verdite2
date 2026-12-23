@@ -1,0 +1,1928 @@
+# The interface's texts: the English in the code, then Brazilian Portuguese, then
+# Latin American Spanish, a line each and a blank line between texts. {} stands for
+# whatever the text has there, in the same order in each. A text without its lines
+# here is shown in English. From main's translations where it has the text.
+
+D-Up
+D-Cima
+D-Arriba
+
+D-Down
+D-Baixo
+D-Abajo
+
+D-Left
+D-Esquerda
+D-Izquierda
+
+D-Right
+D-Direita
+D-Derecha
+
+Left bumper
+Botão superior esquerdo
+Botón superior izquierdo
+
+Right bumper
+Botão superior direito
+Botón superior derecho
+
+Left trigger
+Gatilho esquerdo
+Gatillo izquierdo
+
+Right trigger
+Gatilho direito
+Gatillo derecho
+
+Left stick press
+Clique do analógico esquerdo
+Clic del stick izquierdo
+
+Right stick press
+Clique do analógico direito
+Clic del stick derecho
+
+Start
+Start
+Start
+
+The built-in Retranslation is in use
+A Retradução incorporada está em uso
+Se usa la Retraducción incorporada
+
+The port's fonts are back
+As fontes do port estão de volta
+Las fuentes del port están de vuelta
+
+The fonts are now the disc's letters
+As fontes agora são as letras do disco
+Las fuentes ahora son las letras del disco
+
+No gamepad is connected.
+Nenhum controle conectado.
+No hay ningún control conectado.
+
+Set everything to
+Definir tudo como
+Poner todo en
+
+Summary
+Resumo
+Resumen
+
+Choose an option for each row, or set them all at once. Balanced keeps the PlayStation's look and feel and fixes what the hardware got wrong.
+Escolha uma opção para cada linha, ou defina todas de uma vez. Equilibrado mantém a aparência e a sensação do PlayStation e corrige o que o hardware errava.
+Elige una opción para cada fila, o ponlas todas a la vez. Equilibrado mantiene el aspecto y la sensación de la PlayStation y corrige lo que el hardware hacía mal.
+
+HD rumble, and the pad's gyro aims a drawn bow and turns an item you are shown.
+Vibração HD, e o giroscópio do controle mira um arco puxado e gira um item mostrado.
+Vibración HD, y el giroscopio del control apunta un arco tensado y gira un objeto que se te muestra.
+
+As twin stick, but holding the right stick out speeds the turn up to 2.2 times. Enemy turn speed rises to x2.25 to match.
+Como dois analógicos, mas manter o analógico direito empurrado acelera o giro em até 2,2 vezes. A velocidade de giro dos inimigos sobe para x2.25 para compensar.
+Como dos sticks, pero mantener empujado el stick derecho acelera el giro hasta 2,2 veces. La velocidad de giro de los enemigos sube a x2.25 para compensarlo.
+
+Choose again how King's Field should look, sound and control. Your current settings are kept until you finish.
+Escolha de novo a aparência, o som e os controles de King's Field. Suas configurações atuais são mantidas até você concluir.
+Elige de nuevo cómo se ve, suena y se controla King's Field. Tus ajustes actuales se mantienen hasta que termines.
+
+Before you play, choose how King's Field should look, sound and control. Everything here can be changed later: F1 opens the settings, and the setup can be run again from the game's menu (Circle or B on the pad, Tab on the keyboard): Port Settings, Display, Run Setup.
+Antes de jogar, escolha a aparência, o som e os controles de King's Field. Tudo aqui pode ser mudado depois: F1 abre as configurações, e a configuração inicial pode ser refeita pelo menu do jogo (Círculo ou B no controle, Tab no teclado): Port Settings, Display, Run Setup.
+Antes de jugar, elige cómo se ve, suena y se controla King's Field. Todo se puede cambiar después: F1 abre los ajustes, y la configuración inicial se puede repetir desde el menú del juego (Círculo o B en el control, Tab en el teclado): Port Settings, Display, Run Setup.
+
+The game as the PlayStation ran it.
+O jogo como o PlayStation o rodava.
+El juego como lo ejecutaba la PlayStation.
+
+That look and feel, with what the hardware got wrong fixed.
+Aquela aparência e sensação, com o que o hardware errava corrigido.
+Ese aspecto y esa sensación, con lo que el hardware hacía mal corregido.
+
+The port's enhancements.
+As melhorias do port.
+Las mejoras del port.
+
+Modern (recommended)
+Moderno (recomendado)
+Moderno (recomendado)
+
+next page
+próxima página
+página siguiente
+
+Confirm, or a click, on a slot, then press what you want there. Delete empties it. What the buttons do is the default: King's Field has a control configuration screen of its own, and remapping there moves them.
+Confirme, ou clique, em um espaço e pressione o que quiser ali. Delete o esvazia. O que os botões fazem é o padrão: King's Field tem sua própria tela de configuração dos controles, e remapear lá os move.
+Confirma, o haz clic, en una ranura y pulsa lo que quieras ahí. Delete lo vacía. Lo que hacen los botones es lo predeterminado: King's Field tiene su propia pantalla de configuración de controles, y reasignar allí los mueve.
+
+Needs Perspective-correct textures.
+Requer Texturas com correção de perspectiva.
+Requiere Texturas con corrección de perspectiva.
+
+Needs Per-pixel lighting.
+Requer Iluminação por pixel.
+Requiere Iluminación por píxel.
+
+Needs Shortcuts.
+Requer Atalhos.
+Requiere Atajos.
+
+Needs Reload the last save on death.
+Requer Recarregar o último save ao morrer.
+Requiere Recargar la última partida al morir.
+
+Needs Cursor memory.
+Requer Memória do cursor.
+Requiere Memoria del cursor.
+
+Needs NPC dialogue.
+Requer Diálogo com NPCs.
+Requiere Diálogo con NPC.
+
+Needs a wide picture.
+Requer uma imagem larga.
+Requiere una imagen ancha.
+
+Not used by the 3D controls.
+Não usado pelos controles 3D.
+No se usa con los controles 3D.
+
+Needs Look acceleration.
+Requer Aceleração da câmera.
+Requiere Aceleración de la cámara.
+
+Needs Stick eases in and out.
+Requer O analógico acelera e freia aos poucos.
+Requiere El stick acelera y frena poco a poco.
+
+Updates
+Atualizações
+Actualizaciones
+
+Check for updates
+Procurar atualizações
+Buscar actualizaciones
+
+Asks GitHub for a newer release as the game starts, at most once an hour. Nothing is downloaded.
+Pergunta ao GitHub por uma versão mais nova quando o jogo inicia, no máximo uma vez por hora. Nada é baixado.
+Pregunta a GitHub por una versión más nueva al iniciar el juego, como mucho una vez por hora. No se descarga nada.
+
+Get the newer release
+Obter a versão mais nova
+Obtener la versión más nueva
+
+A newer release is out. This opens its page in your browser.
+Saiu uma versão mais nova. Isto abre a página dela no navegador.
+Hay una versión más nueva. Esto abre su página en tu navegador.
+
+Accent colour
+Cor de destaque
+Color de acento
+
+Titles, values and what is chosen.
+Títulos, valores e o que está escolhido.
+Títulos, valores y lo que está elegido.
+
+Gold
+Dourado
+Dorado
+
+Background colour
+Cor de fundo
+Color de fondo
+
+The windows, and the text to go with them.
+As janelas, e o texto para combinar com elas.
+Las ventanas, y el texto a juego con ellas.
+
+Navy
+Azul-marinho
+Azul marino
+
+Pictures shown a second, at the top left.
+Imagens mostradas por segundo, no canto superior esquerdo.
+Imágenes mostradas por segundo, arriba a la izquierda.
+
+Scales the whole interface.
+Ajusta o tamanho de toda a interface.
+Ajusta el tamaño de toda la interfaz.
+
+Debug tools
+Ferramentas de depuração
+Herramientas de depuración
+
+Noclip, invincibility, warps, the character and the items. Shift+F2 opens their panel.
+Noclip, invencibilidade, teletransportes, o personagem e os itens. Shift+F2 abre o painel.
+Noclip, invencibilidad, teletransportes, el personaje y los objetos. Shift+F2 abre su panel.
+
+Picture
+Imagem
+Imagen
+
+Borderless covers the screen as a window the desktop presents. F11 switches between the window and the whole screen.
+Sem bordas cobre a tela como uma janela apresentada pela área de trabalho. F11 alterna entre a janela e a tela cheia.
+Sin bordes cubre la pantalla como una ventana que presenta el escritorio. F11 cambia entre la ventana y la pantalla completa.
+
+How wide the picture is. 4:3 is the original's.
+A largura da imagem. 4:3 é a original.
+Lo ancha que es la imagen. 4:3 es la original.
+
+Downsample to 240 lines
+Reduzir para 240 linhas
+Reducir a 240 líneas
+
+Renders at the chosen resolution, then averages it back to the original 240 lines: smooth edges that keep the PSX's pixels.
+Renderiza na resolução escolhida e depois tira a média de volta às 240 linhas originais: bordas suaves que mantêm os pixels do PSX.
+Renderiza a la resolución elegida y luego la promedia de vuelta a las 240 líneas originales: bordes suaves que conservan los píxeles de la PSX.
+
+CRT shader
+Shader CRT
+Shader CRT
+
+The picture as an old television shows it.
+A imagem como uma televisão antiga a mostra.
+La imagen como la muestra un televisor antiguo.
+
+Picture only: the game's own speed does not change with this. Smooths the camera, your movement and everything that moves; 15 is the game's own, with nothing drawn between.
+Só a imagem: a velocidade do jogo não muda com isto. Suaviza a câmera, seu movimento e tudo o que se move; 15 é a do próprio jogo, sem nada desenhado no meio.
+Solo la imagen: la velocidad del juego no cambia con esto. Suaviza la cámara, tu movimiento y todo lo que se mueve; 15 es la del propio juego, sin nada dibujado en medio.
+
+Unlimited
+Ilimitada
+Ilimitada
+
+Enhancements
+Melhorias
+Mejoras
+
+Perspective-correct textures
+Texturas com correção de perspectiva
+Texturas con corrección de perspectiva
+
+Stops textures swimming on floors, walls and stairs.
+Impede que as texturas ondulem em pisos, paredes e escadas.
+Evita que las texturas ondulen en suelos, paredes y escaleras.
+
+Sub-pixel corners
+Vértices com precisão de subpixel
+Vértices con precisión de subpíxel
+
+Corners keep their fractions of a pixel: models do not wobble, and small pieces of them do not vanish.
+Os vértices mantêm suas frações de pixel: os modelos não tremem e pedaços pequenos deles não somem.
+Los vértices conservan sus fracciones de píxel: los modelos no tiemblan y sus partes pequeñas no desaparecen.
+
+What is nearer covers what is further at every pixel, instead of whole faces drawn in order.
+O que está mais perto cobre o que está mais longe em cada pixel, em vez de faces inteiras desenhadas em ordem.
+Lo que está más cerca cubre lo que está más lejos en cada píxel, en vez de caras enteras dibujadas en orden.
+
+Shading
+Sombreamento
+Sombreado
+
+Crosshatch, plain or smooth gradients.
+Gradientes quadriculados, simples ou suaves.
+Degradados tramados, simples o suaves.
+
+Dither (original)
+Pontilhado (original)
+Tramado (original)
+
+None
+Nenhum
+Ninguno
+
+Smooth (24-bit)
+Suave (24 bits)
+Suave (24 bits)
+
+Shades corners. Lower is cheaper.
+Escurece os cantos. Mais baixo custa menos.
+Sombrea las esquinas. Más bajo cuesta menos.
+
+Off
+Desligado
+Desactivado
+
+Low
+Baixo
+Bajo
+
+Medium
+Médio
+Medio
+
+High
+Alto
+Alto
+
+Texture filtering
+Filtragem de texturas
+Filtrado de texturas
+
+Steadies textures seen at a glancing angle.
+Estabiliza texturas vistas em ângulo rasante.
+Estabiliza las texturas vistas en ángulo rasante.
+
+Trilinear
+Trilinear
+Trilineal
+
+Per-pixel lighting
+Iluminação por pixel
+Iluminación por píxel
+
+Lights and darkens surfaces at every pixel instead of blending between their corners.
+Ilumina e escurece as superfícies em cada pixel, em vez de misturar entre os vértices.
+Ilumina y oscurece las superficies en cada píxel, en vez de mezclar entre sus vértices.
+
+Still water mirrors the world. Costs a second view of it.
+Água parada reflete o mundo. Custa uma segunda visão dele.
+El agua quieta refleja el mundo. Cuesta una segunda vista de él.
+
+The deeper the water, the less is seen through it.
+Quanto mais funda a água, menos se vê através dela.
+Cuanto más honda es el agua, menos se ve a través de ella.
+
+The water swells, and ripples where something moves in it.
+A água ondula, e se agita onde algo se move nela.
+El agua se mece, y se ondula donde algo se mueve en ella.
+
+Needs the Modern font.
+Requer a fonte Moderna.
+Requiere la fuente Moderna.
+
+The Retranslation is always in the Modern font.
+A Retradução está sempre na fonte Moderna.
+La Retraducción está siempre en la fuente Moderna.
+
+Needs the Retranslation, the Language on the Gameplay page.
+Requer a Retradução, o Idioma na página Jogabilidade.
+Requiere la Retraducción, el Idioma en la página Jugabilidad.
+
+Text
+Texto
+Texto
+
+Font
+Fonte
+Fuente
+
+Modern: the port's lettering, with lower case, even spacing and redrawn signs and dialogue. Classic: the game's own letters.
+Moderna: as letras do port, com minúsculas, espaçamento uniforme e placas e diálogos redesenhados. Clássica: as letras do próprio jogo.
+Moderna: las letras del port, con minúsculas, espaciado uniforme y letreros y diálogos redibujados. Clásica: las letras del propio juego.
+
+Classic
+Clássica
+Clásica
+
+Signs and dialogue in the new fonts
+Placas e diálogos nas novas fontes
+Letreros y diálogos en las nuevas fuentes
+
+Signs, dialogue, descriptions and place cards redrawn. Off shows the disc's own.
+Placas, diálogos, descrições e cartões de lugar redesenhados. Desligado mostra os do disco.
+Letreros, diálogos, descripciones y tarjetas de lugar redibujados. Desactivado muestra los del disco.
+
+Normal capitalisation
+Maiúsculas e minúsculas normais
+Mayúsculas y minúsculas normales
+
+Menus, names and messages as Use Item, Short Sword, Level up. Off keeps the game's capitals.
+Menus, nomes e mensagens como Use Item, Short Sword, Level up. Desligado mantém as maiúsculas do jogo.
+Menús, nombres y mensajes como Use Item, Short Sword, Level up. Desactivado mantiene las mayúsculas del juego.
+
+Proportional spacing in signs and dialogue
+Espaçamento proporcional em placas e diálogos
+Espaciado proporcional en letreros y diálogos
+
+Letters placed by their shape and lines wrapped by their width. Applies to the next sign shown.
+Letras posicionadas pela forma e linhas quebradas pela largura. Vale para a próxima placa mostrada.
+Letras colocadas según su forma y líneas cortadas según su ancho. Se aplica al próximo letrero que se muestre.
+
+Proportional spacing in menus
+Espaçamento proporcional nos menus
+Espaciado proporcional en los menús
+
+The same for menu labels. Numbers stay in their columns.
+O mesmo para os textos dos menus. Os números ficam em suas colunas.
+Lo mismo para los textos de los menús. Los números se quedan en sus columnas.
+
+Shadow under signs and dialogue
+Sombra sob placas e diálogos
+Sombra bajo letreros y diálogos
+
+A dark shadow a pixel down and right of the letters, fading with them.
+Uma sombra escura um pixel abaixo e à direita das letras, que some com elas.
+Una sombra oscura un píxel abajo y a la derecha de las letras, que se desvanece con ellas.
+
+Shadow under menu text
+Sombra sob o texto dos menus
+Sombra bajo el texto de los menús
+
+The same for menu labels, numbers and the short messages in play.
+O mesmo para textos de menu, números e as mensagens curtas durante o jogo.
+Lo mismo para textos de menú, números y los mensajes cortos durante el juego.
+
+Retranslated signs and dialogue
+Placas e diálogos retraduzidos
+Letreros y diálogos retraducidos
+
+The Retranslation's signs, dialogue, descriptions and place cards.
+As placas, diálogos, descrições e cartões de lugar da Retradução.
+Los letreros, diálogos, descripciones y tarjetas de lugar de la Retraducción.
+
+Retranslated menus and names
+Menus e nomes retraduzidos
+Menús y nombres retraducidos
+
+The Retranslation's menu labels, item names and short messages.
+Os textos de menu, nomes de itens e mensagens curtas da Retradução.
+Los textos de menú, nombres de objetos y mensajes cortos de la Retraducción.
+
+Import the Retranslation's workbook
+Importar a planilha da Retradução
+Importar la hoja de cálculo de la Retraducción
+
+For translators: the Mod EN column of KF2_retranslation.ods, in the retranslation folder beside the settings, in place of the built-in words. Save the workbook first.
+Para tradutores: a coluna Mod EN de KF2_retranslation.ods, na pasta retranslation ao lado das configurações, no lugar das palavras incorporadas. Salve a planilha antes.
+Para traductores: la columna Mod EN de KF2_retranslation.ods, en la carpeta retranslation junto a los ajustes, en lugar de las palabras incorporadas. Guarda antes la hoja de cálculo.
+
+Read the workbook at start
+Ler a planilha ao iniciar
+Leer la hoja de cálculo al iniciar
+
+Off: the built-in words are used until you import it.
+Desligado: as palavras incorporadas são usadas até você importá-la.
+Desactivado: se usan las palabras incorporadas hasta que la importes.
+
+Use the built-in Retranslation
+Usar a Retradução incorporada
+Usar la Retraducción incorporada
+
+Until the workbook is read again.
+Até a planilha ser lida de novo.
+Hasta que se vuelva a leer la hoja de cálculo.
+
+Restore the port's fonts
+Restaurar as fontes do port
+Restaurar las fuentes del port
+
+The Modern font's letters are pictures in the fonts folder beside the settings, for you to redraw. This writes the port's own over them, your changes included.
+As letras da fonte Moderna são imagens na pasta fonts ao lado das configurações, para você redesenhar. Isto grava as do port por cima, incluindo suas mudanças.
+Las letras de la fuente Moderna son imágenes en la carpeta fonts junto a los ajustes, para que las redibujes. Esto escribe las del port encima, incluidos tus cambios.
+
+Rebuild the fonts from the disc
+Reconstruir as fontes a partir do disco
+Reconstruir las fuentes desde el disco
+
+Writes the game's original letters, cut from your disc, over the fonts folder's, your changes included.
+Grava as letras originais do jogo, recortadas do seu disco, por cima das da pasta fonts, incluindo suas mudanças.
+Escribe las letras originales del juego, recortadas de tu disco, encima de las de la carpeta fonts, incluidos tus cambios.
+
+How far ahead the map is drawn, in floor tiles. The game stops at 10.5; past it the map is drawn further, up to 15, and the reflections see it too. The game's fog is unchanged, so in a fogged area what is added is drawn in the dark.
+Até onde o mapa é desenhado à frente, em ladrilhos do piso. O jogo para em 10,5; além disso o mapa é desenhado mais longe, até 15, e os reflexos também o veem. A neblina do jogo não muda, então numa área com neblina o que é acrescentado é desenhado no escuro.
+Hasta dónde se dibuja el mapa por delante, en baldosas del suelo. El juego se detiene en 10,5; más allá el mapa se dibuja más lejos, hasta 15, y los reflejos también lo ven. La niebla del juego no cambia, así que en una zona con niebla lo añadido se dibuja en la oscuridad.
+
+How far from the camera the enhancements reach, in floor tiles. Past it a surface is drawn the game's own way: no per-pixel lighting, texture filtering, ripples, ambient occlusion or reflections.
+Até que distância da câmera as melhorias chegam, em ladrilhos do piso. Além dela uma superfície é desenhada como o jogo a desenha: sem iluminação por pixel, filtragem de texturas, ondulações, oclusão de ambiente ou reflexos.
+Hasta qué distancia de la cámara llegan las mejoras, en baldosas del suelo. Más allá una superficie se dibuja como la dibuja el juego: sin iluminación por píxel, filtrado de texturas, ondas, oclusión ambiental ni reflejos.
+
+Experimental
+Experimental
+Experimental
+
+Volume
+Volume
+Volumen
+
+Everything's level. Heard once the game goes on.
+O nível de tudo. Ouvido quando o jogo continuar.
+El nivel de todo. Se oye cuando el juego continúa.
+
+Game
+Jogo
+Juego
+
+Sound effects and the music in play.
+Efeitos sonoros e a música durante o jogo.
+Efectos de sonido y la música durante el juego.
+
+Movies
+Filmes
+Vídeos
+
+The sound streamed off the disc.
+O som transmitido do disco.
+El sonido que se transmite desde el disco.
+
+No sound at all, whatever the volumes say.
+Nenhum som, digam o que disserem os volumes.
+Ningún sonido, digan lo que digan los volúmenes.
+
+Quality
+Qualidade
+Calidad
+
+Interpolation
+Interpolação
+Interpolación
+
+How music and sound effects are resampled: the console's soft filter, or sharper and brighter.
+Como a música e os efeitos sonoros são reamostrados: o filtro suave do console, ou mais nítido e brilhante.
+Cómo se remuestrean la música y los efectos de sonido: el filtro suave de la consola, o más nítido y brillante.
+
+Gaussian (original)
+Gaussiana (original)
+Gaussiana (original)
+
+Cubic
+Cúbica
+Cúbica
+
+Sinc
+Sinc
+Sinc
+
+Reverb
+Reverberação
+Reverberación
+
+The console's reverb, or a denser, smoother one sized from the same room settings.
+A reverberação do console, ou uma mais densa e suave com o tamanho dado pelos mesmos ajustes de sala.
+La reverberación de la consola, o una más densa y suave con el tamaño que dan los mismos ajustes de sala.
+
+Enhanced
+Melhorada
+Mejorada
+
+Original, unfiltered
+Original, sem filtro
+Original, sin filtro
+
+Positional audio
+Áudio posicional
+Audio posicional
+
+Sound effects stay where they come from as you move and turn. Headphones adds front and back.
+Os efeitos sonoros ficam de onde vêm enquanto você anda e gira. Fones de ouvido acrescentam frente e trás.
+Los efectos de sonido se quedan donde se originan mientras te mueves y giras. Los audífonos añaden delante y detrás.
+
+Speakers
+Alto-falantes
+Altavoces
+
+Headphones
+Fones de ouvido
+Audífonos
+
+Pad buttons
+Botões do controle
+Botones del control
+
+Reset to defaults
+Restaurar o padrão
+Restablecer los valores predeterminados
+
+W A S D walk and strafe, the arrows walk and turn, Space and the left button attack, F and the middle button use, Q and the right button cast, Tab and Escape open the menu.
+W A S D andam para frente, trás e lados, as setas andam e giram, Espaço e o botão esquerdo atacam, F e o botão do meio usam, Q e o botão direito lançam magia, Tab e Escape abrem o menu.
+W A S D caminan y se desplazan de lado, las flechas caminan y giran, Espacio y el botón izquierdo atacan, F y el botón central usan, Q y el botón derecho lanzan magia, Tab y Escape abren el menú.
+
+Shortcuts
+Atalhos
+Atajos
+
+1 or R swaps the weapon, 2 or T the spell, 3 and 4 step through the hotkeys and Backspace uses one.
+1 ou R troca a arma, 2 ou T a magia, 3 e 4 percorrem os atalhos e Backspace usa um.
+1 o R cambia el arma, 2 o T el hechizo, 3 y 4 recorren los atajos y Backspace usa uno.
+
+Keyboard and mouse
+Teclado e mouse
+Teclado y mouse
+
+Mouse look
+Câmera com o mouse
+Cámara con el mouse
+
+Turn sensitivity
+Sensibilidade do giro
+Sensibilidad de giro
+
+At 1.0 a quarter turn takes about 680 pixels of movement.
+Em 1.0 um quarto de volta pede cerca de 680 pixels de movimento.
+En 1.0 un cuarto de vuelta requiere unos 680 píxeles de movimiento.
+
+Look sensitivity
+Sensibilidade do olhar
+Sensibilidad de la mirada
+
+The same, up and down.
+O mesmo, para cima e para baixo.
+Lo mismo, hacia arriba y hacia abajo.
+
+Invert look Y
+Inverter olhar em Y
+Invertir la mirada en Y
+
+Push the mouse away to look down.
+Empurre o mouse para longe para olhar para baixo.
+Empuja el mouse hacia delante para mirar abajo.
+
+Right stick turns and looks
+O analógico direito gira e olha
+El stick derecho gira y mira
+
+Off, the right stick does nothing while you walk; L2, R2 and the D-pad still look and turn.
+Desligado, o analógico direito não faz nada enquanto você anda; L2, R2 e o direcional ainda olham e giram.
+Desactivado, el stick derecho no hace nada mientras caminas; L2, R2 y la cruceta siguen mirando y girando.
+
+Left stick walks
+O analógico esquerdo anda
+El stick izquierdo camina
+
+And strafes, or in 3D turns. Off, it is the D-pad again, all or nothing.
+E anda de lado, ou em 3D gira. Desligado, volta a ser o direcional, tudo ou nada.
+Y se desplaza de lado, o en 3D gira. Desactivado, vuelve a ser la cruceta, todo o nada.
+
+1.0 is the original's speed: a full push turns as fast as the D-pad does. Past 1.0 the camera turns faster than the game ever let it, which changes how its fights play. In 3D it is the left stick's turn.
+1.0 é a velocidade do original: empurrar tudo gira tão rápido quanto o direcional. Acima de 1.0 a câmera gira mais rápido do que o jogo jamais deixou, o que muda como suas lutas funcionam. Em 3D é o giro do analógico esquerdo.
+1.0 es la velocidad del original: empujar a fondo gira tan rápido como la cruceta. Por encima de 1.0 la cámara gira más rápido de lo que el juego permitió nunca, lo que cambia cómo se juegan sus peleas. En 3D es el giro del stick izquierdo.
+
+1.0 looks up and down as fast as L2 and R2 do. Past it is faster than the original.
+1.0 olha para cima e para baixo tão rápido quanto L2 e R2. Acima disso é mais rápido que o original.
+1.0 mira arriba y abajo tan rápido como L2 y R2. Por encima es más rápido que el original.
+
+Move sensitivity
+Sensibilidade do movimento
+Sensibilidad de movimiento
+
+Walking is the game's own speed at full deflection. Above 1.0 would ask for a walk faster than it has an animation for.
+Andar tudo é a velocidade do próprio jogo com o analógico no fim. Acima de 1.0 pediria um passo mais rápido do que a animação permite.
+A fondo se camina a la velocidad del propio juego. Por encima de 1.0 pediría un paso más rápido que la animación que tiene.
+
+Look deadzone
+Zona morta do olhar
+Zona muerta de la mirada
+
+How far the stick must move before anything happens. Set it just past where the stick rests with your hands off the pad.
+Quanto o analógico precisa se mover antes de algo acontecer. Deixe logo acima de onde ele repousa com as mãos fora do controle.
+Cuánto debe moverse el stick antes de que pase algo. Ponla justo por encima de donde descansa el stick sin tocar el control.
+
+Move deadzone
+Zona morta do movimento
+Zona muerta del movimiento
+
+The same, for the left stick.
+O mesmo, para o analógico esquerdo.
+Lo mismo, para el stick izquierdo.
+
+Look curve
+Curva do olhar
+Curva de la mirada
+
+1.0 is linear. Higher gives finer aim near centre and the same speed at the edge, at the cost of a slower response in between.
+1.0 é linear. Mais alto dá uma mira mais fina perto do centro e a mesma velocidade na borda, ao custo de uma resposta mais lenta no meio.
+1.0 es lineal. Más alto da una puntería más fina cerca del centro y la misma velocidad en el borde, a costa de una respuesta más lenta en medio.
+
+Move curve
+Curva do movimento
+Curva del movimiento
+
+Look acceleration
+Aceleração da câmera
+Aceleración de la cámara
+
+Holding the stick out keeps speeding the camera up for the first half second, the way a modern shooter's does. Fine aim near centre is unaffected.
+Manter o analógico empurrado continua acelerando a câmera no primeiro meio segundo, como num jogo de tiro moderno. A mira fina perto do centro não é afetada.
+Mantener el stick empujado sigue acelerando la cámara durante el primer medio segundo, como en un juego de disparos moderno. La puntería fina cerca del centro no cambia.
+
+Acceleration x
+Aceleração x
+Aceleración x
+
+Times the stick's own speed.
+Vezes a velocidade do próprio analógico.
+Veces la velocidad propia del stick.
+
+Acceleration time (s)
+Tempo de aceleração (s)
+Tiempo de aceleración (s)
+
+How long it takes to get there.
+Quanto tempo leva para chegar lá.
+Cuánto tarda en llegar.
+
+Stick eases in and out
+O analógico acelera e freia aos poucos
+El stick acelera y frena poco a poco
+
+Off, the view turns at the stick's speed at once and stops when you let go. On, it takes a moment to reach full speed and to stop, as it does on the D-pad. The top speed is the same.
+Desligado, a visão gira na velocidade do analógico de imediato e para quando você solta. Ligado, leva um momento para chegar à velocidade total e para parar, como no direcional. A velocidade máxima é a mesma.
+Desactivado, la vista gira a la velocidad del stick de inmediato y se detiene al soltarlo. Activado, tarda un momento en llegar a la velocidad máxima y en parar, como con la cruceta. La velocidad máxima es la misma.
+
+Camera stops on release
+A câmera para ao soltar
+La cámara se detiene al soltar
+
+With the easing, the view still stops at once when you let go.
+Com a aceleração gradual, a visão ainda para de imediato quando você solta.
+Con la aceleración gradual, la vista aun así se detiene de inmediato al soltar.
+
+Reverses the right stick's up and down, like a plane's flight stick: push up to look down, pull back to look up.
+Inverte o cima e baixo do analógico direito, como o manche de um avião: empurre para cima para olhar para baixo, puxe para olhar para cima.
+Invierte el arriba y abajo del stick derecho, como la palanca de un avión: empuja arriba para mirar abajo, tira atrás para mirar arriba.
+
+Invert turn
+Inverter giro
+Invertir giro
+
+Push left to turn right.
+Empurre para a esquerda para girar para a direita.
+Empuja a la izquierda para girar a la derecha.
+
+Push left to step right.
+Empurre para a esquerda para dar um passo à direita.
+Empuja a la izquierda para dar un paso a la derecha.
+
+Invert forward
+Inverter avanço
+Invertir avance
+
+Pull back to walk forward.
+Puxe para trás para andar para frente.
+Tira hacia atrás para caminar hacia delante.
+
+Open the full-screen map with
+Abrir o mapa em tela cheia com
+Abrir el mapa a pantalla completa con
+
+The pad button that opens the map. G on the keyboard always does too.
+O botão do controle que abre o mapa. G no teclado sempre abre também.
+El botón del control que abre el mapa. G en el teclado siempre lo abre también.
+
+L3 (left stick click)
+L3 (clique do analógico esquerdo)
+L3 (clic del stick izquierdo)
+
+R3 (right stick click)
+R3 (clique do analógico direito)
+R3 (clic del stick derecho)
+
+Select / Back
+Select / Back
+Select / Back
+
+Needs the Map, on the Gameplay page.
+Requer o Mapa, na página Jogabilidade.
+Requiere el Mapa, en la página Jugabilidad.
+
+The one you play with, when several are plugged in. Automatic takes the first found. With one chosen, the others do nothing.
+O que você usa para jogar, quando há vários conectados. Automático pega o primeiro encontrado. Com um escolhido, os outros não fazem nada.
+El que usas para jugar, cuando hay varios conectados. Automático toma el primero que encuentra. Con uno elegido, los demás no hacen nada.
+
+Not connected
+Não conectado
+No conectado
+
+A PlayStation pad's layout.
+O layout de um controle de PlayStation.
+La disposición de un control de PlayStation.
+
+2D: the left stick walks and strafes, the right stick turns and looks. 3D: one stick, as tank controls. The left stick walks forward and back and turns; L1 and R1 strafe, L2 and R2 look up and down, and the right stick is not used.
+2D: o analógico esquerdo anda em todas as direções, o direito gira e olha. 3D: um analógico, como controles de tanque. O esquerdo anda para frente e para trás e gira; L1 e R1 andam de lado, L2 e R2 olham para cima e para baixo, e o direito não é usado.
+2D: el stick izquierdo camina en todas las direcciones, el derecho gira y mira. 3D: un stick, como controles de tanque. El izquierdo camina adelante y atrás y gira; L1 y R1 se desplazan de lado, L2 y R2 miran arriba y abajo, y el derecho no se usa.
+
+2D (twin sticks)
+2D (dois analógicos)
+2D (dos sticks)
+
+3D (one stick)
+3D (um analógico)
+3D (un stick)
+
+Rumble
+Vibração
+Vibración
+
+The pad rumbles as you draw a bow and let the arrow fly.
+O controle vibra quando você puxa um arco e solta a flecha.
+El control vibra al tensar un arco y soltar la flecha.
+
+HD rumble
+Vibração HD
+Vibración HD
+
+Finer rumble on a Switch Pro Controller or a single Joy-Con, and on a DualSense plugged in by USB. Other pads use their two motors.
+Vibração mais fina em um Switch Pro Controller ou um único Joy-Con, e em um DualSense ligado por USB. Outros controles usam seus dois motores.
+Vibración más fina en un Switch Pro Controller o un solo Joy-Con, y en un DualSense conectado por USB. Otros controles usan sus dos motores.
+
+Needs Rumble.
+Requer Vibração.
+Requiere Vibración.
+
+Gyro aims a drawn bow
+O giroscópio mira um arco puxado
+El giroscopio apunta un arco tensado
+
+While a bow or the arbalest is drawn, turn and tip the pad to aim. Needs a pad with a gyroscope, such as a DualShock 4, DualSense or Switch Pro.
+Enquanto um arco ou a arbalesta está puxado, gire e incline o controle para mirar. Requer um controle com giroscópio, como um DualShock 4, DualSense ou Switch Pro.
+Mientras un arco o la ballesta está tensado, gira e inclina el control para apuntar. Requiere un control con giroscopio, como un DualShock 4, DualSense o Switch Pro.
+
+The chosen slot. Closes this window.
+O espaço escolhido. Fecha esta janela.
+La ranura elegida. Cierra esta ventana.
+
+Kept by themselves as you save: the newest few, some from the last hour of play and the last in each recent area. Confirm loads it.
+Guardados sozinhos enquanto você salva: os mais novos, alguns da última hora de jogo e o último em cada área recente. Confirmar carrega.
+Se guardan solos mientras guardas: los más nuevos, algunos de la última hora de juego y el último de cada zona reciente. Confirmar lo carga.
+
+How fast enemies turn to follow you, as a multiple of the game's own speed. Higher makes them harder to circle around.
+Quão rápido os inimigos giram para seguir você, como múltiplo da velocidade do próprio jogo. Mais alto torna mais difícil contorná-los.
+Lo rápido que giran los enemigos para seguirte, como múltiplo de la velocidad del propio juego. Más alto hace más difícil rodearlos.
+
+Pause in the background
+Pausar em segundo plano
+Pausar en segundo plano
+
+The game stops and goes quiet while its window is not the one in front.
+O jogo para e fica em silêncio enquanto sua janela não está na frente.
+El juego se detiene y se silencia mientras su ventana no está delante.
+
+Reload the last save on death
+Recarregar o último save ao morrer
+Recargar la última partida al morir
+
+Puts you back at your last save instead of the menus.
+Leva você de volta ao seu último save em vez dos menus.
+Te devuelve a tu última partida guardada en vez de a los menús.
+
+Save slot to reload
+Save a recarregar
+Partida que se recarga
+
+Which save a death goes back to. "Last used" follows where you saved, save states included.
+A qual save uma morte volta. "Último usado" segue onde você salvou, save states incluídos.
+A qué partida vuelve una muerte. "Último usado" sigue dónde guardaste, estados guardados incluidos.
+
+Last used
+Último usado
+Último usado
+
+Slot 1
+Espaço 1
+Ranura 1
+
+Slot 2
+Espaço 2
+Ranura 2
+
+Slot 3
+Espaço 3
+Ranura 3
+
+The game's own English; the Retranslation, a new English translation made from the Japanese release, by PerdueEgg; or Japanese, text, menus and movies, from your own Japanese King's Field II disc (SLPS-00069 or SLPS-91003) in the US disc's folder or its "japanese" folder. Japanese is read when the game starts.
+O inglês do próprio jogo; a Retradução, uma nova tradução para o inglês feita a partir da versão japonesa, por PerdueEgg; ou japonês, texto, menus e filmes, do seu próprio disco japonês de King's Field II (SLPS-00069 ou SLPS-91003) na pasta do disco americano ou na pasta "japanese" dela. O japonês é lido quando o jogo inicia.
+El inglés del propio juego; la Retraducción, una nueva traducción al inglés hecha desde la versión japonesa, por PerdueEgg; o japonés, texto, menús y vídeos, de tu propio disco japonés de King's Field II (SLPS-00069 o SLPS-91003) en la carpeta del disco estadounidense o en su carpeta "japanese". El japonés se lee al iniciar el juego.
+
+Retranslation
+Retradução
+Retraducción
+
+Japanese (next start)
+Japonês (próximo início)
+Japonés (próximo inicio)
+
+Map
+Mapa
+Mapa
+
+A map of the area you are in: the whole floor plan, or only what you have seen. G opens it, and the world stops while it is up; N shows a small one in the corner.
+Um mapa da área em que você está: a planta inteira, ou só o que você viu. G o abre, e o mundo para enquanto ele está aberto; N mostra um pequeno no canto.
+Un mapa de la zona en la que estás: el plano entero, o solo lo que has visto. G lo abre, y el mundo se detiene mientras está abierto; N muestra uno pequeño en la esquina.
+
+Whole area
+Área inteira
+Zona entera
+
+Fill in as you go
+Preencher conforme você explora
+Rellenar a medida que avanzas
+
+Compare gear
+Comparar equipamento
+Comparar equipo
+
+Choosing equipment or browsing a shop shows every stat the item would change, now and after.
+Ao escolher equipamento ou olhar uma loja, mostra cada atributo que o item mudaria, agora e depois.
+Al elegir equipo o mirar una tienda, muestra cada atributo que cambiaría el objeto, ahora y después.
+
+Cursor memory
+Memória do cursor
+Memoria del cursor
+
+The Items and Magic pages open on what you last highlighted, and the equipment menus on what is equipped.
+As páginas Items e Magic abrem no que você destacou por último, e os menus de equipamento no que está equipado.
+Las páginas Items y Magic se abren en lo último que resaltaste, y los menús de equipo en lo que está equipado.
+
+Remember the cursor on the Items page
+Lembrar o cursor na página Items
+Recordar el cursor en la página Items
+
+The Items page opens on the item you last had highlighted.
+A página Items abre no item que você destacou por último.
+La página Items se abre en el objeto que resaltaste por última vez.
+
+Remember the cursor on the Magic page
+Lembrar o cursor na página Magic
+Recordar el cursor en la página Magic
+
+The Magic page opens on the spell you last had highlighted.
+A página Magic abre na magia que você destacou por último.
+La página Magic se abre en el hechizo que resaltaste por última vez.
+
+Equipment sub menus open on what is equipped
+Submenus de equipamento abrem no que está equipado
+Los submenús de equipo se abren en lo equipado
+
+Weapon, armour, accessories, attack magic and the second slot open on what is equipped.
+Arma, armadura, acessórios, magia de ataque e o segundo espaço abrem no que está equipado.
+Arma, armadura, accesorios, magia de ataque y la segunda ranura se abren en lo que está equipado.
+
+NPC dialogue
+Diálogo com NPCs
+Diálogo con NPC
+
+While an NPC's line is up, Interact goes straight to their next line and Cancel ends the conversation.
+Enquanto a fala de um NPC está na tela, Interagir vai direto para a próxima e Cancelar encerra a conversa.
+Mientras la línea de un NPC está en pantalla, Interactuar pasa directo a la siguiente y Cancelar termina la conversación.
+
+No animations between lines
+Sem animações entre as falas
+Sin animaciones entre líneas
+
+The NPC stays in their talking pose until the conversation ends. Off: every line plays both animations.
+O NPC fica na pose de conversa até a conversa terminar. Desligado: cada fala toca as duas animações.
+El NPC se queda en su pose de hablar hasta que termina la conversación. Desactivado: cada línea reproduce ambas animaciones.
+
+Cancel does not open the menu
+Cancelar não abre o menu
+Cancelar no abre el menú
+
+Cancel is also the menu button, so ending a conversation with it would open the menu a moment later.
+Cancelar também é o botão do menu, então encerrar uma conversa com ele abriria o menu logo depois.
+Cancelar también es el botón del menú, así que terminar una conversación con él abriría el menú un momento después.
+
+Message fade length
+Duração do esmaecer das mensagens
+Duración del fundido de los mensajes
+
+How long signs and messages take to fade in and out. x1 is the game's own speed.
+Quanto tempo placas e mensagens levam para aparecer e sumir. x1 é a velocidade do próprio jogo.
+Cuánto tardan los letreros y mensajes en aparecer y desvanecerse. x1 es la velocidad del propio juego.
+
+Turn a held item
+Girar um item na mão
+Girar un objeto en la mano
+
+When you pick up an item, move the mouse or push the right stick to turn it; in the inventory and the shops, push the right stick. It spins again when you let go.
+Ao pegar um item, mova o mouse ou empurre o analógico direito para girá-lo; no inventário e nas lojas, empurre o analógico direito. Ele volta a girar sozinho quando você solta.
+Al recoger un objeto, mueve el mouse o empuja el stick derecho para girarlo; en el inventario y las tiendas, empuja el stick derecho. Vuelve a girar solo cuando lo sueltas.
+
+Gyro turns it too
+O giroscópio também o gira
+El giroscopio también lo gira
+
+Turn and tip the pad and the item turns with it. Needs a pad with a gyroscope.
+Gire e incline o controle e o item gira junto. Requer um controle com giroscópio.
+Gira e inclina el control y el objeto gira con él. Requiere un control con giroscopio.
+
+Needs Turn a held item.
+Requer Girar um item na mão.
+Requiere Girar un objeto en la mano.
+
+Track you while standing
+Seguir você parado
+Seguirte estando quieto
+
+An enemy standing still keeps turning to face you, instead of only between moves.
+Um inimigo parado continua girando para encarar você, em vez de só entre movimentos.
+Un enemigo quieto sigue girando para encararte, en vez de solo entre movimientos.
+
+Needs a faster Enemy turn speed.
+Requer uma Velocidade de giro dos inimigos maior.
+Requiere una Velocidad de giro de los enemigos mayor.
+
+Enemies flash when hit
+Inimigos piscam ao ser atingidos
+Los enemigos destellan al recibir golpes
+
+An enemy flushes red for a moment when it takes damage.
+Um inimigo fica vermelho por um momento quando sofre dano.
+Un enemigo se enrojece un momento cuando recibe daño.
+
+Pick up gold automatically
+Pegar ouro automaticamente
+Recoger oro automáticamente
+
+Gold within reach goes straight into your purse. You still open chests yourself.
+O ouro ao alcance vai direto para a sua bolsa. Você ainda abre os baús.
+El oro a tu alcance va directo a tu bolsa. Los cofres los sigues abriendo tú.
+
+Souls-style hands and hotkeys: two weapons in the right hand, two attack spells in the left, five hotkeys, swapped with the d-pad. To assign: in Equipment, a weapon or an attack spell asks which of its hand's two slots it goes in; the Hotkeys row asks which hotkey.
+Mãos e atalhos no estilo Souls: duas armas na mão direita, duas magias de ataque na esquerda, cinco atalhos, trocados com o direcional. Para atribuir: em Equipment, uma arma ou magia de ataque pergunta em qual dos dois espaços da mão entra; a linha Hotkeys pergunta qual atalho.
+Manos y atajos al estilo Souls: dos armas en la mano derecha, dos hechizos de ataque en la izquierda, cinco atajos, que se cambian con la cruceta. Para asignar: en Equipment, un arma o un hechizo de ataque pregunta en cuál de las dos ranuras de su mano va; la fila Hotkeys pregunta qué atajo.
+
+Controller buttons
+Botões do controle
+Botones del control
+
+Original: Square attacks, Triangle casts, Select uses the current hotkey. Modern: R1 attacks, L1 casts, Square uses the hotkey. Modern (triggers): R2 attacks, L2 casts, R1 is the action button, L1 uses the hotkey. In the modern layouts the sticks move and look. In all three, d-pad Right and Left swap the weapon and the spell, and Down and Up step through the hotkeys.
+Original: Quadrado ataca, Triângulo lança magia, Select usa o atalho atual. Moderno: R1 ataca, L1 lança magia, Quadrado usa o atalho. Moderno (gatilhos): R2 ataca, L2 lança magia, R1 é o botão de ação, L1 usa o atalho. Nos layouts modernos os analógicos movem e olham. Nos três, Direita e Esquerda do direcional trocam a arma e a magia, e Baixo e Cima percorrem os atalhos.
+Original: Cuadrado ataca, Triángulo lanza magia, Select usa el atajo actual. Moderno: R1 ataca, L1 lanza magia, Cuadrado usa el atajo. Moderno (gatillos): R2 ataca, L2 lanza magia, R1 es el botón de acción, L1 usa el atajo. En las disposiciones modernas los sticks mueven y miran. En las tres, Derecha e Izquierda de la cruceta cambian el arma y el hechizo, y Abajo y Arriba recorren los atajos.
+
+Modern (triggers)
+Moderno (gatilhos)
+Moderno (gatillos)
+
+In-game labels
+Nomes no jogo
+Nombres en el juego
+
+Keyboard keys also renames the Equipment page's Select button row to Hotkeys.
+Teclas do teclado também renomeia a linha Select button da página Equipment para Hotkeys.
+Teclas del teclado también cambia el nombre de la fila Select button de la página Equipment a Hotkeys.
+
+Keyboard keys
+Teclas do teclado
+Teclas del teclado
+
+Fade when idle
+Esmaecer quando parado
+Desvanecer sin uso
+
+The hands and hotkey cards fade to a quarter of their opacity after a few seconds without a press, and come back at once on the next one.
+Os cartões das mãos e dos atalhos esmaecem para um quarto da opacidade após alguns segundos sem uso, e voltam na hora no próximo.
+Las tarjetas de las manos y los atajos se desvanecen a un cuarto de su opacidad tras unos segundos sin pulsar nada, y vuelven de inmediato con la siguiente pulsación.
+
+Open the download page
+Abrir a página de download
+Abrir la página de descarga
+
+King's Field's fights are balanced around how fast you turn. On the PlayStation you turned at one fixed rate, and every creature was tuned to keep up with it.
+As lutas de King's Field são equilibradas em torno da rapidez com que você gira. No PlayStation você girava em uma velocidade fixa, e cada criatura foi ajustada para acompanhá-la.
+Las peleas de King's Field están equilibradas en torno a lo rápido que giras. En la PlayStation girabas a una velocidad fija, y cada criatura se ajustó para seguirla.
+
+The port can turn you faster. Look acceleration on the right stick speeds the turn up to 2.2 times while you hold it out, and mouse look turns as fast as you move the mouse. A creature at its original pace can then be circled forever without landing a hit.
+O port pode girar você mais rápido. A aceleração da câmera no analógico direito acelera o giro em até 2,2 vezes enquanto você o segura, e a câmera com o mouse gira tão rápido quanto você o move. Uma criatura no ritmo original pode então ser contornada para sempre sem acertar um golpe.
+El port puede girarte más rápido. La aceleración de la cámara en el stick derecho acelera el giro hasta 2,2 veces mientras lo mantienes empujado, y la cámara con el mouse gira tan rápido como lo mueves. Una criatura a su ritmo original se puede rodear entonces para siempre sin que acierte un golpe.
+
+The answer is to let creatures turn faster when they turn toward you; their wandering keeps the game's pace. Choose how you will control the game, and the enemy turn speed below follows it. You can set it yourself.
+A resposta é deixar as criaturas girarem mais rápido quando se viram para você; ao vagar, elas mantêm o ritmo do jogo. Escolha como vai controlar o jogo, e a velocidade de giro dos inimigos abaixo acompanha. Você também pode ajustá-la.
+La respuesta es dejar que las criaturas giren más rápido cuando se vuelven hacia ti; al vagar mantienen el ritmo del juego. Elige cómo controlarás el juego, y la velocidad de giro de los enemigos de abajo lo seguirá. También puedes ajustarla tú.
+
+Step {} of {}
+Etapa {} de {}
+Paso {} de {}
+
+Area {}, lower floor
+Área {}, piso inferior
+Zona {}, piso inferior
+
+Area {}, upper floor
+Área {}, piso superior
+Zona {}, piso superior
+
+{} or G to close
+{} ou G para fechar
+{} o G para cerrar
+
+G to close
+G para fechar
+G para cerrar
+
+Earlier save: {}
+Save anterior: {}
+Guardado anterior: {}
+
+Get Verdite2 {}
+Obter Verdite2 {}
+Obtener Verdite2 {}
+
+Verdite2 {} is out. You have {}.
+Saiu o Verdite2 {}. Você tem o {}.
+Ya salió Verdite2 {}. Tienes {}.
+
+No browser opened. The page is {}
+Nenhum navegador abriu. A página é {}
+No se abrió ningún navegador. La página es {}
+
+The change was not saved: {}
+A mudança não foi salva: {}
+El cambio no se guardó: {}
+
+The setup was not saved: {}
+A configuração inicial não foi salva: {}
+La configuración inicial no se guardó: {}
+
+The fonts were not restored: {}
+As fontes não foram restauradas: {}
+Las fuentes no se restauraron: {}
+
+The fonts were not rebuilt: {}
+As fontes não foram reconstruídas: {}
+Las fuentes no se reconstruyeron: {}
+
+How the picture is shown. These are asked on their own, apart from the styles that follow. Your display: {} x {} at {} Hz.
+Como a imagem é mostrada. Isto é perguntado à parte, separado dos estilos que vêm depois. Sua tela: {} x {} a {} Hz.
+Cómo se muestra la imagen. Esto se pregunta aparte de los estilos que siguen. Tu pantalla: {} x {} a {} Hz.
+
+How the picture is shown. These are asked on their own, apart from the styles that follow. Your display: {} x {}.
+Como a imagem é mostrada. Isto é perguntado à parte, separado dos estilos que vêm depois. Sua tela: {} x {}.
+Cómo se muestra la imagen. Esto se pregunta aparte de los estilos que siguen. Tu pantalla: {} x {}.
+
+How the picture is shown. These are asked on their own, apart from the styles that follow.
+Como a imagem é mostrada. Isto é perguntado à parte, separado dos estilos que vêm depois.
+Cómo se muestra la imagen. Esto se pregunta aparte de los estilos que siguen.
+
+Interface language
+Idioma da interface
+Idioma de la interfaz
+
+The language of these windows and the setup. The game's own is Language, on the Gameplay page.
+O idioma destas janelas e da configuração inicial. O do jogo é Idioma, na página Jogabilidade.
+El idioma de estas ventanas y de la configuración inicial. El del juego es Idioma, en la página Jugabilidad.
+
+Custom
+Personalizado
+Personalizado
+
+choose
+escolher
+elegir
+
+change
+mudar
+cambiar
+
+confirm
+confirmar
+confirmar
+
+clear
+limpar
+borrar
+
+page
+página
+página
+
+close
+fechar
+cerrar
+
+Settings
+Configurações
+Ajustes
+
+Setup
+Configuração inicial
+Configuración inicial
+
+Update
+Atualização
+Actualización
+
+On
+Ligado
+Activado
+
+Back
+Voltar
+Atrás
+
+Gamepad
+Controle
+Control
+
+Keep as is
+Manter como está
+Dejar como está
+
+Custom: set by hand. Choose a style to replace it, or keep it as it is.
+Personalizado: definido à mão. Escolha um estilo para substituí-lo, ou mantenha como está.
+Personalizado: definido a mano. Elige un estilo para reemplazarlo, o déjalo como está.
+
+Higher GPU cost.
+Maior custo de GPU.
+Mayor costo de GPU.
+
+Next
+Avançar
+Siguiente
+
+Finish
+Concluir
+Finalizar
+
+Welcome
+Bem-vindo
+Bienvenido
+
+Display
+Tela
+Pantalla
+
+Controls
+Controles
+Controles
+
+Movement
+Movimento
+Movimiento
+
+D-pad only
+Só o direcional
+Solo la cruceta
+
+The D-pad only, as the PlayStation had. The analog sticks do nothing.
+Só o direcional, como no PlayStation. Os analógicos não fazem nada.
+Solo la cruceta, como en la PlayStation. Las palancas no hacen nada.
+
+Analog sticks
+Analógicos
+Sticks analógicos
+
+The analog sticks are on. How they turn you is chosen on the turning page.
+Os analógicos estão ligados. Como eles viram você é escolhido na página de virada.
+Las palancas analógicas están activadas. Cómo te giran se elige en la página de giro.
+
+Rumble and gyro
+Vibração e giroscópio
+Vibración y giroscopio
+
+No rumble or gyro
+Sem vibração nem giroscópio
+Sin vibración ni giroscopio
+
+No rumble and no gyro; the original release had neither.
+Sem vibração e sem giroscópio; o lançamento original não tinha nenhum dos dois.
+Sin vibración ni giroscopio; el lanzamiento original no tenía ninguno.
+
+Plain rumble
+Vibração simples
+Vibración simple
+
+Plain rumble as a bow is drawn and loosed; no gyro.
+Vibração simples ao puxar e soltar o arco; sem giroscópio.
+Vibración simple al tensar y soltar el arco; sin giroscopio.
+
+HD rumble and gyro aim
+Vibração HD e mira por giroscópio
+Vibración HD y mira por giroscopio
+
+Hands and hotkeys
+Mãos e atalhos
+Manos y atajos
+
+Controls as released
+Controles originais
+Controles originales
+
+The controls as released: one weapon, one attack spell, and the Select shortcut.
+Os controles originais: uma arma, uma magia de ataque e o atalho do Select.
+Los controles originales: un arma, un hechizo de ataque y el atajo de Select.
+
+Two hands, five hotkeys
+Duas mãos, cinco atalhos
+Dos manos, cinco atajos
+
+Two weapons and two attack spells in hand, and five hotkeys: the D-pad swaps hands and cycles hotkeys, Select uses one. Assigned from the Equipment menu.
+Duas armas e duas magias de ataque nas mãos, e cinco atalhos: o direcional troca as mãos e percorre os atalhos, Select usa um. Atribuídos no menu de equipamento.
+Dos armas y dos hechizos de ataque en mano, y cinco atajos: la cruceta cambia de mano y recorre los atajos, Select usa uno. Se asignan desde el menú de equipo.
+
+Image
+Imagem
+Imagen
+
+Wobbling, warping, dithered
+Oscilante, deformada, pontilhada
+Oscilante, deformada, con tramado
+
+As the PlayStation drew it: no perspective correction (textures warp), no sub-pixel precision (polygons wobble), no Z-buffer, dithered 15-bit colour, unfiltered textures.
+Como o PlayStation desenhava: sem correção de perspectiva (texturas se deformam), sem precisão subpixel (polígonos oscilam), sem Z-buffer, cor de 15 bits com pontilhado, texturas sem filtro.
+Como la dibujaba la PlayStation: sin corrección de perspectiva (las texturas se deforman), sin precisión subpíxel (los polígonos se tambalean), sin Z-buffer, color de 15 bits con tramado, texturas sin filtrar.
+
+Steady, sharp pixels
+Pixels nítidos e estáveis
+Píxeles nítidos y estables
+
+Perspective-correct textures, sub-pixel precision and a Z-buffer; no dither. Colour stays 15-bit and textures unfiltered.
+Texturas com correção de perspectiva, precisão subpixel e Z-buffer; sem pontilhado. A cor continua em 15 bits e as texturas sem filtro.
+Texturas con corrección de perspectiva, precisión subpíxel y Z-buffer; sin tramado. El color sigue en 15 bits y las texturas sin filtrar.
+
+Smooth and filtered
+Suave e filtrado
+Suave y filtrado
+
+Perspective-correct textures, sub-pixel precision, a Z-buffer and no dither, plus 24-bit colour, 16x anisotropic filtering and mipmaps.
+Texturas com correção de perspectiva, precisão subpixel, Z-buffer e sem pontilhado, mais cor de 24 bits, filtragem anisotrópica 16x e mipmaps.
+Texturas con corrección de perspectiva, precisión subpíxel, Z-buffer y sin tramado, más color de 24 bits, filtrado anisotrópico 16x y mipmaps.
+
+Lighting and fog
+Iluminação e névoa
+Iluminación y niebla
+
+Corner lighting
+Luz nos cantos
+Luz en las esquinas
+
+Light and fog worked out at each polygon's corners, as the console did. No ambient occlusion, no light from spells.
+Luz e névoa calculadas nos cantos de cada polígono, como o console fazia. Sem oclusão de ambiente, sem luz das magias.
+Luz y niebla calculadas en las esquinas de cada polígono, como lo hacía la consola. Sin oclusión ambiental, sin luz de los hechizos.
+
+Smooth lighting and fog
+Luz e névoa suaves
+Luz y niebla suaves
+
+Per-pixel lighting, light and fog blended across tile edges, and fog by distance from the eye. No ambient occlusion, no light from spells.
+Iluminação por pixel, luz e névoa misturadas entre os blocos, e névoa pela distância do olho. Sem oclusão de ambiente, sem luz das magias.
+Iluminación por píxel, luz y niebla mezcladas entre baldosas, y niebla por distancia al ojo. Sin oclusión ambiental, sin luz de los hechizos.
+
+Smooth, with soft shadows
+Suave, com sombras suaves
+Suave, con sombras suaves
+
+Per-pixel lighting, blended light and fog, and fog by distance from the eye, plus ambient occlusion (medium) and spells that light their surroundings.
+Iluminação por pixel, luz e névoa misturadas e névoa pela distância do olho, mais oclusão de ambiente (média) e magias que iluminam o entorno.
+Iluminación por píxel, luz y niebla mezcladas y niebla por distancia al ojo, más oclusión ambiental (media) y hechizos que iluminan su entorno.
+
+Water
+Água
+Agua
+
+Flat water
+Água plana
+Agua plana
+
+Flat water, as released: no waves, no reflections.
+Água plana, como no lançamento: sem ondas, sem reflexos.
+Agua plana, como en el lanzamiento: sin olas, sin reflejos.
+
+Waves and reflections
+Ondas e reflexos
+Olas y reflejos
+
+Waves (a swell and ripples) and planar reflections of the world in the water.
+Ondas (ondulação e marolas) e reflexos planares do mundo na água.
+Olas (oleaje y ondas) y reflejos planos del mundo en el agua.
+
+Lettering
+Letras
+Letras
+
+Classic font
+Fonte clássica
+Fuente clásica
+
+The game's own capital letters, as the PlayStation drew them.
+As letras maiúsculas do próprio jogo, como o PlayStation desenhava.
+Las mayúsculas propias del juego, como las dibujaba la PlayStation.
+
+Modern font
+Fonte moderna
+Fuente moderna
+
+New fonts with lower case and even spacing, and the signs and dialogue redrawn in them.
+Fontes novas com minúsculas e espaçamento uniforme, e as placas e diálogos redesenhados com elas.
+Fuentes nuevas con minúsculas y espaciado uniforme, y los carteles y diálogos redibujados con ellas.
+
+Sound
+Som
+Sonido
+
+Console sound
+Som do console
+Sonido de consola
+
+The console's Gaussian interpolation and its reverb; no 3D positioning of sound effects.
+A interpolação gaussiana e a reverberação do console; sem posicionamento 3D dos efeitos sonoros.
+La interpolación gaussiana y la reverberación de la consola; sin posicionamiento 3D de los efectos de sonido.
+
+Sharper resampling
+Reamostragem nítida
+Remuestreo nítido
+
+Sinc interpolation (sharper); the console's reverb, and no 3D positioning.
+Interpolação sinc (mais nítida); a reverberação do console, e sem posicionamento 3D.
+Interpolación sinc (más nítida); la reverberación de la consola, y sin posicionamiento 3D.
+
+3D sound and dense reverb
+Som 3D e reverberação densa
+Sonido 3D y reverberación densa
+
+Sinc interpolation, an enhanced reverb, and 3D positioned sound effects set for headphones.
+Interpolação sinc, reverberação aprimorada e efeitos sonoros posicionados em 3D, ajustados para fones de ouvido.
+Interpolación sinc, reverberación mejorada y efectos de sonido posicionados en 3D, ajustados para audífonos.
+
+View
+Visão
+Vista
+
+HUD in the middle
+HUD no centro
+HUD en el centro
+
+The HUD in the middle of the picture, and the game's own view distance (10.5 tiles).
+O HUD no meio da imagem, e a distância de visão do próprio jogo (10,5 blocos).
+El HUD en el centro de la imagen, y la distancia de visión propia del juego (10,5 baldosas).
+
+Wide view and far draw
+Visão ampla e distante
+Vista amplia y lejana
+
+The HUD at the edges of a wide picture, and the world drawn out to 15 tiles.
+O HUD nas bordas de uma imagem larga, e o mundo desenhado até 15 blocos.
+El HUD en los bordes de una imagen ancha, y el mundo dibujado hasta 15 baldosas.
+
+Presentation
+Apresentação
+Presentación
+
+Gameplay
+Jogabilidade
+Jugabilidad
+
+Comparing gear
+Comparar equipamento
+Comparar equipo
+
+Prompts as released
+Avisos originais
+Avisos originales
+
+The equip and buy prompts as released.
+As telas de equipar e comprar como no lançamento.
+Las pantallas de equipar y comprar como en el lanzamiento.
+
+Full stat comparison
+Comparação completa de atributos
+Comparación completa de atributos
+
+The equip and buy prompts show every stat the item would change, now and after.
+As telas de equipar e comprar mostram cada atributo que o item mudaria, antes e depois.
+Las pantallas de equipar y comprar muestran cada atributo que el objeto cambiaría, antes y después.
+
+Menus and conversations
+Menus e conversas
+Menús y conversaciones
+
+As released
+Como no lançamento
+Como en el lanzamiento
+
+The menus and conversations as released.
+Os menus e as conversas como no lançamento.
+Los menús y las conversaciones como en el lanzamiento.
+
+Menus remember
+Menus lembram
+Los menús recuerdan
+
+The Items and Magic pages open where you left them, and the equipment menus on what is equipped.
+As páginas de Itens e Magias abrem onde você parou, e os menus de equipamento no que está equipado.
+Las páginas de Objetos y Magia se abren donde las dejaste, y los menús de equipo en lo equipado.
+
+King's Field III's
+Como King's Field III
+Como King's Field III
+
+Menus remember, and in a conversation Interact goes straight to the next line and Cancel ends it, as in King's Field III.
+Os menus lembram, e numa conversa Interagir vai direto para a próxima fala e Cancelar a encerra, como em King's Field III.
+Los menús recuerdan, y en una conversación Interactuar pasa directo a la siguiente línea y Cancelar la termina, como en King's Field III.
+
+On death
+Ao morrer
+Al morir
+
+No auto reload
+Sem recarga automática
+Sin recarga automática
+
+The game's own death, with no automatic reload.
+A morte do próprio jogo, sem recarga automática.
+La muerte propia del juego, sin recarga automática.
+
+Reload last save
+Recarregar último save
+Recargar último guardado
+
+Your last save is reloaded two seconds after dying.
+Seu último save é recarregado dois segundos após morrer.
+Tu último guardado se recarga dos segundos después de morir.
+
+Turning and difficulty
+Virada e dificuldade
+Giro y dificultad
+
+Tank controls (3D)
+Controles de tanque (3D)
+Controles de tanque (3D)
+
+One stick walks and turns, as the D-pad does; L1 and R1 strafe. You turn at the original rate.
+Um analógico anda e vira, como o direcional; L1 e R1 se deslocam de lado. Você vira na velocidade original.
+Una palanca camina y gira, como la cruceta; L1 y R1 te desplazan de lado. Giras a la velocidad original.
+
+Twin stick (2D)
+Dois analógicos (2D)
+Dos sticks (2D)
+
+The left stick walks and strafes, the right stick turns and looks, at the D-pad's rate. You turn at the original rate.
+O analógico esquerdo anda e se desloca de lado, o direito vira e olha, na velocidade do direcional. Você vira na velocidade original.
+La palanca izquierda camina y se desplaza de lado, la derecha gira y mira, a la velocidad de la cruceta. Giras a la velocidad original.
+
+Twin stick (2D) with acceleration
+2D com aceleração
+2D con aceleración
+
+Choose a starting point. Every choice it makes is shown on the pages that follow, where you can change any of them.
+Escolha um ponto de partida. Cada escolha dele aparece nas páginas seguintes, onde você pode mudar qualquer uma.
+Elige un punto de partida. Cada opción que hace se muestra en las páginas siguientes, donde puedes cambiar cualquiera.
+
+Run Setup Again
+Refazer configuração
+Repetir configuración
+
+Cancel
+Cancelar
+Cancelar
+
+Skip setup
+Pular configuração
+Omitir configuración
+
+Original
+Original
+Original
+
+Balanced
+Equilibrado
+Equilibrado
+
+Modern
+Moderno
+Moderno
+
+Every enhancement the port adds: smoother frame rate, sharper textures and lighting, twin-stick controls, and better sound.
+Todas as melhorias que o port acrescenta: taxa de quadros mais suave, texturas e iluminação mais nítidas, controles de dois analógicos e um som melhor.
+Todas las mejoras que añade el port: una tasa de cuadros más fluida, texturas e iluminación más nítidas, controles de dos sticks y un mejor sonido.
+
+The PlayStation's look and feel, with its rendering artifacts (texture warping, vertex jitter) corrected, analog controls and enhanced sound.
+A aparência e a sensação do PlayStation, com os artefatos de renderização (distorção de texturas, tremor de vértices) corrigidos, controles analógicos e som aprimorado.
+El aspecto y la sensación de la PlayStation, con sus artefactos de renderizado (distorsión de texturas, temblor de vértices) corregidos, controles analógicos y sonido mejorado.
+
+The game as the PlayStation ran it: its picture, D-pad controls and sound.
+O jogo como o PlayStation o rodava: a imagem, os controles do direcional e o som.
+El juego tal como lo ejecutaba la PlayStation: su imagen, los controles de cruceta y el sonido.
+
+Start from your current settings.
+Comece pelas suas configurações atuais.
+Empieza desde tu configuración actual.
+
+Save
+Salvar
+Guardar
+
+Select
+Selecionar
+Seleccionar
+
+Interface
+Interface
+Interfaz
+
+Blue
+Azul
+Azul
+
+Purple
+Roxo
+Morado
+
+Crimson
+Carmesim
+Carmesí
+
+Emerald
+Esmeralda
+Esmeralda
+
+Amber
+Âmbar
+Ámbar
+
+Teal
+Turquesa
+Turquesa
+
+Slate
+Grafite
+Pizarra
+
+Dark
+Escuro
+Oscuro
+
+Black
+Preto
+Negro
+
+Gray
+Cinza
+Gris
+
+Light
+Claro
+Claro
+
+Show FPS
+Mostrar FPS
+Mostrar FPS
+
+UI scale
+Escala da interface
+Escala de la interfaz
+
+Display mode
+Modo de exibição
+Modo de pantalla
+
+Windowed
+Janela
+Ventana
+
+Fullscreen
+Tela cheia
+Pantalla completa
+
+Borderless
+Sem bordas
+Sin bordes
+
+Render scale
+Escala de renderização
+Escala de renderizado
+
+Internal resolution multiplier. 1x is the original PSX output.
+Multiplicador da resolução interna. 1x é a saída original do PSX.
+Multiplicador de la resolución interna. 1x es la salida original de PSX.
+
+Aspect ratio
+Proporção de tela
+Relación de aspecto
+
+HUD at the screen edges
+HUD nas bordas da tela
+HUD en los bordes de la pantalla
+
+Moves the health panel and the compass out to the edges of the wide picture.
+Move o painel de vida e a bússola para as bordas da imagem larga.
+Mueve el panel de vida y la brújula a los bordes de la imagen ancha.
+
+Frame rate
+Taxa de quadros
+Tasa de cuadros
+
+Z-buffer
+Z-buffer
+Z-buffer
+
+Even fog and lighting
+Neblina e iluminação uniformes
+Niebla e iluminación uniformes
+
+Smooths out sudden jumps in fog and lighting between floor tiles.
+Suaviza saltos bruscos de neblina e iluminação entre blocos do piso.
+Suaviza saltos bruscos de niebla e iluminación entre bloques del piso.
+
+Fog
+Neblina
+Niebla
+
+At the edges of a wide picture the game fogs a wall as if it were nearer than it is, so the fog shifts as you turn. By distance from the eye keeps it still.
+Nas bordas de uma imagem larga, o jogo aplica a neblina a uma parede como se ela estivesse mais perto do que está, então a neblina se move ao virar. Pela distância do olho a mantém parada.
+En los bordes de una imagen ancha, el juego aplica la niebla a una pared como si estuviera más cerca de lo que está, así que la niebla se mueve al girar. Según la distancia al ojo la mantiene quieta.
+
+At the corners (the game's)
+Nos vértices (a do jogo)
+En los vértices (la del juego)
+
+By pixel depth
+Pela profundidade do pixel
+Según la profundidad del píxel
+
+By distance from the eye
+Pela distância do olho
+Según la distancia al ojo
+
+Glowing spells
+Magias luminosas
+Hechizos luminosos
+
+Magic projectiles light the walls, floor and creatures around them in their own colour.
+Projéteis mágicos iluminam as paredes, o chão e as criaturas ao redor com sua própria cor.
+Los proyectiles mágicos iluminan las paredes, el suelo y las criaturas a su alrededor con su propio color.
+
+Planar reflections
+Reflexos planares
+Reflejos planares
+
+Murky water
+Água turva
+Agua turbia
+
+Water waves
+Ondas na água
+Olas en el agua
+
+Render distance
+Distância de renderização
+Distancia de dibujado
+
+The game's
+A do jogo
+La del juego
+
+Enhancement distance
+Distância das melhorias
+Distancia de las mejoras
+
+Everywhere
+Em toda parte
+En todas partes
+
+Audio
+Áudio
+Audio
+
+Master
+Geral
+General
+
+Mute
+Mudo
+Silenciar
+
+Automatic
+Automático
+Automático
+
+Slot
+Espaço
+Ranura
+
+The slot F2 saves to and F4 loads. The game's own saves are separate and not touched.
+O espaço em que F2 salva e que F4 carrega. Os saves do próprio jogo são separados e não são alterados.
+La ranura en la que F2 guarda y que F4 carga. Las partidas del propio juego son aparte y no se tocan.
+
+Save states
+Estados salvos
+Estados guardados
+
+Not while a menu, sign or conversation of the game's is open.
+Não enquanto um menu, placa ou conversa do jogo estiver aberto.
+No mientras esté abierto un menú, letrero o conversación del juego.
+
+Load
+Carregar
+Cargar
+
+Enemy turn speed
+Velocidade de giro dos inimigos
+Velocidad de giro de los enemigos
+
+Play
+Durante o jogo
+Durante el juego
+
+Language
+Idioma
+Idioma
+
+English
+Inglês
+Inglés
+
+Skip this version
+Pular esta versão
+Omitir esta versión
+
+Later
+Mais tarde
+Más tarde
+
+Video
+Vídeo
+Video
+
+Invert strafe
+Inverter passo lateral
+Invertir paso lateral
+
+Circle: the in-game menu
+Círculo: o menu do jogo
+Círculo: el menú del juego
+
+Cross: use, open; confirm
+Xis: usar, abrir; confirmar
+Cruz: usar, abrir; confirmar
+
+Square: attack
+Quadrado: atacar
+Cuadrado: atacar
+
+Triangle: cast
+Triângulo: lançar magia
+Triángulo: lanzar magia
+
+Up: walk forward
+Cima: andar para frente
+Arriba: caminar hacia delante
+
+Down: walk back
+Baixo: andar para trás
+Abajo: caminar hacia atrás
+
+Left: turn left
+Esquerda: girar para a esquerda
+Izquierda: girar a la izquierda
+
+Right: turn right
+Direita: girar para a direita
+Derecha: girar a la derecha
+
+L1: strafe left
+L1: passo para a esquerda
+L1: paso a la izquierda
+
+R1: strafe right
+R1: passo para a direita
+R1: paso a la derecha
+
+L2: look up
+L2: olhar para cima
+L2: mirar hacia arriba
+
+R2: look down
+R2: olhar para baixo
+R2: mirar hacia abajo
+
+Select: second spell or item
+Select: segunda magia ou item
+Select: segundo hechizo u objeto
+
+Map: opens the map you carry
+Mapa: abre o mapa que você carrega
+Mapa: abre el mapa que llevas
+
+Swap weapon: the right hand's other weapon
+Trocar arma: a outra arma da mão direita
+Cambiar arma: la otra arma de la mano derecha
+
+Swap spell: the left hand's other spell
+Trocar magia: a outra magia da mão esquerda
+Cambiar hechizo: el otro hechizo de la mano izquierda
+
+Previous hotkey: chooses, does not use
+Atalho anterior: escolhe, não usa
+Atajo anterior: elige, no usa
+
+Next hotkey: chooses, does not use
+Próximo atalho: escolhe, não usa
+Atajo siguiente: elige, no usa
+
+Use hotkey: the one chosen
+Usar atalho: o escolhido
+Usar atajo: el elegido
+
+Hotkey {}: chooses and uses it
+Atalho {}: escolhe e usa
+Atajo {}: lo elige y lo usa
+
+select
+selecionar
+seleccionar
+
+back
+voltar
+atrás
+
+Ready
+Pronto
+Listo
+
+These choices will be applied:
+Estas escolhas serão aplicadas:
+Se aplicarán estas opciones:
+
+Update available
+Atualização disponível
+Actualización disponible

@@ -57,6 +57,9 @@ private:
     bool open_ = false;
 };
 
+// A text drawn on a canvas, in the player's language; the documents' are said as they are written.
+std::string interface_said(std::string_view english);
+
 // Every window, in the order they are asked and drawn: the later over the earlier.
 std::vector<std::unique_ptr<InterfaceWindow>> make_interface_windows();
 

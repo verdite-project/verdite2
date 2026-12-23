@@ -76,9 +76,10 @@ void MapWindow::frame(verdite::ui::Screen &screen) {
 
     const std::string title =
         "Area " + std::to_string(view->region) + (view->layer == 0 ? ", lower floor" : ", upper floor");
-    canvas.text({picture.x + margin, picture.y + margin * 0.6f}, title, map_text_colour(), text);
+    canvas.text({picture.x + margin, picture.y + margin * 0.6f}, interface_said(title), map_text_colour(), text);
     const int button = map_pad_button();
-    const std::string hint = (button < 0 ? "" : pad_button_label(button) + " or ") + "G to close";
+    const std::string hint =
+        interface_said((button < 0 ? "" : pad_button_label(button) + " or ") + "G to close");
     const Point covers = canvas.text_size(hint, text);
     canvas.text({picture.x + (picture.width - covers.x) / 2, picture.y + picture.height - margin * 0.6f - covers.y},
                 hint, map_dim_text_colour(), text);

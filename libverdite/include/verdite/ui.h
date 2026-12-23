@@ -167,6 +167,11 @@ public:
     // from now on, the loaded documents' too: a theme. Null reads them as they are.
     void restyle(std::function<std::string(std::string_view rcss)> change);
 
+    // Every text of a document is said through say from now on, unescaped, its
+    // surrounding space left out: a language. Nothing back leaves the text as it
+    // is. What a document already shows stays: unload it to have it said again.
+    void translate(std::function<std::optional<std::string>(std::string_view text)> say);
+
     // The frame's size and how many pixels a dp is (the display's scale times
     // the player's interface scale): RmlUi's dp unit and the default font size
     // follow it.

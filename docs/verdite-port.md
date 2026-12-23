@@ -1328,6 +1328,12 @@ pages, Escape) and pad all move about it. Every change is live and saved at once
   silent and with no input, for as long as it takes to give the picture that shows it (one update in play, three
   pictures in a menu, a quarter of a second at most: `update_pause` in `host.cpp`). The Video page stands to the right,
   with the picture beside it. What a sound setting does is heard once the window closes.
+- **The windows' language** (`interface.language`: `en`, `pt-BR`, `es-419`) covers these windows, the setup, the update
+  notice, the map and the notices, and changes at once. The code writes English; `Words` (`words.h`) looks each text up in
+  `res/words.txt`, where `{}` stands for what a text holds, and libverdite's `Screen::translate` asks it for every text a
+  document sets. The words are `main`'s where it has the text, else written here and read by no native speaker yet. A
+  text without words shows in English, and `tests/words_test.cpp` fails for a row, choice or setup page without them.
+  The debug panel, the game's own menu pages and the save states' messages are English.
 - **Controls** are rows of slots, three to a pad button. A slot listens for five seconds (`binding_capture.h`); a
   control given to one button leaves the one it was on. F1, F2, F4 and F11 are the port's and cannot be bound.
 - **Save and Load** close the window first, as both need the game to go on.
