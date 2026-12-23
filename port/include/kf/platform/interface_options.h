@@ -15,6 +15,7 @@ struct InterfaceOptions {
     InterfaceAccent accent = InterfaceAccent::gold;             // interface.accent
     InterfaceBackground background = InterfaceBackground::navy; // interface.background
     bool show_fps = false; // interface.show_fps: pictures shown a second, top left
+    bool language_asked = false; // interface.language_asked: the first start's question was answered
     int setup_seen = 0;    // interface.setup_seen: the setup's version last finished or skipped
 };
 } // namespace kf

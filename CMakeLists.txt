@@ -358,7 +358,9 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/settings_page.cpp
   port/src/platform/settings_rows.cpp
   port/src/platform/disc_choice.cpp
+  port/src/platform/desktop_dialog.cpp
   port/src/platform/disc_dialog.cpp
+  port/src/platform/language_choice.cpp
   port/src/platform/user_folder.cpp
   port/src/platform/user_folder_sdl.cpp
   port/src/platform/fuzz.cpp
@@ -731,6 +733,11 @@ if(doctest_FOUND)
   target_compile_options(debug_pages_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME debug_pages COMMAND debug_pages_test)
 
+  add_executable(language_choice_test tests/language_choice_test.cpp port/src/platform/language_choice.cpp)
+  target_include_directories(language_choice_test PRIVATE port/include)
+  target_link_libraries(language_choice_test PRIVATE doctest::doctest)
+  target_compile_options(language_choice_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME language_choice COMMAND language_choice_test)
   add_executable(setup_spec_test tests/setup_spec_test.cpp port/src/interface/settings_options.cpp
     port/src/interface/setup_list.cpp port/src/interface/setup_spec.cpp
     port/src/platform/binding_rows.cpp port/src/platform/key_bindings.cpp port/src/platform/settings.cpp

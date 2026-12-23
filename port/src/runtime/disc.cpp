@@ -27,7 +27,8 @@ constexpr std::array needed_files = {
 
 constexpr std::string_view wanted_serial = "SLUS-00158";
 constexpr const char *japanese_disc =
-    "This is the Japanese King's Field II. The port needs the US disc, SLUS-00158 (King's Field).";
+    "This is the Japanese King's Field II. The port needs the US disc, SLUS-00158 (King's Field), as its "
+    "main disc. To play in Japanese, put this one in the US disc's folder and choose Japanese in the settings.";
 struct OtherDisc {
     std::string_view serial;
     const char *message;

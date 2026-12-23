@@ -27,6 +27,10 @@ std::vector<std::filesystem::path> discs_in(const std::filesystem::path &folder)
     return discs;
 }
 
+bool is_japanese(const DiscImage &disc) {
+    return disc.volume_id() == "SLPS-00069" || disc.volume_id() == "SLPS-91003";
+}
+
 std::optional<DiscImage> open_japanese(const std::filesystem::path &path) {
     auto opened = DiscImage::open(path);
     if (const auto *problem = std::get_if<std::string>(&opened)) {
@@ -34,7 +38,7 @@ std::optional<DiscImage> open_japanese(const std::filesystem::path &path) {
         return std::nullopt;
     }
     auto disc = std::get<DiscImage>(std::move(opened));
-    if (disc.volume_id() != "SLPS-00069" && disc.volume_id() != "SLPS-91003")
+    if (!is_japanese(disc))
         return std::nullopt;
     return disc;
 }
@@ -76,6 +80,15 @@ std::optional<DiscImage> find_japanese_disc(const std::filesystem::path &us_disc
             if (path != us_disc)
                 if (auto disc = open_japanese(path))
                     return disc;
+    return std::nullopt;
+}
+
+std::optional<std::string> japanese_disc_problem(const std::filesystem::path &path) {
+    const auto opened = DiscImage::open(path);
+    if (const auto *problem = std::get_if<std::string>(&opened))
+        return *problem;
+    if (!is_japanese(std::get<DiscImage>(opened)))
+        return "This is not the Japanese King's Field II (SLPS-00069 or SLPS-91003).";
     return std::nullopt;
 }
 

@@ -4,6 +4,7 @@
 #include <kf/platform/debug_tools.h>
 #include <kf/platform/disc_choice.h>
 #include <kf/platform/fuzz.h>
+#include <kf/platform/language_choice.h>
 #include <kf/platform/save_states.h>
 #include <kf/platform/shortcuts.h>
 #include <kf/platform/settings.h>
@@ -104,6 +105,30 @@ void print_usage(std::FILE *out) {
                       "beside a portable.txt, else the profile's.\n");
 }
 
+std::string whole_path(const std::string &path) {
+    std::error_code error;
+    const std::filesystem::path whole = std::filesystem::absolute(path, error);
+    return error ? path : whole.string();
+}
+
+// The first start's language question; the answer is kept, so it is asked once.
+// False when the player would rather quit.
+bool ask_language() {
+    const auto chosen =
+        kf::choose_language({kf::ask_for_language, kf::ask_for_japanese_disc, kf::japanese_disc_problem});
+    if (!chosen)
+        return false;
+    const auto problem = kf::settings_change([&](kf::Settings &s) {
+        s.interface.language_asked = true;
+        s.text.language = chosen->language;
+        if (!chosen->japanese_disc.empty())
+            s.text.japanese_disc = whole_path(chosen->japanese_disc);
+    });
+    if (problem)
+        std::fprintf(stderr, "kf2: the language was not remembered: %s\n", problem->c_str());
+    return true;
+}
+
 // Opens the disc that was named, or else the player's (kf/platform/disc_choice.h),
 // which it remembers. Its path; nothing when there is none to play.
 std::optional<std::string> open_disc(const std::string &named) {
@@ -113,14 +138,21 @@ std::optional<std::string> open_disc(const std::string &named) {
             kf::tell_start_problem(*problem);
         return problem ? std::nullopt : std::optional(named);
     }
-    const auto chosen = kf::choose_disc(kf::settings().disc_image, {kf::psx::disc_open, kf::ask_for_disc});
+    // Only a player who is about to be asked for the disc is new; KF_SETUP=1 asks anyone.
+    const char *setup = std::getenv("KF_SETUP");
+    if (setup && std::string_view(setup) == "1" && !ask_language())
+        return std::nullopt;
+    const auto ask_for_disc = [](const std::string &problem) -> std::optional<std::string> {
+        if (!kf::settings().interface.language_asked && !ask_language())
+            return std::nullopt;
+        return kf::ask_for_disc(problem);
+    };
+    const auto chosen = kf::choose_disc(kf::settings().disc_image, {kf::psx::disc_open, ask_for_disc});
     if (!chosen)
         return std::nullopt;
     if (!chosen->asked)
         return chosen->path;
-    std::error_code error;
-    const std::filesystem::path whole = std::filesystem::absolute(chosen->path, error);
-    std::string path = error ? chosen->path : whole.string();
+    std::string path = whole_path(chosen->path);
     if (const auto problem = kf::settings_change([&](kf::Settings &s) { s.disc_image = path; }))
         std::fprintf(stderr, "kf2: the disc was not remembered: %s\n", problem->c_str());
     return path;

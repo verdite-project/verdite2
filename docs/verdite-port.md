@@ -751,8 +751,8 @@ all it plays with stay. Nothing of either disc is in this repository or written 
 - **The port's own words** are `main`'s, in `japanese_words.cpp`. A new row or value on the settings pages needs its words
   there: `settings_rows_test` fails without them.
 - **Circle and Cross change places** on a gamepad, as in the Japanese release. The keys and the mouse keep their meaning.
-- To do: asking for the language and the disc in the first run's setup, as `main`'s launcher does. The settings window and
-  the setup are in English.
+- The first start asks for the language and the Japanese disc ("Choosing the disc"). The settings window and the setup are
+  in English.
 
 Checked 2026-12-22: `tests/japanese_text_test.cpp`, `tests/disc_image_test.cpp`; in the game with the Best Rev 1 disc:
 dialogue, a sign, a message, the menu, settings pages, a shop, equipment and the comparison, the strength page, saving
@@ -1150,7 +1150,15 @@ words. SYSTEM.CNF must boot `SLUS_001.58`; King's Field II (`SLUS-00255`) and th
 `main`'s messages; and each file the port reads must end inside the image, so a dump cut short is refused at
 once. The Japanese disc used to be let through with a warning at most.
 
-`main`'s language step would sit before the question. The first run's setup comes after it, over the game's window
+Before a new player is asked for the disc they are asked for the language, as by `main`'s launcher
+(`kf/platform/language_choice.h`): English, the Retranslation or Japanese, and for Japanese its disc, which must be
+SLPS-00069 or SLPS-91003. It is asked once (`interface.language_asked`) and never of someone whose disc opens;
+`KF_SETUP=1` asks again when no disc is named. The boxes are the desktop's (`desktop_dialog.h`), in English only, where
+`main`'s launcher also has Portuguese and Spanish. Checked 2026-12-22: `tests/language_choice_test.cpp`, and the game on a
+virtual display with a stand-in for `zenity`: quitting, a wrong Japanese disc, the right one, the US disc, a second start
+that asks nothing, going back. Not checked: the real boxes, Windows.
+
+The first run's setup comes after both, over the game's window
 ("The first run's setup"). To do: the check for a newer release, and the
 window's icon read off the disc.
 
@@ -1357,7 +1365,7 @@ port of the RecompOne patch.
   cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods** and the **remaster** tools: not wanted here. `main`'s debug and map mods are built in as features.
 - **Tools and launcher**: the
-  launcher's language step and check for a newer release.
+  launcher's check for a newer release.
 - **Text**: the Retranslation's workbook import.
 
 ## Order

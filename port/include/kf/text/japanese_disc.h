@@ -29,6 +29,10 @@ struct JapaneseGame {
 [[nodiscard]] std::optional<DiscImage> find_japanese_disc(const std::filesystem::path &us_disc,
                                                           const std::filesystem::path &chosen);
 
+// Why the image at path cannot be used as the Japanese disc, in the player's
+// words, or nothing.
+[[nodiscard]] std::optional<std::string> japanese_disc_problem(const std::filesystem::path &path);
+
 // Lays it over the US disc in the drive, before the game starts. Without one the
 // game is in English, with a line on stderr.
 void japanese_start(const std::filesystem::path &us_disc, const std::filesystem::path &chosen);

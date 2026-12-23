@@ -100,6 +100,7 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"gameplay.gold_pickup", [](Settings &s) -> bool & { return s.gold_pickup.enabled; }},
     {"gameplay.pause_in_background", [](Settings &s) -> bool & { return s.pause_in_background; }},
     {"sound.muted", [](Settings &s) -> bool & { return s.sound.muted; }},
+    {"interface.language_asked", [](Settings &s) -> bool & { return s.interface.language_asked; }},
     {"text.pictures", [](Settings &s) -> bool & { return s.text.pictures; }},
     {"text.normal_case", [](Settings &s) -> bool & { return s.text.normal_case; }},
     {"text.proportional_pictures", [](Settings &s) -> bool & { return s.text.proportional_pictures; }},
