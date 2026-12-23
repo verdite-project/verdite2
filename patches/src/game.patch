@@ -1357,7 +1357,7 @@ index 900bea7af02a799640702607b9ae29f06dae511c..b073ca8812c7e29b5894baece490bfcc
  }
  
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c8851d32656d1d63b089928991512f1dfa01e32b 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..de2fd4b0e12354cf1a57020cecbda8702a7cecee 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
 @@ -23,6 +23,11 @@
@@ -1768,7 +1768,16 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c8851d32656d1d63b089928991512f1d
      if (selected_choice == MENU_CHOICE_ACCEPT) {
          menu_blit_sprite(&menu_sprite_defs[MENU_SPRITE_SELECTION_CURSOR],
              &accept_label->position);
-@@ -4704,11 +4829,20 @@ void menu_update_item_preview(s32 item_id)
+@@ -4697,18 +4822,28 @@ void menu_update_item_preview(s32 item_id)
+     MATRIX lit;
+     MATRIX color;
+ 
+-    if (cur_avatar_status.item_preview_enabled == PLAYER_OPTION_OFF || (u8)item_id == enum_encode<u8>(OBJECT_NONE)) {
++    if (cur_avatar_status.item_preview_enabled == PLAYER_OPTION_OFF || (u8)item_id == enum_encode<u8>(OBJECT_NONE)
++       || !menu_item_model_allocation_pending) { /* Port: no model to draw */
+         return;
+     }
+ 
      rotation.t[0] = menu_item_preview_translation.vx;
      rotation.t[1] = menu_item_preview_translation.vy;
      rotation.t[2] = menu_item_preview_translation.vz;
@@ -1794,7 +1803,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c8851d32656d1d63b089928991512f1d
  
      light.m[0][0] = FIXED12_ONE / 2;
      light.m[0][1] = FIXED12_ONE / 2;
-@@ -4859,6 +4993,51 @@ void menu_blit_sprite_fixed_clut(const MenuSpriteDef *sprite, const MenuPoint *p
+@@ -4859,6 +4994,51 @@ void menu_blit_sprite_fixed_clut(const MenuSpriteDef *sprite, const MenuPoint *p
      primitive_buffer_commit_poly_ft4(MENU_WIDGET_OT_DEPTH);
  }
  
@@ -1846,7 +1855,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c8851d32656d1d63b089928991512f1d
  void menu_draw_string(const MenuSpriteDef *font, const MenuGlyphString *string)
  {
      enum {
-@@ -4872,6 +5051,9 @@ void menu_draw_string(const MenuSpriteDef *font, const MenuGlyphString *string)
+@@ -4872,6 +5052,9 @@ void menu_draw_string(const MenuSpriteDef *font, const MenuGlyphString *string)
      if (*code == MENU_TEXT_END) {
          return;
      }
@@ -1856,7 +1865,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c8851d32656d1d63b089928991512f1d
      x_offset = 0;
      do {
          primitive_buffer_begin_poly_ft4();
-@@ -4986,6 +5168,7 @@ void menu_render_list_mode_8_9_noop(void)
+@@ -4986,6 +5169,7 @@ void menu_render_list_mode_8_9_noop(void)
  
  void menu_frame_begin(void)
  {
@@ -1864,7 +1873,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c8851d32656d1d63b089928991512f1d
      scene_display_sys.display_state.buffer_index =
          display_next_buffer(scene_display_sys.display_state.buffer_index);
      scene_display_sys.display_state.primitive_buffer =
-@@ -5026,6 +5209,7 @@ void menu_frame_begin(void)
+@@ -5026,6 +5210,7 @@ void menu_frame_begin(void)
  
  void menu_present_frame(void)
  {
@@ -1872,7 +1881,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c8851d32656d1d63b089928991512f1d
      DrawSync(0);
      VSync(0);
      PutDrawEnv(&scene_display_sys.display_draw_environments[
-@@ -5033,8 +5217,10 @@ void menu_present_frame(void)
+@@ -5033,8 +5218,10 @@ void menu_present_frame(void)
      PutDispEnv(&scene_display_sys.display_disp_environments[
                     enum_encode<u8>(scene_display_sys.display_state.buffer_index)]);
      LoadImage(&menu_frame_upload_rect, menu_frame_upload_pixels);
@@ -1883,7 +1892,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c8851d32656d1d63b089928991512f1d
  }
  
  void menu_enter_display_state(s32 mode)
-@@ -5121,10 +5307,33 @@ void primitive_buffer_begin_poly_ft4(void)
+@@ -5121,10 +5308,33 @@ void primitive_buffer_begin_poly_ft4(void)
          MENU_PRIMITIVE_BRIGHTNESS);
  }
  
@@ -1917,6 +1926,18 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c8851d32656d1d63b089928991512f1d
      scene_display_sys.display_state.primitive_buffer->cursor = (u8 *)current_poly_ft4;
  }
  
+@@ -5226,7 +5436,10 @@ s32 menu_load_item_model(u8 item_id)
+     }
+ 
+     menu_release_item_model();
+-    if (item_id != enum_encode<u8>(OBJECT_NONE)) {
++    /* Port: the items named "A", which nothing gives, have no model on the disc.
++       Checking the sum of its no sectors reads on past the memory. */
++    if (item_id != enum_encode<u8>(OBJECT_NONE)
++       && cd_archive_entry_extent(RESOURCE_ARCHIVE_ITEM, item_id, NULL) != 0) {
+         allocation = memory_allocate(cd_archive_entry_extent(RESOURCE_ARCHIVE_ITEM, item_id, NULL));
+         cd_archive_read(RESOURCE_ARCHIVE_ITEM, item_id, (u_long *)allocation);
+         tmd_register(TMD_SLOT_MENU_ITEM, (TmdHeader *)allocation);
 diff --git a/src/game/notifications.cpp b/src/game/notifications.cpp
 index 563e44644dbd7211c478b2fc52079ad55e84ae57..bfd5609a2e06b792509cd1f64a9276df3bbb9282 100644
 --- a/src/game/notifications.cpp
@@ -2055,7 +2076,7 @@ index c6d1d31ede8ff2a2e8da392bc13576edf7edee6e..adfb6d35771cc3e1510a7ba0d10bc136
  
  enum {
 diff --git a/src/game/player_runtime.cpp b/src/game/player_runtime.cpp
-index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c1056947d 100644
+index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..153a31d0fc8f038ec42157740ca13cfef771304c 100644
 --- a/src/game/player_runtime.cpp
 +++ b/src/game/player_runtime.cpp
 @@ -23,6 +23,9 @@
@@ -2076,7 +2097,18 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
      cur_avatar_status.experience = 0;
      cur_avatar_status.level = PLAYER_INITIAL_LEVEL;
      cur_avatar_status.gold = 0;
-@@ -651,10 +655,11 @@ void player_dispatch_magic_effect(EffectKind effect_id, ...)
+@@ -547,6 +551,10 @@ void player_equip_weapon(ObjectId weapon_id)
+     cur_avatar_status.attack_charge_current = 0;
+     cur_avatar_status.attack_charge_committed = 0;
+     cur_avatar_status.weapon_charge_delay = PLAYER_WEAPON_CHARGE_DELAY_UPDATES;
++    /* Port: the last weapon ids are unused and have no record; a save can name one. */
++    if (enum_encode<u8>(weapon_id) >= sizeof g_weapon_table / sizeof g_weapon_table[0]) {
++        weapon_id = OBJECT_NONE;
++    }
+     cur_avatar_status.equipped_weapon_id = weapon_id;
+     if (weapon_id != OBJECT_NONE) {
+         cur_avatar_status.equipped_weapon_record = &g_weapon_table[enum_encode<u8>(weapon_id)];
+@@ -651,10 +659,11 @@ void player_dispatch_magic_effect(EffectKind effect_id, ...)
      s32 target_scale;
      s32 simple_scale;
      s32 case3_z;
@@ -2090,7 +2122,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
  
      switch (effect_id) {
      case EFFECT_KIND_GROUND_GROWTH_SCATTER:
-@@ -843,7 +848,7 @@ sequence_effect: {
+@@ -843,7 +852,7 @@ sequence_effect: {
          goto probe_rotation_effect;
      case EFFECT_KIND_SPRAY_SEEKER:
          player_probe_view_target_and_vectors(50, NULL, &direction, &distance);
@@ -2099,7 +2131,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
          position = *override_position;
          goto emit_rotation_effect;
      case EFFECT_KIND_GROUND_GROWTH_SCATTER_WEAPON:
-@@ -851,14 +856,14 @@ sequence_effect: {
+@@ -851,14 +860,14 @@ sequence_effect: {
          const VECTOR *override_position;
  
          player_probe_view_target_and_vectors(550, NULL, &direction, &distance);
@@ -2116,7 +2148,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
          position = *override_position;
          goto emit_simple_effect;
      }
-@@ -902,6 +907,7 @@ sequence_effect: {
+@@ -902,6 +911,7 @@ sequence_effect: {
      default:
          break;
      }
@@ -2124,7 +2156,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
  }
  
  void player_sample_weapon_world_vertex(s32 vertex_index, VECTOR *output)
-@@ -1542,6 +1548,11 @@ axis_retry:
+@@ -1542,6 +1552,11 @@ axis_retry:
          if ((flags & COLLISION_HIT_DIAGONAL) != COLLISION_HIT_NONE) {
              do {
                  if (diagonal_retry) {
@@ -2136,7 +2168,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
                      goto axis_retry;
                  }
                  diagonal_retry = TRUE;
-@@ -1853,7 +1864,16 @@ enum {
+@@ -1853,7 +1868,16 @@ enum {
  
  void player_update_camera_rotation(void)
  {
@@ -2154,7 +2186,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
          cur_avatar_status.yaw_step += cur_avatar_status.turn_step_limit >> PLAYER_YAW_ACCEL_SHIFT;
          if (cur_avatar_status.yaw_step > cur_avatar_status.turn_step_limit) {
              cur_avatar_status.yaw_step = cur_avatar_status.turn_step_limit;
-@@ -1879,7 +1899,10 @@ void player_update_camera_rotation(void)
+@@ -1879,7 +1903,10 @@ void player_update_camera_rotation(void)
          (cur_avatar_status.camera_rotation_target.angles[1] + cur_avatar_status.yaw_step)
          & ANGLE_WRAP_MASK;
  
@@ -2166,7 +2198,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
          cur_avatar_status.pitch_step += PLAYER_PITCH_STEP;
          if (cur_avatar_status.pitch_step > PLAYER_PITCH_STEP_LIMIT) {
              cur_avatar_status.pitch_step = PLAYER_PITCH_STEP_LIMIT;
-@@ -1927,8 +1950,13 @@ void player_update_horizontal_motion(void)
+@@ -1927,8 +1954,13 @@ void player_update_horizontal_motion(void)
      s32 forward_square;
      s32 strafe_square;
      s16 magnitude;
@@ -2181,7 +2213,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
          forward = cur_avatar_status.forward_velocity + (cur_avatar_status.movement_step_limit >> 2);
          if (forward > cur_avatar_status.movement_step_limit) {
              cur_avatar_status.forward_velocity = cur_avatar_status.movement_step_limit;
-@@ -1954,7 +1982,11 @@ void player_update_horizontal_motion(void)
+@@ -1954,7 +1986,11 @@ void player_update_horizontal_motion(void)
          }
      }
  
@@ -2194,7 +2226,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
          strafe = cur_avatar_status.strafe_velocity + (cur_avatar_status.movement_step_limit >> 2);
          if (strafe > cur_avatar_status.movement_step_limit) {
              cur_avatar_status.strafe_velocity = cur_avatar_status.movement_step_limit;
-@@ -2040,6 +2072,8 @@ void player_update_actions_and_charge(void)
+@@ -2040,6 +2076,8 @@ void player_update_actions_and_charge(void)
      s32 charge_gain;
      u8 timer;
  
@@ -2203,7 +2235,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
      player_magic_attack_masks[3] = PLAYER_MAGIC_ATTACK_MASK_FULL;
      player_magic_attack_masks[0] = pad_action_mask;
      player_magic_attack_masks[1] = pad_square_mask;
-@@ -2071,6 +2105,7 @@ void player_update_actions_and_charge(void)
+@@ -2071,6 +2109,7 @@ void player_update_actions_and_charge(void)
              }
          }
      }
@@ -2211,7 +2243,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
  
      if (cur_avatar_status.queued_magic_action.magic_id != MAGIC_NONE) {
          timer = cur_avatar_status.queued_magic_action.countdown - 1;
-@@ -2334,6 +2369,10 @@ enum {
+@@ -2334,6 +2373,10 @@ enum {
  
  void player_death_begin(const SVECTOR *rotation)
  {
@@ -2222,7 +2254,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
      if (cur_avatar_status.death_state != PLAYER_REACTION_DEATH) {
          cur_avatar_status.death_state = PLAYER_REACTION_DEATH;
          audio_play_sound(PLAYER_DEATH_SOUND, PLAYER_DEATH_VOLUME);
-@@ -2387,7 +2426,7 @@ void player_adjust_hp(s32 delta)
+@@ -2387,7 +2430,7 @@ void player_adjust_hp(s32 delta)
  {
      s32 value = cur_avatar_status.vitals.current_hp;
  
@@ -2231,7 +2263,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
  
      if (value <= 0) {
          cur_avatar_status.vitals.current_hp = 0;
-@@ -2676,6 +2715,10 @@ void player_update_frame(void)
+@@ -2676,6 +2719,10 @@ void player_update_frame(void)
              player_reset_status();
              render_frames_with_color_overlay(COLOR_OVERLAY_ADD, FIXED12_ONE, 0, -512);
          }
@@ -2242,7 +2274,7 @@ index f1babc8981b16bf7caa3cabbf2ab35e3f84f0f5f..d581c1dd2cb281b25672c512ae13c76c
          if (cur_avatar_status.death_transition_frame > 31) {
              if (cur_avatar_status.death_transition_frame < 65) {
                  s32 shade = fixed_lerp_q12(0, 255,
-@@ -2783,9 +2826,11 @@ void player_update_frame(void)
+@@ -2783,9 +2830,11 @@ void player_update_frame(void)
          cur_avatar_status.camera_rotation_target.angles[2]
          + cur_avatar_status.reaction_rotation_offset[2] + cur_avatar_status.view_rotation_offset.components[2]
          + cur_avatar_status.camera_yaw_roll_offsets[1];

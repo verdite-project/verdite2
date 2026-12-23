@@ -287,6 +287,9 @@ extern "C" void kf_game_gear_compare_draw(int render_mode, int item) {
     EnumStorage<ObjectId, u8> *slot = slot_for(static_cast<s32>(item));
     if (slot == NULL)
         return;
+    constexpr s32 weapon_records = sizeof g_weapon_table / sizeof g_weapon_table[0];
+    if (slot == &cur_avatar_status.equipped_weapon_id && item != enum_encode<u8>(OBJECT_NONE) && item >= weapon_records)
+        return; // an unused id: it has no stats to compare
     const KfGearStats before = read_stats();
     const KfGearStats after = stats_with(slot, static_cast<s32>(item));
     KfGearRow rows[max_rows];
