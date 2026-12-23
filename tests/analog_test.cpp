@@ -75,11 +75,11 @@ void axes_follow_the_buttons_signs() {
     expect(analog_velocity(AnalogAxis::strafe, 64, walk, right_right) == 64, "left stick right strafes right (R1)");
     expect(analog_velocity(AnalogAxis::turn, -64, walk, right_right) == -64, "right stick right turns against Left");
     const RawSticks look_up{0, 0, 0, -1};
-    expect(analog_velocity(AnalogAxis::pitch, 64, walk, look_up) == 64, "right stick up looks up");
+    expect(analog_velocity(AnalogAxis::pitch, -64, walk, look_up) == -64, "right stick up looks up (L2, the game's minus)");
     AnalogOptions inverted;
     inverted.invert_pitch = true;
     analog_set_options(inverted);
-    expect(analog_velocity(AnalogAxis::pitch, -64, walk, look_up) == -64, "inverted: up looks down");
+    expect(analog_velocity(AnalogAxis::pitch, 64, walk, look_up) == 64, "inverted: up looks down");
     AnalogOptions backwards;
     backwards.invert_forward = backwards.invert_strafe = true;
     analog_set_options(backwards);

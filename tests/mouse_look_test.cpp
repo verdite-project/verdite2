@@ -39,16 +39,17 @@ void motion_becomes_one_update_of_turn_then_stops_dead() {
     expect(!look.velocity(AnalogAxis::turn), "then the D-pad again");
 }
 
-void pitch_follows_up_and_inverts() {
+// The game pitches down by a positive velocity (R2).
+void pitch_follows_the_mouse_and_inverts() {
     MouseLook look;
     look.set_options(unit_rate());
     look.add_motion(0.0f, -4.0f);
-    expect(look.velocity(AnalogAxis::pitch) == 4, "mouse up looks up");
+    expect(look.velocity(AnalogAxis::pitch) == -4, "mouse up looks up");
     MouseLookOptions inverted = unit_rate();
     inverted.invert_pitch = true;
     look.set_options(inverted);
     look.add_motion(0.0f, -4.0f);
-    expect(look.velocity(AnalogAxis::pitch) == -4, "inverted: mouse up looks down");
+    expect(look.velocity(AnalogAxis::pitch) == 4, "inverted: mouse up looks down");
 }
 
 void fractions_carry() {
@@ -77,7 +78,7 @@ void disabled_takes_nothing() {
 int main() {
     still_mouse_says_nothing();
     motion_becomes_one_update_of_turn_then_stops_dead();
-    pitch_follows_up_and_inverts();
+    pitch_follows_the_mouse_and_inverts();
     fractions_carry();
     disabled_takes_nothing();
     if (failures == 0)

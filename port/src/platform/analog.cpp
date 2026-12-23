@@ -45,7 +45,7 @@ float direction(AnalogAxis axis) {
     case AnalogAxis::forward: return options.invert_forward ? 1.0f : -1.0f;
     case AnalogAxis::strafe: return options.invert_strafe ? -1.0f : 1.0f;
     case AnalogAxis::turn: return options.invert_turn ? 1.0f : -1.0f; // right turns right, against Left
-    case AnalogAxis::pitch: return options.invert_pitch ? 1.0f : -1.0f; // up looks up
+    case AnalogAxis::pitch: return options.invert_pitch ? -1.0f : 1.0f; // down looks down, as R2 does
     }
     return 1.0f;
 }

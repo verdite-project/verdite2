@@ -37,7 +37,7 @@ private:
 // Gyro aim: while a bow is drawn, the pad's turn steers the view one to one,
 // on top of the stick or the mouse (Verdite2's GyroAim). The player update asks
 // per axis; this splits one update's turn into whole units of turn (Left
-// positive, as the game's buttons push it) and pitch (up positive), carrying
+// positive, as the game's buttons push it) and pitch (down positive), carrying
 // the fractions. Game thread.
 class GyroAim {
 public:

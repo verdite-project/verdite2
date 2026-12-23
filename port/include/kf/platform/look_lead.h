@@ -4,7 +4,7 @@
 // drawn between world updates can show it at once: what the mouse has moved
 // since the update last took it, and what an update took whose picture is not
 // drawn yet. Angles in the game's units, 4096 a turn, signed as the view's
-// (left and up positive).
+// (left and down positive).
 #include <kf/psx/sdk.h>
 #include <kf/renderer/frontend.h>
 

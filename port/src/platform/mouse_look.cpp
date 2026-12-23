@@ -11,9 +11,9 @@ void MouseLook::set_options(const MouseLookOptions &options) {
 void MouseLook::add_motion(float dx, float dy) {
     if (!options_.enabled || !std::isfinite(dx) || !std::isfinite(dy))
         return;
-    // Mouse right turns right, against the game's Left; mouse up looks up.
+    // Mouse right turns right, against the game's Left; mouse up looks up, which is the game's minus.
     turn_.pending -= dx;
-    pitch_.pending -= options_.invert_pitch ? -dy : dy;
+    pitch_.pending += options_.invert_pitch ? -dy : dy;
 }
 
 std::optional<s32> MouseLook::take(Axis &axis, float units_per_pixel) {

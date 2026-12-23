@@ -999,9 +999,9 @@ void host_set_mouse_for_item(bool held) {
 }
 
 MouseTurn host_take_mouse_turn() {
-    // The look's signs are the game's buttons': left and up.
+    // The look's signs are the game's: left and down.
     return {static_cast<float>(-host.mouse_look.velocity(AnalogAxis::turn).value_or(0)),
-            static_cast<float>(-host.mouse_look.velocity(AnalogAxis::pitch).value_or(0))};
+            static_cast<float>(host.mouse_look.velocity(AnalogAxis::pitch).value_or(0))};
 }
 void host_drop_mouse_motion() {
     host.mouse_look.clear();

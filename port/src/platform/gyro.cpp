@@ -28,7 +28,7 @@ void GyroAim::begin_update(GyroTurn turn, bool bow_drawn, bool invert_pitch) {
     }
     // The pad turned left turns the view left; tipped back, looks up.
     const float turn_wanted = turn.yaw + turn_carry_;
-    const float pitch_wanted = (invert_pitch ? -turn.pitch : turn.pitch) + pitch_carry_;
+    const float pitch_wanted = (invert_pitch ? turn.pitch : -turn.pitch) + pitch_carry_;
     turn_ = static_cast<s32>(std::trunc(turn_wanted));
     pitch_ = static_cast<s32>(std::trunc(pitch_wanted));
     turn_carry_ = turn_wanted - static_cast<float>(turn_);

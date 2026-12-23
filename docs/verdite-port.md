@@ -312,6 +312,10 @@ With mouse look on, A and D strafe (L1, R1) and the arrows still turn; the mouse
 Square (attack), right Triangle (cast), middle Cross (use), as `main` has them. Settings `controls.mouse.look` (on),
 `turn_per_pixel` and `pitch_per_pixel` (1.5 angle units, 4096 a turn), `invert_pitch`.
 
+**Up was down until 2026-12-22**, for the mouse, the right stick and the bow's gyro: a positive pitch looks down in GAME, and the port
+took it for up, so the inverted settings were the plain ones. Now up looks up with them off, as on `main`. The decomp's names
+`pad_look_up_mask` and `pad_look_down_mask` are the wrong way round; L2 looks up. Checked by the picture: the mouse up shows the sky.
+
 **The capture key** (`controls.mouse.capture_key`, none), 2026-12-22, lets the pointer go while the player walks and takes
 it back; `main`'s choices are Escape, Tab, `` ` ``, F9, F10 and F12. A click on the picture takes the pointer back too, without
 attacking, and so does closing the game's menu. In menus the key keeps its meaning there. Checked with F9 and Escape on a

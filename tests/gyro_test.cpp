@@ -61,11 +61,11 @@ void aim_only_with_the_bow() {
     aim.begin_update({10.0f, 5.0f}, false, false);
     expect(aim.turn_share() == 0 && aim.pitch_share() == 0, "no bow: no aim");
     aim.begin_update({10.5f, -3.0f}, true, false);
-    expect(aim.turn_share() == 10 && aim.pitch_share() == -3, "drawn: one to one");
+    expect(aim.turn_share() == 10 && aim.pitch_share() == 3, "drawn: one to one, the pad tipped forward looks down");
     aim.begin_update({0.5f, 0.0f}, true, false);
     expect(aim.turn_share() == 1, "the halves carry");
     aim.begin_update({0.0f, 4.0f}, true, true);
-    expect(aim.pitch_share() == -4, "inverted pitch");
+    expect(aim.pitch_share() == 4, "inverted pitch");
 }
 } // namespace
 
