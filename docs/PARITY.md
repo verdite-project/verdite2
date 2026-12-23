@@ -81,7 +81,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Keyboard and mouse layout: W A S D, Space attacks, F uses, Q casts, Tab and Escape the menu | | in since 2026-12-22; before that a layout of its own, in which a left click did not attack |
 | Gyro: held item, drawn bow | on | in |
 | Rumble; HD rumble | on; on | in; HD not felt on a real pad |
-| Item turned by hand on pickup and in the preview | on | in; to do: dragging the menu's preview with the mouse |
+| Item turned by hand on pickup and in the preview | on | in |
 | Menu pointer: pointing at a row, clicks, the wheel | on | in |
 | Rebinding from a page | | in, the settings window's, where the gamepad is chosen too |
 | Map key | M | in |

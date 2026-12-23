@@ -3,6 +3,7 @@
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
 #include <kf/platform/item_turn.h>
+#include <kf/platform/preview_drag.h>
 
 namespace kf {
 namespace {
@@ -21,6 +22,7 @@ std::uint64_t now_ms() {
 void item_turn_set_options(const ItemTurnOptions &changed) {
     options = changed;
     preview = ItemTurner(options);
+    host_preview_drag().forget();
     held = ItemTurner(options);
 }
 } // namespace kf
@@ -29,11 +31,21 @@ void item_turn_set_options(const ItemTurnOptions &changed) {
 // which turns the near side left as y grows.
 extern "C" KfItemTurn kf_hook_item_preview_turn(int item) {
     using namespace kf;
-    if (item != previewed_item)
+    PreviewDrag &drag = host_preview_drag();
+    if (item != previewed_item) {
         preview.reset();
+        drag.forget();
+    }
     previewed_item = item;
-    const ItemTurn turn = preview.update({host_read_sticks(), analog_options(), host_take_gyro(), {}}, now_ms());
+    const ItemTurn turn = preview.update(
+        {host_read_sticks(), analog_options(), host_take_gyro(), drag.take_turn(), drag.held()}, now_ms());
     return {turn.holding ? 1 : 0, -turn.right_step, turn.tilt};
+}
+
+// Game thread: port/game/preview_box.cpp.
+extern "C" void kf_hook_item_preview_drawn(int x, int y, int width, int height) {
+    if (kf::options.enabled)
+        kf::host_preview_drag().drawn({x, y, width, height}, kf::host_clock_ns());
 }
 
 // Game thread: event_map_object_interact, before the item flies in, and after
@@ -50,7 +62,7 @@ extern "C" void kf_hook_held_item_end(void) { kf::host_set_mouse_for_item(false)
 extern "C" KfItemTurn kf_hook_held_item_turn(void) {
     using namespace kf;
     const ItemTurn turn =
-        held.update({host_read_sticks(), analog_options(), host_take_gyro(), host_take_mouse_turn()}, now_ms());
+        held.update({host_read_sticks(), analog_options(), host_take_gyro(), host_take_mouse_turn(), false}, now_ms());
     held_tilt = turn.tilt;
     return {turn.holding ? 1 : 0, turn.right_step, turn.tilt};
 }

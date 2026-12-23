@@ -28,11 +28,15 @@ std::optional<PicturePoint> picture_from_window(PictureShape shape, PictureRect 
                         window.y >= static_cast<float>(rect.y) && window.y < bottom;
     if (!inside)
         return std::nullopt;
+    return picture_plane_from_window(shape, rect, window);
+}
+
+PicturePoint picture_plane_from_window(PictureShape shape, PictureRect rect, PicturePoint window) {
     const float column = (window.x - static_cast<float>(rect.x)) * static_cast<float>(columns(shape)) /
                          static_cast<float>(rect.width);
     const float line = (window.y - static_cast<float>(rect.y)) * static_cast<float>(shape.display_height) /
                        static_cast<float>(rect.height);
-    return PicturePoint{column - static_cast<float>(shape.margin), line};
+    return {column - static_cast<float>(shape.margin), line};
 }
 
 PicturePoint window_from_picture(PictureShape shape, PictureRect rect, PicturePoint picture) {

@@ -247,6 +247,10 @@ struct KfItemTurn {
 // The menu's item preview, asked each time it is drawn; tilt is added to the
 // drawn x angle.
 struct KfItemTurn kf_hook_item_preview_turn(int item);
+// Once its model is drawn: GAME finds its place (port/game/preview_box.cpp) and
+// tells the port, in the game's pixels.
+void kf_game_preview_drawn(void);
+void kf_hook_item_preview_drawn(int x, int y, int width, int height);
 // The item held up on pickup (event_map_object_interact): it begins, each frame
 // it is held, each frame of its way back, and it is put away.
 void kf_hook_held_item_begin(void);

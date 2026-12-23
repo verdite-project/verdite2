@@ -79,7 +79,7 @@ ItemTurn ItemTurner::update(const TurnInputs &inputs, std::uint64_t now_ms) {
                         gyro.yaw + inputs.mouse.right;
     const float down = stick.y * stick_units * look.pitch_sensitivity * (look.invert_pitch ? -1.0f : 1.0f) +
                        gyro.pitch + inputs.mouse.down;
-    if (right != 0.0f || down != 0.0f || stick.x != 0.0f || stick.y != 0.0f) {
+    if (inputs.gripped || right != 0.0f || down != 0.0f || stick.x != 0.0f || stick.y != 0.0f) {
         turned_ = true;
         turned_ms_ = now_ms;
     }

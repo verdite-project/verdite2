@@ -69,6 +69,8 @@ void MenuPointer::frame_shown(std::uint64_t now_ns) {
 
 bool MenuPointer::active(std::uint64_t now_ns) const { return shown_.present && now_ns - shown_at_ns_ < stale_ns; }
 
+bool MenuPointer::on_a_row(std::uint64_t now_ns) const { return active(now_ns) && at_ && row_at(*at_).has_value(); }
+
 MenuPointer::Read MenuPointer::read(Pad pad, std::uint64_t now_ns) {
     Read asked;
     const float whole = std::trunc(notches_);

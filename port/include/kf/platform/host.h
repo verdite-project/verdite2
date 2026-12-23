@@ -14,6 +14,7 @@ namespace kf {
 struct GameFrame;
 struct Settings;
 class MenuPointer;
+class PreviewDrag;
 struct PictureRect;
 
 // user_folder: where compiled shader pipelines are kept between runs; "" keeps none.
@@ -56,6 +57,8 @@ void host_drop_mouse_motion();
 // The mouse on the game's menus (menu_pointer.h): moved and pressed by the
 // window's events, and told what the menus draw by GAME.
 MenuPointer &host_menu_pointer();
+// The mouse's hold on the menu's item preview (preview_drag.h), fed the same way.
+PreviewDrag &host_preview_drag();
 // Moves the mouse to a place in the picture, in the game's pixels, through the
 // window's events: for the agent.
 void host_point(float x, float y);

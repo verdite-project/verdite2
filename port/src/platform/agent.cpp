@@ -412,8 +412,9 @@ std::string do_rumble(verdite::AgentArgs) {
 }
 
 std::string do_click(verdite::AgentArgs args) {
-    if (args.size() != 1)
-        return verdite::json_error("click <left|right|wheelup|wheeldown>");
+    const char *usage = "click <left|right|wheelup|wheeldown> [ms]";
+    if (args.empty() || args.size() > 2)
+        return verdite::json_error(usage);
     if (args[0] == "wheelup" || args[0] == "wheeldown") {
         SDL_Event event{};
         event.type = SDL_EVENT_MOUSE_WHEEL;
@@ -423,12 +424,13 @@ std::string do_click(verdite::AgentArgs args) {
         return verdite::json_ok("click");
     }
     const Uint8 button = args[0] == "left" ? SDL_BUTTON_LEFT : args[0] == "right" ? SDL_BUTTON_RIGHT : 0;
-    if (button == 0)
-        return verdite::json_error("click <left|right|wheelup|wheeldown>");
+    const int hold_ms = args.size() == 2 ? std::atoi(args[1].c_str()) : default_hold_ms;
+    if (button == 0 || hold_ms <= 0)
+        return verdite::json_error(usage);
     if (mouse_button_hold.button != 0)
         push_mouse_button(mouse_button_hold.button, false);
     push_mouse_button(button, true);
-    mouse_button_hold = {button, held_until_ns(default_hold_ms)};
+    mouse_button_hold = {button, held_until_ns(hold_ms)};
     return verdite::json_ok("click");
 }
 
@@ -801,7 +803,7 @@ void agent_start() {
         {"bow", "bow - whether a bow is drawn (testing)", do_bow},
         {"turbo", "turbo <on|off> - run the game as fast as it goes, not by the clock (testing)", do_turbo},
         {"rumble", "rumble - the virtual gamepad's rumble: the last asked, the strongest since the last rumble", do_rumble},
-        {"click", "click <left|right|wheelup|wheeldown> - a mouse click or a wheel notch, as SDL events", do_click},
+        {"click", "click <left|right|wheelup|wheeldown> [ms] - a mouse click, held for ms, or a wheel notch, as SDL events", do_click},
         {"point", "point <x> <y> - move the mouse to a place in the picture, in the game's pixels (320x240), as an SDL event; click clicks there", do_point},
         {"mouse", "mouse <dx> <dy> - move the mouse for mouse look, in pixels, right and down positive", do_mouse},
         {"release", "release - let go of the pressed buttons and the sticks", do_release},

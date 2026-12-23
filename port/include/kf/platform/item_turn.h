@@ -2,8 +2,8 @@
 #define KF_PLATFORM_ITEM_TURN_H
 
 // Turning an item by hand, main's ItemTurn: the menu's item preview and the
-// item held up on pickup. The right stick, the pad's gyroscope and, for the
-// pickup, the captured mouse turn it about the vertical in place of the game's
+// item held up on pickup. The right stick, the pad's gyroscope and the mouse (a
+// drag of the preview, the captured mouse on a pickup) turn it about the vertical in place of the game's
 // spin and tip it toward or away from the eye, up to a quarter turn. Moving
 // right brings the side nearest the eye to the right, moving down brings it
 // down. Left alone for a second and a half, the spin resumes. GAME asks through
@@ -35,6 +35,7 @@ struct TurnInputs {
     AnalogOptions look{};
     GyroTurn gyro{};
     MouseTurn mouse{};
+    bool gripped = false; // the mouse has hold of it: no spin, even while it is still
 };
 
 struct ItemTurn {

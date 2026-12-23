@@ -161,6 +161,7 @@ void nothing_to_point_at() {
     pointer.move(on_row_1, 3);
     show_menu(pointer, 4);
     expect(!pointer.read(Pad::idle, 5).row, "a menu opening leaves the cursor where the game puts it");
+    expect(pointer.on_a_row(5) && !pointer.on_a_row(4 + MenuPointer::stale_ns), "on a row while it is shown");
 }
 } // namespace
 

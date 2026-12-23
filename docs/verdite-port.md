@@ -876,8 +876,14 @@ where it was left; the spin is back 1.5 s after the last turn.
 Checked 2026-12-22 with the agent's `hold <item>`, in pictures: a sword and a map scroll held at the centre
 of the picture, turned by mouse and stick and tipped by the mouse, the near end going the way it was
 pushed; in the menu the scroll's near end going down with the stick. A herb in region 1 picked up with Cross flew
-in, was put back with Triangle and then taken, the view where it had been. `tests/item_turn_test.cpp`. To do:
-dragging the preview with the mouse, which waits for the menu pointer. Not checked: a real mouse and pad.
+in, was put back with Triangle and then taken, the view where it had been. `tests/item_turn_test.cpp`. Not checked: a real mouse and pad.
+
+**Dragging the preview with the mouse** (`kf/platform/preview_drag.h`), 2026-12-22: a left press on the model, or in the
+square as large as it has been and 6 pixels round it, holds it until the button comes up; 128 of the game's pixels are
+a half turn. The box is the projected vertices' (`port/game/preview_box.cpp`). While it is held nothing under the mouse
+is pointed at. A list row the square reaches over keeps its click, where `main` takes hold of the model. Checked with
+the agent's `click left MS` and `point`: a dagger in the Equipment list held still, turned, tipped and drawn across the
+rows, spinning on 1.5 s after; the first row clicked under the square. `tests/preview_drag_test.cpp`.
 
 The gyroscope turns both, 2026-12-02 (`port/include/kf/platform/gyro.h`): the host streams a pad's
 gyroscope if it has one, integrates its rates into angle units (under 0.05 rad/s is a still hand, as
@@ -1380,9 +1386,7 @@ the one switch for it here; English only.
 Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
 port of the RecompOne patch.
 
-- **Gameplay**: area warp (the agent has a warp), the
-  mouse's drag of the item preview. Enemy turn speed, the map key,
-  cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
+- **Gameplay**: area warp (the agent has a warp). Enemy turn speed, the map key, cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods** and the **remaster** tools: not wanted here. `main`'s debug and map mods are built in as features.
 - **Tools and launcher**: the
   launcher's check for a newer release.

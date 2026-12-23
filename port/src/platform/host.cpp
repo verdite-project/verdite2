@@ -22,6 +22,7 @@
 #include <kf/platform/shortcuts.h>
 #include <kf/platform/menu_mouse.h>
 #include <kf/platform/menu_pointer.h>
+#include <kf/platform/preview_drag.h>
 #include <kf/psx/drawing.h>
 #include <kf/renderer/backend.h>
 #include <kf/renderer/constants.h>
@@ -84,6 +85,8 @@ struct HostState {
     FrameSchedule frames;     // drawn between updates
     bool mouse_captured;
     MenuPointer menu_pointer;
+    PreviewDrag preview_drag;
+    std::optional<MenuPoint> mouse_at; // in the game's pixels, also outside the picture
     bool mouse_for_item; // an item is held up, and the mouse turns it
     WheelSteps menu_wheel; // the wheel in the menus (menu_mouse.h)
     GyroAccumulator gyro;
@@ -371,10 +374,20 @@ namespace {
 // The mouse is at x, y in the window's coordinates (pixels less its density).
 void point_at(float x, float y) {
     const float density = SDL_GetWindowPixelDensity(host.window);
+    const PicturePoint window_point{x * density, y * density};
     std::optional<MenuPoint> at;
-    if (const auto picture = shown_picture())
-        if (const auto point = picture_from_window(picture->shape, picture->rect, {x * density, y * density}))
+    host.mouse_at.reset();
+    if (const auto picture = shown_picture()) {
+        const PicturePoint anywhere = picture_plane_from_window(picture->shape, picture->rect, window_point);
+        host.mouse_at = MenuPoint{anywhere.x, anywhere.y};
+        if (const auto point = picture_from_window(picture->shape, picture->rect, window_point))
             at = MenuPoint{point->x, point->y};
+    }
+    if (host.preview_drag.held()) {
+        if (host.mouse_at)
+            host.preview_drag.move(*host.mouse_at);
+        return; // the rows it passes over are not pointed at
+    }
     host.menu_pointer.move(at, host_clock_ns());
 }
 
@@ -383,10 +396,16 @@ void point_at(float x, float y) {
 void menu_mouse_button_event(const SDL_MouseButtonEvent &event) {
     const u32 button = event.button;
     if (!event.down) {
+        if (button == SDL_BUTTON_LEFT)
+            host.preview_drag.release();
         input_button(&host.input, {InputDevice::mouse, menu_mouse_button_first + button}, false);
         return;
     }
     if (!in_menus())
+        return;
+    // A row the model reaches over is still the menu's.
+    if (button == SDL_BUTTON_LEFT && host.mouse_at && !host.menu_pointer.on_a_row(host_clock_ns()) &&
+        host.preview_drag.press(*host.mouse_at, host_clock_ns()))
         return;
     if (!host.menu_pointer.active(host_clock_ns()))
         input_button(&host.input, {InputDevice::mouse, menu_mouse_button_first + button}, true);
@@ -422,6 +441,7 @@ void resume() {
 void clear_held_input() {
     input_clear(&host.input);
     shortcuts_pad_held(0);
+    host.preview_drag.release();
     host.pressed_keys.fill(SDLK_UNKNOWN);
 }
 
@@ -785,6 +805,8 @@ void host_toggle_fullscreen() {
 }
 
 MenuPointer &host_menu_pointer() { return host.menu_pointer; }
+
+PreviewDrag &host_preview_drag() { return host.preview_drag; }
 
 void host_point(float x, float y) {
     const auto picture = shown_picture();

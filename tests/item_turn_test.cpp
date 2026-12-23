@@ -21,6 +21,14 @@ TurnInputs stick(float x, float y) {
     return inputs;
 }
 
+void a_grip_holds_it_still() {
+    ItemTurner turner;
+    TurnInputs inputs;
+    inputs.gripped = true;
+    const ItemTurn held = turner.update(inputs, 0);
+    expect(held.holding && held.right_step == 0 && held.tilt == 0, "held by the mouse: no spin, no turn");
+}
+
 void the_stick_turns_and_tips() {
     ItemTurner turner(ItemTurnOptions{true, 2000.0f});
     expect(!turner.update(stick(0.1f, -0.1f), 0).holding, "inside the deadzone: the game's spin");
@@ -96,6 +104,7 @@ void switched_off() {
 } // namespace
 
 int main() {
+    a_grip_holds_it_still();
     the_stick_turns_and_tips();
     let_go_it_waits_then_spins();
     the_gyro_and_the_mouse_turn_it();

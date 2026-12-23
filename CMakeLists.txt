@@ -344,6 +344,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/crash_report.cpp
   port/src/platform/conversation.cpp
   port/src/platform/item_turn.cpp
+  port/src/platform/preview_drag.cpp
   port/src/platform/menu_mouse.cpp
   port/src/platform/gyro.cpp
   port/src/platform/bow_rumble.cpp
@@ -484,6 +485,7 @@ foreach(image_index RANGE ${KF_IMAGE_LAST})
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/trace.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/settings_page.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/menu_pointer.cpp")
+    list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/preview_box.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/state_routines.cpp")
     list(APPEND program_wrappers "${CMAKE_SOURCE_DIR}/port/game/screen_message.cpp")
   endif()
@@ -560,6 +562,10 @@ add_executable(menu_pointer_test tests/menu_pointer_test.cpp port/src/platform/m
 target_include_directories(menu_pointer_test PRIVATE port/include)
 target_compile_options(menu_pointer_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME menu_pointer COMMAND menu_pointer_test)
+add_executable(preview_drag_test tests/preview_drag_test.cpp port/src/platform/preview_drag.cpp)
+target_include_directories(preview_drag_test PRIVATE port/include)
+target_compile_options(preview_drag_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME preview_drag COMMAND preview_drag_test)
 add_executable(picture_rect_test tests/picture_rect_test.cpp port/src/renderer/picture_rect.cpp)
 target_include_directories(picture_rect_test PRIVATE port/include)
 target_compile_options(picture_rect_test PRIVATE -Wall -Wextra -Werror)

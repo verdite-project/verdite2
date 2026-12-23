@@ -67,6 +67,8 @@ public:
     // Whether there is a widget to point at. While there is none, the mouse's
     // buttons and wheel are for someone else.
     bool active(std::uint64_t now_ns) const;
+    // Whether the mouse is on one of its rows.
+    bool on_a_row(std::uint64_t now_ns) const;
 
     // The menu's pad read: what the mouse asks for since the last one. An
     // answer, the mouse's or the pad's, forgets the rows until the next frame
