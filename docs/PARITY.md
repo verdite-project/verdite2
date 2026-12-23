@@ -78,6 +78,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 |---|---|---|
 | 2D, 2D with acceleration, 3D | 2D | in; "2D with acceleration" is `controls.analog.look_acceleration` |
 | Inverted camera; stick and mouse sensitivity | off; x1 | in |
+| Stick turns at once; its ease, dead stop, either stick off, four inverts | on; the rest off | in, on the Gamepad page; without `main`'s live readout of the sticks |
 | Keyboard and mouse layout: W A S D, Space attacks, F uses, Q casts, Tab and Escape the menu | | in since 2026-12-22; before that a layout of its own, in which a left click did not attack |
 | Gyro: held item, drawn bow | on | in |
 | Rumble; HD rumble | on; on | in; HD not felt on a real pad |
@@ -90,7 +91,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | main's setting | default | status |
 |---|---|---|
-| Positional audio: original, speakers, headphones | headphones | in; nobody has listened. Save states, when they come, must carry `positional.cpp`'s placed voices, as `main`'s do |
+| Positional audio: original, speakers, headphones | headphones | in; nobody has listened. Save states carry the placed voices, as `main`'s do |
 | Reverb: original, enhanced | enhanced | in; nobody has listened |
 | Voice interpolation: gaussian, cubic, sinc; the movies' sound resampled the same way | sinc | in; nobody has listened |
 | Master volume | 1 | in |
@@ -103,7 +104,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question |
 | The settings window | in, F1 (`verdite-port.md`, "The settings window"); the game stands still behind it, which `main`'s does not. `main`'s colour presets, without its free colour pickers. |
 | Show FPS | in, off |
-| First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: other languages |
+| First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: Brazilian Portuguese and Latin American Spanish, which all 114 of `main`'s setup texts and part of its settings pages have |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | in, modern by default, with `main`'s finer switches ("The text's fonts" in the port doc), and its button that rebuilds them from the disc's letters |
 | Languages: English, Retranslation, Japanese | in, English by default; Japanese from the player's own disc, at the next start ("Japanese" in the port doc). The Retranslation's workbook can be imported, and setup asks for the language and the Japanese disc |
 
