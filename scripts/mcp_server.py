@@ -6,17 +6,18 @@ each tool call to the game as one command and hands back the game's reply. Start
     KF_SHELL=1 scripts/run-linux.sh --disc "<image>.cue"
 KF2_MCP_ENDPOINT is HOST:PORT when the game listens somewhere other than 127.0.0.1:27900.
 
-The tools are main's (mcp/Program.cs), less the two whose commands this port's channel does not
-have: kf2_nearby and kf2_load_save. Needs only Python's standard library.
+The tools are main's (mcp/Program.cs). Needs only Python's standard library.
 """
 import json
 import os
 import socket
 import sys
+import time
 
 DEFAULT_ENDPOINT = "127.0.0.1:27900"
 DEFAULT_PROTOCOL = "2024-11-05"
 CONNECT_TIMEOUT_S = 5
+LOAD_TIMEOUT_S = 5  # an area load, between two updates of the game
 REPLY_TIMEOUT_S = 10  # the game answers within 5 s, if only to say it is not polling
 BUTTONS = ["Select", "Start", "Cross", "Circle", "Square", "Triangle",
            "L1", "R1", "L2", "R2", "Up", "Down", "Left", "Right"]
@@ -44,6 +45,14 @@ TOOLS = {
         "Snapshot of the running game: inArea, clockMs, region, hp, maxHp, mp, maxMp, pos, yaw, pitch. "
         "inArea false means the title, a movie or a menu before an area is loaded.",
         {}, [], lambda a: "state"),
+    "kf2_nearby": (
+        "What is within radius units of the player on the floor plan (default 8192, four tiles), the nearest first, "
+        "16 of each at most: objects (doors, chests, items), entities (creatures and people), effects and sprites.",
+        {"radius": integer(1, 65536, "How far from the player to look.")}, [],
+        lambda a: f"nearby {a.get('radius', 8192)}"),
+    "kf2_load_save": (
+        "Loads save slot 1..3 from the memory card as the menu's load does; needs a loaded area.",
+        {"slot": integer(1, 3, "The save slot to load.")}, ["slot"], lambda a: f"load {a['slot']}"),
     "kf2_warp": (
         "Loads area 0..7 as the menu's load does; needs a loaded area. It lands a moment later: read kf2_state.",
         {"area": integer(0, 7, "The area to load.")}, ["area"], lambda a: f"warp {a['area']}"),
@@ -147,12 +156,21 @@ def text_result(text, is_error):
     return {"content": [{"type": "text", "text": text}], "isError": is_error}
 
 
-def refused(reply):
+def fields(reply):
     try:
         answer = json.loads(reply)
     except ValueError:
-        return False
-    return isinstance(answer, dict) and answer.get("ok") is False
+        return {}
+    return answer if isinstance(answer, dict) else {}
+
+
+def settled(reply, game):
+    """The reply, or for a load only asked for, how it went: "load" alone says."""
+    until = time.monotonic() + LOAD_TIMEOUT_S
+    while fields(reply).get("pending") and time.monotonic() < until:
+        time.sleep(0.05)
+        reply = game.call("load")
+    return reply
 
 
 def call_tool(params, game):
@@ -161,10 +179,11 @@ def call_tool(params, game):
         raise RequestError(INVALID_PARAMS, f"Unknown tool: {name}")
     arguments = checked_arguments(name, params.get("arguments") or {})
     try:
-        reply = game.call(TOOLS[name][3](arguments))
+        reply = settled(game.call(TOOLS[name][3](arguments)), game)
     except Unreachable as error:
         return text_result(str(error), True)
-    return text_result(reply, refused(reply))
+    answer_fields = fields(reply)
+    return text_result(reply, answer_fields.get("ok") is False or "pending" in answer_fields)
 
 
 def initialize(params):

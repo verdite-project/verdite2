@@ -696,8 +696,11 @@ the game is quit. Save points are an S. It is drawn as `main` draws it, after th
   saved to. Save states carry their slot's tiles; loading one adds them and forgets nothing.
 - **Not as `main`**: a tile is marked seen on one layer, not on both, as `main`'s single mark drew rooms seen from the
   other floor. `main`'s file is read, with both layers marked. The game's sound stops under the full map. The small map
-  slides between the game's updates. Left out: `main`'s other drawing styles, its creature and object markers and its
-  tile readout, none of which its settings offer.
+  slides between the game's updates. Left out: `main`'s other drawing styles and its tile readout, which its settings
+  do not offer.
+- **For testing**, `KF_MAP_MARKERS=1` marks what stands in the area in `main`'s shapes: creatures and people as red
+  triangles, objects as squares, effects as diamonds, flat pictures (flames) as dots. While the map fills in, what moves
+  shows only where the player sees now. A save point's object is marked beside its letter, which `main` leaves out.
 
 Checked 2026-12-22: `tests/area_map_test.cpp`; in the game: both maps by key and pad, areas 0, 3 and 5, the world still
 under one and moving under the other, tiles filling in on turning, the tiles after a restart, a save state, a save to
@@ -1230,9 +1233,15 @@ crash report in `data/`; the Windows zip under Wine, to an area and quit. Not ru
 
 ## The MCP server
 
-`scripts/mcp_server.py` (Python's standard library) gives an MCP host the agent's `state`, `warp`, `press`
-and `kill` as `main`'s tools of the same names. `KF2_MCP_ENDPOINT` is the game's HOST:PORT. Checked
-2026-12-22 against a running game: each tool, bad arguments, and no game.
+`scripts/mcp_server.py` (Python's standard library) gives an MCP host `main`'s tools under the same names: the agent's
+`state`, `nearby`, `load`, `warp`, `press` and `kill`. `KF2_MCP_ENDPOINT` is the game's HOST:PORT.
+
+- `nearby [radius]` lists what GAME updates around the player, in `main`'s JSON. `main`'s numbers for area 0 agree (139
+  objects).
+- `load <slot>` loads a save for a living or a dead player before the next update. The agent answers `pending`, and
+  `load` alone says how it went; the MCP tool waits for that.
+
+Checked 2026-12-22 against a running game: each tool, bad arguments, a slot with no save, and no game.
 
 ## Settings
 

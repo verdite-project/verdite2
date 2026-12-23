@@ -80,6 +80,18 @@ struct KfGold {
     int x, y, z;
 };
 int kf_game_find_gold(struct KfGold *piles, int capacity);
+// What is in the area, a table of GAME's at a time: its creatures (people too), its
+// objects (doors, chests, items), effects and spells in flight, and flat pictures
+// such as flames. Up to capacity; returns how many were written.
+enum KfThingKind { KF_THING_CREATURE, KF_THING_OBJECT, KF_THING_EFFECT, KF_THING_PICTURE, KF_THING_KIND_COUNT };
+enum { KF_THING_CAPACITY = 396 }; // of the largest table
+struct KfThing {
+    int index; // in its table
+    int active; // GAME updates it; fixed props are drawn and not active
+    int drawn;  // while an area loads, an object can still be the last area's: then no object is active
+    int x, y, z;
+};
+int kf_game_find_things(enum KfThingKind kind, struct KfThing *things, int capacity);
 // For testing: holds an item up as a pickup does, until a pad button, and gives
 // it. Only from kf_hook_game_between_updates. Null, or why not.
 const char *kf_game_hold_item(int item);
@@ -122,6 +134,8 @@ int kf_game_death_reload_slot(void);
 // Only from kf_hook_game_between_updates. Returns NULL, or why it could not
 // (the player is then still dead, and the game goes on as it would have).
 const char *kf_game_reload_save(int slot);
+// The same for a player who is alive, as the menu's Load does it: an area is loaded.
+const char *kf_game_load_save(int slot);
 
 #ifdef __cplusplus
 }

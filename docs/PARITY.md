@@ -113,7 +113,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | default | status |
 |---|---|---|
-| Map: full map, minimap, fog of war, save points | off | in ("The map of the area" in the port doc); `main`'s creature and object markers, off there too, are not |
+| Map: full map, minimap, fog of war, save points | off | in ("The map of the area" in the port doc); `main`'s creature and object markers with `KF_MAP_MARKERS=1`, a test switch there too |
 | Debug: character, items, warp, noclip, invincibility | off | in, with the panel on Shift+F2 ("Debug tools" in the port doc) |
 
 ## Around the game
@@ -123,7 +123,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Launcher | in, inside the game: it asks for the disc, checks it and remembers it; it asks a new player for the language too; the check for a newer release; the icon off the disc; left out: pointing Windows shortcuts at it |
 | Packages: Linux, Windows; the release scripts | in: both were built from this branch and played, the Windows zip under Wine without a window; the installer and the workflows have never been run (`verdite-port.md`, "Packages") |
 | Portable install (`portable.txt`) | in |
-| MCP server over the command channel | in (`scripts/mcp_server.py`) without `kf2_nearby` and `kf2_load_save`, whose commands the agent does not have |
+| MCP server over the command channel | in (`scripts/mcp_server.py`), all of `main`'s tools |
 | Disc images: `.cue`/`.bin`, `.iso`, `.chd` | in; every compression chdman offers, `main` all but zstd |
 
 ## Only a person can judge

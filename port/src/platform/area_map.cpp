@@ -41,6 +41,7 @@ struct State {
     MapSeen::Tiles in_view;
     int layer = 0;
     std::vector<SavePlace> saves;
+    std::vector<MapMarker> markers;
     Spot before{}, now{}; // the player at the last two updates
     std::uint64_t before_ns = 0, now_ns = 0;
 };
@@ -131,6 +132,30 @@ void find_saves(bool plan_changed) {
     state.saves = std::move(found);
 }
 
+void find_markers() {
+    static const bool wanted = [] {
+        const char *asked = std::getenv("KF_MAP_MARKERS");
+        return asked && std::string_view(asked) == "1";
+    }();
+    state.markers.clear();
+    if (!wanted)
+        return;
+    std::array<KfThing, KF_THING_CAPACITY> things{};
+    for (int kind = 0; kind < KF_THING_KIND_COUNT; ++kind) {
+        const int count = kf_game_find_things(static_cast<KfThingKind>(kind), things.data(), KF_THING_CAPACITY);
+        const auto found = std::span(things).first(static_cast<std::size_t>(count));
+        if (std::ranges::none_of(found, [](const KfThing &thing) { return thing.active != 0; }))
+            continue; // none, or an area is loading
+        for (const KfThing &thing : found) {
+            const PlanTile tile{plan_tile_of(thing.x), plan_tile_of(thing.z)};
+            if (!thing.drawn || !on_plan(tile))
+                continue;
+            if (const auto layer = state.plan.layer_nearest(tile, thing.y))
+                state.markers.push_back({static_cast<MarkerKind>(kind), *layer, in_tiles(thing.x), in_tiles(thing.z)});
+        }
+    }
+}
+
 void note_player(const KfGamePlayer &player, bool same_area) {
     const Spot spot{in_tiles(player.x), in_tiles(player.z)};
     const bool walked = same_area && std::abs(spot.x - state.now.x) < 1 && std::abs(spot.z - state.now.z) < 1;
@@ -213,6 +238,7 @@ void area_map_world_viewed(const KfFarView &view) {
     state.layer = view.eye_layer == 1 ? 0 : 1;
     note_player(player, same_area);
     find_saves(plan_changed);
+    find_markers();
 
     if (std::abs(view.eye_x - state.now.x) > eye_slack_tiles || std::abs(view.eye_z - state.now.z) > eye_slack_tiles)
         return;
@@ -240,7 +266,8 @@ std::optional<AreaMapView> area_map_view() {
                        std::lerp(state.before.x, state.now.x, along),
                        std::lerp(state.before.z, state.now.z, along),
                        player.yaw,
-                       state.saves};
+                       state.saves,
+                       state.markers};
 }
 
 TileSight area_map_sight(PlanTile tile, int layer) {

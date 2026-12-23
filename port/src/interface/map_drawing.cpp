@@ -22,6 +22,10 @@ constexpr Colour frame_dark{0.259f, 0.259f, 0.227f, 1}, frame_light{0.482f, 0.54
 constexpr Colour pointer_body{0.906f, 0.769f, 0.773f, 1}, pointer_core{0.969f, 0.510f, 0.447f, 1};
 constexpr Colour save_letter{1, 1, 1, 1}, save_edge{0.055f, 0.125f, 0.055f, 0.9f}, save_mark{0.72f, 0.78f, 0.62f, 1};
 
+// By MarkerKind, main's.
+constexpr std::array<Colour, 4> marker_colours = {
+    {{0.87f, 0.38f, 0.32f, 1}, {0.72f, 0.78f, 0.62f, 1}, {0.70f, 0.62f, 0.82f, 1}, {0.85f, 0.72f, 0.42f, 1}}};
+
 float frame_band(Area board) { return std::max(2.0f, std::min(board.width, board.height) * 0.022f); }
 
 Area inset(Area area, float by) { return {area.x + by, area.y + by, area.width - 2 * by, area.height - 2 * by}; }
@@ -135,6 +139,45 @@ void draw_saves(Canvas &canvas, const AreaMapView &view, const MapPlacing &placi
     }
 }
 
+// What moves shows only where the player sees now; what stands, wherever it was seen.
+// A map that does not fill in shows both.
+bool marker_seen(const MapMarker &marker) {
+    const TileSight sight =
+        area_map_sight({static_cast<int>(marker.x), static_cast<int>(marker.z)}, marker.layer);
+    const bool stands = marker.kind == MarkerKind::object || marker.kind == MarkerKind::picture;
+    return stands || !area_map_options().fill_in ? sight != TileSight::unseen : sight == TileSight::in_view;
+}
+
+// A shape for each kind as well as a colour: on the small map they are a few pixels.
+void draw_markers(Canvas &canvas, const AreaMapView &view, const MapPlacing &placing) {
+    const float size = std::clamp(placing.cell_px * 0.35f, 2.5f, 7.0f);
+    for (const MapMarker &marker : view.markers) {
+        if (marker.layer != view.layer || !marker_seen(marker))
+            continue;
+        const Point at = placing.at(marker.x, marker.z);
+        const Colour colour = marker_colours.at(static_cast<std::size_t>(marker.kind));
+        const float square = size * 0.8f, reach = size * 0.9f;
+        const std::array<Point, 3> triangle = {{{at.x, at.y - size},
+                                                {at.x + size * 0.85f, at.y + size * 0.75f},
+                                                {at.x - size * 0.85f, at.y + size * 0.75f}}};
+        const std::array<Point, 4> diamond = {
+            {{at.x, at.y - reach}, {at.x + reach, at.y}, {at.x, at.y + reach}, {at.x - reach, at.y}}};
+        const Area box{at.x - square, at.y - square, 2 * square, 2 * square};
+        switch (marker.kind) {
+        case MarkerKind::creature:
+            canvas.polygon(triangle, colour, Fill::Solid);
+            canvas.polygon(triangle, ink, Fill::Outline);
+            break;
+        case MarkerKind::object:
+            canvas.rect(box, colour, Fill::Solid);
+            canvas.rect(box, ink, Fill::Outline);
+            break;
+        case MarkerKind::effect: canvas.polygon(diamond, colour, Fill::Solid); break;
+        case MarkerKind::picture: canvas.circle(at, std::max(1.5f, size * 0.55f), colour, Fill::Solid); break;
+        }
+    }
+}
+
 // The marker of the game's own map: a blade with a crossbar and a boss, and a
 // stepped point, in the middle of the player's tile and turned to the nearest
 // quarter. Its parts are shares of its length, across it and along it.
@@ -203,6 +246,7 @@ void draw_map_plan(Canvas &canvas, const AreaMapView &view, const MapPlacing &pl
     canvas.push_clip(inside);
     fill_tiles(canvas, plan, placing, box);
     ink_walls(canvas, plan, placing, box);
+    draw_markers(canvas, view, placing);
     draw_saves(canvas, view, placing);
     draw_player(canvas, view, placing);
     canvas.pop_clip();

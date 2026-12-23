@@ -27,7 +27,9 @@
 #include <cstdio>
 #include <cmath>
 #include <cstdlib>
+#include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -98,6 +100,12 @@ std::optional<NumberPair> message_request; // an archive and entry, shown betwee
 bool save_menu_request;          // the save point's menu, opened between updates
 std::optional<int> shop_request; // a shop by its kind, opened between updates
 std::optional<int> hold_request; // an item held up as a pickup holds it, between updates
+struct SaveLoad { // the last asked, and how it went
+    int slot = 0;
+    enum class State : u8 { none, asked, done, refused } state = State::none;
+    std::string why;
+};
+SaveLoad save_load;
 bool kill_request;               // the player dies between updates
 
 struct ButtonName {
@@ -552,6 +560,88 @@ std::optional<std::array<int, 3>> three_numbers(verdite::AgentArgs args) {
     return numbers;
 }
 
+// Two whole numbers, the second 0 when left out.
+std::optional<NumberPair> number_pair(verdite::AgentArgs args) {
+    std::array<int, 2> numbers{};
+    if (args.empty() || args.size() > numbers.size())
+        return std::nullopt;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const char *end = args[i].data() + args[i].size();
+        const auto read = std::from_chars(args[i].data(), end, numbers.at(i));
+        if (read.ec != std::errc() || read.ptr != end || numbers.at(i) < 0)
+            return std::nullopt;
+    }
+    return NumberPair{numbers[0], numbers[1]};
+}
+
+// main's shape: the nearest first, no more than a list's worth.
+std::string things_json(KfThingKind kind, const KfGamePlayer &player, long radius) {
+    constexpr std::size_t most_listed = 16;
+    std::array<KfThing, KF_THING_CAPACITY> things{};
+    const int count = kf_game_find_things(kind, things.data(), KF_THING_CAPACITY);
+    std::vector<std::pair<double, KfThing>> within;
+    within.reserve(static_cast<std::size_t>(count));
+    int active = 0;
+    for (const KfThing &thing : std::span(things).first(static_cast<std::size_t>(count))) {
+        if (thing.active == 0)
+            continue;
+        ++active;
+        const double distance =
+            std::hypot(static_cast<double>(thing.x - player.x), static_cast<double>(thing.z - player.z));
+        if (distance <= static_cast<double>(radius))
+            within.emplace_back(distance, thing);
+    }
+    std::ranges::sort(within, {}, &std::pair<double, KfThing>::first);
+    std::string items;
+    for (const auto &[distance, thing] : std::span(within).first(std::min(within.size(), most_listed)))
+        items += std::format("{}{{\"i\":{},\"pos\":[{},{},{}],\"dist\":{}}}", items.empty() ? "" : ",",
+                             thing.index, thing.x, thing.y, thing.z, static_cast<long>(distance));
+    return std::format("{{\"total\":{},\"within\":{},\"items\":[{}]}}", active, within.size(), items);
+}
+
+std::string do_nearby(verdite::AgentArgs args) {
+    constexpr int default_radius = 8192, most_radius = 65536; // four tiles; 32
+    const auto asked = args.empty() ? NumberPair{default_radius, 0} : number_pair(args).value_or(NumberPair{0, 0});
+    if (args.size() > 1 || asked.first < 1 || asked.first > most_radius)
+        return verdite::json_error("nearby [radius 1..65536]");
+    if (!in_area())
+        return verdite::json_error("no area is loaded");
+    const KfGamePlayer player = kf_game_player();
+    std::string fields = std::format(",\"radius\":{},\"pos\":[{},{},{}]", asked.first, player.x, player.y, player.z);
+    constexpr std::array<std::pair<const char *, KfThingKind>, KF_THING_KIND_COUNT> lists = {
+        {{"objects", KF_THING_OBJECT},
+         {"entities", KF_THING_CREATURE},
+         {"effects", KF_THING_EFFECT},
+         {"sprites", KF_THING_PICTURE}}};
+    for (const auto &[name, kind] : lists)
+        fields += std::format(",\"{}\":{}", name, things_json(kind, player, asked.first));
+    return verdite::json_ok("nearby", fields);
+}
+
+// How the last load went, once it has.
+std::string save_load_answer() {
+    switch (save_load.state) {
+    case SaveLoad::State::none: return verdite::json_error("nothing was loaded: load <slot 1..3>");
+    case SaveLoad::State::asked: return verdite::json_ok("load", ",\"pending\":true");
+    case SaveLoad::State::refused: return verdite::json_error(save_load.why);
+    case SaveLoad::State::done: break;
+    }
+    return verdite::json_ok("load", std::format(",\"slot\":{},\"area\":{}", save_load.slot, kf_game_player().region));
+}
+
+std::string do_load(verdite::AgentArgs args) {
+    constexpr int slots = 3;
+    if (args.empty())
+        return save_load_answer();
+    const auto asked = number_pair(args);
+    if (!asked || args.size() != 1 || asked->first < 1 || asked->first > slots)
+        return verdite::json_error("load [slot 1..3]");
+    if (!in_area())
+        return verdite::json_error("no area is loaded");
+    save_load = {asked->first, SaveLoad::State::asked, {}};
+    return save_load_answer();
+}
+
 std::string do_teleport(verdite::AgentArgs args) {
     const auto place = three_numbers(args);
     if (!place)
@@ -596,20 +686,6 @@ std::string do_give(verdite::AgentArgs args) {
     if (const char *why = kf_game_set_item_count(static_cast<int>(item), static_cast<int>(count)))
         return verdite::json_error(why);
     return verdite::json_ok("give");
-}
-
-// Two whole numbers, the second 0 when left out.
-std::optional<NumberPair> number_pair(verdite::AgentArgs args) {
-    std::array<int, 2> numbers{};
-    if (args.empty() || args.size() > numbers.size())
-        return std::nullopt;
-    for (std::size_t i = 0; i < args.size(); ++i) {
-        const char *end = args[i].data() + args[i].size();
-        const auto read = std::from_chars(args[i].data(), end, numbers.at(i));
-        if (read.ec != std::errc() || read.ptr != end || numbers.at(i) < 0)
-            return std::nullopt;
-    }
-    return NumberPair{numbers[0], numbers[1]};
 }
 
 std::string do_message(verdite::AgentArgs args) {
@@ -809,6 +885,8 @@ void agent_start() {
         {"release", "release - let go of the pressed buttons and the sticks", do_release},
         {"warp", "warp <region 0..7> - load a region as the menu's load does, standing among its objects, before the next update", do_warp},
         {"npcs", "npcs - the actors with a talk script and the items lying to pick up, with their positions (testing)", do_npcs},
+        {"nearby", "nearby [radius=8192] - what is within radius units of the player, the nearest first, 16 of each table: objects, entities (creatures and people), effects, sprites", do_nearby},
+        {"load", "load [slot 1..3] - load a save from the memory card before the next update, as the menu does; load alone says how it went", do_load},
         {"gold", "gold - the area's gold: each pile's amount and place, and whether a chest still shuts it away (testing)", do_gold},
         {"wound", "wound <damage> - take damage off the nearest live creature's HP, never the last; 0 only looks (testing)", do_wound},
         {"focus", "focus <on|off> - the window gains or loses the desktop's focus, as an SDL event", do_focus},
@@ -898,6 +976,11 @@ extern "C" void kf_hook_game_between_updates(void) {
         const char *why = kf_game_hold_item(item);
         verdite::agent_note(why ? "{\"hold\":\"refused\",\"error\":" + verdite::json_quote(why) + "}"
                                 : "{\"hold\":\"put away\"}");
+    }
+    if (kf::save_load.state == kf::SaveLoad::State::asked) {
+        const char *why = kf_game_load_save(kf::save_load.slot);
+        kf::save_load.state = why ? kf::SaveLoad::State::refused : kf::SaveLoad::State::done;
+        kf::save_load.why = why ? why : "";
     }
     if (kf::kill_request) {
         kf::kill_request = false;

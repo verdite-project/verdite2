@@ -35,6 +35,13 @@ struct SavePlace {
     int layer;
     AreaPlan::Room room; // it is in
 };
+// What stands in the area, drawn only with KF_MAP_MARKERS=1 (for testing, as on main).
+enum class MarkerKind : unsigned char { creature, object, effect, picture };
+struct MapMarker {
+    MarkerKind kind;
+    int layer;
+    float x, z; // in tiles
+};
 struct AreaMapView {
     const AreaPlan &plan;
     int region;
@@ -43,6 +50,7 @@ struct AreaMapView {
     float x, z;      // where they are, in tiles, moving smoothly between the game's updates
     int yaw;         // 4096 a turn, growing to the left; 0 faces z up
     std::span<const SavePlace> saves;
+    std::span<const MapMarker> markers;
 };
 // Valid until the game's next update; nothing while no area is running.
 std::optional<AreaMapView> area_map_view();

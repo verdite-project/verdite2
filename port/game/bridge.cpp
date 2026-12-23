@@ -16,6 +16,7 @@ namespace kf_game {
 #include <kf/game/effect.h>
 #include <kf/game/map_cell.h>
 #include <kf/game/map_object.h>
+#include <kf/game/map_placed.h>
 #include <kf/game/menu.h>
 #include <kf/game/event_state.h>
 #include <kf/game/event_stream.h>
@@ -328,6 +329,51 @@ extern "C" void kf_game_map_cells(unsigned char *model_and_elevation) {
             }
 }
 
+namespace {
+struct ThingUse {
+    bool active, drawn;
+};
+ThingUse use_of(const Actor &actor) {
+    return {actor.slot_state != ACTOR_SLOT_FREE, actor.lifecycle == ACTOR_LIFECYCLE_ACTIVE};
+}
+ThingUse use_of(const MapObject &object) {
+    return {object.action != MAP_OBJECT_OP_NONE, object.object_id != OBJECT_NONE};
+}
+ThingUse use_of(const EffectRecord &effect) {
+    const bool used = effect.type != EFFECT_SLOT_FREE;
+    return {used, used};
+}
+ThingUse use_of(const MapPlacedEntry &picture) {
+    const bool used = picture.model_index != MAP_PLACED_NONE;
+    return {used, used};
+}
+
+template <class Record, int count>
+int find_in(const Record (&table)[count], KfThing *things, int capacity) {
+    static_assert(count <= KF_THING_CAPACITY);
+    int found = 0, index = 0;
+    for (const Record &record : table) {
+        const ThingUse use = use_of(record);
+        if ((use.active || use.drawn) && found < capacity)
+            things[found++] = {index, use.active, use.drawn, static_cast<int>(record.position.vx),
+                               static_cast<int>(record.position.vy), static_cast<int>(record.position.vz)};
+        ++index;
+    }
+    return found;
+}
+} // namespace
+
+extern "C" int kf_game_find_things(KfThingKind kind, KfThing *things, int capacity) {
+    switch (kind) {
+    case KF_THING_CREATURE: return find_in(actor_status.actors, things, capacity);
+    case KF_THING_OBJECT: return find_in(map_objects_slots.objects, things, capacity);
+    case KF_THING_EFFECT: return find_in(effect_status.records, things, capacity);
+    case KF_THING_PICTURE: return find_in(scene_display_sys.map_placed_entries, things, capacity);
+    case KF_THING_KIND_COUNT: break;
+    }
+    return 0;
+}
+
 extern "C" const char *kf_game_hold_item(int item) {
     if (cur_avatar_status.vitals.maximum_hp == 0)
         return "no area is loaded";
@@ -398,9 +444,7 @@ extern "C" int kf_game_death_reload_slot(void) { return memory_card_loaded_slot;
 
 extern "C" int kf_game_player_level(void) { return cur_avatar_status.level; }
 
-extern "C" const char *kf_game_reload_save(int slot) {
-    if (cur_avatar_status.death_state != PLAYER_REACTION_DEATH)
-        return "the player is not dead";
+static const char *load_save(int slot) {
     if (slot < 1 || slot > 9)
         return "no such slot";
     memory_card_start();
@@ -421,6 +465,14 @@ extern "C" const char *kf_game_reload_save(int slot) {
     player_reload_map_resources(resource, resource, resource, resource, resource, RESOURCE_REQUEST_KEEP);
     player_clear_motion();
     return nullptr;
+}
+
+extern "C" const char *kf_game_reload_save(int slot) {
+    return cur_avatar_status.death_state == PLAYER_REACTION_DEATH ? load_save(slot) : "the player is not dead";
+}
+
+extern "C" const char *kf_game_load_save(int slot) {
+    return cur_avatar_status.vitals.maximum_hp != 0 ? load_save(slot) : "no area is loaded";
 }
 
 extern "C" const char *kf_game_kill_player(void) {
