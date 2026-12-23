@@ -64,6 +64,25 @@ std::optional<TimLayout> tim_layout(std::span<const u8> tim) {
     return layout;
 }
 
+std::vector<u8> archive_entry(std::span<const u8> archive, std::size_t entry) {
+    const auto extent = archive_extent(archive, entry);
+    if (!extent || (extent->first + extent->count) * disc_sector_bytes > archive.size())
+        return {};
+    const auto bytes = archive.subspan(extent->first * disc_sector_bytes, extent->count * disc_sector_bytes);
+    return {bytes.begin(), bytes.end()};
+}
+
+std::optional<ByteRun> video_block_pixels(std::span<const u8> entry, int x, int y) {
+    std::size_t at = 0;
+    while (const auto block = next_block(entry.subspan(at))) {
+        const bool is_palette = block->words == 16 && block->rows == 1;
+        if (!is_palette && block->x == x && block->y == y)
+            return ByteRun{at + block_header_bytes, block->pixels.size()};
+        at += block_header_bytes + block->pixels.size();
+    }
+    return std::nullopt;
+}
+
 std::optional<IndexedImage> video_block(std::span<const u8> entry, int x, int y) {
     Palette palette{};
     while (const auto block = next_block(entry)) {

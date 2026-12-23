@@ -46,6 +46,11 @@ const char *kf_game_warp(int region);
 // the player leaves it. Only from kf_hook_game_between_updates. Returns NULL,
 // or why it could not.
 const char *kf_game_open_save_menu(void);
+
+// Opens a shop as its keeper does after talking, and returns when the player
+// leaves it. kind: 0 to 5, one of GAME's lists of what is sold. Only from
+// kf_hook_game_between_updates. Returns NULL, or why it could not.
+const char *kf_game_open_shop(int kind);
 // The first map item held (in item order) shown as the ITEM page shows it,
 // until a pad button; null, or why not (no area, dead, no map held).
 const char *kf_game_open_map(void);

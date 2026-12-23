@@ -183,6 +183,18 @@ extern "C" const char *kf_game_open_save_menu(void) {
     return nullptr;
 }
 
+extern "C" const char *kf_game_open_shop(int kind) {
+    constexpr s32 shop_kinds = sizeof(menu_item_mask_pages) / sizeof(menu_item_mask_pages[0]);
+    if (cur_avatar_status.vitals.maximum_hp == 0)
+        return "no area is loaded";
+    if (kind < 0 || kind >= shop_kinds)
+        return "no such shop";
+    // As event_target_stream's end does for a keeper.
+    player_render_frame_and_release_pool();
+    menu_item_buy_sell_controller(kind);
+    return nullptr;
+}
+
 extern "C" const char *kf_game_show_message(int archive, int entry) {
     constexpr s32 item_entries = 548, talk_entries = 755; // the disc's
     if (cur_avatar_status.vitals.maximum_hp == 0)

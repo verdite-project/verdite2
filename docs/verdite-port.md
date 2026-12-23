@@ -519,7 +519,7 @@ waves and the murk, FULL adds the reflections; the defaults are none of its look
 2026-12-22, resolution 720p: 6 to 19% fewer pictures a second uncapped (3,300 or more either way); the packet buffer at
 most 48% full at render distance 15, from 45%.
 
-**Glowing spells** (`graphics.glowing_spells`, GLOWING SPELLS, on by default; `main`'s projectile lights, its judged sizes):
+**Glowing spells** (`graphics.glowing_spells`, on by default; `main`'s projectile lights, its judged sizes):
 
 - *What glows* is what GAME itself draws as light: an effect whose model is mostly added to the picture
   (`runtime/effect_glow.h`). Its light has the mean colour of the texels added. Arrows, smoke and darkenings give none.
@@ -730,6 +730,29 @@ page, `KF_LANGUAGE=retranslation` for a run. Its parts, pictures and labels, swi
 Checked 2026-12-22: `tests/text_test.cpp`, with every text inside its picture at the widest spacing; in the game: two
 lines of dialogue, a sign, a place card, a message, the menu, and English and back with the menu open. Not checked:
 beside `main`, a shop, the wording.
+
+## Japanese
+
+`text.language` `japanese` (LANGUAGE's JAPANESE, RESTART; `KF_LANGUAGE=japanese` for a run), read when the game starts, as
+on `main` (its docs/JAPANESE.md has the research). The Japanese King's Field II is laid over the US disc: signs, dialogue,
+descriptions, the messages in play, the menus' words, the title and the two movies with their songs. The US program and
+all it plays with stay. Nothing of either disc is in this repository or written to disk: the tables hold addresses.
+
+- **The disc** (SLPS-00069 or SLPS-91003, all three pressings) is `text.japanese_disc`, else one found beside the US disc
+  or in its `japanese` or `Japanese discs` folder (`japanese_disc.h`). Without one the game is in English and the log says so.
+- **The layer** (`runtime/disc_layer.h`) replaces sectors as they are read. `disc_image.h` reads any image, the US one too.
+- **The menus** (`japanese_script.h`): 251 labels, read by following the Japanese GAME.EXE's own code to each one
+  (`program_reader.h`). A program whose hash is not known keeps English menus.
+- **The port's own words** are `main`'s, in `japanese_words.cpp`. A new row or value on the settings pages needs its words
+  there: `settings_rows_test` fails without them.
+- **Circle and Cross change places** on a gamepad, as in the Japanese release. The keys and the mouse keep their meaning.
+- To do: asking for the language and the disc in the first run's setup, as `main`'s launcher does. The settings window and
+  the setup are in English.
+
+Checked 2026-12-22: `tests/japanese_text_test.cpp`, `tests/disc_image_test.cpp`; in the game with the Best Rev 1 disc:
+dialogue, a sign, a message, the menu, settings pages, a shop, equipment and the comparison, the strength page, saving
+with its message, the pad's two buttons, the title, the opening and the ending with their songs. The 1995 disc: the
+same labels, and the menu's picture the same to the pixel. Not checked: beside `main`, by a reader of Japanese.
 
 ## The End stays up
 
@@ -1322,7 +1345,7 @@ port of the RecompOne patch.
 - **Mods** and the **remaster** tools: not wanted here. `main`'s debug and map mods are built in as features.
 - **Tools and launcher**: the
   launcher's language step and check for a newer release.
-- **Text**: Japanese text (`docs/JAPANESE.md`, `patches/japanese`), the Retranslation's workbook import.
+- **Text**: the Retranslation's workbook import.
 
 ## Order
 

@@ -177,9 +177,10 @@ constexpr std::array<Choice, 2> font_choices = {{
     {"classic", choice(TextFont::classic)},
     {"modern", choice(TextFont::modern)},
 }};
-constexpr std::array<Choice, 2> language_choices = {{
+constexpr std::array<Choice, 3> language_choices = {{
     {"english", choice(TextLanguage::english)},
     {"retranslation", choice(TextLanguage::retranslation)},
+    {"japanese", choice(TextLanguage::japanese)},
 }};
 constexpr std::array<Choice, 2> shortcut_label_choices = {{{"keyboard", 1}, {"controller", 0}}};
 struct ChoiceOption {
@@ -216,14 +217,16 @@ constexpr std::array<ChoiceOption, 9> choice_options = {{
 }};
 
 constexpr const char *stick_mode_key = "controls.analog.sticks";
+// A name or a path, any text.
 struct TextOption {
     const char *key;
     std::string &(*field)(Settings &);
 };
-constexpr std::array<TextOption, 3> text_options = {{
+constexpr std::array<TextOption, 4> text_options = {{
     {"map.pad_button", [](Settings &s) -> std::string & { return s.map.pad_button; }},
     {"controls.map_key", [](Settings &s) -> std::string & { return s.map_key; }},
     {"disc.image", [](Settings &s) -> std::string & { return s.disc_image; }},
+    {"text.japanese_disc", [](Settings &s) -> std::string & { return s.text.japanese_disc; }},
 }};
 constexpr const char *keys_path = "controls.keys";
 constexpr const char *buttons_path = "controls.buttons";

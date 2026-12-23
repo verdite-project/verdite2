@@ -53,7 +53,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Fog: corners, pixel depth, distance; even fog | distance | in; with light per pixel off, colours at the corners are not blended between tiles |
 | Water waves (swell and ripples) | on | in, ripples on level water only |
 | Murky water, planar reflections | off, on | in; both at `main`'s judged strengths, without its sliders; with the waves off the reflection is not bent |
-| Projectile lights | on | in, as GLOWING SPELLS; needs light per pixel, as on `main`; also seen in the water; the weapon in the hand is not lit |
+| Projectile lights | on | in, on the settings window as on `main`; needs light per pixel, as on `main`; also seen in the water; the weapon in the hand is not lit |
 
 ## Gameplay
 
@@ -100,12 +100,12 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Rows waiting for their feature: LANGUAGE; RUMBLE's HD |
+| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Row waiting for its feature: RUMBLE's HD |
 | The settings window | in, F1 (`verdite-port.md`, "The settings window"); the game stands still behind it, which `main`'s does not. To do: colour presets, and rows waiting for their feature |
 | Show FPS | in, off |
 | First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: its row for HD rumble, other languages |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | in, modern by default, with `main`'s finer switches ("The text's fonts" in the port doc); to do: its two buttons, restore the fonts and rebuild them from the disc |
-| Languages: English, Retranslation, Japanese | the first two in, English by default; to do: Japanese, and importing the Retranslation's workbook |
+| Languages: English, Retranslation, Japanese | in, English by default; Japanese from the player's own disc, at the next start ("Japanese" in the port doc). To do: importing the Retranslation's workbook, and setup asking for the language and the Japanese disc |
 
 ## main's own mods, as features
 

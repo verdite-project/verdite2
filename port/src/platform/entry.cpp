@@ -10,6 +10,7 @@
 #include <kf/platform/settings_apply.h>
 #include <kf/platform/host.h>
 #include <kf/platform/user_folder.h>
+#include <kf/text/japanese_disc.h>
 #include <kf/text/lettering.h>
 
 #include <SDL3/SDL.h>
@@ -104,25 +105,25 @@ void print_usage(std::FILE *out) {
 }
 
 // Opens the disc that was named, or else the player's (kf/platform/disc_choice.h),
-// which it remembers. False when there is none to play.
-bool open_disc(const std::string &named) {
+// which it remembers. Its path; nothing when there is none to play.
+std::optional<std::string> open_disc(const std::string &named) {
     if (!named.empty()) {
         const auto problem = kf::psx::disc_open(named);
         if (problem)
             kf::tell_start_problem(*problem);
-        return !problem;
+        return problem ? std::nullopt : std::optional(named);
     }
     const auto chosen = kf::choose_disc(kf::settings().disc_image, {kf::psx::disc_open, kf::ask_for_disc});
     if (!chosen)
-        return false;
+        return std::nullopt;
     if (!chosen->asked)
-        return true;
+        return chosen->path;
     std::error_code error;
     const std::filesystem::path whole = std::filesystem::absolute(chosen->path, error);
-    const std::string path = error ? chosen->path : whole.string();
+    std::string path = error ? chosen->path : whole.string();
     if (const auto problem = kf::settings_change([&](kf::Settings &s) { s.disc_image = path; }))
         std::fprintf(stderr, "kf2: the disc was not remembered: %s\n", problem->c_str());
-    return true;
+    return path;
 }
 } // namespace
 
@@ -153,11 +154,14 @@ int main(int argc, char **argv) {
     kf::save_states_start(folder.path);
     for (const std::string &problem : kf::settings_load(settings_file))
         std::fprintf(stderr, "kf2: %s\n", problem.c_str());
-    if (!open_disc(options.disc))
+    const auto disc = open_disc(options.disc);
+    if (!disc)
         return 1;
     kf::lettering_start(std::filesystem::path(settings_file).parent_path() / "fonts");
     kf::settings_on_change(kf::apply_settings);
     kf::debug_tools_start(kf::settings().debug, folder.path);
+    if (const kf::TextOptions &text = kf::settings().text; text.language == kf::TextLanguage::japanese)
+        kf::japanese_start(*disc, text.japanese_disc);
     kf::psx::set_saves_directory(card_folder.c_str());
     kf::shortcuts_start(card_folder);
     kf::area_map_start(card_folder);

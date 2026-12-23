@@ -1,6 +1,9 @@
 #include <kf/psx/sdk.h>
 #include <kf/text/font_files.h>
 #include <kf/text/hud_text.h>
+#include <kf/text/japanese_disc.h>
+#include <kf/text/japanese_menu.h>
+#include <kf/text/japanese_words.h>
 #include <kf/text/letter_case.h>
 #include <kf/text/lettering.h>
 #include <kf/text/menu_text.h>
@@ -25,6 +28,7 @@ struct Lettering {
     IndexedImage hud_page;
     std::array<std::u16string, hud_message_count> messages; // its short messages, in capitals
     Fonts fonts;
+    std::optional<JapaneseLetters> japanese; // in a Japanese run whose menus can be
 };
 
 struct State {
@@ -56,7 +60,7 @@ std::vector<u8> read_shared_pages() {
     return read_sectors(lba + static_cast<u32>(span->first), span->count);
 }
 
-const Lettering *lettering() {
+Lettering *lettering() {
     if (state.looked)
         return state.lettering ? &*state.lettering : nullptr;
     state.looked = true;
@@ -68,16 +72,22 @@ const Lettering *lettering() {
         return nullptr;
     }
     Fonts fonts = load_fonts(state.fonts_folder, menu_page->palette);
+    std::optional<JapaneseLetters> japanese;
+    if (const JapaneseGame *game = japanese_game(); game && game->script && game->font_page)
+        japanese.emplace(*menu_page, *game->font_page);
     auto messages = read_hud_page(*hud_page);
-    state.lettering.emplace(
-        Lettering{*std::move(menu_page), *std::move(hud_page), std::move(messages), std::move(fonts)});
+    state.lettering.emplace(Lettering{*std::move(menu_page), *std::move(hud_page), std::move(messages),
+                                      std::move(fonts), std::move(japanese)});
     return &*state.lettering;
 }
 
 // The lettering while the text is in the modern font.
 const Lettering *modern() { return modern_lettering(state.options) ? lettering() : nullptr; }
 
-bool retranslated(bool part) { return state.options.language == TextLanguage::retranslation && part; }
+// The Retranslation waits for the next start in a Japanese run.
+bool retranslated(bool part) {
+    return !japanese_game() && state.options.language == TextLanguage::retranslation && part;
+}
 
 LetterSpacing spacing_of(bool proportional) {
     return proportional ? LetterSpacing::proportional : LetterSpacing::fixed;
@@ -109,6 +119,8 @@ void upload_modern_pages(const Lettering &own) {
     for (const PagePatch &patch :
          {menu_letters_patch(own.fonts.menu), menu_digits_patch(own.fonts.menu, own.menu_page)})
         upload(patch.image, menu_page_x + (patch.x / 4), menu_page_y + patch.y);
+    if (japanese_game()) // the disc's own messages
+        return;
     const auto words = message_words(own);
     if (std::ranges::any_of(words, &std::u16string::empty)) { // one could not be read: the disc's all stay
         upload(own.hud_page, hud_page_x, hud_page_y);
@@ -173,6 +185,76 @@ std::optional<std::u16string> retranslated_words(const std::u16string &label, La
     return std::u16string(indent, u' ').append(*words);
 }
 
+// ---- a Japanese run's labels ----
+
+LatinSetting latin_setting(const Lettering &own) {
+    if (!modern())
+        return {};
+    return {&own.fonts.menu, spacing_of(state.options.proportional_menus)};
+}
+
+// The letter in the menu font's page, copied there if it was not.
+KfMenuLetter japanese_letter(JapaneseLetters &letters, const JapaneseMenuLetter &letter) {
+    if (letter.source == LetterSource::us_font)
+        return letter_of({static_cast<u8>(letter.cell), letter.x});
+    const JapaneseLetters::Drawn drawn = letters.letter(letter.cell, VSync(-1));
+    if (drawn.written)
+        upload(letters.pixels(letter.cell), menu_page_x + (drawn.at.x / 4), menu_page_y + drawn.at.y);
+    KfMenuLetter quad{};
+    quad.x = static_cast<short>(letter.x);
+    quad.u = static_cast<u8>(drawn.at.x);
+    quad.v = static_cast<u8>(drawn.at.y);
+    quad.width = quad.height = japanese_cell_size;
+    return quad;
+}
+
+// The port's own words, after the spaces the English has.
+std::optional<JapaneseLine> japanese_port_line(const PlacedLabel &label) {
+    const auto text = label_text(label.cells);
+    if (!text)
+        return std::nullopt;
+    const std::size_t start = text->find_first_not_of(u' ');
+    if (start == std::u16string::npos)
+        return std::nullopt;
+    std::u16string english = text->substr(start, text->find_last_not_of(u' ') + 1 - start);
+    std::ranges::transform(english, english.begin(), [](char16_t c) {
+        return c >= u'a' && c <= u'z' ? static_cast<char16_t>(c - u'a' + u'A') : c;
+    });
+    const auto words = japanese_words(english);
+    auto codes = words ? japanese_codes(*words) : std::nullopt;
+    if (!codes)
+        return std::nullopt;
+    return JapaneseLine{label.x + (static_cast<int>(start) * menu_advance), {}, *std::move(codes)};
+}
+
+// The label's letters in Japanese; nothing for one with no Japanese.
+std::optional<std::vector<KfMenuLetter>> japanese_letters_of(Lettering &own, const PlacedLabel &label) {
+    const JapaneseGame *game = japanese_game();
+    if (!own.japanese || !game || !game->script)
+        return std::nullopt;
+    std::vector<JapaneseLine> lines;
+    if (const auto *known = game->script->lines(label))
+        lines = *known;
+    else if (auto line = japanese_port_line(label))
+        lines.push_back(*std::move(line));
+    else
+        return std::nullopt;
+    std::vector<KfMenuLetter> letters;
+    for (const JapaneseLine &line : lines)
+        for (const JapaneseMenuLetter &letter : lay_japanese(line.codes, latin_setting(own))) {
+            KfMenuLetter drawn = japanese_letter(*own.japanese, letter);
+            drawn.x = static_cast<short>(drawn.x + line.x.value_or(label.x) - label.x);
+            drawn.y = static_cast<short>(line.y.value_or(label.y) - label.y);
+            letters.push_back(drawn);
+        }
+    return letters;
+}
+
+PlacedLabel placed_label(const KfMenuLabel &label) {
+    const unsigned char *end = std::find(label.codes, label.codes + menu_label_cells, 0xFF);
+    return {label.x, label.y, {label.codes, end}};
+}
+
 std::vector<MenuLetter> letters_of(const Lettering &own, const std::u16string &label, KfLabelSpaces spaces) {
     LabelSpaces meaning = spaces == KF_LABEL_ALIGN_RIGHT ? LabelSpaces::align_right : LabelSpaces::indent;
     if (is_condition(label))
@@ -183,8 +265,22 @@ std::vector<MenuLetter> letters_of(const Lettering &own, const std::u16string &l
                      spacing_of(state.options.proportional_menus));
 }
 
+// The label in English in the port's font; nothing to have GAME draw it.
+std::optional<std::vector<KfMenuLetter>> english_letters_of(const PlacedLabel &label, KfLabelSpaces spaces) {
+    const Lettering *own = modern();
+    const auto text = own ? label_text(label.cells) : std::nullopt;
+    if (!text)
+        return std::nullopt;
+    std::vector<KfMenuLetter> letters;
+    for (const MenuLetter &letter : letters_of(*own, *text, spaces))
+        letters.push_back(letter_of(letter));
+    return letters;
+}
+
 // The words to letter a picture again with; nothing to show it as it is.
 std::optional<std::u16string> words_of_picture(int archive, int entry, const IndexedImage &picture) {
+    if (japanese_game()) // the pictures are the Japanese disc's
+        return std::nullopt;
     if (retranslated(state.options.retranslated_pictures))
         if (const PictureWords *words = picture_words(retranslated_pictures(), archive, entry))
             return std::u16string(words->words);
@@ -207,25 +303,36 @@ void lettering_set_options(const TextOptions &options) {
 
 extern "C" void kf_hook_text_pages_uploaded(void) {
     kf::state.pages_uploaded = true;
+    if (kf::Lettering *own = kf::lettering(); own && own->japanese)
+        own->japanese->forget();
     if (const kf::Lettering *own = kf::modern())
         kf::upload_modern_pages(*own);
 }
 
-extern "C" int kf_hook_menu_label(const unsigned char *codes, enum KfLabelSpaces spaces, KfMenuLetter *letters) {
+extern "C" int kf_hook_menu_label(const struct KfMenuLabel *label, struct KfMenuLetter *letters) {
     using namespace kf;
-    const Lettering *own = modern();
-    if (!own)
+    const PlacedLabel placed = placed_label(*label);
+    Lettering *own = japanese_game() ? lettering() : nullptr;
+    auto drawn = own ? japanese_letters_of(*own, placed) : std::nullopt;
+    if (!drawn)
+        drawn = english_letters_of(placed, label->spaces);
+    if (!drawn)
         return -1;
-    const unsigned char *end = std::find(codes, codes + menu_label_cells, 0xFF);
-    const auto label = label_text({codes, end});
-    if (!label)
-        return -1;
-    static_assert(KF_MENU_LETTERS == menu_label_cells);
-    int count = 0;
-    for (const MenuLetter &letter : letters_of(*own, *label, spaces))
-        if (count < KF_MENU_LETTERS)
-            letters[count++] = letter_of(letter);
-    return count;
+    const std::size_t count = std::min(drawn->size(), std::size_t{KF_MENU_LETTERS});
+    std::copy_n(drawn->begin(), count, letters);
+    return static_cast<int>(count);
+}
+
+extern "C" void kf_hook_message_box(const struct KfMenuLabel *first, struct KfMessageBox *box) {
+    using namespace kf;
+    const JapaneseGame *game = japanese_game();
+    if (!game || !game->script)
+        return;
+    const Lettering *own = lettering();
+    if (!own || !own->japanese)
+        return;
+    if (const auto other = game->script->message_box(placed_label(*first)))
+        *box = {other->x, other->y, other->width, other->height};
 }
 
 extern "C" int kf_hook_menu_shadow(void) { return kf::state.options.shadow_menus && kf::modern() ? 1 : 0; }

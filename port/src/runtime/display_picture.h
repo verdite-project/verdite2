@@ -58,6 +58,7 @@ private:
     };
     std::vector<Item> &change();
     void start(FrameStyle style);
+    void forget_what_uploads_hide();
 
     int origin_x_, origin_y_;
     int width_ = 320;

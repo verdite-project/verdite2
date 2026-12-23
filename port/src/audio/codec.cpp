@@ -10,6 +10,7 @@ namespace kf {
 namespace {
 using namespace kf::codec;
 
+constexpr u8 midi_modulation = 1; // a controller
 constexpr std::size_t vab_header_bytes = 32, vab_program_bytes = 16, vab_tone_bytes = 32;
 constexpr std::size_t vab_tone_table = vab_header_bytes + KF_AUDIO_PROGRAM_COUNT * vab_program_bytes;
 constexpr u8 tone_reverb = 1 << 2;
@@ -210,10 +211,14 @@ KfCodecResult kf_music_decode(std::span<const u8> data,
         std::vector<KfMusicEvent> decoded;
         std::optional<u8> running_status;
         std::uint64_t duration = 0;
+        std::uint64_t left_out = 0; // the time before messages with no event here
         while (input.remaining()) {
             KfMusicEvent event {};
-            event.delta = variable_length(input);
-            duration += event.delta;
+            const auto delta = variable_length(input);
+            duration += delta;
+            left_out += delta;
+            require(left_out <= UINT32_MAX, "SEQ pause is too long");
+            event.delta = static_cast<u32>(left_out);
             const auto first = input.byte();
             u8 status = first;
             std::optional<u8> first_data;
@@ -235,6 +240,8 @@ KfCodecResult kf_music_decode(std::span<const u8> data,
                     event.velocity = data2;
                     break;
                 case 0xb:
+                    if (data1 == midi_modulation) // the console's library does nothing with it
+                        continue;
                     require(data1 == 7, "unsupported SEQ controller");
                     event.kind = KfMusicEventKind::Volume;
                     event.value = data2;
@@ -266,6 +273,7 @@ KfCodecResult kf_music_decode(std::span<const u8> data,
                 }
             }
             decoded.push_back(event);
+            left_out = 0;
             if (event.kind == KfMusicEventKind::End) {
                 require(duration != 0, "zero SEQ duration");
                 info = {resolution, tempo};

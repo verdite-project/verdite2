@@ -1,6 +1,8 @@
 // Unit tests for the settings page's rows and pages (port/include/kf/platform/settings_rows.h).
 #include <kf/platform/menu_font.h>
 #include <kf/platform/settings_rows.h>
+#include <kf/text/japanese_font.h>
+#include <kf/text/japanese_words.h>
 
 #include <algorithm>
 #include <array>
@@ -35,12 +37,19 @@ const SettingsRow &row_labelled(std::string_view label) {
     return *at;
 }
 
+// A Japanese run has a word for all of it, in letters its font has.
+bool has_japanese(std::string_view text) {
+    const auto words = text::japanese_words(std::u16string(text.begin(), text.end()));
+    return words && text::japanese_codes(*words);
+}
+
 // A mistake in the table: what a row's author would otherwise see only on the screen.
 void every_row_is_sound() {
     std::array<std::size_t, static_cast<std::size_t>(SettingsTopic::count)> on_page{};
     for (const SettingsRow &row : settings_rows()) {
         const std::string label = row.label;
         expect(drawable(label, settings_label_chars), label + ": the label fits the box and the font");
+        expect(has_japanese(label), label + ": the label in Japanese");
         ++on_page[static_cast<std::size_t>(row.topic)];
         if (row.window)
             continue;
@@ -50,6 +59,7 @@ void every_row_is_sound() {
             row.set(changed, step);
             expect(std::abs(row.get(changed) - step) < 1e-4, label + ": reads back the step it set");
             expect(drawable(row.text(step), settings_value_chars), label + ": the value fits and is in the font");
+            expect(has_japanese(row.text(step)), label + ": the value in Japanese");
         }
         const Settings defaults;
         if (label == "WATER") // main's defaults are none of its looks: no murk

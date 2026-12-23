@@ -96,6 +96,7 @@ struct NumberPair {
 };
 std::optional<NumberPair> message_request; // an archive and entry, shown between updates
 bool save_menu_request;          // the save point's menu, opened between updates
+std::optional<int> shop_request; // a shop by its kind, opened between updates
 std::optional<int> hold_request; // an item held up as a pickup holds it, between updates
 bool kill_request;               // the player dies between updates
 
@@ -599,6 +600,14 @@ std::string do_save_menu(verdite::AgentArgs) {
     return verdite::json_ok("savemenu");
 }
 
+std::string do_shop(verdite::AgentArgs args) {
+    const auto kind = number_pair(args);
+    if (!kind || args.size() != 1)
+        return verdite::json_error("shop <kind 0..5>");
+    shop_request = kind->first;
+    return verdite::json_ok("shop");
+}
+
 std::string do_hold(verdite::AgentArgs args) {
     if (args.size() != 1)
         return verdite::json_error("hold <item id>");
@@ -773,6 +782,7 @@ void agent_start() {
         {"message", "message <archive> <entry> - show a sign (6, ITEM.T) or a line of dialogue (3, TALK.T) before the next update; a press closes it (testing)", do_message},
         {"notice", "notice <id> [amount] - show a short message in play, 0 to 35; 21 is GOLD, with the amount (testing)", do_notice},
         {"savemenu", "savemenu - open the memory card save menu before the next update, as using a save point does; drive it with press", do_save_menu},
+        {"shop", "shop <kind 0..5> - open a shop before the next update, as its keeper does after talking; drive it with press (testing)", do_shop},
         {"hold", "hold <item id> - hold an item up as a pickup does, before the next update; cross takes it (testing)", do_hold},
         {"hands", "hands [weapon|spell|next|previous|use] - what Shortcuts holds, or one of its presses; hands put weapon|spell <id> or put <hotkey 2..5> <spell> <item> fills a place, 255 for none (testing)", do_hands},
         {"savestate", "savestate <slot 0..9> - make a save state between updates, as F2 does", do_save_state},
@@ -869,6 +879,13 @@ extern "C" void kf_hook_game_between_updates(void) {
         const char *why = kf_game_open_save_menu();
         verdite::agent_note(why ? "{\"savemenu\":\"closed\",\"error\":" + verdite::json_quote(why) + "}"
                                 : "{\"savemenu\":\"closed\"}");
+    }
+    if (kf::shop_request) {
+        const int kind = *kf::shop_request;
+        kf::shop_request.reset();
+        const char *why = kf_game_open_shop(kind);
+        verdite::agent_note(why ? "{\"shop\":\"closed\",\"error\":" + verdite::json_quote(why) + "}"
+                                : "{\"shop\":\"closed\"}");
     }
     kf::area_warp_between_updates();
 }

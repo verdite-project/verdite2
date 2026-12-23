@@ -6,14 +6,17 @@
 // changes the game's data, so play is the same in every choice.
 
 #include <filesystem>
+#include <string>
 
 namespace kf {
 enum class TextFont { classic, modern };
-// The words: the disc's, or the Retranslation's, which is always in the modern font.
-enum class TextLanguage { english, retranslation };
+// The words: the disc's; the Retranslation's, which is always in the modern font;
+// or the player's Japanese disc's (japanese_disc.h), read at the start only.
+enum class TextLanguage { english, retranslation, japanese };
 
 struct TextOptions {
     TextLanguage language = TextLanguage::english;
+    std::string japanese_disc; // its path; empty to look beside the US disc
     TextFont font = TextFont::modern;
     // With the modern font:
     bool pictures = true;               // signs, dialogue and descriptions lettered again

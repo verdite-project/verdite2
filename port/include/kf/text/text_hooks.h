@@ -8,17 +8,29 @@
 extern "C" {
 #endif
 
-/* A label GAME is about to draw: menu font cells to 0xFF. One of the menus' own
-   labels (menu_window_layouts) is moved right by its leading spaces; anywhere
-   else they are an indent. */
+/* A label GAME is about to draw: menu font cells to 0xFF, and its place. One of
+   the menus' own labels (menu_window_layouts) is moved right by its leading
+   spaces; anywhere else they are an indent. */
 enum KfLabelSpaces { KF_LABEL_INDENT, KF_LABEL_ALIGN_RIGHT };
+struct KfMenuLabel {
+    const unsigned char *codes;
+    short x, y;
+    enum KfLabelSpaces spaces;
+};
 struct KfMenuLetter {
-    short x; /* from the label's x */
+    short x, y; /* from the label's place */
     unsigned char u, v, width, height;
 };
-enum { KF_MENU_LETTERS = 24 };
+enum { KF_MENU_LETTERS = 96 };
 /* The label's letters into letters; -1 to draw it the game's own way. */
-int kf_hook_menu_label(const unsigned char *codes, enum KfLabelSpaces spaces, struct KfMenuLetter *letters);
+int kf_hook_menu_label(const struct KfMenuLabel *label, struct KfMenuLetter *letters);
+
+/* The box round a memory card message, by the message's first label: changed
+   where the words in this language need another. */
+struct KfMessageBox {
+    int x, y, width, height;
+};
+void kf_hook_message_box(const struct KfMenuLabel *first, struct KfMessageBox *box);
 
 /* Whether menu letters, digits and the short messages have a drop shadow, and
    whether signs and dialogue have. A menu letter's is this grey. */

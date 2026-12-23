@@ -369,6 +369,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/runtime/cd.cpp
   port/src/runtime/display_picture.cpp
   port/src/runtime/disc.cpp
+  port/src/platform/disc_image.cpp
   port/src/runtime/effect_glow.cpp
   port/src/runtime/effect_lights.cpp
   port/src/runtime/etc.cpp
@@ -393,13 +394,22 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/text/font.cpp
   port/src/text/font_files.cpp
   port/src/text/hud_text.cpp
+  port/src/text/japanese_disc.cpp
+  port/src/text/japanese_font.cpp
+  port/src/text/japanese_layer.cpp
+  port/src/text/japanese_menu.cpp
+  port/src/text/japanese_script.cpp
+  port/src/text/japanese_words.cpp
   port/src/text/letter_case.cpp
   port/src/text/lettering.cpp
   port/src/text/menu_text.cpp
+  port/src/text/movie_song.cpp
   port/src/text/picture_reader.cpp
   port/src/text/picture_text.cpp
+  port/src/text/program_reader.cpp
   port/src/text/retranslation.cpp
-  port/src/text/script.cpp)
+  port/src/text/script.cpp
+  port/src/text/song_file.cpp)
 # The port's fonts are part of the program (#embed, a C23 directive Clang has in C++ too).
 set_source_files_properties(port/src/text/font_files.cpp PROPERTIES COMPILE_OPTIONS -Wno-c23-extensions)
 target_include_directories(kf_port PUBLIC port/include)
@@ -549,7 +559,8 @@ target_compile_options(picture_rect_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME picture_rect COMMAND picture_rect_test)
 add_executable(settings_rows_test tests/settings_rows_test.cpp port/src/platform/settings_rows.cpp
   port/src/platform/shortcut_keys.cpp
-  port/src/platform/settings.cpp port/src/platform/settings_file.cpp port/src/platform/key_bindings.cpp)
+  port/src/platform/settings.cpp port/src/platform/settings_file.cpp port/src/platform/key_bindings.cpp
+  port/src/text/disc_text.cpp port/src/text/japanese_font.cpp port/src/text/japanese_words.cpp)
 target_include_directories(settings_rows_test PRIVATE port/include)
 target_link_libraries(settings_rows_test PRIVATE verdite cjson)
 target_compile_options(settings_rows_test PRIVATE -Wall -Wextra -Werror)
@@ -625,10 +636,23 @@ add_executable(user_folder_test tests/user_folder_test.cpp port/src/platform/use
 target_include_directories(user_folder_test PRIVATE port/include)
 target_compile_options(user_folder_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME user_folder COMMAND user_folder_test)
-add_executable(disc_test tests/disc_test.cpp port/src/runtime/disc.cpp port/src/platform/disc_choice.cpp)
+add_executable(disc_test tests/disc_test.cpp port/src/runtime/disc.cpp port/src/platform/disc_image.cpp port/src/platform/disc_choice.cpp)
 target_include_directories(disc_test PRIVATE port/src/runtime port/include)
 target_compile_options(disc_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME disc COMMAND disc_test)
+add_executable(japanese_text_test tests/japanese_text_test.cpp port/src/platform/disc_image.cpp
+  port/src/text/character_map.cpp port/src/text/disc_text.cpp port/src/text/font.cpp port/src/text/japanese_font.cpp
+  port/src/text/japanese_layer.cpp port/src/text/japanese_menu.cpp port/src/text/japanese_script.cpp
+  port/src/text/japanese_words.cpp port/src/text/menu_text.cpp port/src/text/program_reader.cpp
+  port/src/text/song_file.cpp)
+target_include_directories(japanese_text_test PRIVATE port/include)
+target_link_libraries(japanese_text_test PRIVATE cjson)
+target_compile_options(japanese_text_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME japanese_text COMMAND japanese_text_test)
+add_executable(disc_image_test tests/disc_image_test.cpp port/src/platform/disc_image.cpp)
+target_include_directories(disc_image_test PRIVATE port/include)
+target_compile_options(disc_image_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME disc_image COMMAND disc_image_test)
 # GAME's model heap, compiled as GAME compiles it (the patched decomp source).
 add_executable(memory_arena_test tests/memory_arena_test.cpp)
 target_include_directories(memory_arena_test PRIVATE

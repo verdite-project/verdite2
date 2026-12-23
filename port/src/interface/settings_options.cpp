@@ -579,9 +579,11 @@ OptionSection play_section(const RowMaker &rows) {
                           "Puts you back at your last save instead of the menus."},
                          [](Settings &s) -> bool & { return s.death_reload.enabled; }),
              rows.choice({"text.language", "Language",
-                          "The game's own English, or the Retranslation: a new English translation made from the "
-                          "Japanese release, by PerdueEgg."},
-                         {{0, "English"}, {1, "Retranslation"}},
+                          "The game's own English; the Retranslation, a new English translation made from the "
+                          "Japanese release, by PerdueEgg; or Japanese, text, menus and movies, from your own "
+                          "Japanese King's Field II disc (SLPS-00069 or SLPS-91003) in the US disc's folder or "
+                          "its \"japanese\" folder. Japanese is read when the game starts."},
+                         {{0, "English"}, {1, "Retranslation"}, {2, "Japanese (next start)"}},
                          [](const Settings &s) { return static_cast<int>(s.text.language); },
                          [](Settings &s, int value) { s.text.language = static_cast<TextLanguage>(value); }),
              rows.choice({"map.enabled", "Map",

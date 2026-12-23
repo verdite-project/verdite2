@@ -136,7 +136,7 @@ constexpr std::array<double, 3> positional_modes = {static_cast<double>(Position
 constexpr float mouse_unit = MouseLookOptions{}.turn_per_pixel;
 
 // main's pages and rows (its patches/PortSettings.cs), those whose feature is here.
-constexpr std::array<double, 2> languages = {0, 1}; // TextLanguage
+constexpr std::array<double, 3> languages = {0, 1, 2}; // TextLanguage
 
 constexpr std::array rows = {
     SettingsRow{SettingsTopic::display, "DISPLAY", window_modes,
@@ -210,11 +210,6 @@ constexpr std::array rows = {
                 },
                 water_look, set_water_look},
 
-    SettingsRow{SettingsTopic::world, "GLOWING SPELLS", off_on, off_on_text,
-                [](const Settings &s) -> double { return s.graphics.glowing_spells; },
-                [](Settings &s, double value) { s.graphics.glowing_spells = value != 0; },
-                [](const Settings &s) { return s.graphics.pixel_lighting; }},
-
     SettingsRow{SettingsTopic::gameplay, "RELOAD ON DEATH", off_on, off_on_text,
                 [](const Settings &s) -> double { return s.death_reload.enabled; },
                 [](Settings &s, double value) { s.death_reload.enabled = value != 0; }},
@@ -232,7 +227,7 @@ constexpr std::array rows = {
                 [](const Settings &s) -> double { return s.enemy_turn.multiplier; },
                 [](Settings &s, double value) { s.enemy_turn.multiplier = static_cast<float>(value); }},
     SettingsRow{SettingsTopic::gameplay, "LANGUAGE", languages,
-                [](double value) { return named(std::array{"ENGLISH", "RETRANSLATION"}, value); },
+                [](double value) { return named(std::array{"ENGLISH", "RETRANSLATION", "JAPANESE, RESTART"}, value); },
                 [](const Settings &s) { return static_cast<double>(s.text.language); },
                 [](Settings &s, double value) { s.text.language = static_cast<TextLanguage>(static_cast<int>(value)); }},
     SettingsRow{SettingsTopic::gameplay, "FONT", off_on,

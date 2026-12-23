@@ -62,6 +62,18 @@ TEST_CASE("a movie's slices replace themselves instead of piling up") {
     CHECK(picture.faces().size() == 20 * 2);
 }
 
+TEST_CASE("a movie's whole frame hides what was there, beside it too") {
+    DisplayPicture picture(0, 0);
+    picture.fill(whole, {255, 255, 255});
+    picture.draw(face_at(340));
+    for (int x = 0; x < 304; x += 16)
+        picture.upload({x, 0, 16, 240});
+    CHECK(picture.style().color == std::array<u8, 3>{255, 255, 255});
+    picture.upload({304, 0, 16, 240});
+    CHECK(picture.style().color == std::array<u8, 3>{});
+    CHECK(picture.faces().size() == 20 * 2);
+}
+
 TEST_CASE("a kept picture is under what is drawn after it") {
     DisplayPicture picture(0, 0);
     picture.draw(face_at(1));

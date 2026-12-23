@@ -1325,7 +1325,7 @@ index 900bea7af02a799640702607b9ae29f06dae511c..b073ca8812c7e29b5894baece490bfcc
  }
  
 diff --git a/src/game/menu_root.cpp b/src/game/menu_root.cpp
-index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35a6ee3b51 100644
+index e5099625c7384dcb5d6f345ee24b11e171cbeb77..c8851d32656d1d63b089928991512f1dfa01e32b 100644
 --- a/src/game/menu_root.cpp
 +++ b/src/game/menu_root.cpp
 @@ -23,6 +23,11 @@
@@ -1572,7 +1572,26 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
          player_set_secondary_magic_shortcut_id(enum_decode<EffectKind>(magic_ids[outcome]));
          player_set_secondary_item_shortcut_id(enum_decode<ObjectId>(item_ids[outcome]));
      }
-@@ -1565,6 +1653,7 @@ void menu_options_controller(void)
+@@ -1423,6 +1511,9 @@ s32 menu_card_build_slot_rows(const struct DIRENTRY *card_entries, u8 *glyph_row
+     return count;
+ }
+ 
++static void menu_draw_message_panel(const MenuGlyphString *first, s32 x, s32 y,
++                                    s32 width, s32 height, s32 overlap_x, s32 overlap_y);
++
+ void menu_show_dialog_panel(s32 panel, const MenuGlyphString *rows, s32 count,
+                             s32 detail0, s32 detail1, s32 detail2, s32 detail3, s32 detail4,
+                             s32 detail5)
+@@ -1443,7 +1534,7 @@ void menu_show_dialog_panel(s32 panel, const MenuGlyphString *rows, s32 count,
+         for (row = 0; row < count; row++, current++) {
+             menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], current);
+         }
+-        menu_draw_nine_slice_panel(detail0, detail1, detail2, detail3, detail4, detail5);
++        menu_draw_message_panel(rows, detail0, detail1, detail2, detail3, detail4, detail5); /* PC extension */
+         menu_present_frame();
+         frame++;
+     } while (frame < 2);
+@@ -1565,6 +1656,7 @@ void menu_options_controller(void)
  
          input_wait_brief_release();
          buttons = input_read_mark_active();
@@ -1580,7 +1599,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
          confirmed = FALSE;
          if (buttons & pad_move_forward_mask) {
              menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
-@@ -1603,6 +1692,7 @@ void menu_options_controller(void)
+@@ -1603,6 +1695,7 @@ void menu_options_controller(void)
              menu_draw_window(MENU_WINDOW_OPTIONS, MENU_OPTION_CANCEL_ROW + 1,
                  choice, confirmed);
              menu_draw_options_rows(&labels[0], &labels[1], selected);
@@ -1588,7 +1607,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
              menu_present_frame();
          }
      }
-@@ -1684,6 +1774,7 @@ s32 menu_card_browser(void)
+@@ -1684,6 +1777,7 @@ s32 menu_card_browser(void)
  
          input_wait_brief_release();
          buttons = input_read_mark_active();
@@ -1596,7 +1615,25 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
          if ((buttons & pad_move_forward_mask) || (buttons & pad_move_back_mask)) {
              menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
              menu_play_sound_cue(MENU_SOUND_CURSOR);
-@@ -2229,7 +2320,8 @@ MenuWindowLayout menu_window_layouts[MENU_WINDOW_COUNT] = {
+@@ -1997,7 +2091,7 @@ s32 menu_confirm_card_format(s32 kind)
+             if (kind == MENU_CARD_FORMAT_WITH_NOTICE) {
+                 menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &labels[2]);
+                 menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &labels[3]);
+-                menu_draw_nine_slice_panel(70, 91, 178, 66, 2, 0);
++                menu_draw_message_panel(&labels[2], 70, 91, 178, 66, 2, 0); /* PC extension */
+             }
+             menu_present_frame();
+         }
+@@ -2116,7 +2210,7 @@ void menu_draw_card_dialog_rows(const MenuGlyphString *rows, s32 count,
+         for (row = 0; row < count; row++, current++) {
+             menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], current);
+         }
+-        menu_draw_nine_slice_panel(x, y, width, height, overlap_x, overlap_y);
++        menu_draw_message_panel(rows, x, y, width, height, overlap_x, overlap_y); /* PC extension */
+         menu_present_frame();
+     }
+ }
+@@ -2229,7 +2323,8 @@ MenuWindowLayout menu_window_layouts[MENU_WINDOW_COUNT] = {
              { {
                    31, 201
                }, { {
@@ -1606,7 +1643,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
                     } } },
          },
      },
-@@ -3791,6 +3883,7 @@ s32 menu_poll_choice_input(s32 index, s32 last, s32 *selection, b32 *confirmed,
+@@ -3791,6 +3886,7 @@ s32 menu_poll_choice_input(s32 index, s32 last, s32 *selection, b32 *confirmed,
      *confirmed = FALSE;
      input_wait_brief_release();
      buttons = input_read_mark_active();
@@ -1614,7 +1651,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
      if (buttons & pad_move_forward_mask) {
          menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
          menu_play_sound_cue(MENU_SOUND_CURSOR);
-@@ -3830,6 +3923,13 @@ u32 menu_update_list_input(MenuList *list, const u8 *item_ids,
+@@ -3830,6 +3926,13 @@ u32 menu_update_list_input(MenuList *list, const u8 *item_ids,
      *confirmed = FALSE;
      input_wait_brief_release();
      buttons = input_read_mark_active();
@@ -1628,7 +1665,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
  
      if (list->entry_count == 0) {
          if (buttons != 0) {
-@@ -4423,6 +4523,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+@@ -4423,6 +4526,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
          }
          input_wait_brief_release();
          buttons = input_read_mark_active();
@@ -1636,7 +1673,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
          confirmed = FALSE;
          if ((buttons & pad_move_forward_mask) || (buttons & pad_move_back_mask)) {
              menu_cursor_animation_direction = MENU_CURSOR_ANIMATION_FORWARD;
-@@ -4446,6 +4547,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
+@@ -4446,6 +4550,7 @@ s32 menu_preview_choice(const MenuList *list, MenuConfirmKind label_kind,
              menu_update_item_preview(item_id);
              menu_render_list(list, render_mode);
              menu_draw_two_option(&labels[0], &labels[1], choice, confirmed);
@@ -1644,7 +1681,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
              menu_present_frame();
          }
      }
-@@ -4460,6 +4562,7 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
+@@ -4460,6 +4565,7 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
  
      s16 frame_reserve[4];
  
@@ -1652,7 +1689,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
      if (layout->title.position.x != 0) {
          menu_blit_sprite_translucent(&menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND], &layout->title.position);
          menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &layout->title);
-@@ -4476,6 +4579,10 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
+@@ -4476,6 +4582,10 @@ void menu_draw_window(MenuWindowKind window_kind, s32 count, s32 highlight,
                  menu_blit_sprite(&menu_sprite_defs[MENU_SPRITE_SELECTION_CURSOR], &row->position);
              }
              menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], row);
@@ -1663,7 +1700,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
              row++;
              index++;
          } while (index < count);
-@@ -4497,6 +4604,10 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
+@@ -4497,6 +4607,10 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
      s32 code;
      s32 shown_number;
  
@@ -1674,7 +1711,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
      if (list->title.position.x != 0) {
          menu_blit_sprite_translucent(&menu_sprite_defs[MENU_SPRITE_PANEL_BACKGROUND], &list->title.position);
          menu_draw_string(&menu_sprite_defs[MENU_SPRITE_GLYPH_ATLAS], &list->title);
-@@ -4511,6 +4622,9 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
+@@ -4511,6 +4625,9 @@ void menu_render_list(const MenuList *menu, MenuListMode render_mode)
          for (row = 0; row < list->visible_rows && row < list->entry_count; row++) {
              text.position.x = list->list_x + 5;
              text.position.y = list->list_y + 5 + row * 14;
@@ -1684,7 +1721,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
              out_codes = text.glyphs.codes;
              for (code = 0; code < list->glyphs_per_entry; code++) {
                  *out_codes++ = *row_glyphs++;
-@@ -4659,6 +4773,14 @@ enum {
+@@ -4659,6 +4776,14 @@ enum {
  void menu_draw_two_option(const MenuGlyphString *accept_label,
                            const MenuGlyphString *decline_label, s32 selected_choice, b32 confirmation)
  {
@@ -1699,7 +1736,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
      if (selected_choice == MENU_CHOICE_ACCEPT) {
          menu_blit_sprite(&menu_sprite_defs[MENU_SPRITE_SELECTION_CURSOR],
              &accept_label->position);
-@@ -4704,11 +4826,20 @@ void menu_update_item_preview(s32 item_id)
+@@ -4704,11 +4829,20 @@ void menu_update_item_preview(s32 item_id)
      rotation.t[0] = menu_item_preview_translation.vx;
      rotation.t[1] = menu_item_preview_translation.vy;
      rotation.t[2] = menu_item_preview_translation.vz;
@@ -1725,27 +1762,48 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
  
      light.m[0][0] = FIXED12_ONE / 2;
      light.m[0][1] = FIXED12_ONE / 2;
-@@ -4859,6 +4990,30 @@ void menu_blit_sprite_fixed_clut(const MenuSpriteDef *sprite, const MenuPoint *p
+@@ -4859,6 +4993,51 @@ void menu_blit_sprite_fixed_clut(const MenuSpriteDef *sprite, const MenuPoint *p
      primitive_buffer_commit_poly_ft4(MENU_WIDGET_OT_DEPTH);
  }
  
++/* PC extension: a label as the port's hooks take it (kf/text/text_hooks.h). */
++static KfMenuLabel menu_port_label(const MenuGlyphString *string)
++{
++    const u8 *label = (const u8 *)string;
++    b32 own_label = label >= (const u8 *)menu_window_layouts &&
++        label < (const u8 *)(menu_window_layouts + MENU_WINDOW_COUNT);
++    KfMenuLabel port_label = {
++        string->glyphs.codes, string->position.x, string->position.y,
++        own_label ? KF_LABEL_ALIGN_RIGHT : KF_LABEL_INDENT
++    };
++    return port_label;
++}
++
++/* PC extension: the panel round a card message, sized for its words. */
++static void menu_draw_message_panel(const MenuGlyphString *first, s32 x, s32 y,
++                                    s32 width, s32 height, s32 overlap_x, s32 overlap_y)
++{
++    KfMenuLabel label = menu_port_label(first);
++    KfMessageBox box = { x, y, width, height };
++
++    kf_hook_message_box(&label, &box);
++    menu_draw_nine_slice_panel(box.x, box.y, box.width, box.height, overlap_x, overlap_y);
++}
++
 +/* PC extension: the label in the port's letters (kf/text/text_hooks.h). FALSE:
 +   it is drawn the game's way. */
 +static b32 menu_draw_port_letters(const MenuSpriteDef *font, const MenuGlyphString *string)
 +{
 +    KfMenuLetter letters[KF_MENU_LETTERS];
-+    const u8 *label = (const u8 *)string;
-+    b32 own_label = label >= (const u8 *)menu_window_layouts &&
-+        label < (const u8 *)(menu_window_layouts + MENU_WINDOW_COUNT);
-+    s32 count = kf_hook_menu_label(string->glyphs.codes,
-+        own_label ? KF_LABEL_ALIGN_RIGHT : KF_LABEL_INDENT, letters);
++    KfMenuLabel label = menu_port_label(string);
++    s32 count = kf_hook_menu_label(&label, letters);
 +    s32 i;
 +
 +    for (i = 0; i < count; i++) {
 +        primitive_buffer_begin_poly_ft4();
 +        current_poly_ft4->tpage = font->tpage;
 +        current_poly_ft4->clut = font->clut;
-+        setXYWH(current_poly_ft4, string->position.x + letters[i].x, string->position.y,
++        setXYWH(current_poly_ft4, string->position.x + letters[i].x, string->position.y + letters[i].y,
 +            letters[i].width, letters[i].height);
 +        setUVWH(current_poly_ft4, letters[i].u, letters[i].v, letters[i].width, letters[i].height);
 +        primitive_buffer_commit_poly_ft4(MENU_CONTENT_OT_DEPTH);
@@ -1756,7 +1814,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
  void menu_draw_string(const MenuSpriteDef *font, const MenuGlyphString *string)
  {
      enum {
-@@ -4872,6 +5027,9 @@ void menu_draw_string(const MenuSpriteDef *font, const MenuGlyphString *string)
+@@ -4872,6 +5051,9 @@ void menu_draw_string(const MenuSpriteDef *font, const MenuGlyphString *string)
      if (*code == MENU_TEXT_END) {
          return;
      }
@@ -1766,7 +1824,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
      x_offset = 0;
      do {
          primitive_buffer_begin_poly_ft4();
-@@ -4986,6 +5144,7 @@ void menu_render_list_mode_8_9_noop(void)
+@@ -4986,6 +5168,7 @@ void menu_render_list_mode_8_9_noop(void)
  
  void menu_frame_begin(void)
  {
@@ -1774,7 +1832,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
      scene_display_sys.display_state.buffer_index =
          display_next_buffer(scene_display_sys.display_state.buffer_index);
      scene_display_sys.display_state.primitive_buffer =
-@@ -5026,6 +5185,7 @@ void menu_frame_begin(void)
+@@ -5026,6 +5209,7 @@ void menu_frame_begin(void)
  
  void menu_present_frame(void)
  {
@@ -1782,7 +1840,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
      DrawSync(0);
      VSync(0);
      PutDrawEnv(&scene_display_sys.display_draw_environments[
-@@ -5033,8 +5193,10 @@ void menu_present_frame(void)
+@@ -5033,8 +5217,10 @@ void menu_present_frame(void)
      PutDispEnv(&scene_display_sys.display_disp_environments[
                     enum_encode<u8>(scene_display_sys.display_state.buffer_index)]);
      LoadImage(&menu_frame_upload_rect, menu_frame_upload_pixels);
@@ -1793,7 +1851,7 @@ index e5099625c7384dcb5d6f345ee24b11e171cbeb77..53e11f7544952635e18a5f27fe50fc35
  }
  
  void menu_enter_display_state(s32 mode)
-@@ -5121,10 +5283,33 @@ void primitive_buffer_begin_poly_ft4(void)
+@@ -5121,10 +5307,33 @@ void primitive_buffer_begin_poly_ft4(void)
          MENU_PRIMITIVE_BRIGHTNESS);
  }
  

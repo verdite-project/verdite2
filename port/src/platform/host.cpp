@@ -9,6 +9,7 @@
 #include <kf/platform/settings.h>
 #include <kf/platform/far_cells.h>
 #include <kf/platform/frame_schedule.h>
+#include <kf/text/japanese_disc.h>
 #include <kf/platform/fuzz.h>
 #include <kf/audio/sound.h>
 #include <kf/platform/bound_key.h>
@@ -125,6 +126,16 @@ std::optional<Control> key_or_mouse_button(const std::string &name) {
     return Control{InputDevice::keyboard, static_cast<u32>(code)};
 }
 
+// The Japanese release confirms with Circle and cancels with Cross. The keys,
+// the mouse and the bindings keep what they mean.
+Action pad_action(Action action) {
+    if (!japanese_game())
+        return action;
+    if (action == Action::pad_cross)
+        return Action::pad_circle;
+    return action == Action::pad_circle ? Action::pad_cross : action;
+}
+
 void bind_inputs() {
     auto *input = &host.input;
     input->binding_count = 0;
@@ -149,7 +160,7 @@ void bind_inputs() {
         const SDL_GamepadAxis axis = SDL_GetGamepadAxisFromString(binding.name.c_str());
         if (axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) {
             input_bind(input, {InputDevice::gamepad, gamepad_axis_positive_first + static_cast<u32>(axis) * 2},
-                       binding.action);
+                       pad_action(binding.action));
             continue;
         }
         const SDL_GamepadButton button = SDL_GetGamepadButtonFromString(binding.name.c_str());
@@ -158,7 +169,7 @@ void bind_inputs() {
                          pad_action_name(binding.action), binding.name.c_str());
             continue;
         }
-        input_bind(input, {InputDevice::gamepad, static_cast<u32>(button)}, binding.action);
+        input_bind(input, {InputDevice::gamepad, static_cast<u32>(button)}, pad_action(binding.action));
     }
 }
 

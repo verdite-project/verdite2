@@ -83,6 +83,28 @@ void DisplayPicture::upload(const TextureArea &part) {
         items.push_back({face, part});
     }
     textures_.reset();
+    forget_what_uploads_hide();
+}
+
+// A movie's frame comes in slices. Once they cover the buffer, what was there
+// before would show only beside it, in the wider picture's margins.
+void DisplayPicture::forget_what_uploads_hide() {
+    const auto last_drawn = std::ranges::find_if(items_.rbegin(), items_.rend(),
+                                                 [](const Item &item) { return !item.uploaded; });
+    const auto first_upload = last_drawn.base();
+    std::vector<TextureArea> slices;
+    for (auto item = first_upload; item != items_.end(); ++item)
+        if (item->uploaded && item->uploaded->y == 0 && item->uploaded->height == display_buffer_height)
+            slices.push_back(*item->uploaded);
+    std::ranges::sort(slices, {}, &TextureArea::x);
+    int covered = 0;
+    for (const TextureArea &slice : slices)
+        if (slice.x <= covered)
+            covered = std::max(covered, slice.x + slice.width);
+    if (covered < width_)
+        return;
+    items_.erase(items_.begin(), first_upload);
+    style_ = {};
 }
 
 void DisplayPicture::put_kept(u8 kept) { start({{}, kept}); }

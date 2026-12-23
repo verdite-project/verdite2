@@ -1,0 +1,84 @@
+diff --git a/src/open/main.cpp b/src/open/main.cpp
+index 2ef31d293da8288e779821d9c056ea685572d12f..e69b7c124f9cee18f9b2f7193ba1972c0b617b64 100644
+--- a/src/open/main.cpp
++++ b/src/open/main.cpp
+@@ -7,6 +7,7 @@
+ #include <psyq/kernel.h>
+ #include <psyq/libc.h>
+ #include <psyq/pad.h>
++#include <kf/text/movie_hooks.h>
+ 
+ #define OPENING_HEAP_BASE ((u_long *)0x80100000)
+ #define OPENING_HEAP_BYTES 0xf8000
+@@ -180,7 +181,9 @@ void opening_load_data(void)
+         VSync(0);
+         pad = PadRead(1);
+     }
+-    if ((pad & PADRup) && (pad & PADRright) && (pad & PADRdown) && (pad & PADRleft)) {
++    /* PC extension: OP.D has the Japanese title. */
++    if (kf_hook_japanese_movies() ||
++        ((pad & PADRup) && (pad & PADRright) && (pad & PADRdown) && (pad & PADRleft))) {
+         file_name[2] = '.';
+         file_name[3] = 'D';
+         file_name[4] = '\0';
+diff --git a/src/open/movie.cpp b/src/open/movie.cpp
+index d5d68ce383c522a45cd0335d0fae204edd819213..30338601e997fd49fc81d72a4df8c61dba4854b3 100644
+--- a/src/open/movie.cpp
++++ b/src/open/movie.cpp
+@@ -3,6 +3,7 @@
+ #include <kf/lib/display.h>
+ #include <kf/open/opening.h>
+ #include <kf/lib/movie_stream.h>
++#include <kf/text/movie_hooks.h>
+ #include <psyq/kernel.h>
+ #include <psyq/libc.h>
+ #include <psyq/pad.h>
+@@ -27,8 +28,28 @@ enum {
+     OPENING_MOVIE_BUTTON_PRESSED = 2
+ };
+ 
++/* PC extension: the Japanese opening is silent and has a song. Its last note
++   rings unless a button ended the movie; then the song is turned down. */
++static void opening_end_song(b32 was_skipped)
++{
++    enum {
++        OPENING_SONG_RING_FRAMES = 90
++    };
++    s32 i;
++
++    for (i = 0; i < OPENING_SONG_RING_FRAMES && !was_skipped; i++) {
++        VSync(0);
++    }
++    for (i = KF_MOVIE_SONG_VOLUME; i >= 0; i--) {
++        kf_hook_movie_song_volume(i);
++        VSync(0);
++    }
++    kf_hook_movie_song_end();
++}
++
+ s32 opening_play_movie(s32 movie)
+ {
++    b32 has_song = movie == 2 && kf_hook_japanese_movies(); /* PC extension */
+     CdlFILE file;
+     u_char mode;
+     s32 volume;
+@@ -61,6 +82,9 @@ s32 opening_play_movie(s32 movie)
+         VSync(0);
+         SsSetMVol(volume, volume);
+     }
++    if (has_song) { /* PC extension */
++        kf_hook_movie_song_start(KF_OPENING_SONG);
++    }
+     strSetDefDecEnv();
+     strInit(&file.pos);
+     strNextVlc();
+@@ -93,6 +117,9 @@ s32 opening_play_movie(s32 movie)
+         }
+         frame++;
+     } while (frame <= movie_last_frame);
++    if (has_song) { /* PC extension */
++        opening_end_song(exit_reason != OPENING_MOVIE_PLAYED);
++    }
+     for (volume = OPENING_FADE_OUT_START; volume >= 0; volume -= OPENING_VOLUME_STEP) {
+         VSync(0);
+         SsSetMVol(volume, volume);

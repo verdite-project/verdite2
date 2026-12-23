@@ -21,3 +21,73 @@ index cbb2bd468d78caa18702e05a19a442f60e2749b0..f65a995c6c201ae2408ad61e14173637
 +        kf_hook_program_idle();
      }
  }
+diff --git a/src/end/movie.cpp b/src/end/movie.cpp
+index b0234bba5cfaf3beb092f48aa79c8086f6345c8c..362b387fa12b7ed6b32a4ccc33695406cdf4c1c4 100644
+--- a/src/end/movie.cpp
++++ b/src/end/movie.cpp
+@@ -3,6 +3,7 @@
+ #include <kf/end/ending.h>
+ #include <kf/lib/audio.h>
+ #include <kf/lib/movie_stream.h>
++#include <kf/text/movie_hooks.h>
+ #include <psyq/libc.h>
+ 
+ #include "../lib/movie_stream_state.inc"
+@@ -10,9 +11,26 @@
+ enum {
+     ENDING_MDEC_16BIT_MODE = 2,
+     ENDING_ED0_LAST_FRAME = 1698,
+-    ENDING_ED1_LAST_FRAME = 2669
++    ENDING_ED1_LAST_FRAME = 2669,
++    ENDING_JAPANESE_LAST_FRAME = 0x858 /* PC extension */
+ };
+ 
++/* PC extension: the Japanese ending's song is turned down before the credits and
++   played once more over them. */
++static void ending_song_frame(s32 frame)
++{
++    enum {
++        ENDING_SONG_FADE_FRAME = 0x538,
++        ENDING_SONG_AGAIN_FRAME = ENDING_SONG_FADE_FRAME + KF_MOVIE_SONG_VOLUME
++    };
++
++    if (frame == ENDING_SONG_AGAIN_FRAME) {
++        kf_hook_movie_song_play_once();
++    } else if (frame >= ENDING_SONG_FADE_FRAME && frame < ENDING_SONG_AGAIN_FRAME) {
++        kf_hook_movie_song_volume(ENDING_SONG_AGAIN_FRAME - frame);
++    }
++}
++
+ void ending_play_movie(s32 movie)
+ {
+     CdlFILE file;
+@@ -21,6 +39,9 @@ void ending_play_movie(s32 movie)
+     CdlFILE *found;
+     int i;
+ 
++    if (movie == 1 && kf_hook_japanese_movies()) { /* PC extension: its credits are in the first movie */
++        return;
++    }
+     if (movie == 0) {
+         found = CdSearchFile(&file, "\\OP\\ED0.S;1");
+     } else {
+@@ -31,6 +52,11 @@ void ending_play_movie(s32 movie)
+         return;
+     }
+     movie_last_frame = movie != 0 ? ENDING_ED1_LAST_FRAME : ENDING_ED0_LAST_FRAME;
++    if (kf_hook_japanese_movies()) { /* PC extension */
++        movie_last_frame = ENDING_JAPANESE_LAST_FRAME;
++        SsSetMVol(127, 127);
++        kf_hook_movie_song_start(KF_ENDING_SONG);
++    }
+     strSetDefDecEnv();
+     strInit(&file.pos);
+     strNextVlc();
+@@ -46,6 +72,7 @@ void ending_play_movie(s32 movie)
+         if (Rewind_Switch == TRUE) {
+             break;
+         }
++        ending_song_frame(StrFrame); /* PC extension */
+         StrFrame++;
+     } while (StrFrame <= movie_last_frame);
+     if (movie == 1) {
