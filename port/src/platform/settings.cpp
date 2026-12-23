@@ -64,10 +64,11 @@ struct WholeOption {
     int &(*field)(Settings &);
     int lowest, highest;
 };
-constexpr std::array<WholeOption, 6> wholes = {{
+constexpr std::array<WholeOption, 7> wholes = {{
     {"display.frame_rate", [](Settings &s) -> int & { return s.display.frame_rate; }, 0, 1000},
     {"graphics.anisotropy", [](Settings &s) -> int & { return s.graphics.anisotropy; }, 1, 16},
     {"gameplay.message_fade", [](Settings &s) -> int & { return s.conversation.fade_vblanks; }, 1, 4},
+    {"gameplay.reload_slot", [](Settings &s) -> int & { return s.death_reload.slot; }, 0, 3},
     {"interface.setup_seen", [](Settings &s) -> int & { return s.interface.setup_seen; }, 0, 1000},
     {"gameplay.state_slot", [](Settings &s) -> int & { return s.save_states.slot; }, 0, verdite::state_slot_count - 1},
     {"display.resolution_scale", [](Settings &s) -> int & { return s.display.resolution_scale; }, 1, 8},
@@ -120,6 +121,11 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"controls.item_turn", [](Settings &s) -> bool & { return s.item_turn.enabled; }},
     {"controls.item_turn_gyro", [](Settings &s) -> bool & { return s.item_turn.gyro; }},
     {"gameplay.npc_dialogue", [](Settings &s) -> bool & { return s.conversation.enabled; }},
+    {"gameplay.dialogue_keep_pose", [](Settings &s) -> bool & { return s.conversation.keep_pose; }},
+    {"gameplay.dialogue_guard_menu", [](Settings &s) -> bool & { return s.conversation.guard_menu; }},
+    {"gameplay.cursor_items", [](Settings &s) -> bool & { return s.cursor_memory.items; }},
+    {"gameplay.cursor_magic", [](Settings &s) -> bool & { return s.cursor_memory.magic; }},
+    {"gameplay.cursor_equipped", [](Settings &s) -> bool & { return s.cursor_memory.equipped; }},
     {"gameplay.cursor_memory", [](Settings &s) -> bool & { return s.cursor_memory.enabled; }},
     {"gameplay.reload_on_death", [](Settings &s) -> bool & { return s.death_reload.enabled; }},
     {"display.fullscreen", [](Settings &s) -> bool & { return s.display.fullscreen; }},

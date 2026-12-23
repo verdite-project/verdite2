@@ -947,7 +947,7 @@ index 6517212832540461698519f74b74559ab46cf727..e45b957b2d5f33daddf2c66ff5cdb661
  }
  
 diff --git a/src/game/event_target_stream.cpp b/src/game/event_target_stream.cpp
-index f11deec63d07eec1b09e9d2b03873bde20fc50e1..85ee91b707a262a9a87a865d935906505781139e 100644
+index f11deec63d07eec1b09e9d2b03873bde20fc50e1..4bb4778a3e93906599637374eeba95012a0c4ad3 100644
 --- a/src/game/event_target_stream.cpp
 +++ b/src/game/event_target_stream.cpp
 @@ -13,6 +13,9 @@
@@ -960,7 +960,25 @@ index f11deec63d07eec1b09e9d2b03873bde20fc50e1..85ee91b707a262a9a87a865d93590650
  
  enum {
      EVENT_MARKER_CLEAR = 0,
-@@ -85,6 +88,7 @@ void event_target_stream_execute(Actor *actor)
+@@ -75,6 +78,17 @@ use_fallback:
+     }
+ }
+ 
++/* Port: the talk's return animation, which a talk going on may play too. */
++static void event_target_stream_end_animation(Actor *actor, TargetCandidate *candidate, AnimationClip saved_state)
++{
++    if (candidate->params.event_stream.completion_animation_id != ANIMATION_CLIP_NONE) {
++        actor_animation_seek_phase(actor, candidate->params.event_stream.completion_animation_id, 0,
++                      ACTOR_ANIMATION_PHASE_MAX,
++                      candidate->params.event_stream.completion_phase_step);
++        actor->animation_id = saved_state;
++    }
++}
++
+ void event_target_stream_execute(Actor *actor)
+ {
+     TargetCandidate *candidate =
+@@ -85,6 +99,7 @@ void event_target_stream_execute(Actor *actor)
      AnimationClip saved_state;
      s32 old_counter;
      s32 choice;
@@ -968,7 +986,7 @@ index f11deec63d07eec1b09e9d2b03873bde20fc50e1..85ee91b707a262a9a87a865d93590650
  
      if (candidate == NULL) {
          return;
-@@ -94,6 +98,7 @@ void event_target_stream_execute(Actor *actor)
+@@ -94,6 +109,7 @@ void event_target_stream_execute(Actor *actor)
      }
      restore_state = FALSE;
      repeat = 0;
@@ -976,7 +994,7 @@ index f11deec63d07eec1b09e9d2b03873bde20fc50e1..85ee91b707a262a9a87a865d93590650
      if (candidate->params.event_stream.cursor_offset == 0) {
          cur_evt_state.control.fields.stream_actor_definition_id = actor->definition_id;
      }
-@@ -107,6 +112,7 @@ void event_target_stream_execute(Actor *actor)
+@@ -107,6 +123,7 @@ void event_target_stream_execute(Actor *actor)
          candidate->params.event_stream.marker_state = EVENT_MARKER_CLEAR;
      }
  
@@ -984,18 +1002,22 @@ index f11deec63d07eec1b09e9d2b03873bde20fc50e1..85ee91b707a262a9a87a865d93590650
      for (;;) {
          switch (*cursor) {
          case EVENT_STREAM_REWIND_MARKER:
-@@ -184,6 +190,19 @@ void event_target_stream_execute(Actor *actor)
+@@ -184,6 +201,23 @@ void event_target_stream_execute(Actor *actor)
      }
  
  after_script:
 +    /* Port: with nothing after the talk, a line closed with Interact goes on to
-+       the NPC's next line, as talking again would, without the return and talk
-+       animations in between (restore_state stays set). The guard is not a limit
++       the NPC's next line, as talking again would; keeping the pose, without the
++       return and talk animations in between (restore_state stays set). The guard is not a limit
 +       anyone reaches: every line needs a press. */
 +    if ((candidate->params.event_stream.post_stream_menu_action & EVENT_POST_STREAM_MENU_MASK) >
 +            EVENT_POST_STREAM_INVENTORY_CHOICE &&
 +        chained_lines < 256 && kf_hook_talk_next_line()) {
 +        chained_lines++;
++        if (restore_state && !kf_hook_talk_keeps_pose()) {
++            event_target_stream_end_animation(actor, candidate, saved_state);
++            restore_state = FALSE;
++        }
 +        cur_evt_state.control.fields.stream_actor_definition_id = actor->definition_id;
 +        cursor = event_target_stream_resolve_cursor(actor);
 +        repeat = 0;
@@ -1004,7 +1026,17 @@ index f11deec63d07eec1b09e9d2b03873bde20fc50e1..85ee91b707a262a9a87a865d93590650
      old_counter = event_item_counters_table[enum_encode<u8>(ITEM_FALL_SURVIVAL_CONSUMABLE)];
      switch (candidate->params.event_stream.post_stream_menu_action & EVENT_POST_STREAM_MENU_MASK) {
      case EVENT_POST_STREAM_BUY_SELL:
-@@ -220,4 +239,11 @@ after_script:
+@@ -212,12 +246,16 @@ after_script:
+         cur_evt_state.control.fields.fall_survival_consumable_decreased = 1;
+     }
+     cur_evt_state.control.fields.stream_actor_definition_id = actor->definition_id;
+-    if (restore_state && candidate->params.event_stream.completion_animation_id != ANIMATION_CLIP_NONE) {
+-        actor_animation_seek_phase(actor, candidate->params.event_stream.completion_animation_id, 0,
+-                      ACTOR_ANIMATION_PHASE_MAX,
+-                      candidate->params.event_stream.completion_phase_step);
+-        actor->animation_id = saved_state;
++    if (restore_state) {
++        event_target_stream_end_animation(actor, candidate, saved_state);
      }
      cur_evt_state.interaction_handled = TRUE;
      player_clear_motion();

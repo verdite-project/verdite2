@@ -67,6 +67,7 @@ void whole_numbers() {
     const SettingsRead half = settings_parse(R"({"display": {"resolution_scale": 2.5}})");
     expect(half.problems.size() == 1 && half.settings.display.resolution_scale == 4, "a fraction keeps the default");
     expect(settings_parse(R"({"display": {"resolution_scale": 9}})").problems.size() == 1, "past 8: a problem");
+    expect(settings_parse(R"({"gameplay": {"reload_slot": 4}})").settings.death_reload.slot != 4, "no fourth slot");
     expect(settings_parse("{}").settings.conversation.fade_vblanks == 1, "a message fades as the game has it");
     expect(settings_parse(R"({"gameplay": {"message_fade": 4}})").settings.conversation.fade_vblanks == 4,
            "or up to 4 times as long");
@@ -215,6 +216,9 @@ void every_kind_reads_back() {
     wanted.analog.mode = StickMode::tank;
     wanted.display.margin_columns = 32;
     wanted.death_reload.enabled = false;
+    wanted.death_reload.slot = 2;
+    wanted.cursor_memory.magic = false;
+    wanted.conversation.keep_pose = false;
     wanted.map_key = "F5";
     wanted.sound = {Interpolation::gaussian, ReverbMode::legacy, PositionalMode::speakers, 0.25f};
     wanted.text.font = TextFont::classic;
@@ -226,6 +230,7 @@ void every_kind_reads_back() {
     expect(read.enemy_turn.multiplier == 1.25f && read.analog.turn_sensitivity == 0.7f, "numbers");
     expect(read.analog.mode == StickMode::tank && read.display.margin_columns == 32, "choices");
     expect(read.text.font == TextFont::classic, "a named choice");
+    expect(read.death_reload.slot == 2 && !read.cursor_memory.magic && !read.conversation.keep_pose, "their parts");
     expect(!read.death_reload.enabled && read.map_key == "F5", "a toggle and a name");
     expect(read.keys == wanted.keys, "a list of names");
     expect(read.sound.interpolation == Interpolation::gaussian && read.sound.reverb == ReverbMode::legacy &&

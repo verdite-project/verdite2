@@ -317,6 +317,8 @@ port reloads, between updates, the slot last saved to or loaded this session
 `player_restore_equipment_effects`, a reload of the save's region, `player_clear_motion`. With no
 save this session, with the full-restore item (the game revives the player itself), or when the read
 fails, the death goes on as the game has it. Setting `gameplay.reload_on_death` (on).
+`gameplay.reload_slot` (0) pins one of the slots 1 to 3; pinned, it goes before a save state and needs no
+save this session, as on `main`.
 
 The agent's `kill` kills the player as a last hit does (`player_death_begin`). Checked 2026-12-02,
 also under ASan and UBSan: saved in region 2, died in region 4, back at the saved position and HP in
@@ -776,7 +778,8 @@ cursor as low in the window as the list's own wrap leaves it. After each step of
 `kf_hook_menu_cursor_record` remembers the highlighted id. The Items page loads its preview after the
 placement, so the preview matches. Checked 2026-12-02: five items given, the Items page opened on the
 first, moved down two and left; reopened, it highlighted the third (Earth Herb) with its model shown;
-under the sanitizers only the known reports. `tests/cursor_memory_test.cpp`.
+under the sanitizers only the known reports. `tests/cursor_memory_test.cpp`. Its parts can be off on their own,
+as on `main`: `gameplay.cursor_items`, `cursor_magic`, `cursor_equipped` (all on).
 
 The gear pages (`menu_equipment_category_controller`) and the Cast button's spell page
 (`menu_choose_primary_magic_shortcut`) open on what is equipped, through
@@ -841,7 +844,8 @@ the routine runs its script again from the cursor, as a new talk would, without 
 animations in between. A conversation ended with Cancel keeps Cancel in both pad words while it is
 held, so it does not open the menu. Checked 2026-12-02 with the fisherman in the first area: one talk,
 three Interacts each going straight to the next line, Cancel ending it with no menu after.
-`tests/conversation_test.cpp`. The agent gains `npcs` and `teleport x z yaw` for tests like this one.
+`tests/conversation_test.cpp`. As on `main`, `gameplay.dialogue_keep_pose` off plays the return and talk
+animations between the lines after all, and `gameplay.dialogue_guard_menu` off lets the menu open (both on). The agent gains `npcs` and `teleport x z yaw` for tests like this one.
 
 **Message fade** (`gameplay.message_fade`, 1 to 4, on the settings window; `main`'s MenuWorld has the same
 length). Each step of `menu_fade_transition` is held for that many vertical blanks. Measured 2026-12-22 with the

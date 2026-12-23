@@ -128,6 +128,11 @@ constexpr Condition needs_perspective = {[](const Settings &s) { return s.graphi
 constexpr Condition needs_pixel_lighting = {[](const Settings &s) { return s.graphics.pixel_lighting; },
                                             "Needs Per-pixel lighting."};
 constexpr Condition needs_shortcuts = {[](const Settings &s) { return s.shortcuts.enabled; }, "Needs Shortcuts."};
+constexpr Condition needs_reload = {[](const Settings &s) { return s.death_reload.enabled; },
+                                    "Needs Reload the last save on death."};
+constexpr Condition needs_cursor_memory = {[](const Settings &s) { return s.cursor_memory.enabled; },
+                                           "Needs Cursor memory."};
+constexpr Condition needs_dialogue = {[](const Settings &s) { return s.conversation.enabled; }, "Needs NPC dialogue."};
 constexpr Condition needs_wide_picture = {[](const Settings &s) { return s.display.margin_columns != 0; },
                                           "Needs a wide picture."};
 constexpr Condition needs_right_stick = {[](const Settings &s) { return s.analog.mode != StickMode::tank; },
@@ -578,6 +583,12 @@ OptionSection play_section(const RowMaker &rows) {
              rows.toggle({"gameplay.reload_on_death", "Reload the last save on death",
                           "Puts you back at your last save instead of the menus."},
                          [](Settings &s) -> bool & { return s.death_reload.enabled; }),
+             rows.choice({"gameplay.reload_slot", "Save slot to reload",
+                          "Which save a death goes back to. \"Last used\" follows where you saved, save states "
+                          "included."},
+                         {{0, "Last used"}, {1, "Slot 1"}, {2, "Slot 2"}, {3, "Slot 3"}},
+                         [](const Settings &s) { return s.death_reload.slot; },
+                         [](Settings &s, int value) { s.death_reload.slot = value; }, needs_reload),
              rows.choice({"text.language", "Language",
                           "The game's own English; the Retranslation, a new English translation made from the "
                           "Japanese release, by PerdueEgg; or Japanese, text, menus and movies, from your own "
@@ -606,11 +617,28 @@ OptionSection play_section(const RowMaker &rows) {
                           "the equipment menus on what is "
                           "equipped."},
                          [](Settings &s) -> bool & { return s.cursor_memory.enabled; }),
+             rows.toggle({"gameplay.cursor_items", "Remember the cursor on the Items page",
+                          "The Items page opens on the item you last had highlighted."},
+                         [](Settings &s) -> bool & { return s.cursor_memory.items; }, needs_cursor_memory),
+             rows.toggle({"gameplay.cursor_magic", "Remember the cursor on the Magic page",
+                          "The Magic page opens on the spell you last had highlighted."},
+                         [](Settings &s) -> bool & { return s.cursor_memory.magic; }, needs_cursor_memory),
+             rows.toggle({"gameplay.cursor_equipped", "Equipment sub menus open on what is equipped",
+                          "Weapon, armour, accessories, attack magic and the second slot open on what is equipped."},
+                         [](Settings &s) -> bool & { return s.cursor_memory.equipped; }, needs_cursor_memory),
              rows.toggle({"gameplay.npc_dialogue", "NPC dialogue",
                           "While an NPC's line is up, Interact goes straight to their next "
                           "line and Cancel ends the "
                           "conversation."},
                          [](Settings &s) -> bool & { return s.conversation.enabled; }),
+             rows.toggle({"gameplay.dialogue_keep_pose", "No animations between lines",
+                          "The NPC stays in their talking pose until the conversation ends. Off: every line plays "
+                          "both animations."},
+                         [](Settings &s) -> bool & { return s.conversation.keep_pose; }, needs_dialogue),
+             rows.toggle({"gameplay.dialogue_guard_menu", "Cancel does not open the menu",
+                          "Cancel is also the menu button, so ending a conversation with it would open the menu a "
+                          "moment later."},
+                         [](Settings &s) -> bool & { return s.conversation.guard_menu; }, needs_dialogue),
              rows.choice(
                  {"gameplay.message_fade", "Message fade length",
                   "How long signs and messages take to fade in and out. x1 is the "

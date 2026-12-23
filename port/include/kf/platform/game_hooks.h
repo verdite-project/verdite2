@@ -228,11 +228,13 @@ void kf_hook_menu_cursor_place_on(int id, const unsigned char *ids, int count, K
 
 // Conversations (kf/platform/conversation.h). A talk begins; a line (a
 // transition image) closed with these buttons down; whether the talk goes on
-// to the NPC's next line now (once per Interact); whether the conversation was
-// ended with Cancel, which is also the menu button.
+// to the NPC's next line now (once per Interact); whether the NPC keeps its
+// talking pose until then; whether the conversation was ended with Cancel,
+// which is also the menu button, and the menu is to stay closed.
 void kf_hook_talk_begin(void);
 void kf_hook_talk_line_closed(unsigned int buttons, unsigned int interact_mask, unsigned int cancel_mask);
 int kf_hook_talk_next_line(void);
+int kf_hook_talk_keeps_pose(void);
 int kf_hook_talk_ended_by_cancel(void);
 
 // An item turned by hand (kf/platform/item_turn.h). While holding, yaw_step

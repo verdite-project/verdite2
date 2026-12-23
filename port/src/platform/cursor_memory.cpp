@@ -15,6 +15,9 @@ std::optional<MenuPage> page_from(int page) {
         return std::nullopt;
     return static_cast<MenuPage>(page);
 }
+bool remembers(MenuPage page) {
+    return options.enabled && (page == MenuPage::items ? options.items : options.magic);
+}
 } // namespace
 
 void cursor_memory_set_options(const CursorMemoryOptions &changed) {
@@ -37,7 +40,7 @@ ListCursor cursor_place(std::span<const u8> ids, u8 visible_rows, std::optional<
 extern "C" void kf_hook_menu_cursor_place(int page, const unsigned char *ids, int count,
                                           KfMenuCursor *cursor) {
     const auto which = kf::page_from(page);
-    if (!kf::options.enabled || !which || !ids || !cursor || count <= 0 || count > 255)
+    if (!which || !kf::remembers(*which) || !ids || !cursor || count <= 0 || count > 255)
         return;
     const kf::ListCursor placed = kf::cursor_place({ids, static_cast<std::size_t>(count)}, cursor->visible_rows,
                                                    kf::remembered[static_cast<std::size_t>(*which)]);
@@ -47,7 +50,7 @@ extern "C" void kf_hook_menu_cursor_place(int page, const unsigned char *ids, in
 }
 
 extern "C" void kf_hook_menu_cursor_place_on(int id, const unsigned char *ids, int count, KfMenuCursor *cursor) {
-    if (!kf::options.enabled || !ids || !cursor || count <= 0 || count > 255 || id < 0 || id > 255)
+    if (!kf::options.enabled || !kf::options.equipped || !ids || !cursor || count <= 0 || count > 255 || id < 0 || id > 255)
         return;
     const std::span<const kf::u8> list{ids, static_cast<std::size_t>(count)};
     if (std::find(list.begin(), list.end(), static_cast<kf::u8>(id)) == list.end())
@@ -61,7 +64,7 @@ extern "C" void kf_hook_menu_cursor_place_on(int id, const unsigned char *ids, i
 
 extern "C" void kf_hook_menu_cursor_record(int page, int id, int row) {
     const auto which = kf::page_from(page);
-    if (!kf::options.enabled || !which || id < 0 || id > 255 || row < 0 || row > 255)
+    if (!which || !kf::remembers(*which) || id < 0 || id > 255 || row < 0 || row > 255)
         return;
     kf::remembered[static_cast<std::size_t>(*which)] = kf::Remembered{static_cast<kf::u8>(id), static_cast<kf::u8>(row)};
 }

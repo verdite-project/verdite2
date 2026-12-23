@@ -21,6 +21,8 @@ struct DeathReload {
 };
 DeathReload death;
 
+ReloadFrom reload_now() { return reload_from(death.options, save_states_newest(), kf_game_death_reload_slot()); }
+
 void report(const std::string &line) {
     std::printf("kf2: %s\n", line.c_str());
     verdite::agent_note("{\"deathReload\":" + verdite::json_quote(line) + "}");
@@ -32,19 +34,20 @@ void death_reload_set_options(const DeathReloadOptions &options) { death.options
 void death_reload_between_updates() {
     if (!death.holding || host_clock_ns() - death.died_ns < death_hold_ms * ns_per_ms)
         return;
-    if (save_states_newest()) {
+    const ReloadFrom from = reload_now();
+    if (from.kind == ReloadFrom::Kind::save_state) {
         save_states_reload_newest(); // before the next update; one that cannot load is no longer the newest
         return;
     }
     death.holding = false;
-    const int slot = kf_game_death_reload_slot();
-    const char *why = slot ? kf_game_reload_save(slot) : "no save to reload";
+    const char *why =
+        from.kind == ReloadFrom::Kind::card_slot ? kf_game_reload_save(from.slot) : "no save to reload";
     if (why) {
         death.gave_up = true;
         report(std::string("reload on death: ") + why);
         return;
     }
-    report("reloaded slot " + std::to_string(slot) + " after a death");
+    report("reloaded slot " + std::to_string(from.slot) + " after a death");
 }
 void death_reload_forget() {
     death.holding = false;
@@ -62,8 +65,7 @@ extern "C" int kf_hook_player_death_hold(void) {
     }
     if (death.holding)
         return 1;
-    if (!death.options.enabled || !kf_game_death_is_final() ||
-        (!save_states_newest() && kf_game_death_reload_slot() == 0))
+    if (!death.options.enabled || !kf_game_death_is_final() || reload_now().kind == ReloadFrom::Kind::nothing)
         return 0;
     death.holding = true;
     death.died_ns = host_clock_ns();

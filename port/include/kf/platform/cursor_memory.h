@@ -17,7 +17,10 @@
 
 namespace kf {
 struct CursorMemoryOptions {
-    bool enabled = false; // gameplay.cursor_memory
+    bool enabled = false; // gameplay.cursor_memory; the others are parts of it
+    bool items = true;    // gameplay.cursor_items
+    bool magic = true;    // gameplay.cursor_magic
+    bool equipped = true; // gameplay.cursor_equipped: the Equipment sub menus
 };
 void cursor_memory_set_options(const CursorMemoryOptions &options);
 

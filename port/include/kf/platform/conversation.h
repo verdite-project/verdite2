@@ -15,6 +15,8 @@
 namespace kf {
 struct ConversationOptions {
     bool enabled = false; // gameplay.npc_dialogue, off as in Verdite2
+    bool keep_pose = true;  // gameplay.dialogue_keep_pose: no animations between the lines of one conversation
+    bool guard_menu = true; // gameplay.dialogue_guard_menu: ending one with Cancel does not open the menu
     int fade_vblanks = 1; // gameplay.message_fade, 1 to 4: how long each step of a message's fade is shown
 };
 void conversation_set_options(const ConversationOptions &options);
