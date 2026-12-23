@@ -32,7 +32,7 @@ void programs_run_boot();
 // with a destructor may be on the stack.
 [[noreturn]] void program_abandon_for(Program next);
 
-// Opens the player's image (.cue, .bin or .iso) and checks that it is King's
+// Opens the player's image (.cue, .bin, .iso or .chd) and checks that it is King's
 // Field, SLUS-00158, and whole. Returns why it cannot be used, in words for the
 // player, with no disc open; or nothing, and the reads below work.
 [[nodiscard]] std::optional<std::string> disc_open(const std::string &path);

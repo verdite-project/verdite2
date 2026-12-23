@@ -740,6 +740,9 @@ all it plays with stay. Nothing of either disc is in this repository or written 
 
 - **The disc** (SLPS-00069 or SLPS-91003, all three pressings) is `text.japanese_disc`, else one found beside the US disc
   or in its `japanese` or `Japanese discs` folder (`japanese_disc.h`). Without one the game is in English and the log says so.
+- **`.chd` images** are read by libchdr (`third_party/libchdr`, `chd_source.h`), one group of sectors kept at a time.
+  Checked 2026-12-22: all 109,772 sectors of the US disc against its `.bin`, from chdman's LZMA, zlib, FLAC and
+  Zstandard images and an older mixed one.
 - **The layer** (`runtime/disc_layer.h`) replaces sectors as they are read. `disc_image.h` reads any image, the US one too.
 - **The menus** (`japanese_script.h`): 251 labels, read by following the Japanese GAME.EXE's own code to each one
   (`program_reader.h`). A program whose hash is not known keeps English menus.
@@ -1141,7 +1144,7 @@ words. SYSTEM.CNF must boot `SLUS_001.58`; King's Field II (`SLUS-00255`) and th
 once. The Japanese disc used to be let through with a warning at most.
 
 `main`'s language step would sit before the question. The first run's setup comes after it, over the game's window
-("The first run's setup"). To do: the check for a newer release, `.chd`, and the
+("The first run's setup"). To do: the check for a newer release, and the
 window's icon read off the disc.
 
 Checked 2026-12-22: `tests/disc_test.cpp` (images made in the test: each refusal, a damaged directory, the

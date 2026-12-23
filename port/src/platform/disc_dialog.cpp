@@ -12,7 +12,7 @@ namespace {
 constexpr const char *box_title = "Verdite2";
 constexpr const char *first_question =
     "Choose your disc\n\nVerdite2 plays King's Field (SLUS-00158) from your own copy. "
-    "Choose its disc image: a .cue, .bin or .iso.";
+    "Choose its disc image: a .cue, .bin, .iso or .chd.";
 constexpr Uint32 poll_ms = 10;
 
 // What the file dialog answers with, on whichever thread SDL calls it from. It
@@ -44,7 +44,7 @@ bool answered(DialogAnswer &answer) {
 // dialog could be shown.
 std::optional<std::string> pick_file() {
     static constexpr std::array<SDL_DialogFileFilter, 2> filters = {
-        {{"Disc images", "cue;bin;iso"}, {"All files", "*"}}};
+        {{"Disc images", "cue;bin;iso;chd"}, {"All files", "*"}}};
     const auto answer = std::make_shared<DialogAnswer>();
     // take_answer owns this one, and is always called.
     auto held = std::make_unique<std::shared_ptr<DialogAnswer>>(answer);

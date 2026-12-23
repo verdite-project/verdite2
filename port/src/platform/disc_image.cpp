@@ -1,5 +1,7 @@
 #include <kf/platform/disc_image.h>
 
+#include "chd_source.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -91,7 +93,7 @@ Source open_file(const std::filesystem::path &path) {
 
 Source open_source(const std::filesystem::path &path) {
     if (has_extension(path, ".chd"))
-        return "This build does not read .chd images yet. Choose the disc's .cue, .bin or .iso.";
+        return open_chd(path);
     if (!has_extension(path, ".cue"))
         return open_file(path);
     const std::filesystem::path bin = bin_of_cue(path);

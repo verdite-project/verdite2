@@ -122,17 +122,9 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Packages: Linux, Windows; the release scripts | in: both were built from this branch and played, the Windows zip under Wine without a window; the installer and the workflows have never been run (`verdite-port.md`, "Packages") |
 | Portable install (`portable.txt`) | in |
 | MCP server over the command channel | in (`scripts/mcp_server.py`) without `kf2_nearby` and `kf2_load_save`, whose commands the agent does not have |
-| Disc images: `.cue`/`.bin`, `.iso`, `.chd` | in without `.chd` |
+| Disc images: `.cue`/`.bin`, `.iso`, `.chd` | in; every compression chdman offers, `main` all but zstd |
 
 ## Only a person can judge
 
 Real pads (gyro direction, rumble's feel), sound by ear, NVIDIA cards, and whether an enhanced
 picture looks right.
-
-## Unfinished work, 2026-12-22
-
-On local branches only, none pushed or reviewed:
-
-| branch | worktree | state |
-|---|---|---|
-| `parity/wip-text` | `v2d-text` | fonts and the Retranslation done; Japanese in part, with uncommitted changes; `.chd` images to do |

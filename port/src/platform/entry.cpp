@@ -96,7 +96,7 @@ StartRequest read_command_line(std::span<char *const> arguments) {
 }
 
 void print_usage(std::FILE *out) {
-    std::fprintf(out, "Usage: verdite2 [[--disc] IMAGE.cue|IMAGE.bin|IMAGE.iso] [--saves DIRECTORY]\n"
+    std::fprintf(out, "Usage: verdite2 [[--disc] IMAGE.cue|IMAGE.bin|IMAGE.iso|IMAGE.chd] [--saves DIRECTORY]\n"
                       "                [--settings FILE]\n"
                       "       verdite2 --version\n"
                       "The disc defaults to KF_DISC, then to the one chosen before; without one the game asks.\n"

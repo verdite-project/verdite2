@@ -188,6 +188,8 @@ add_library(verdite_ui STATIC libverdite/src/ui.cpp libverdite/src/ui_canvas.cpp
 target_link_libraries(verdite_ui PUBLIC verdite SDL3::SDL3 PRIVATE verdite_rmlui)
 target_compile_options(verdite_ui PRIVATE -Wall -Wextra -Werror)
 
+include(cmake/libchdr.cmake) # .chd disc images
+
 # The renderer's parts that know no graphics API: batching (on its own thread), video memory and its
 # texture layers, smoothing. Tested on their own.
 add_library(kf_frontend STATIC
@@ -369,7 +371,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/runtime/cd.cpp
   port/src/runtime/display_picture.cpp
   port/src/runtime/disc.cpp
-  port/src/platform/disc_image.cpp
+  port/src/platform/chd_source.cpp port/src/platform/disc_image.cpp
   port/src/runtime/effect_glow.cpp
   port/src/runtime/effect_lights.cpp
   port/src/runtime/etc.cpp
@@ -413,7 +415,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
 # The port's fonts are part of the program (#embed, a C23 directive Clang has in C++ too).
 set_source_files_properties(port/src/text/font_files.cpp PROPERTIES COMPILE_OPTIONS -Wno-c23-extensions)
 target_include_directories(kf_port PUBLIC port/include)
-target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite verdite_ui cjson kf_frontend kf_vulkan)
+target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite verdite_ui cjson kf_frontend kf_vulkan PRIVATE verdite_libchdr)
 target_compile_options(kf_port PRIVATE -Wall -Wextra -Werror)
 
 # ---- The four original programs ---------------------------------------------------------------------
@@ -636,21 +638,23 @@ add_executable(user_folder_test tests/user_folder_test.cpp port/src/platform/use
 target_include_directories(user_folder_test PRIVATE port/include)
 target_compile_options(user_folder_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME user_folder COMMAND user_folder_test)
-add_executable(disc_test tests/disc_test.cpp port/src/runtime/disc.cpp port/src/platform/disc_image.cpp port/src/platform/disc_choice.cpp)
+add_executable(disc_test tests/disc_test.cpp port/src/runtime/disc.cpp port/src/platform/chd_source.cpp port/src/platform/disc_image.cpp port/src/platform/disc_choice.cpp)
 target_include_directories(disc_test PRIVATE port/src/runtime port/include)
+target_link_libraries(disc_test PRIVATE verdite_libchdr)
 target_compile_options(disc_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME disc COMMAND disc_test)
-add_executable(japanese_text_test tests/japanese_text_test.cpp port/src/platform/disc_image.cpp
+add_executable(japanese_text_test tests/japanese_text_test.cpp port/src/platform/chd_source.cpp port/src/platform/disc_image.cpp
   port/src/text/character_map.cpp port/src/text/disc_text.cpp port/src/text/font.cpp port/src/text/japanese_font.cpp
   port/src/text/japanese_layer.cpp port/src/text/japanese_menu.cpp port/src/text/japanese_script.cpp
   port/src/text/japanese_words.cpp port/src/text/menu_text.cpp port/src/text/program_reader.cpp
   port/src/text/song_file.cpp)
 target_include_directories(japanese_text_test PRIVATE port/include)
-target_link_libraries(japanese_text_test PRIVATE cjson)
+target_link_libraries(japanese_text_test PRIVATE cjson verdite_libchdr)
 target_compile_options(japanese_text_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME japanese_text COMMAND japanese_text_test)
-add_executable(disc_image_test tests/disc_image_test.cpp port/src/platform/disc_image.cpp)
+add_executable(disc_image_test tests/disc_image_test.cpp port/src/platform/chd_source.cpp port/src/platform/disc_image.cpp)
 target_include_directories(disc_image_test PRIVATE port/include)
+target_link_libraries(disc_image_test PRIVATE verdite_libchdr)
 target_compile_options(disc_image_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME disc_image COMMAND disc_image_test)
 # GAME's model heap, compiled as GAME compiles it (the patched decomp source).

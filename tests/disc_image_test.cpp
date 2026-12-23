@@ -140,6 +140,68 @@ void test_formats(const TemporaryFolder &folder) {
     }
 }
 
+void put_big(std::vector<u8> &bytes, std::size_t at, std::uint64_t value, std::size_t length) {
+    for (std::size_t i = 0; i < length; ++i)
+        bytes[at + i] = static_cast<u8>(value >> (8 * (length - 1 - i)));
+}
+
+// A .chd as chdman lays an uncompressed one out: the header, the track's description, where each hunk is, the hunks.
+constexpr std::size_t chd_frame_bytes = disc_raw_bytes + 96, chd_hunk_frames = 8;
+constexpr std::size_t chd_hunk_bytes = chd_frame_bytes * chd_hunk_frames;
+constexpr std::size_t chd_header_bytes = 124, chd_track_at = chd_header_bytes, chd_map_at = 1024;
+std::vector<u8> as_chd(const Sectors &image, std::string_view track) {
+    const std::vector<u8> raw = as_raw(image);
+    const std::size_t frames = raw.size() / disc_raw_bytes;
+    const std::size_t hunks = (frames + chd_hunk_frames - 1) / chd_hunk_frames;
+    std::vector<u8> chd((hunks + 1) * chd_hunk_bytes);
+    std::ranges::copy(std::string_view("MComprHD"), chd.begin());
+    put_big(chd, 8, chd_header_bytes, 4);
+    put_big(chd, 12, 5, 4); // the version; the four compressors stay 0, none
+    put_big(chd, 32, frames * chd_frame_bytes, 8);
+    put_big(chd, 40, chd_map_at, 8);
+    put_big(chd, 48, chd_track_at, 8);
+    put_big(chd, 56, chd_hunk_bytes, 4);
+    put_big(chd, 60, chd_frame_bytes, 4);
+    std::ranges::copy(std::string_view("CHT2"), chd.begin() + chd_track_at);
+    put_big(chd, chd_track_at + 5, track.size() + 1, 3);
+    std::ranges::copy(track, chd.begin() + chd_track_at + 16);
+    for (std::size_t hunk = 0; hunk < hunks; ++hunk)
+        put_big(chd, chd_map_at + (4 * hunk), hunk + 1, 4);
+    for (std::size_t frame = 0; frame < frames; ++frame)
+        std::copy_n(raw.begin() + static_cast<std::ptrdiff_t>(frame * disc_raw_bytes), disc_raw_bytes,
+                    chd.begin() + static_cast<std::ptrdiff_t>(chd_hunk_bytes + (frame * chd_frame_bytes)));
+    return chd;
+}
+
+void test_chd(const TemporaryFolder &folder) {
+    constexpr std::string_view track =
+        "TRACK:1 TYPE:MODE2_RAW SUBTYPE:NONE FRAMES:22 PREGAP:0 PGTYPE:MODE1 PGSUB:NONE POSTGAP:0";
+    const std::vector<u8> whole = as_chd(small_volume(), track);
+    const auto disc = opened(folder.write("disc.chd", whole));
+    expect(disc.has_value(), "a .chd opens");
+    if (disc) {
+        expect_small_volume(*disc);
+        std::array<u8, disc_raw_bytes> raw_sector{};
+        expect(disc->sector_count() == file_lba + 2, "its sectors");
+        expect(disc->read_raw(16, raw_sector) && raw_sector[25] == 'C', "its raw sectors");
+        expect(!disc->read_raw(file_lba + 2, raw_sector) && !disc->read_raw(0xFFFFFFFF, raw_sector), "past its end");
+    }
+    const auto is_opened = [&](std::span<const u8> bytes) {
+        return opened(folder.write("bad.chd", bytes)).has_value();
+    };
+    expect(!is_opened(as_chd(small_volume(), "TRACK:1 TYPE:AUDIO SUBTYPE:NONE FRAMES:22 PREGAP:0 PGTYPE:MODE2_RAW ")),
+           "a music disc");
+    for (const std::size_t length : {std::size_t{0}, std::size_t{7}, chd_header_bytes, chd_map_at + 2, chd_hunk_bytes})
+        expect(!is_opened(std::span(whole).first(length)), "one cut short");
+    // Every byte of the header, the track and the map set to ones in turn: refused or read, never a crash.
+    for (std::size_t at = 0; at < chd_map_at + 12; ++at) {
+        std::vector<u8> broken = whole;
+        broken[at] = 0xFF;
+        if (const auto odd = opened(folder.write("broken.chd", broken)))
+            (void)odd->read_file("GAME.EXE");
+    }
+}
+
 void test_refused(const TemporaryFolder &folder) {
     expect(!opened(folder.write("none.iso", std::string_view(""))), "an empty file");
     expect(!opened(folder.write("text.iso", std::string(40000, 'x'))), "a file with no volume");
@@ -177,6 +239,7 @@ void test_broken_directories(const TemporaryFolder &folder) {
 int main() {
     const TemporaryFolder folder;
     test_formats(folder);
+    test_chd(folder);
     test_refused(folder);
     test_broken_directories(folder);
     if (failures == 0)

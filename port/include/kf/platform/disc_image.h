@@ -2,7 +2,7 @@
 #define KF_PLATFORM_DISC_IMAGE_H
 
 // A disc image the player supplies, read by sector and by file: a .cue with its
-// .bin, a .bin, or an .iso. What is in it is untrusted: a read past its end or a
+// .bin, a .bin, an .iso, or a .chd. What is in it is untrusted: a read past its end or a
 // broken directory is a failed read, never a crash.
 
 #include <kf/platform/types.h>

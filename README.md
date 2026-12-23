@@ -6,7 +6,7 @@ from your own disc, and it does not yet carry the features of the
 RecompOne-based `main` branch.
 
 You need your own copy of the North American disc (`.cue` with its `.bin`, or
-`.iso`). No game data is in this repository.
+`.iso` or `.chd`). No game data is in this repository.
 
 ```sh
 git submodule update --init decomp
