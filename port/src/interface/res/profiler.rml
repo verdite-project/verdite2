@@ -1,0 +1,21 @@
+<rml>
+<head>
+	<title>Profiler</title>
+	<link type="text/rcss" href="style.rcss"/>
+</head>
+<!-- The profiler (port/src/interface/profiler_panel.cpp fills the parts, and draws over #graph and #gpugraph) -->
+<body class="debug profiler">
+	<div id="dock">
+		<handle id="grip" move_target="dock"><span id="title">Profiler</span></handle>
+		<push id="shut" data-action="close" data-value="profiler">x</push>
+		<div id="controls"></div>
+		<div id="summary"></div>
+		<div id="graph"></div>
+		<div id="gpugraph"></div>
+		<div id="legend"></div>
+		<div id="pointed"></div>
+		<div id="rows"><div id="tables"></div><div id="spikes"></div></div>
+		<div id="status"></div>
+	</div>
+</body>
+</rml>

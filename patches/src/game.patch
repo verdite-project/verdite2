@@ -1121,7 +1121,7 @@ index 5cbe9ebc3fc5ff7c0902fbbe0204adaf2653bc39..1be78a09470a591fcc83b50fbf4b3efe
                      u_long *pixels = ((rect.w * rect.h) >> 1) + item->pixels;
                      rect.y = item->rect.y;
 diff --git a/src/game/main.cpp b/src/game/main.cpp
-index d133eab01e801028b7c097d046b59f50116a6c4c..d6fb7e4aaede6bcca704561313fe24e64d1c43c7 100644
+index d133eab01e801028b7c097d046b59f50116a6c4c..cbd4136181982e12e7ca08f972e1e16afff9bf90 100644
 --- a/src/game/main.cpp
 +++ b/src/game/main.cpp
 @@ -18,6 +18,7 @@
@@ -1151,15 +1151,35 @@ index d133eab01e801028b7c097d046b59f50116a6c4c..d6fb7e4aaede6bcca704561313fe24e6
          player_restore_equipment_effects();
      }
      resource_run_initial_transition();
-@@ -138,6 +140,8 @@ void game_main_loop(void)
+@@ -138,19 +140,28 @@ void game_main_loop(void)
                                       FIXED12_ONE, 0, -128);
      main_end_flag = GAME_MAIN_RUNNING;
      do {
 +        /* Verdite: agent requests that reload an area run where the game's own reloads do. */
 +        kf_hook_game_between_updates();
++        kf_hook_stage(KF_STAGE_OBJECTS); /* Port: where the profiler's time goes; so are the others below */
          reset_collision_rows_and_overlay();
          map_object_update_actions();
++        kf_hook_stage(KF_STAGE_PLAYER);
          player_update_frame();
++        kf_hook_stage(KF_STAGE_CREATURES);
+         actor_update_frame();
++        kf_hook_stage(KF_STAGE_EFFECTS);
+         effect_pool_sweep();
+         cur_avatar_status.force_actor_lifecycle_refresh = FALSE;
++        kf_hook_stage(KF_STAGE_AREA);
+         callback_invoke_slot_04_zero();
+         resource_advance_transition();
++        kf_hook_stage(KF_STAGE_SOUND_AND_DISC);
+         player_get_camera_pose(&camera_position, &camera_rotation);
+         audio_update_listener(&camera_position, &camera_rotation);
+         refresh_collision_row_rotations();
+         cd_request_service_stream();
+         cd_request_service_vab();
++        kf_hook_stage(KF_STAGE_DRAWING);
+         render_game_frame(&camera_position, &camera_rotation);
+         exit_requested = GAME_MAIN_EXIT_REQUESTED;
+     } while (main_end_flag == GAME_MAIN_RUNNING);
 diff --git a/src/game/map_cell_layer_mask.cpp b/src/game/map_cell_layer_mask.cpp
 index 010c4363d1d79bb1b6312f9a418a78d02db33b4e..f8b178233a29bb747b6cf7dc50923fcc062e4b5a 100644
 --- a/src/game/map_cell_layer_mask.cpp

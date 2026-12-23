@@ -65,6 +65,8 @@ public:
     VkImage image() const { return image_; }
     VkImageView view() const { return view_; }
     const ImageShape &shape() const { return shape_; }
+    // What the driver took for it, which may be more than its texels.
+    VkDeviceSize allocated_bytes() const;
 
 private:
     void release();

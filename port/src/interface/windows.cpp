@@ -1,6 +1,7 @@
 // The interface's windows and the keys that open them (window.h).
 #include "debug_panel.h"
 #include "map_window.h"
+#include "profiler_panel.h"
 #include "settings_window.h"
 #include "setup_window.h"
 #include "update_window.h"
@@ -11,13 +12,14 @@
 namespace kf {
 namespace {
 // By the key's place, as the game's letter keys are.
-constexpr std::array<WindowKey, 4> keys = {{{SDL_SCANCODE_F1, false, "settings"},
+constexpr std::array<WindowKey, 5> keys = {{{SDL_SCANCODE_F1, false, "settings"},
                                               {SDL_SCANCODE_F2, true, "debug"},
+                                              {SDL_SCANCODE_P, true, "profiler"},
                                               {SDL_SCANCODE_G, false, "map"},
                                               {SDL_SCANCODE_N, false, "minimap"}}};
 using Maker = std::unique_ptr<InterfaceWindow> (*)();
-constexpr std::array<Maker, 6> makers = {make_minimap_window, make_map_window, make_debug_panel, make_settings_window,
-                                         make_setup_window, make_update_window};
+constexpr std::array<Maker, 7> makers = {make_minimap_window, make_map_window,      make_debug_panel,  make_profiler_panel,
+                                         make_settings_window, make_setup_window, make_update_window};
 } // namespace
 
 std::vector<std::unique_ptr<InterfaceWindow>> make_interface_windows() {

@@ -315,6 +315,16 @@ void Document::set_classes(std::string_view id, std::string_view classes) {
     }
 }
 
+std::optional<Area> Document::area(std::string_view id) const {
+    Rml::Element *element = state_->part(id);
+    if (element == nullptr) {
+        return std::nullopt;
+    }
+    const Rml::Vector2f at = element->GetAbsoluteOffset(Rml::BoxArea::Padding);
+    const Rml::Vector2f size = element->GetBox().GetSize(Rml::BoxArea::Padding);
+    return Area{at.x, at.y, size.x, size.y};
+}
+
 void Document::set_body_classes(std::string_view classes) {
     if (state_->changed("", "body", classes)) {
         state_->document->SetClassNames(std::string(classes));

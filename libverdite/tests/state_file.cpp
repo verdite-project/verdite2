@@ -131,6 +131,20 @@ TEST_CASE("a store's history is thinned") {
     CHECK(store.history().front().number == 8);
 }
 
+TEST_CASE("a store writes a state to a file of the caller's, outside its slots and history") {
+    const Folder folder;
+    StateStore store(folder.path);
+    std::filesystem::create_directories(folder.path);
+    store.save_file(folder.path / "elsewhere.state", sample("300", "3"));
+    store.finish();
+    const auto written = store.take_written();
+    REQUIRE(written.size() == 1);
+    CHECK_FALSE(written.front().slot.has_value());
+    CHECK(written.front().problem.empty());
+    CHECK(std::filesystem::exists(folder.path / "elsewhere.state"));
+    CHECK(store.history().empty());
+}
+
 TEST_CASE("a store says when it cannot write") {
     const Folder folder;
     std::filesystem::create_directories(folder.path);

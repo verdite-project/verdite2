@@ -146,6 +146,19 @@ TEST_CASE("ui: a press and a hover become Actions with the element's value") {
     CHECK_FALSE(f.screen->pointer_over_document());
 }
 
+TEST_CASE("ui: a part's place is where it was laid out") {
+    Fixture f;
+    const Document &page = f.page();
+    const auto found = page.area("name");
+    REQUIRE(found);
+    const Area area = found.value_or(Area{});
+    CHECK(area.x == 0);
+    CHECK(area.y == 200);
+    CHECK(area.width == 200);
+    CHECK(area.height == 30);
+    CHECK_FALSE(page.area("no such part"));
+}
+
 TEST_CASE("ui: a tap presses, a drag scrolls and does not") {
     Fixture f;
     f.page();

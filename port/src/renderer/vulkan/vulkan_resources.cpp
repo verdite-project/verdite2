@@ -98,6 +98,14 @@ GpuImage &GpuImage::operator=(GpuImage &&other) noexcept {
     return *this;
 }
 
+VkDeviceSize GpuImage::allocated_bytes() const {
+    if (!allocation_)
+        return 0;
+    VmaAllocationInfo info{};
+    vmaGetAllocationInfo(allocator_, allocation_, &info);
+    return info.size;
+}
+
 void GpuImage::release() {
     if (view_)
         vkDestroyImageView(device_, view_, nullptr);

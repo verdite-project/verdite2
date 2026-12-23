@@ -167,7 +167,7 @@ endif()
 add_library(cjson STATIC third_party/cjson/cJSON.c)
 target_include_directories(cjson SYSTEM PUBLIC third_party/cjson)
 
-add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/fuzz.cpp libverdite/src/menu_model.cpp
+add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/frame_profile.cpp libverdite/src/fuzz.cpp libverdite/src/menu_model.cpp
   libverdite/src/option_menu.cpp libverdite/src/options.cpp libverdite/src/quick_history.cpp
   libverdite/src/rml_text.cpp libverdite/src/setup.cpp libverdite/src/state_file.cpp libverdite/src/state_store.cpp
   libverdite/src/state_trace.cpp libverdite/src/stick.cpp)
@@ -198,6 +198,7 @@ add_library(kf_frontend STATIC
   port/src/renderer/light_sets.cpp
   port/src/renderer/model_transform.cpp
   port/src/renderer/picture_rect.cpp
+  port/src/renderer/picture_ring_size.cpp
   port/src/renderer/texture_layers.cpp
   port/src/renderer/texture_mips.cpp
   port/src/renderer/textures.cpp
@@ -241,6 +242,8 @@ add_library(kf_vulkan STATIC
   port/src/renderer/vulkan/vulkan_backend.cpp
   port/src/renderer/vulkan/vulkan_device.cpp
   port/src/renderer/vulkan/vulkan_downsample.cpp
+  port/src/renderer/vulkan/vulkan_pass_timer.cpp
+  port/src/renderer/vulkan/vulkan_picture_ring.cpp
   port/src/renderer/vulkan/vulkan_pipelines.cpp
   port/src/renderer/vulkan/vulkan_render_pass.cpp
   port/src/renderer/vulkan/vulkan_resources.cpp
@@ -288,6 +291,8 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/interface/map_window.cpp
   port/src/interface/menu_input.cpp
   port/src/interface/notices.cpp
+  port/src/interface/profiler_panel.cpp
+  port/src/interface/profiler_view.cpp
   port/src/interface/rml.cpp
   port/src/interface/words.cpp
   port/src/interface/settings_options.cpp
@@ -327,6 +332,8 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/item_names.cpp
   port/src/platform/noclip.cpp
   port/src/platform/enemy_turn.cpp
+  port/src/platform/capture_files.cpp
+  port/src/platform/flash_recorder.cpp
   port/src/platform/frame_schedule.cpp
   port/src/platform/far_cells.cpp
   port/src/platform/look_lead.cpp
@@ -346,7 +353,9 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/crash_report.cpp
   port/src/platform/conversation.cpp
   port/src/platform/item_turn.cpp
+  port/src/platform/picture_writer.cpp
   port/src/platform/preview_drag.cpp
+  port/src/platform/profiler.cpp
   port/src/platform/menu_mouse.cpp
   port/src/platform/gyro.cpp
   port/src/platform/bow_rumble.cpp
@@ -709,7 +718,7 @@ set_tests_properties(memory_arena PROPERTIES TIMEOUT 30) # the unpatched compact
 find_package(doctest CONFIG QUIET)
 if(doctest_FOUND)
   add_executable(verdite_tests libverdite/tests/main.cpp libverdite/tests/agent.cpp
-    libverdite/tests/fuzz.cpp libverdite/tests/menu_model.cpp libverdite/tests/option_menu.cpp
+    libverdite/tests/frame_profile.cpp libverdite/tests/fuzz.cpp libverdite/tests/menu_model.cpp libverdite/tests/option_menu.cpp
     libverdite/tests/options.cpp libverdite/tests/quick_history.cpp libverdite/tests/setup.cpp libverdite/tests/state_file.cpp
     libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp libverdite/tests/ui.cpp
     libverdite/tests/ui_keycaps.cpp)
@@ -723,6 +732,18 @@ if(doctest_FOUND)
   target_link_libraries(notices_test PRIVATE doctest::doctest)
   target_compile_options(notices_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME notices COMMAND notices_test)
+
+  add_executable(picture_ring_test tests/picture_ring_test.cpp)
+  target_include_directories(picture_ring_test PRIVATE port/src/renderer)
+  target_link_libraries(picture_ring_test PRIVATE kf_frontend doctest::doctest)
+  target_compile_options(picture_ring_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME picture_ring COMMAND picture_ring_test)
+
+  add_executable(picture_writer_test tests/picture_writer_test.cpp port/src/platform/picture_writer.cpp)
+  target_include_directories(picture_writer_test PRIVATE port/include port/src/platform)
+  target_link_libraries(picture_writer_test PRIVATE SDL3::SDL3 Threads::Threads doctest::doctest)
+  target_compile_options(picture_writer_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME picture_writer COMMAND picture_writer_test)
 
   add_executable(theme_test tests/theme_test.cpp port/src/interface/theme.cpp)
   target_include_directories(theme_test PRIVATE port/include port/src/interface)
@@ -780,6 +801,13 @@ if(doctest_FOUND)
   target_link_libraries(debug_pages_test PRIVATE verdite cjson SDL3::SDL3 doctest::doctest)
   target_compile_options(debug_pages_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME debug_pages COMMAND debug_pages_test)
+
+  add_executable(profiler_view_test tests/profiler_view_test.cpp port/src/interface/profiler_view.cpp
+    port/src/interface/rml.cpp)
+  target_include_directories(profiler_view_test PRIVATE port/src/interface)
+  target_link_libraries(profiler_view_test PRIVATE verdite_ui doctest::doctest)
+  target_compile_options(profiler_view_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME profiler_view COMMAND profiler_view_test)
 
   add_executable(rumble_wave_test tests/rumble_wave_test.cpp port/src/platform/rumble_wave.cpp)
   target_include_directories(rumble_wave_test PRIVATE port/include)

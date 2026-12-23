@@ -112,6 +112,10 @@ public:
     void set_rml(std::string_view id, std::string_view rml);
     void set_text(std::string_view id, std::string_view text);
     void set_classes(std::string_view id, std::string_view classes);
+    // Where a part was laid out at the last frame drawn, inside its border, in
+    // the frame's pixels: for drawing over it on a canvas. None if the document
+    // does not have it.
+    [[nodiscard]] std::optional<Area> area(std::string_view id) const;
     // The body's classes (a document-wide state: "touch", "narrow").
     void set_body_classes(std::string_view classes);
     // A text field's value (an <input> by its id), and setting it.

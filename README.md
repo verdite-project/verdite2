@@ -28,6 +28,8 @@ Without `--disc` the game asks for the image and remembers it.
 | Settings, with the controls to change | F1 | |
 | Save and load a state | F2, F4 | |
 | Full screen | F11 | |
+| Write out the last two seconds of pictures, to look at something that flashed by | F8 | |
+| Frame profiler | Shift+P | |
 
 See [AGENTS.md](AGENTS.md) for the layout and [docs/verdite-port.md](docs/verdite-port.md)
 for what works, what does not, and what comes next.

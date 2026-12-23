@@ -10,6 +10,7 @@
 #include <verdite/state_file.h>
 
 #include <filesystem>
+#include <functional>
 #include <future>
 #include <memory>
 #include <optional>
@@ -38,8 +39,10 @@ class StateStore {
 
     // Queues the state for a slot and the history.
     void save(int slot, StateFile state);
+    // The same for one file, whose folder is there already; no slot and no history.
+    void save_file(std::filesystem::path path, StateFile state);
     struct Written {
-        int slot;
+        std::optional<int> slot; // none: save_file's
         std::string problem; // empty when it was written
     };
     // The saves finished since the last call.
@@ -54,6 +57,7 @@ class StateStore {
     std::vector<StatePlace> history() const; // newest first
 
   private:
+    void queue(std::optional<int> slot, std::function<std::string()> write);
     struct Results; // shared with the writing thread, behind a mutex
     std::filesystem::path folder_;
     std::shared_ptr<Results> results_;

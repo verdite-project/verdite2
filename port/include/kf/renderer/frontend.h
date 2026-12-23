@@ -21,6 +21,7 @@
 #include <optional>
 #include <span>
 #include <variant>
+#include <vector>
 
 namespace verdite::ui { struct Frame; }
 
@@ -247,6 +248,40 @@ std::optional<Image> renderer_capture();
 // letterbox with it: asked for before the present, taken after it. None without a window.
 void renderer_copy_next_present();
 std::optional<Image> renderer_take_window_copy();
+
+// A present's number, the caller's own and always upwards: what its GPU times
+// and its recorded picture are told apart by.
+struct PresentNote {
+    std::uint64_t number = 0;
+    bool time_passes = false;
+};
+void renderer_note_next_present(const PresentNote &note);
+
+// The passes of a frame on the GPU, in order.
+enum class GpuPass : u8 { surfaces, occlusion, mirror, world, picture, interface, recorder, count };
+struct PassTimes {
+    std::uint64_t number = 0; // PresentNote's
+    std::array<std::uint64_t, static_cast<std::size_t>(GpuPass::count)> ns{};
+};
+// The times that came in since the last call, some presents after their own. None
+// from a GPU that keeps no time.
+std::vector<PassTimes> renderer_take_pass_times();
+// How long the renderer waited for the GPU and the display since the last call.
+std::uint64_t renderer_take_waited_ns();
+
+// The last pictures the window showed, the interface over them, kept small on the
+// GPU for the flash recorder.
+struct PictureRecording {
+    float seconds = 0; // 0: none, and no memory taken
+    int pictures_per_second = 60;
+    bool operator==(const PictureRecording &) const = default;
+};
+void renderer_record_pictures(const PictureRecording &wanted);
+// Stops recording, keeping what is there: the pictures' numbers, oldest first.
+// They are read one at a time, waiting for the GPU, until recording goes on.
+std::vector<std::uint64_t> renderer_hold_recorded();
+std::optional<Image> renderer_read_recorded(std::uint64_t number);
+void renderer_resume_recording();
 // Keeps the picture as last drawn, to be drawn under a later frame
 // (FrameStyle::kept). Kept until as many more as there are slots are. None if it cannot be.
 std::optional<u8> renderer_keep_picture();

@@ -4,6 +4,7 @@
 #include "state_memory.h"
 
 #include <kf/platform/host.h>
+#include <kf/platform/profiler.h>
 #include <kf/platform/agent.h>
 #include <kf/platform/crash_report.h>
 #include <kf/platform/save_states.h>
@@ -329,6 +330,7 @@ int Exec(struct EXEC *header, int, char **) {
     std::printf("kf2: running %s\n", program.disc_name);
     kf::crash_report_note_program(program.disc_name);
     kf::agent_note_program();
+    kf::profiler_program_started();
     kf::save_states_program_started();
     std::fflush(stdout);
     // Back here when the program ends, or when program_abandon_for leaves it.

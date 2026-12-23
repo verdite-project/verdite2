@@ -12,6 +12,18 @@ extern "C" {
 // area, so requests that reload one run here.
 void kf_hook_game_between_updates(void);
 
+// GAME's main loop enters a stage of its update: for the profiler (kf/platform/profiler.h).
+enum KfStage {
+    KF_STAGE_OBJECTS,
+    KF_STAGE_PLAYER, // and the menus, which run inside its update
+    KF_STAGE_CREATURES,
+    KF_STAGE_EFFECTS,
+    KF_STAGE_AREA,
+    KF_STAGE_SOUND_AND_DISC,
+    KF_STAGE_DRAWING
+};
+void kf_hook_stage(enum KfStage stage);
+
 // The player update's steered velocities (player_update_camera_rotation,
 // player_update_horizontal_motion), signed as its buttons push them.
 enum KfPlayerAxis {

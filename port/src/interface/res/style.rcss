@@ -893,6 +893,99 @@ fact {
 	border-top: 1dp #262a3e;
 }
 
+/* ---- The profiler (body.profiler: port/src/interface/profiler_panel.cpp): the debug panel's looks, wider --------------- */
+body.profiler #dock {
+	left: 610dp;
+	width: 620dp;
+}
+
+body.profiler #controls, body.profiler #summary, body.profiler #legend, body.profiler #pointed {
+	flex: none;
+	padding: 4dp 12dp 0 12dp;
+}
+
+body.profiler #controls check {
+	margin-left: 14dp;
+}
+
+body.profiler #controls push {
+	margin-left: 0;
+	margin-right: 6dp;
+}
+
+step {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	margin-right: 10dp;
+}
+
+step span {
+	padding-right: 6dp;
+}
+
+body.profiler #graph {
+	flex: none;
+	height: 130dp;
+	margin: 6dp 12dp 0 12dp;
+}
+
+body.profiler #gpugraph {
+	flex: none;
+	height: 40dp;
+	margin: 3dp 12dp 0 12dp;
+}
+
+body.profiler #pointed {
+	height: 36dp;
+	font-size: 14dp;
+	color: #c4beaa;
+	overflow: hidden;
+}
+
+kind {
+	display: inline-block;
+	font-size: 14dp;
+	color: #c4beaa;
+	margin-right: 14dp;
+}
+
+swatch {
+	display: inline-block;
+	width: 9dp;
+	height: 9dp;
+	margin-right: 6dp;
+}
+
+body.profiler columns, body.profiler section {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	min-height: 20dp;
+	font-size: 14dp;
+}
+
+body.profiler columns {
+	margin-top: 8dp;
+	color: #8f8b9c;
+	border-bottom: 1dp #262a3e;
+}
+
+body.profiler columns .chosen {
+	color: #e8cc8a;
+}
+
+body.profiler #tables name {
+	display: block;
+	flex: 1;
+}
+
+body.profiler num {
+	display: block;
+	width: 74dp;
+	text-align: right;
+}
+
 /* ---- The notice of a newer release (body.update: port/src/interface/update_window.cpp): one small window --------------- */
 body.update #window {
 	width: 560dp;

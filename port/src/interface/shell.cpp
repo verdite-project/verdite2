@@ -233,6 +233,13 @@ bool opening_event(const SDL_Event &event) {
     return false;
 }
 
+// The host's own keys: F11 covers the screen, F8 is the flash recorder's.
+bool host_key_event(const SDL_Event &event) {
+    if (event.type != SDL_EVENT_KEY_DOWN && event.type != SDL_EVENT_KEY_UP)
+        return false;
+    return event.key.scancode == SDL_SCANCODE_F11 || event.key.scancode == SDL_SCANCODE_F8;
+}
+
 // Whether a window was waiting for this event: only the one that has every input, if one has.
 bool captured(const SDL_Event &event) {
     if (InterfaceWindow *taker = input_taker())
@@ -350,9 +357,7 @@ void interface_poll() {
 bool interface_event(const SDL_Event &event) {
     if (!shell || shell->failed)
         return false;
-    const bool fullscreen_key = (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) &&
-                                event.key.scancode == SDL_SCANCODE_F11;
-    if (fullscreen_key) // the host's, whatever is open
+    if (host_key_event(event)) // whatever is open
         return false;
     if (captured(event))
         return true;

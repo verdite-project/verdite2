@@ -13,7 +13,8 @@ namespace {
 constexpr Sint16 trigger_pushed_past = 16000;
 
 // The port's own keys: bound, they would do both.
-constexpr std::array<SDL_Scancode, 4> kept_keys = {SDL_SCANCODE_F1, SDL_SCANCODE_F2, SDL_SCANCODE_F4, SDL_SCANCODE_F11};
+constexpr std::array<SDL_Scancode, 5> kept_keys = {SDL_SCANCODE_F1, SDL_SCANCODE_F2, SDL_SCANCODE_F4, SDL_SCANCODE_F8,
+                                                  SDL_SCANCODE_F11};
 
 std::string key_name(const SDL_KeyboardEvent &key) {
     if (key.repeat || std::ranges::find(kept_keys, key.scancode) != kept_keys.end())

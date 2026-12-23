@@ -2,6 +2,7 @@
 
 #include <kf/platform/console_clock.h>
 #include <kf/platform/host.h>
+#include <kf/platform/profiler.h>
 
 #include <algorithm>
 #include <array>
@@ -488,6 +489,7 @@ void sound_shutdown() {
 void sound_poll() {
     if (!sound.stream)
         return;
+    const ProfileScope scope(ProfileSpot::sound);
     render_elapsed();
     if (sound.failed)
         host_fail("Audio playback failed");

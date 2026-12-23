@@ -1097,7 +1097,7 @@ one interface for the hotkeys, the agent and the panel). Switches: `invincible`,
 `debug-bookmarks.json` in the user folder), move to a place, snap to the floor, back to where the flight
 began, heal, cure, level up by the game's own routine, every field of the character, and the items by the
 game's own names and categories. The keys are `main`'s: F3 noclip, Shift+F4 invincible, F5 and F6 keep and
-restore bookmark 1, F7 snap, F8 back, V (or the pad's mute button) film mode; in flight Space, Left Ctrl
+restore bookmark 1, F7 snap, Shift+F8 back (F8 alone is the flash recorder's), V (or the pad's mute button) film mode; in flight Space, Left Ctrl
 and Left Shift are up, down and fast (R1, L1, L3 on a pad).
 
 **The panel**, `main`'s KF2 Debug, is on Shift+F2: Cheats, Attributes, Items, Warp (bookmarks, coordinates, the
@@ -1383,7 +1383,7 @@ pages, Escape) and pad all move about it. Every change is live and saved at once
   The debug panel, the game's own menu pages and the save states' messages are English.
 - **The Gamepad page** ends with where the sticks are now, before any deadzone, to set a deadzone by.
 - **Controls** are rows of slots, three to a pad button. A slot listens for five seconds (`binding_capture.h`); a
-  control given to one button leaves the one it was on. F1, F2, F4 and F11 are the port's and cannot be bound.
+  control given to one button leaves the one it was on. F1, F2, F4, F8 and F11 are the port's and cannot be bound.
 - **Save and Load** close the window first, as both need the game to go on.
 - **The layer**: RmlUi documents in `port/src/interface/res/`, carried in the binary, drawn by libverdite's
   `verdite/ui.h` as triangles the Vulkan backend puts over the picture. A window is a class (`window.h`) and two
@@ -1454,6 +1454,47 @@ the one switch for it here; English only.
   effect vectors' pad words, which the game copies unset from its stack: that was the only difference
   between two runs of a seed (checked with three seeds, 19,600 updates).
 - **`scripts/check.sh`** runs its tests, smoke runs and lint side by side.
+
+## The profiler
+
+`main`'s Shift+P, 2026-12-23 (`kf/platform/profiler.h`; the recording is `verdite/frame_profile.h`, which knows no
+game). A frame is one picture shown, from the end of the last present to the end of its own. Each section has its
+self time, without what ran inside it, and its time with that; the self times add up to the frame. Work is the frame
+less waiting for the GPU and display and less sleeping until the next picture is due.
+
+- **The panel** (`port/src/interface/profiler_panel.h`): the frames of the last 0.5 to 12 s as columns, by kind of
+  time, the GPU's below; a red mark over a spike (automatic: work past twice the median and 2 ms, or a number set).
+  Point at a column to read its picture, press it to see it alone. The table sorts by its headings. It records while
+  it is open, or with "Record while closed". Save CSV writes to `captures/` in the user folder.
+- **What is timed**: GAME's update by stage (`kf_hook_stage`, lines in its main loop), the port between updates,
+  events, sound mixing, the draw list, the present, the interface. A new section is a line in `ProfileSpot` and its
+  row in `profiler.cpp`. The GPU's passes are timestamps read once the frame's fence is through, so timing waits for
+  nothing. The thread that batches faces is not seen, and the panel's own drawing is part of "interface".
+- **Without the panel**: `KF_PROFILE=1` prints a summary every 5 s, `KF_PROFILE=panel` opens the panel at the start,
+  `KF_PROFILE_OUT=<file.csv>` writes every frame, `KF_PROFILE_SPIKE=<ms>`. `scripts/profile_report.py <file.csv>` ranks
+  the sections and breaks down the worst frames. The agent has `profile [on|off|clear|save <path>]`.
+- **A frame's number** is the same in the CSV, in the panel and in the flash recorder's `pictures.txt`.
+
+## The flash recorder
+
+Holyland's F8, 2026-12-23 (`kf/platform/flash_recorder.h`). The last two seconds of the window are always kept on the
+GPU, scaled to at most 540 rows; F8 writes them to `captures/flash_<picture>_<time>/` in the user folder as PNGs, with
+`pictures.txt` (each picture's number, the update it shows, how long after it) and `slot0.state`, a save state of the
+game just after. `scripts/flash_find.py <folder>` names the pictures that differ from both sides and makes a contact
+sheet of them (needs Pillow and numpy).
+
+- **The save state**: `KF_STATES_DIR=<folder> KF_STATE_LOAD=0` starts there. There is none if a menu was open.
+- **Memory**: a sixteenth of the GPU's, 64 to 512 MB, at most 128 MB where it shares the system's. Past that the
+  pictures are kept smaller, then fewer (`port/src/renderer/picture_ring_size.h`). `KF_FLASH_RECORDER=0` takes none.
+- **While it writes**, a few seconds, the ring stands still until the pictures are read back. A second press meanwhile
+  is refused.
+- **A new window size or frame rate** forgets what was kept; the ring is made again once the size has held for 30
+  pictures. Holyland's `--frames` comparison is left out: it needs pictures exactly on an update, which are rare here.
+- F8 works over any window. The debug tools' "back to where the flight began" had F8 and is now Shift+F8.
+- The agent: `flash`, and `flash state` for the folder and whether it is done.
+
+Checked at 60 and 144 pictures a second: the picture count and its notes agree, the save state starts where the player
+stood, and `flash_find.py` found a square painted into one picture and a settings window that had been open.
 
 ## The check for a newer release
 

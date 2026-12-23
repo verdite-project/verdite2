@@ -21,6 +21,7 @@
 
 #include <verdite/state_store.h>
 
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <span>
@@ -38,6 +39,9 @@ void save_states_start(const std::string &user_folder);
 
 // ---- asking: the keys, the settings, the agent
 void save_states_request_save(int slot);
+// Into a file of its own, not a slot, for the flash recorder: no message to the player, and
+// neither the history nor a death's reload knows of it.
+void save_states_request_file(const std::filesystem::path &path);
 void save_states_request_load(verdite::StatePlace place);
 void save_states_save_key(); // F2 and F4, with the chosen slot
 void save_states_load_key();

@@ -8,6 +8,7 @@
 #include <kf/platform/save_states.h>
 #include <kf/platform/settings.h>
 #include <kf/platform/far_cells.h>
+#include <kf/platform/flash_recorder.h>
 #include <kf/platform/frame_schedule.h>
 #include <kf/text/japanese_disc.h>
 #include <kf/platform/fuzz.h>
@@ -25,6 +26,7 @@
 #include <kf/platform/menu_mouse.h>
 #include <kf/platform/menu_pointer.h>
 #include <kf/platform/preview_drag.h>
+#include <kf/platform/profiler.h>
 #include <kf/psx/drawing.h>
 #include <kf/renderer/backend.h>
 #include <kf/renderer/constants.h>
@@ -82,6 +84,7 @@ struct HostState {
     int frame_rate = DisplayOptions::original_frame_rate; // display.frame_rate
     bool world_shown = false; // the picture last submitted is the world's
     std::uint64_t pictures_shown = 0, picture_shown_ns = 0;
+    std::uint64_t pictures_given = 0, picture_given_ns = 0; // by the game (host_submit)
     Uint64 interface_shown_ns = 0; // on the wall clock: the game's may stand still
     bool picture_new = false; // submitted, and not shown yet
     FrameSchedule frames;     // drawn between updates
@@ -118,6 +121,7 @@ constexpr Uint64 player_steering_lapse_ns = 200 * ns_per_millisecond;
 constexpr float stick_full_scale = 32767.0f;
 
 void platform_yield(Uint64 nanoseconds) {
+    const ProfileScope scope(ProfileSpot::sleep);
 #ifdef __EMSCRIPTEN__
     emscripten_sleep(static_cast<unsigned>((nanoseconds + ns_per_millisecond - 1) / ns_per_millisecond));
 #else
@@ -307,6 +311,10 @@ void process_keyboard_event(const SDL_KeyboardEvent &event) {
         if (capture_key_taken(pressed_key))
             return;
         const bool shift = host_key_down(SDLK_LSHIFT) || host_key_down(SDLK_RSHIFT);
+        if (pressed_key == SDLK_F8 && !shift) {
+            flash_recorder_key();
+            return;
+        }
         if (pressed_key != SDLK_UNKNOWN && debug_tools_key_down({pressed_key, shift}))
             return;
         if (pressed_key == SDLK_F2 && !shift) {
@@ -630,18 +638,34 @@ SVECTOR pending_look() {
     return host.look_lead.pending({host.mouse_look.waiting(AnalogAxis::pitch), host.mouse_look.waiting(AnalogAxis::turn)});
 }
 
+const verdite::ui::Frame *interface_picture(int width, int height) {
+    const ProfileScope scope(ProfileSpot::interface);
+    return interface_frame(width, height);
+}
+
+// Draws and shows the picture of this number, as at now.
+void draw_and_show(std::uint64_t number, std::uint64_t now) {
+    const ProfileScope scope(ProfileSpot::present);
+    int width = 0, height = 0;
+    SDL_GetWindowSizeInPixels(host.window, &width, &height);
+    const verdite::ui::Frame *interface = interface_picture(width, height);
+    renderer_note_next_present({number, profiler_recording()});
+    renderer_present(now, pending_look(), width, height, interface);
+    profiler_note_waited(renderer_take_waited_ns());
+}
+
 void present_now() {
     if (!host.window)
         return;
-    int width = 0, height = 0;
-    SDL_GetWindowSizeInPixels(host.window, &width, &height);
     const std::uint64_t now = host_clock_ns();
-    renderer_present(now, pending_look(), width, height, interface_frame(width, height));
-    ++host.pictures_shown;
+    draw_and_show(++host.pictures_shown, now);
     host.picture_shown_ns = now;
     host.picture_new = false;
     host.frames.frame_shown(now, frame_period_ns());
+    flash_recorder_shown({host.pictures_shown, now, host.pictures_given, host.picture_given_ns});
     capture_shown_picture();
+    profiler_note_gpu(renderer_take_pass_times());
+    profiler_picture_shown(host.pictures_shown); // last: the frame's time ends here
 }
 
 // Something of the interface shows: its own pace, whatever pictures the game gives.
@@ -751,6 +775,7 @@ DrawingOptions drawing_options(const Settings &settings) {
 void apply_picture_options(const Settings &settings) {
     const DisplayOptions &display = settings.display;
     host.frame_rate = display.frame_rate;
+    flash_recorder_set_rate(display.frame_rate);
     if (!renderer_set_target(render_width + 2 * display.margin_columns, display.resolution_scale))
         std::fprintf(stderr, "kf2: no render target at %dx with %d columns a side: kept as it was\n",
                      display.resolution_scale, display.margin_columns);
@@ -790,6 +815,8 @@ bool host_start(const char *title, const std::string &user_folder) {
         return false;
     }
     apply_picture_options(settings());
+    profiler_start(user_folder);
+    flash_recorder_start(user_folder);
     host.mouse_look.set_options(settings().mouse);
     host.bound = {settings().keys, settings().buttons, settings().map_key, settings().mouse.enabled};
     bind_inputs();
@@ -882,6 +909,8 @@ void host_shutdown() {
     update_check_stop();
     if (host.gamepad)
         close_gamepad();
+    profiler_stop();
+    flash_recorder_stop();
     renderer_stop();
     if (host.window)
         SDL_DestroyWindow(host.window);
@@ -931,17 +960,30 @@ void update_menu_wheel() {
 }
 } // namespace
 
+namespace {
+void process_events() {
+    const ProfileScope scope(ProfileSpot::events);
+    SDL_Event event;
+    while (SDL_PollEvent(&event))
+        process_event(event);
+}
+
+void poll_flash_recorder() {
+    const ProfileScope scope(ProfileSpot::recorder);
+    flash_recorder_poll();
+}
+} // namespace
+
 void host_poll() {
     for (;;) {
-        SDL_Event event;
-        while (SDL_PollEvent(&event))
-            process_event(event);
+        process_events();
         apply_first_window_mode();
         sound_poll();
         agent_poll();
         interface_poll();
         fuzz_poll();
         save_states_poll();
+        poll_flash_recorder();
         update_pause();
         update_mouse_capture();
         update_menu_wheel();
@@ -1082,9 +1124,13 @@ std::uint64_t host_pictures_shown() { return host.pictures_shown; }
 bool host_draws_between_updates() { return draws_between_updates(); }
 
 void host_submit(const GameFrame &frame) {
+    const ProfileScope scope(ProfileSpot::submit);
     GameFrame seen = frame;
     seen.look_applied = host.look_lead.drawn(frame.camera);
-    renderer_submit(seen, host_clock_ns());
+    ++host.pictures_given;
+    host.picture_given_ns = host_clock_ns();
+    renderer_submit(seen, host.picture_given_ns);
+    profiler_note_waited(renderer_take_waited_ns());
     host.world_shown = frame.camera.has_value();
     host.picture_new = true;
     if (--host.change_pictures_left <= 0)

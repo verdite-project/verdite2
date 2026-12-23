@@ -241,7 +241,7 @@ void toggle(DebugSwitch which) { debug_set_switch(which, !debug_switch_on(which)
 
 struct Hotkey {
     SDL_Keycode key;
-    bool needs_shift; // F2 and F4 alone are the save states' keys
+    bool needs_shift; // F2 and F4 alone are the save states' keys, F8 the flash recorder's
     void (*run)();
 };
 constexpr std::array<Hotkey, 7> hotkeys = {{
@@ -250,7 +250,7 @@ constexpr std::array<Hotkey, 7> hotkeys = {{
     {SDLK_F5, false, [] { debug_save_bookmark(0); }},
     {SDLK_F6, false, [] { debug_restore_bookmark(0); }},
     {SDLK_F7, false, debug_snap_to_floor},
-    {SDLK_F8, false, debug_return_to_entry},
+    {SDLK_F8, true, debug_return_to_entry},
     {SDLK_V, false, debug_toggle_film_mode},
 }};
 // In flight these are the flight's, not the game's.

@@ -10,10 +10,12 @@
 #include <kf/platform/map_key.h>
 #include <kf/platform/shortcut_hooks.h>
 #include <kf/platform/shortcuts.h>
+#include <kf/platform/flash_recorder.h>
 #include <kf/platform/game_bridge.h>
 #include <kf/platform/game_hooks.h>
 #include <kf/platform/host.h>
 #include <kf/platform/interface_commands.h>
+#include <kf/platform/profiler.h>
 #include <kf/platform/save_states.h>
 #include <kf/platform/settings.h>
 
@@ -933,6 +935,10 @@ void agent_start() {
         commands.push_back(std::move(command));
     for (verdite::AgentCommand &command : interface_commands())
         commands.push_back(std::move(command));
+    for (verdite::AgentCommand &command : profiler_commands())
+        commands.push_back(std::move(command));
+    for (verdite::AgentCommand &command : flash_recorder_commands())
+        commands.push_back(std::move(command));
     verdite::agent_start(config, std::move(commands));
 }
 
@@ -941,6 +947,7 @@ void agent_note_program() { game_updating = false; }
 void agent_poll() {
     if (!verdite::agent_active())
         return;
+    const ProfileScope scope(ProfileSpot::agent);
     verdite::agent_poll();
     if (virtual_pad && gyro_stream.until_ns != 0) {
         const bool streaming = host_clock_ns() < gyro_stream.until_ns;
@@ -980,6 +987,7 @@ std::optional<RawSticks> agent_sticks() {
 } // namespace kf
 
 extern "C" void kf_hook_game_between_updates(void) {
+    const kf::ProfileScope scope(kf::ProfileSpot::between_updates);
     // First: a load replaces the game, and what follows must see the loaded one.
     kf::save_states_between_updates();
     kf::game_updating = true;

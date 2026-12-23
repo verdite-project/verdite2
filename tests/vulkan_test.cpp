@@ -8,6 +8,8 @@
 #include <kf/renderer/projection.h>
 
 #include "light_sets.h"
+#include "vulkan/vulkan_pass_timer.h"
+#include "vulkan/vulkan_picture_ring.h"
 #include "vulkan/vulkan_device.h"
 #include "vulkan/vulkan_downsample.h"
 #include "vulkan/vulkan_resources.h"
@@ -171,6 +173,89 @@ std::vector<u8> downsampled_pattern(const VulkanDevice &device, uint32_t width, 
     return out;
 }
 } // namespace
+
+namespace {
+// Records count pictures, each one flat colour, its number as red.
+void record_flat(const VulkanDevice &device, PictureRing &ring, const GpuImage &window, int count) {
+    for (int number = 1; number <= count; ++number) {
+        const bool ran = device.run_now([&](VkCommandBuffer commands) {
+            transition(commands, window.image(), VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
+                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+            const VkClearColorValue color{{static_cast<float>(number) / 255.0f, 0.2f, 0.4f, 1}};
+            const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            vkCmdClearColorImage(commands, window.image(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &color, 1, &range);
+            transition(commands, window.image(), VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                       VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+            ring.record(commands, window.image(), static_cast<std::uint64_t>(number));
+        });
+        REQUIRE(ran);
+    }
+}
+} // namespace
+
+TEST_CASE("vulkan: the picture ring keeps the last pictures, oldest first") {
+    VulkanDeviceStart started = VulkanDevice::create(nullptr);
+    REQUIRE(started.device);
+    const VulkanDevice &device = *started.device;
+    ImageShape shape{64, 36, 1, VK_FORMAT_B8G8R8A8_UNORM,
+                     VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT};
+    const GpuImage window = GpuImage::create(device.device(), device.allocator(), shape);
+    REQUIRE(window);
+    PictureRing ring(device);
+    const PictureRecording wanted{0.09f, 60}; // six pictures
+    REQUIRE(ring.fit(wanted, {64, 36}));
+    CHECK(ring.fits(wanted, {64, 36}));
+    CHECK_FALSE(ring.fits(wanted, {64, 48}));
+    CHECK(ring.numbers().empty());
+    record_flat(device, ring, window, 4);
+    CHECK(ring.numbers() == std::vector<std::uint64_t>{1, 2, 3, 4});
+    record_flat(device, ring, window, 4); // full and past it: 5th and 6th places, then the first two
+    CHECK(ring.numbers() == std::vector<std::uint64_t>{3, 4, 1, 2, 3, 4});
+    const std::optional<Image> read = ring.read(2);
+    REQUIRE(read);
+    const Image picture = read.value_or(Image{0, 0, std::vector<u8>(4)});
+    CHECK(picture.width == 64);
+    CHECK(picture.height == 36);
+    CHECK(std::abs(picture.rgba[0] - 2) <= 1);
+    CHECK(std::abs(picture.rgba[1] - 51) <= 1);
+    CHECK(std::abs(picture.rgba[2] - 102) <= 1);
+    CHECK_FALSE(ring.read(77));
+    CHECK_FALSE(ring.fit({}, {64, 36})); // nothing wanted: let go
+    CHECK(ring.numbers().empty());
+    CHECK(device.validation_errors() == 0);
+}
+
+TEST_CASE("vulkan: passes are timed under their frame's number, once") {
+    VulkanDeviceStart started = VulkanDevice::create(nullptr);
+    REQUIRE(started.device);
+    const VulkanDevice &device = *started.device;
+    const auto timer = PassTimer::create(device, 2);
+    if (!timer) {
+        MESSAGE("this GPU keeps no time");
+        return;
+    }
+    const GpuBuffer buffer = GpuBuffer::create(device.allocator(), VkDeviceSize{16} << 20, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                                               BufferAccess::DeviceOnly);
+    REQUIRE(buffer);
+    CHECK_FALSE(timer->take(0));
+    REQUIRE(device.run_now([&](VkCommandBuffer commands) {
+        timer->begin(commands, 0, 41);
+        vkCmdFillBuffer(commands, buffer.buffer(), 0, VK_WHOLE_SIZE, 7);
+        timer->mark(commands, GpuPass::world);
+        timer->mark(commands, GpuPass::interface);
+    }));
+    timer->submitted();
+    const auto taken = timer->take(0);
+    REQUIRE(taken);
+    const PassTimes times = taken.value_or(PassTimes{});
+    CHECK(times.number == 41);
+    CHECK(times.ns[static_cast<std::size_t>(GpuPass::world)] > 0);
+    CHECK(times.ns[static_cast<std::size_t>(GpuPass::world)] < 1'000'000'000);
+    CHECK(times.ns[static_cast<std::size_t>(GpuPass::mirror)] == 0);
+    CHECK_FALSE(timer->take(0));
+    CHECK_FALSE(timer->take(1));
+    CHECK(device.validation_errors() == 0);
+}
 
 TEST_CASE("vulkan: supersampling shows the mean of each N x N block") {
     VulkanDeviceStart started = VulkanDevice::create(nullptr);

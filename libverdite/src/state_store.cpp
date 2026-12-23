@@ -154,17 +154,26 @@ StateStore::~StateStore() {
         writing_.wait();
 }
 
-void StateStore::save(int slot, StateFile state) {
-    // On a thread of its own, after the write before it.
+// On a thread of its own, after the write before it.
+void StateStore::queue(std::optional<int> slot, std::function<std::string()> write) {
     writing_ = std::async(std::launch::async,
-                          [folder = folder_, results = results_, before = writing_, slot, state = std::move(state)] {
+                          [results = results_, before = writing_, slot, write = std::move(write)] {
                               if (before.valid())
                                   before.wait();
-                              Written written{slot, write_state(folder, slot, state)};
+                              Written written{slot, write()};
                               const std::scoped_lock lock(results->mutex);
                               results->written.push_back(std::move(written));
                           })
                    .share();
+}
+
+void StateStore::save(int slot, StateFile state) {
+    queue(slot, [folder = folder_, slot, state = std::move(state)] { return write_state(folder, slot, state); });
+}
+
+void StateStore::save_file(fs::path path, StateFile state) {
+    queue(std::nullopt,
+          [path = std::move(path), state = std::move(state)] { return replace_file(path, state_file_pack(state)); });
 }
 
 std::vector<StateStore::Written> StateStore::take_written() {

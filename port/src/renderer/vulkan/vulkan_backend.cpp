@@ -7,6 +7,8 @@
 #include "vulkan_ambient_occlusion.h"
 #include "vulkan_device.h"
 #include "vulkan_downsample.h"
+#include "vulkan_pass_timer.h"
+#include "vulkan_picture_ring.h"
 #include "vulkan_pipelines.h"
 #include "vulkan_render_pass.h"
 #include "vulkan_resources.h"
@@ -22,10 +24,12 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace kf {
@@ -66,6 +70,10 @@ float clear_channel(u8 value) { return static_cast<float>(value >> color5_color8
 u8 expand5(uint32_t channel) {
     return static_cast<u8>((channel << color5_color8_shift) | (channel >> color5_replication_shift));
 }
+
+// The window keeps a size for this many pictures before the recorder's ring is made for it: dragged,
+// it has a new one at every picture.
+constexpr int steady_window_presents = 30;
 
 struct FrameSlot {
     VkCommandBuffer commands = VK_NULL_HANDLE;
@@ -128,6 +136,13 @@ public:
     void present(const FrameView &view, int window_width, int window_height, const verdite::ui::Frame *ui) override;
     void copy_next_present() override { window_copy_ = WindowCopy::Wanted; }
     std::optional<Image> take_window_copy() override;
+    void note_next_present(const PresentNote &note) override { note_ = note; }
+    std::vector<PassTimes> take_pass_times() override { return std::exchange(pass_times_, {}); }
+    std::uint64_t take_waited_ns() override { return std::exchange(waited_ns_, 0); }
+    void record_pictures(const PictureRecording &wanted) override { recording_ = wanted; }
+    std::vector<std::uint64_t> hold_recorded() override;
+    std::optional<Image> read_recorded(std::uint64_t number) override { return ring_ ? ring_->read(number) : std::nullopt; }
+    void resume_recording() override { recorder_held_ = false; }
     void draw(const FrameView &view) override;
     std::optional<Image> capture() override;
     bool keep(u8 slot) override;
@@ -170,6 +185,21 @@ private:
     void draw_interface(VkCommandBuffer commands, const SwapchainImage &image, const verdite::ui::Frame *ui);
 
     void copy_window(VkCommandBuffer commands, const SwapchainImage &image);
+    void time_passes(VkCommandBuffer commands, const PresentNote &note);
+    void mark(VkCommandBuffer commands, GpuPass pass) {
+        if (timer_)
+            timer_->mark(commands, pass);
+    }
+    bool ready_recorder();
+    void record_window(VkCommandBuffer commands, const SwapchainImage &image, std::uint64_t number);
+    // Runs wait, a wait for the GPU or the display, and counts how long it took.
+    template <typename Wait> auto waited(Wait wait) {
+        const auto start = std::chrono::steady_clock::now();
+        auto result = wait();
+        waited_ns_ += static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
+        return result;
+    }
 
     std::unique_ptr<VulkanDevice> device_;
     SDL_Window *window_;
@@ -215,6 +245,16 @@ private:
     WindowCopy window_copy_ = WindowCopy::None;
     GpuBuffer window_texels_;   // of the presented image, window_extent_ of them
     VkExtent2D window_extent_{0, 0};
+    std::optional<PresentNote> note_;          // the next present's
+    std::unique_ptr<PassTimer> timer_;         // made with the first timed present
+    bool timer_failed_ = false;
+    std::vector<PassTimes> pass_times_;        // for take_pass_times
+    std::uint64_t waited_ns_ = 0;
+    PictureRecording recording_;
+    std::unique_ptr<PictureRing> ring_;        // made with the first picture recorded
+    bool recorder_held_ = false;
+    VkExtent2D steady_window_{0, 0};           // the window's size at the last present,
+    int steady_presents_ = 0;                  // and for how many it has been that
 };
 
 bool format_supports(VkPhysicalDevice physical, VkFormat format, VkFormatFeatureFlags features) {
@@ -547,7 +587,7 @@ bool VulkanBackend::wait_for_frames() {
         fences[i] = slots_[i].done;
     if (!fences[0])
         return true;
-    return wait_for_fences(device_->device(), fences, wait_tick_);
+    return waited([&] { return wait_for_fences(device_->device(), fences, wait_tick_); });
 }
 
 bool VulkanBackend::set_target(int logical_width, int scale) {
@@ -764,8 +804,11 @@ DrawConstants VulkanBackend::draw_constants(const FrameView &view) const {
 void VulkanBackend::measure_surfaces(VkCommandBuffer commands, const DrawConstants &constants, const FrameSlot &slot) {
     const SurfaceFrame frame{vertices_ ? vertices_.buffer() : VK_NULL_HANDLE, runs_, slot.descriptors, constants};
     surfaces_->record(commands, frame);
-    if (occlusion_ready_)
-        occlusion_->record(commands, constants, options_.ambient_occlusion);
+    mark(commands, GpuPass::surfaces);
+    if (!occlusion_ready_)
+        return;
+    occlusion_->record(commands, constants, options_.ambient_occlusion);
+    mark(commands, GpuPass::occlusion);
 }
 
 // The world as the water mirrors it. Every face is tested by depth here, whatever the picture's own
@@ -777,6 +820,7 @@ void VulkanBackend::draw_mirrored(VkCommandBuffer commands, DrawConstants consta
     for (const DrawRun &run : runs_)
         draw_run(commands, constants, run, {run.state.blend, true, run.state.blend == BlendMode::opaque});
     water_->end_mirror(commands);
+    mark(commands, GpuPass::mirror);
 }
 
 void VulkanBackend::draw_world(VkCommandBuffer commands, const FrameView &view, const FrameSlot &slot) {
@@ -807,6 +851,7 @@ void VulkanBackend::draw_world(VkCommandBuffer commands, const FrameView &view, 
     if (!runs_.empty() && vertices_)
         draw_runs(commands, constants, slot);
     vkCmdEndRenderPass(commands);
+    mark(commands, GpuPass::world);
 }
 
 // A picture kept before, over the whole target: scaled to its height and centred,
@@ -976,9 +1021,13 @@ void VulkanBackend::draw_interface(VkCommandBuffer commands, const SwapchainImag
 FrameSlot *VulkanBackend::begin_frame(const FrameView &view) {
     if (!flush_layers())
         std::fprintf(stderr, "[vulkan] cannot upload textures\n");
-    FrameSlot &slot = slots_[frame_number_ % frames_in_flight];
-    if (!wait_for_fences(device_->device(), std::span(&slot.done, 1), wait_tick_) ||
-        !write_motions(slot, view.motions) || !write_light_sets(slot, view.light_sets) ||
+    const auto index = static_cast<uint32_t>(frame_number_ % frames_in_flight);
+    FrameSlot &slot = slots_[index];
+    if (!waited([&] { return wait_for_fences(device_->device(), std::span(&slot.done, 1), wait_tick_); }))
+        return nullptr;
+    if (const std::optional<PassTimes> times = timer_ ? timer_->take(index) : std::nullopt)
+        pass_times_.push_back(*times);
+    if (!write_motions(slot, view.motions) || !write_light_sets(slot, view.light_sets) ||
         !write_point_lights(slot, view.point_lights) ||
         vkResetCommandBuffer(slot.commands, 0) != VK_SUCCESS)
         return nullptr;
@@ -1006,8 +1055,25 @@ bool VulkanBackend::end_frame(FrameSlot &slot, const SwapchainImage *image) {
         std::fprintf(stderr, "[vulkan] submit failed\n");
         return false;
     }
+    if (timer_)
+        timer_->submitted();
     ++frame_number_;
     return true;
+}
+
+// The passes of the frame begun, timed if the note asks for it.
+void VulkanBackend::time_passes(VkCommandBuffer commands, const PresentNote &note) {
+    if (!note.time_passes || timer_failed_)
+        return;
+    if (!timer_) {
+        timer_ = PassTimer::create(*device_, frames_in_flight);
+        timer_failed_ = !timer_;
+        if (!timer_) {
+            std::fprintf(stderr, "[vulkan] the GPU keeps no time: its passes are not timed\n");
+            return;
+        }
+    }
+    timer_->begin(commands, static_cast<uint32_t>(frame_number_ % frames_in_flight), note.number);
 }
 
 void VulkanBackend::draw(const FrameView &view) {
@@ -1025,25 +1091,70 @@ void VulkanBackend::present(const FrameView &view, int window_width, int window_
     }
     if (window_width <= 0 || window_height <= 0)
         return;
+    const PresentNote note = std::exchange(note_, std::nullopt).value_or(PresentNote{});
     FrameSlot *slot = begin_frame(view);
     if (!slot)
         return;
     const PresentPacing pacing = options_.vsync ? PresentPacing::Vsync : PresentPacing::Immediate;
     if (!swapchain_->fit(static_cast<uint32_t>(window_width), static_cast<uint32_t>(window_height), pacing))
         return;
-    const std::optional<SwapchainImage> image = swapchain_->acquire(slot->acquired, wait_tick_);
+    const bool records = ready_recorder();
+    const std::optional<SwapchainImage> image = waited([&] { return swapchain_->acquire(slot->acquired, wait_tick_); });
     if (!image)
         return;   // rebuilt next time
+    time_passes(slot->commands, note);
     prepare_ui(slot->commands, ui);
     if (!frame_drawn_ || view.reproject)
         draw_world(slot->commands, view, *slot);
     show_picture(slot->commands, *image);
+    mark(slot->commands, GpuPass::picture);
     draw_interface(slot->commands, *image, ui);
+    mark(slot->commands, GpuPass::interface);
+    if (records)
+        record_window(slot->commands, *image, note.number);
     if (window_copy_ == WindowCopy::Wanted)
         copy_window(slot->commands, *image);
     frame_drawn_ = end_frame(*slot, &*image);
     if (frame_drawn_)
-        swapchain_->present(*image);
+        waited([&] { return swapchain_->present(*image); });
+}
+
+// Whether this present goes into the recorder's ring, which is made for the window and the rate first.
+bool VulkanBackend::ready_recorder() {
+    const VkExtent2D window = swapchain_->extent();
+    const bool same = window.width == steady_window_.width && window.height == steady_window_.height;
+    steady_window_ = window;
+    steady_presents_ = same ? std::min(steady_presents_ + 1, steady_window_presents) : 0;
+    if (recorder_held_ || !swapchain_->readable() || (!ring_ && recording_.seconds <= 0))
+        return false;
+    if (!ring_)
+        ring_ = std::make_unique<PictureRing>(*device_);
+    if (ring_->fits(recording_, window))
+        return recording_.seconds > 0;
+    if (steady_presents_ < steady_window_presents || !wait_for_frames())
+        return false;
+    if (ring_->fit(recording_, window))
+        return true;
+    if (recording_.seconds > 0)
+        std::fprintf(stderr, "[vulkan] no memory to keep the last pictures: the flash recorder is off\n");
+    return false;
+}
+
+// The finished image, still to be presented, into the ring.
+void VulkanBackend::record_window(VkCommandBuffer commands, const SwapchainImage &image, std::uint64_t number) {
+    transition(commands, image.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+               VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+    ring_->record(commands, image.image, number);
+    transition(commands, image.image, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+               VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+    mark(commands, GpuPass::recorder);
+}
+
+std::vector<std::uint64_t> VulkanBackend::hold_recorded() {
+    if (!ring_ || !wait_for_frames())
+        return {};
+    recorder_held_ = true;
+    return ring_->numbers();
 }
 
 // The finished image, still to be presented, into window_texels_.

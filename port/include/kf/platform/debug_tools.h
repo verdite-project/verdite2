@@ -10,8 +10,8 @@
 //
 // The panel (port/src/interface/debug_panel.h) has Shift+F2. The keys, with
 // debug.hotkeys: F3 noclip, Shift+F4 invincibility, F5 and F6
-// keep and restore bookmark 1, F7 snap to the floor, F8 back to where the flight
-// began, V (or the pad's mute button) film mode. In flight: Space up, Left Ctrl
+// keep and restore bookmark 1, F7 snap to the floor, Shift+F8 back to where the
+// flight began, V (or the pad's mute button) film mode. In flight: Space up, Left Ctrl
 // down, Left Shift fast; on a pad R1, L1 and L3.
 
 #include <kf/platform/bookmarks.h>

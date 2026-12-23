@@ -18,6 +18,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 struct SDL_Window;
 
@@ -164,6 +165,20 @@ public:
     // take_window_copy: none until then, without a window, or if the window cannot be read.
     virtual void copy_next_present() {}
     virtual std::optional<Image> take_window_copy() { return std::nullopt; }
+    // The next present's number, for the recorder and the timer below.
+    virtual void note_next_present(const PresentNote &note) { static_cast<void>(note); }
+    // The timed presents' GPU times that came in since the last call.
+    virtual std::vector<PassTimes> take_pass_times() { return {}; }
+    // How long it waited for the GPU and the display since the last call.
+    virtual std::uint64_t take_waited_ns() { return 0; }
+    // Keeps the last pictures the window showed (renderer_record_pictures, and those after it).
+    virtual void record_pictures(const PictureRecording &wanted) { static_cast<void>(wanted); }
+    virtual std::vector<std::uint64_t> hold_recorded() { return {}; }
+    virtual std::optional<Image> read_recorded(std::uint64_t number) {
+        static_cast<void>(number);
+        return std::nullopt;
+    }
+    virtual void resume_recording() {}
     // Draws the uploaded frame from view, presenting nothing.
     virtual void draw(const FrameView &view) = 0;
     // The game's picture as last drawn (renderer_capture).

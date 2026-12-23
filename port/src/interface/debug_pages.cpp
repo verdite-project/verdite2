@@ -354,7 +354,7 @@ constexpr std::array<KeyRow, 9> key_rows = {{
     {"Shift+F4", "invincibility"},
     {"F5 / F6", "save / go to bookmark 1"},
     {"F7", "snap to the floor"},
-    {"F8", "back to where noclip was switched on"},
+    {"Shift+F8", "back to where noclip was switched on"},
     {"V", "film mode: cinematic camera, enemies ignore you and noclip, together"},
     {"Space / Left Ctrl", "fly up / down"},
     {"Left Shift", "fly fast (hold)"},

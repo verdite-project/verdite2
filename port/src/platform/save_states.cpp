@@ -40,6 +40,10 @@ struct PendingSave {
     int slot;
     std::uint64_t asked_ns; // host clock
 };
+struct PendingFile {
+    std::filesystem::path path;
+    std::uint64_t asked_ns; // host clock
+};
 struct PendingLoad {
     verdite::StatePlace place;
     verdite::StateFile state; // read, and its label checked
@@ -56,6 +60,7 @@ struct SaveStates {
     SaveStateOptions options;
     std::vector<StateCompanion> companions;
     std::optional<PendingSave> save;
+    std::optional<PendingFile> file;
     std::optional<PendingLoad> load;
     std::optional<verdite::StatePlace> newest; // since the memory card was last used
     std::string last_message;
@@ -145,15 +150,34 @@ void could_not_load(verdite::StatePlace place, const std::string &why) {
 
 // ---- between two updates
 
-void run_save(int slot) {
+struct StateNow {
+    verdite::StateFile state;
+    std::string problem; // empty when it is whole
+};
+StateNow state_now() {
     MachineCapture machine = machine_capture();
-    if (machine.blocks.empty()) {
-        say(save_title, "That did not work: " + machine.problem + ".");
-        return;
-    }
+    if (machine.blocks.empty())
+        return {{}, machine.problem};
     for (const StateCompanion &companion : states.companions)
         machine.blocks.push_back({companion.name, companion.capture()});
-    states.store->save(slot, {label_now(), std::move(machine.blocks)});
+    return {{label_now(), std::move(machine.blocks)}, ""};
+}
+
+void run_save_file(const std::filesystem::path &path) {
+    StateNow now = state_now();
+    if (now.problem.empty())
+        states.store->save_file(path, std::move(now.state));
+    else
+        std::fprintf(stderr, "kf2: no save state with the recording: %s\n", now.problem.c_str());
+}
+
+void run_save(int slot) {
+    StateNow now = state_now();
+    if (!now.problem.empty()) {
+        say(save_title, "That did not work: " + now.problem + ".");
+        return;
+    }
+    states.store->save(slot, std::move(now.state));
     if (kf_game_player().hp > 0)
         states.newest = verdite::StatePlace{verdite::StatePlace::Kind::slot, slot};
 }
@@ -251,6 +275,11 @@ void save_states_request_save(int slot) {
     states.save = PendingSave{slot, host_clock_ns()};
 }
 
+void save_states_request_file(const std::filesystem::path &path) {
+    if (states.store && states.in_play)
+        states.file = PendingFile{path, host_clock_ns()};
+}
+
 void save_states_request_load(verdite::StatePlace place) {
     if (!states.store)
         return;
@@ -320,6 +349,8 @@ void save_states_between_updates() {
     });
     if (const auto save = std::exchange(states.save, std::nullopt))
         run_save(save->slot);
+    if (const auto file = std::exchange(states.file, std::nullopt))
+        run_save_file(file->path);
     ++states.updates;
 }
 
@@ -327,7 +358,12 @@ void save_states_poll() {
     if (!states.store)
         return;
     for (const auto &written : states.store->take_written()) {
-        const std::string slot = "slot " + std::to_string(written.slot);
+        if (!written.slot) {
+            if (!written.problem.empty())
+                std::fprintf(stderr, "kf2: no save state with the recording: %s\n", written.problem.c_str());
+            continue;
+        }
+        const std::string slot = "slot " + std::to_string(*written.slot);
         say(save_title, written.problem.empty() ? "Saved to " + slot + "."
                                                 : "The file could not be written: " + written.problem + ".");
     }
@@ -335,6 +371,10 @@ void save_states_poll() {
     if (states.save && now - states.save->asked_ns > save_waits_ms * ns_per_ms) {
         states.save.reset();
         say(save_title, "Not now: close this first.");
+    }
+    if (states.file && now - states.file->asked_ns > save_waits_ms * ns_per_ms) {
+        states.file.reset();
+        std::fprintf(stderr, "kf2: no save state with the recording: a menu was open\n");
     }
     if (states.load && states.in_play && !states.load->told &&
         now - states.load->asked_ns > load_waits_ms * ns_per_ms) {
@@ -346,6 +386,7 @@ void save_states_poll() {
 void save_states_program_started() {
     states.in_play = false;
     states.save.reset();
+    states.file.reset();
 }
 
 void save_states_after_vblank() {

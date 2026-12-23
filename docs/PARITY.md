@@ -115,6 +115,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | feature | default | status |
 |---|---|---|
 | Map: full map, minimap, fog of war, save points | off | in ("The map of the area" in the port doc); `main`'s creature and object markers with `KF_MAP_MARKERS=1`, a test switch there too |
+| Frame profiler (Shift+P), `KF2_PROFILE*` | off | in as `KF_PROFILE*` ("The profiler" in the port doc). Not carried: function probes and the GC and JIT rows, which belong to the recompiled code and .NET, and the table's filter |
 | Debug: character, items, warp, noclip, invincibility | off | in, with the panel on Shift+F2 ("Debug tools" in the port doc) |
 
 ## Around the game

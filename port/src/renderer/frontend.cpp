@@ -248,6 +248,35 @@ std::optional<Image> renderer_take_window_copy() {
     return frontend.backend ? frontend.backend->take_window_copy() : std::nullopt;
 }
 
+void renderer_note_next_present(const PresentNote &note) {
+    if (frontend.backend)
+        frontend.backend->note_next_present(note);
+}
+
+std::vector<PassTimes> renderer_take_pass_times() {
+    return frontend.backend ? frontend.backend->take_pass_times() : std::vector<PassTimes>{};
+}
+
+std::uint64_t renderer_take_waited_ns() { return frontend.backend ? frontend.backend->take_waited_ns() : 0; }
+
+void renderer_record_pictures(const PictureRecording &wanted) {
+    if (frontend.backend)
+        frontend.backend->record_pictures(wanted);
+}
+
+std::vector<std::uint64_t> renderer_hold_recorded() {
+    return frontend.backend ? frontend.backend->hold_recorded() : std::vector<std::uint64_t>{};
+}
+
+std::optional<Image> renderer_read_recorded(std::uint64_t number) {
+    return frontend.backend ? frontend.backend->read_recorded(number) : std::nullopt;
+}
+
+void renderer_resume_recording() {
+    if (frontend.backend)
+        frontend.backend->resume_recording();
+}
+
 std::optional<Image> renderer_capture() {
     if (!frontend.backend)
         return std::nullopt;

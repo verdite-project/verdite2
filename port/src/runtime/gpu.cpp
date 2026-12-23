@@ -12,6 +12,7 @@
 #include <kf/platform/shortcut_hooks.h>
 #include <kf/platform/shortcuts.h>
 #include <kf/platform/host.h>
+#include <kf/platform/profiler.h>
 #include <kf/psx/drawing.h>
 #include <kf/psx/sdk.h>
 #include <kf/renderer/constants.h>
@@ -728,6 +729,7 @@ void AddPrim(void *ot, void *p) {
 }
 
 void DrawOTag(u_int *p) {
+    const kf::ProfileScope scope(kf::ProfileSpot::draw_list);
     if (scene_recorder().camera())
         water().begin_picture(gpu.options.waves ? WaterMap::read : WaterMap::leave);
     void *packet = p;
