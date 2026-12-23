@@ -141,7 +141,23 @@ constexpr Condition needs_acceleration = {
     [](const Settings &s) { return s.analog.mode != StickMode::tank && s.analog.look_acceleration; },
     "Needs Look acceleration."};
 
-OptionPage interface_page(const RowMaker &rows) {
+OptionSection updates_section(const RowMaker &rows, const std::shared_ptr<const SettingsAccess> &access) {
+    OptionSection section{
+        "Updates",
+        {rows.toggle({"interface.update_check", "Check for updates",
+                      "Asks GitHub for a newer release as the game starts, at most once an hour. Nothing is downloaded."},
+                     [](Settings &s) -> bool & { return s.interface.update_check; })}};
+    if (access->newer_release.empty())
+        return section;
+    OptionRow page = rows.action({"interface.download_page", "Get the newer release",
+                                  "A newer release is out. This opens its page in your browser."},
+                                 [access] { access->open_download_page(); });
+    page.label = "Get Verdite2 " + access->newer_release;
+    section.rows.push_back(std::move(page));
+    return section;
+}
+
+OptionPage interface_page(const RowMaker &rows, const std::shared_ptr<const SettingsAccess> &access) {
     return {"Interface",
             {{"",
               {rows.choice({"interface.accent", "Accent colour", "Titles, values and what is chosen."},
@@ -162,7 +178,8 @@ OptionPage interface_page(const RowMaker &rows) {
              {"Debug tools",
               {rows.toggle({"debug.enabled", "Debug tools",
                             "Noclip, invincibility, warps, the character and the items. Shift+F2 opens their panel."},
-                           [](Settings &s) -> bool & { return s.debug.enabled; })}}}};
+                           [](Settings &s) -> bool & { return s.debug.enabled; })}},
+             updates_section(rows, access)}};
 }
 
 int window_mode(const Settings &s) { return !s.display.fullscreen ? 0 : s.display.borderless ? 2 : 1; }
@@ -769,7 +786,7 @@ std::vector<OptionPage> settings_option_pages(SettingsAccess access) {
     pages.push_back(audio_page(rows));
     pages.push_back(keyboard_page(rows));
     pages.push_back(gamepad_page(rows, shared));
-    pages.push_back(interface_page(rows));
+    pages.push_back(interface_page(rows, shared));
     return pages;
 }
 } // namespace kf

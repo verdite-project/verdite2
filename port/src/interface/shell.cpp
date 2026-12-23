@@ -313,6 +313,14 @@ void interface_start(SDL_Window *window) {
 
 void interface_stop() { shell.reset(); }
 
+void interface_poll() {
+    if (!shell || shell->failed || any_open())
+        return;
+    const auto window = std::ranges::find_if(shell->windows, [](const auto &each) { return each->wants_to_open(); });
+    if (window != shell->windows.end())
+        (*window)->open();
+}
+
 bool interface_event(const SDL_Event &event) {
     if (!shell || shell->failed)
         return false;

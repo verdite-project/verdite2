@@ -29,6 +29,8 @@ struct SettingsAccess {
     std::vector<std::string> slots;        // what each slot holds, as the window opened
     std::vector<SavedStateChoice> earlier; // newest first
     std::function<void()> restore_fonts = nullptr;
+    std::string newer_release = {}; // its tag, or "" when none is known
+    std::function<void()> open_download_page = nullptr;
     std::vector<GamepadDevice> gamepads = {}; // plugged in as the window opened
 };
 

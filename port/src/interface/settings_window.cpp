@@ -3,9 +3,11 @@
 #include "binding_capture.h"
 #include "menu_input.h"
 #include "settings_options.h"
+#include "update_window.h"
 
 #include <kf/platform/binding_rows.h>
 #include <kf/platform/save_states.h>
+#include <kf/platform/update_check.h>
 #include <kf/text/lettering.h>
 
 #include <verdite/option_menu.h>
@@ -164,6 +166,10 @@ void SettingsWindow::opened() {
     access.slots = describe_slots();
     access.earlier = describe_earlier();
     access.gamepads = host_gamepads();
+    if (const auto release = update_check_news()) {
+        access.newer_release = release->tag;
+        access.open_download_page = [page = release->page] { open_download_page(page); };
+    }
     access.restore_fonts = [] {
         const auto problem = lettering_restore_fonts();
         interface_notice(problem ? "The fonts were not restored: " + *problem : "The port's fonts are back");

@@ -23,6 +23,8 @@ namespace kf {
 // After the window exists. KF_UISCALE=X sets and saves interface.scale.
 void interface_start(SDL_Window *window);
 void interface_stop();
+// Often: opens a window that has something to say, once no other is open.
+void interface_poll();
 
 // One of the window's events: true when the interface took it, and the game must
 // not see it. It hears of every key first, as its windows open by keys.

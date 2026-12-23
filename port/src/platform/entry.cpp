@@ -10,6 +10,7 @@
 #include <kf/platform/settings.h>
 #include <kf/platform/settings_apply.h>
 #include <kf/platform/host.h>
+#include <kf/platform/update_check.h>
 #include <kf/platform/user_folder.h>
 #include <kf/text/japanese_disc.h>
 #include <kf/text/lettering.h>
@@ -201,6 +202,7 @@ int main(int argc, char **argv) {
     kf::fuzz_configure();
     if (!kf::host_start("King's Field II", folder.path))
         return 1;
+    kf::update_check_start(folder.path, version);
     start_watchdog();
     kf::agent_start();
     kf::fuzz_start();

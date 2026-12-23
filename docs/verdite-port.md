@@ -1177,8 +1177,7 @@ virtual display with a stand-in for `zenity`: quitting, a wrong Japanese disc, t
 that asks nothing, going back. Not checked: the real boxes, Windows.
 
 The first run's setup comes after both, over the game's window
-("The first run's setup"). To do: the check for a newer release, and the
-window's icon read off the disc.
+("The first run's setup"). To do: the window's icon read off the disc.
 
 Checked 2026-12-22: `tests/disc_test.cpp` (images made in the test: each refusal, a damaged directory, the
 asking). With no disc and a stand-in for `zenity`: a wrong file, asked again, the right one, the title; the
@@ -1381,6 +1380,25 @@ the one switch for it here; English only.
   between two runs of a seed (checked with three seeds, 19,600 updates).
 - **`scripts/check.sh`** runs its tests, smoke runs and lint side by side.
 
+## The check for a newer release
+
+`main`'s UpdateCheck, 2026-12-22 (`kf/platform/update_check.h`; `interface.update_check`, on). As the game starts, a
+thread of its own asks `api.github.com/repos/verdite-project/verdite2/releases/latest`, which leaves out drafts and
+prereleases, at most once an hour. It only says what it found: nothing is downloaded.
+
+- **The system's `curl`** asks (`port/src/platform/web_page.h`), rather than a TLS library of our own: Windows 10 and 11
+  bring one, and nearly every Linux. Without it the log says so and there is no check. https only, ten seconds, a megabyte.
+- **`update.json`** in the user folder keeps the last answer and a skipped version. It stands while GitHub cannot be
+  reached. Only a plain tag and a page on `https://github.com/` are taken, from the answer or the file, since the page is
+  handed to the browser.
+- **The notice** (`update_window.h`) opens once a run, before play and when no other window is open: the download page,
+  skip this version, or later. The settings' Interface page has the switch and, with a newer release known, its page.
+- A build from no release (0.0.0) never asks. `KF_UPDATE_CHECK=0` turns it off, `=force` asks at once, whatever the build.
+
+Checked with a stand-in `curl` and browser on the `PATH`: the notice by keys, skipped and then quiet, offline with and
+without an earlier answer, and quitting during a request (0.2 s); once against GitHub. `tests/update_news_test.cpp`. A test
+that opens the page must have no desktop bus: SDL asks the desktop's portal before `xdg-open`. Not checked: Windows.
+
 ## Not yet carried from Verdite2 (`main`)
 
 Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
@@ -1388,8 +1406,7 @@ port of the RecompOne patch.
 
 - **Gameplay**: area warp (the agent has a warp). Enemy turn speed, the map key, cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods** and the **remaster** tools: not wanted here. `main`'s debug and map mods are built in as features.
-- **Tools and launcher**: the
-  launcher's check for a newer release.
+- **Launcher**: the window's icon read off the disc.
 - **Text**: the Retranslation's workbook import.
 
 ## Order

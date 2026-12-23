@@ -118,7 +118,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| Launcher | in, inside the game: it asks for the disc, checks it and remembers it; it asks a new player for the language too; to do: the check for a newer release, the icon off the disc |
+| Launcher | in, inside the game: it asks for the disc, checks it and remembers it; it asks a new player for the language too; the check for a newer release; to do: the icon off the disc |
 | Packages: Linux, Windows; the release scripts | in: both were built from this branch and played, the Windows zip under Wine without a window; the installer and the workflows have never been run (`verdite-port.md`, "Packages") |
 | Portable install (`portable.txt`) | in |
 | MCP server over the command channel | in (`scripts/mcp_server.py`) without `kf2_nearby` and `kf2_load_save`, whose commands the agent does not have |

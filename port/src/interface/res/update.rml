@@ -1,0 +1,26 @@
+<rml>
+<head>
+	<title>Update</title>
+	<link type="text/rcss" href="style.rcss"/>
+</head>
+<!-- The notice of a newer release (port/src/interface/update_window.cpp fills #words, #rows and #prompts) -->
+<body class="update">
+	<div id="shade"></div>
+	<div id="window">
+		<div id="rule-outer">
+			<div id="rule-inner">
+				<div id="content">
+					<div id="heading">Update available</div>
+					<div id="words"></div>
+					<div id="rows"></div>
+				</div>
+				<div id="prompts"></div>
+			</div>
+		</div>
+		<img class="corner" id="corner-tl" src="corner_tl.alpha"/>
+		<img class="corner" id="corner-tr" src="corner_tr.alpha"/>
+		<img class="corner" id="corner-bl" src="corner_bl.alpha"/>
+		<img class="corner" id="corner-br" src="corner_br.alpha"/>
+	</div>
+</body>
+</rml>

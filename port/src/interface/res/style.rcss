@@ -885,3 +885,17 @@ fact {
 	padding: 6dp 12dp 4dp 12dp;
 	border-top: 1dp #262a3e;
 }
+
+/* ---- The notice of a newer release (body.update: port/src/interface/update_window.cpp): one small window --------------- */
+body.update #window {
+	width: 560dp;
+	height: 260dp;
+}
+
+body.update #content {
+	padding-right: 26dp;
+}
+
+#words {
+	margin-bottom: 16dp;
+}

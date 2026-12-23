@@ -294,6 +294,7 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/interface/setup_list.cpp
   port/src/interface/setup_spec.cpp
   port/src/interface/setup_window.cpp
+  port/src/interface/update_window.cpp
   port/src/interface/shell.cpp
   port/src/interface/theme.cpp
   port/src/interface/windows.cpp
@@ -364,6 +365,9 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/desktop_dialog.cpp
   port/src/platform/disc_dialog.cpp
   port/src/platform/language_choice.cpp
+  port/src/platform/update_check.cpp
+  port/src/platform/update_news.cpp
+  port/src/platform/web_page.cpp
   port/src/platform/user_folder.cpp
   port/src/platform/user_folder_sdl.cpp
   port/src/platform/fuzz.cpp
@@ -751,6 +755,11 @@ if(doctest_FOUND)
   target_link_libraries(language_choice_test PRIVATE doctest::doctest)
   target_compile_options(language_choice_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME language_choice COMMAND language_choice_test)
+  add_executable(update_news_test tests/update_news_test.cpp port/src/platform/update_news.cpp)
+  target_include_directories(update_news_test PRIVATE port/include)
+  target_link_libraries(update_news_test PRIVATE cjson doctest::doctest)
+  target_compile_options(update_news_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME update_news COMMAND update_news_test)
   add_executable(setup_spec_test tests/setup_spec_test.cpp port/src/interface/settings_options.cpp
     port/src/interface/setup_list.cpp port/src/interface/setup_spec.cpp
     port/src/platform/binding_rows.cpp port/src/platform/key_bindings.cpp port/src/platform/settings.cpp

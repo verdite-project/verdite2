@@ -90,6 +90,7 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"graphics.subpixel", [](Settings &s) -> bool & { return s.graphics.subpixel; }},
     {"graphics.depth_buffer", [](Settings &s) -> bool & { return s.graphics.depth_buffer; }},
     {"interface.show_fps", [](Settings &s) -> bool & { return s.interface.show_fps; }},
+    {"interface.update_check", [](Settings &s) -> bool & { return s.interface.update_check; }},
     {"display.dither", [](Settings &s) -> bool & { return s.display.dither; }},
     {"display.downsample", [](Settings &s) -> bool & { return s.display.downsample; }},
     {"display.crt", [](Settings &s) -> bool & { return s.display.crt; }},

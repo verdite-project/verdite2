@@ -20,6 +20,7 @@
 #include <kf/platform/map_key.h>
 #include <kf/platform/pad_rumble.h>
 #include <kf/platform/shortcuts.h>
+#include <kf/platform/update_check.h>
 #include <kf/platform/menu_mouse.h>
 #include <kf/platform/menu_pointer.h>
 #include <kf/platform/preview_drag.h>
@@ -845,6 +846,7 @@ void host_shutdown() {
     area_map_stop();
     sound_shutdown();
     interface_stop();
+    update_check_stop();
     if (host.gamepad)
         close_gamepad();
     renderer_stop();
@@ -902,6 +904,7 @@ void host_poll() {
         apply_first_window_mode();
         sound_poll();
         agent_poll();
+        interface_poll();
         fuzz_poll();
         save_states_poll();
         update_pause();

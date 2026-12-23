@@ -34,6 +34,9 @@ public:
     // Whether it opens by itself as the game starts.
     virtual bool opens_at_start() const { return false; }
 
+    // Asked now and then while no window is open.
+    virtual bool wants_to_open() { return false; }
+
     bool is_open() const { return open_; }
     void open();
     void close();
