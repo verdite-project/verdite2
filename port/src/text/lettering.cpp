@@ -1,3 +1,4 @@
+#include <kf/platform/zip_entry.h>
 #include <kf/psx/sdk.h>
 #include <kf/text/font_files.h>
 #include <kf/text/hud_text.h>
@@ -10,11 +11,15 @@
 #include <kf/text/picture_reader.h>
 #include <kf/text/retranslation.h>
 #include <kf/text/text_hooks.h>
+#include <kf/text/workbook.h>
 
 #include "../runtime/runtime.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
 
@@ -36,6 +41,7 @@ struct State {
     TextOptions options;
     bool looked = false; // for the disc's pages, found or not
     std::optional<Lettering> lettering;
+    std::optional<RetranslatedText> retranslation; // made at its first use
     bool pages_uploaded = false; // GAME has filled its text pages at least once
 };
 State state;
@@ -101,6 +107,75 @@ bool retranslated(bool part) {
     return !japanese_game() && state.options.language == TextLanguage::retranslation && part;
 }
 
+// ---- a translator's workbook ----
+
+std::filesystem::path workbook_folder() { return state.fonts_folder.parent_path() / "retranslation"; }
+
+std::vector<u8> read_disc_file(const char *path) {
+    u32 lba = 0, size = 0;
+    if (!psx::disc_find(path, &lba, &size))
+        return {};
+    std::vector<u8> bytes = read_sectors(lba, (size + disc_sector_bytes - 1) / disc_sector_bytes);
+    bytes.resize(std::min<std::size_t>(bytes.size(), size));
+    return bytes;
+}
+
+// Nothing when the file is not a spreadsheet that can be read.
+std::optional<Workbook> open_workbook(const std::filesystem::path &path) {
+    constexpr std::size_t most_bytes = std::size_t{1} << 25; // far more than the whole script
+    std::error_code error;
+    if (const std::uintmax_t size = std::filesystem::file_size(path, error); error || size > most_bytes)
+        return std::nullopt;
+    std::ifstream file(path, std::ios::binary);
+    const std::string zip{std::istreambuf_iterator<char>(file), {}};
+    const auto content =
+        read_zip_entry({reinterpret_cast<const u8 *>(zip.data()), zip.size()}, "content.xml", most_bytes);
+    const std::vector<Sheet> sheets = content ? read_sheets(*content) : std::vector<Sheet>{};
+    if (sheets.empty())
+        return std::nullopt;
+    return read_workbook(sheets, ProgramImage(read_disc_file("GAME.EXE;1")));
+}
+
+std::string described(const std::filesystem::path &path, const Workbook &workbook) {
+    const int changed = workbook.text.differences_from(RetranslatedText{});
+    std::string words = path.filename().string() + ": " + std::to_string(changed) + " entries differ from the built-in";
+    if (!workbook.notes.empty())
+        words += ", " + std::to_string(workbook.notes.size()) + " notes in notes.txt beside it";
+    return words;
+}
+
+void write_notes(const std::filesystem::path &folder, const Workbook &workbook) {
+    std::ofstream file(folder / "notes.txt", std::ios::trunc);
+    for (const std::string &note : workbook.notes)
+        file << note << '\n';
+    file.close();
+    if (file.fail())
+        std::fprintf(stderr, "kf2: retranslation: notes.txt was not written\n");
+}
+
+// The workbook's words when there is one; what came of it.
+std::string use_workbook() {
+    const std::filesystem::path path = find_workbook(workbook_folder());
+    if (path.empty())
+        return "Put KF2_retranslation.ods in " + workbook_folder().string();
+    auto workbook = open_workbook(path);
+    if (!workbook)
+        return path.filename().string() + " cannot be read";
+    std::string came = described(path, *workbook);
+    write_notes(workbook_folder(), *workbook);
+    state.retranslation = std::move(workbook->text);
+    return came;
+}
+
+const RetranslatedText &retranslation() {
+    if (!state.retranslation) {
+        state.retranslation.emplace();
+        if (state.options.workbook_at_start && !find_workbook(workbook_folder()).empty())
+            std::fprintf(stderr, "kf2: retranslation: %s\n", use_workbook().c_str());
+    }
+    return *state.retranslation;
+}
+
 LetterSpacing spacing_of(bool proportional) {
     return proportional ? LetterSpacing::proportional : LetterSpacing::fixed;
 }
@@ -118,8 +193,7 @@ void upload(const IndexedImage &image, int x, int y) {
 std::array<std::u16string, hud_message_count> message_words(const Lettering &own) {
     auto messages = own.messages;
     if (retranslated(state.options.retranslated_labels)) {
-        std::ranges::copy(retranslated_hud_messages(), messages.begin());
-        return messages;
+        return retranslation().messages();
     }
     if (state.options.normal_case)
         for (std::u16string &message : messages)
@@ -187,9 +261,9 @@ std::optional<std::u16string> retranslated_words(const std::u16string &label, La
     if (!retranslated(state.options.retranslated_labels) || start == std::u16string::npos)
         return std::nullopt;
     const std::size_t length = label.find_last_not_of(u' ') + 1 - start;
-    const auto words = retranslated_label(std::u16string_view(label).substr(start, length),
-                                          spaces == LabelSpaces::align_right ? LabelPlace::window
-                                                                             : LabelPlace::elsewhere);
+    const std::u16string *words =
+        retranslation().label(std::u16string_view(label).substr(start, length),
+                              spaces == LabelSpaces::align_right ? LabelPlace::window : LabelPlace::elsewhere);
     if (!words)
         return std::nullopt;
     const std::size_t indent =
@@ -294,8 +368,8 @@ std::optional<std::u16string> words_of_picture(int archive, int entry, const Ind
     if (japanese_game()) // the pictures are the Japanese disc's
         return std::nullopt;
     if (retranslated(state.options.retranslated_pictures))
-        if (const PictureWords *words = picture_words(retranslated_pictures(), archive, entry))
-            return std::u16string(words->words);
+        if (const std::u16string *words = retranslation().picture(archive, entry))
+            return *words;
     return state.options.pictures ? read_picture(picture) : std::nullopt;
 }
 
@@ -327,6 +401,17 @@ std::optional<std::string> lettering_rebuild_fonts() {
     if (!problem)
         use_fonts_in_folder();
     return problem;
+}
+
+std::string lettering_import_workbook() {
+    std::string came = use_workbook();
+    lettering_set_options(state.options);
+    return came;
+}
+
+void lettering_forget_workbook() {
+    state.retranslation.emplace();
+    lettering_set_options(state.options);
 }
 
 void lettering_set_options(const TextOptions &options) {

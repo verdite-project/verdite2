@@ -930,4 +930,65 @@ std::optional<std::u16string_view> retranslated_label(std::u16string_view us, La
     const auto at = std::ranges::lower_bound(labels, us, {}, &LabelWords::us);
     return at != labels.end() && at->us == us ? std::optional(at->words) : std::nullopt;
 }
+
+RetranslatedText::RetranslatedText() {
+    for (const PictureWords &picture : pictures)
+        pictures_.emplace(std::pair(picture.archive, picture.entry), picture.words);
+    for (const LabelWords &label : labels) {
+        labels_.emplace(label.us, label.words);
+        if (const auto window = retranslated_label(label.us, LabelPlace::window); window && *window != label.words)
+            window_labels_.emplace(label.us, *window);
+    }
+    std::ranges::copy(hud_messages, messages_.begin());
+}
+
+const std::u16string *RetranslatedText::picture(int archive, int entry) const {
+    const auto found = pictures_.find({archive, entry});
+    return found != pictures_.end() ? &found->second : nullptr;
+}
+
+const std::u16string *RetranslatedText::label(std::u16string_view us, LabelPlace place) const {
+    if (place == LabelPlace::window)
+        if (const auto found = window_labels_.find(us); found != window_labels_.end())
+            return &found->second;
+    const auto found = labels_.find(us);
+    return found != labels_.end() ? &found->second : nullptr;
+}
+
+bool RetranslatedText::set_picture(int archive, int entry, std::u16string words) {
+    const auto found = pictures_.find({archive, entry});
+    if (found == pictures_.end())
+        return false;
+    found->second = std::move(words);
+    return true;
+}
+
+bool RetranslatedText::set_label(std::u16string_view us, LabelPlace place, std::u16string words) {
+    const auto window = window_labels_.find(us);
+    const bool in_window = place == LabelPlace::window && window != window_labels_.end();
+    const auto found = in_window ? window : labels_.find(us);
+    if (found == labels_.end())
+        return false;
+    found->second = std::move(words);
+    return true;
+}
+
+bool RetranslatedText::set_message(std::size_t index, std::u16string words) {
+    if (index >= messages_.size())
+        return false;
+    messages_[index] = std::move(words);
+    return true;
+}
+
+int RetranslatedText::differences_from(const RetranslatedText &other) const {
+    // The setters add nothing, so both have the same keys in the same order.
+    const auto differing = [](const auto &own, const auto &others) {
+        int count = 0;
+        for (auto a = own.begin(), b = others.begin(); a != own.end() && b != others.end(); ++a, ++b)
+            count += *a == *b ? 0 : 1;
+        return count;
+    };
+    return differing(pictures_, other.pictures_) + differing(labels_, other.labels_) +
+           differing(window_labels_, other.window_labels_) + differing(messages_, other.messages_);
+}
 } // namespace kf::text

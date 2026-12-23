@@ -105,7 +105,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Show FPS | in, off |
 | First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: other languages |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | in, modern by default, with `main`'s finer switches ("The text's fonts" in the port doc), and its button that rebuilds them from the disc's letters |
-| Languages: English, Retranslation, Japanese | in, English by default; Japanese from the player's own disc, at the next start ("Japanese" in the port doc). To do: importing the Retranslation's workbook, and setup asking for the language and the Japanese disc |
+| Languages: English, Retranslation, Japanese | in, English by default; Japanese from the player's own disc, at the next start ("Japanese" in the port doc). The Retranslation's workbook can be imported, and setup asks for the language and the Japanese disc |
 
 ## main's own mods, as features
 

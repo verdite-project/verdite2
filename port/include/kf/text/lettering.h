@@ -29,6 +29,7 @@ struct TextOptions {
     // The Retranslation's parts:
     bool retranslated_pictures = true;
     bool retranslated_labels = true; // menus, names and short messages
+    bool workbook_at_start = true;   // a translator's own words (workbook.h), when there is one
     bool operator==(const TextOptions &) const = default;
 };
 // Whether the text is in the modern font.
@@ -43,6 +44,12 @@ void lettering_start(const std::filesystem::path &fonts_folder);
 [[nodiscard]] std::optional<std::string> lettering_restore_fonts();
 // The same with the game's own letters, cut from the disc.
 [[nodiscard]] std::optional<std::string> lettering_rebuild_fonts();
+// Reads the workbook in the retranslation folder beside the fonts' and uses its
+// words at once. What came of it, as a sentence for the player; what the
+// workbook has wrong is in notes.txt beside it.
+[[nodiscard]] std::string lettering_import_workbook();
+// Back to the Retranslation as it is built in.
+void lettering_forget_workbook();
 // Applied at once, the pages in video memory included.
 void lettering_set_options(const TextOptions &options);
 } // namespace kf

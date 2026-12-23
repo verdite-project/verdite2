@@ -170,6 +170,11 @@ void SettingsWindow::opened() {
         access.newer_release = release->tag;
         access.open_download_page = [page = release->page] { open_download_page(page); };
     }
+    access.import_workbook = [] { interface_notice(lettering_import_workbook()); };
+    access.forget_workbook = [] {
+        lettering_forget_workbook();
+        interface_notice("The built-in Retranslation is in use");
+    };
     access.restore_fonts = [] {
         const auto problem = lettering_restore_fonts();
         interface_notice(problem ? "The fonts were not restored: " + *problem : "The port's fonts are back");

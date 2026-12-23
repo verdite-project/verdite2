@@ -6,7 +6,8 @@ file(GLOB VERDITE_LIBCHDR_SOURCES CONFIGURE_DEPENDS ${VERDITE_LIBCHDR}/src/*.c $
   ${VERDITE_LIBCHDR}/deps/zlib/*.c ${VERDITE_LIBCHDR}/deps/zstd/common/*.c ${VERDITE_LIBCHDR}/deps/zstd/decompress/*.c)
 add_library(verdite_libchdr STATIC ${VERDITE_LIBCHDR_SOURCES})
 target_include_directories(verdite_libchdr SYSTEM PUBLIC ${VERDITE_LIBCHDR}/include
-  PRIVATE ${VERDITE_LIBCHDR}/deps/lzma ${VERDITE_LIBCHDR}/deps/zlib ${VERDITE_LIBCHDR}/deps/zstd)
+  ${VERDITE_LIBCHDR}/deps/zlib # for zip_entry.cpp too
+  PRIVATE ${VERDITE_LIBCHDR}/deps/lzma ${VERDITE_LIBCHDR}/deps/zstd)
 target_compile_definitions(verdite_libchdr PRIVATE Z7_ST ZSTD_DISABLE_ASM=1 ZSTD_LEGACY_SUPPORT=0)
 target_compile_options(verdite_libchdr PRIVATE -w -O2)
 set_target_properties(verdite_libchdr PROPERTIES POSITION_INDEPENDENT_CODE ON)

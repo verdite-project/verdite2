@@ -1,4 +1,5 @@
 #include <kf/text/character_map.h>
+#include <kf/text/font_characters.h>
 #include <kf/text/font_files.h>
 
 #include <SDL3/SDL.h>
@@ -77,12 +78,6 @@ struct FontSource {
     SpacingRules spacing;
     std::span<const u8> own_map, own_positions, own_spacing, own_template, drawn;
 };
-
-#define KF_TEXT_LETTERS                                                                                                \
-    u"!\"#%&'()*+,-./0123456789:;=?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz←→"
-constexpr std::u16string_view picture_letters = KF_TEXT_LETTERS;
-constexpr std::u16string_view menu_letters = KF_TEXT_LETTERS u"■";
-#undef KF_TEXT_LETTERS
 
 SpacingRules spacing_rules(int gap, int space, int line_gap) {
     SpacingRules rules;

@@ -359,6 +359,16 @@ OptionSection text_section(const RowMaker &rows, const std::shared_ptr<const Set
              rows.toggle({"text.retranslated_labels", "Retranslated menus and names",
                           "The Retranslation's menu labels, item names and short messages."},
                          [](Settings &s) -> bool & { return s.text.retranslated_labels; }, retranslated),
+             rows.action({"text.import_workbook", "Import the Retranslation's workbook",
+                          "For translators: the Mod EN column of KF2_retranslation.ods, in the retranslation folder "
+                          "beside the settings, in place of the built-in words. Save the workbook first."},
+                         [access] { access->import_workbook(); }),
+             rows.toggle({"text.workbook_at_start", "Read the workbook at start",
+                          "Off: the built-in words are used until you import it."},
+                         [](Settings &s) -> bool & { return s.text.workbook_at_start; }, retranslated),
+             rows.action({"text.forget_workbook", "Use the built-in Retranslation",
+                          "Until the workbook is read again."},
+                         [access] { access->forget_workbook(); }),
              rows.action({"text.restore_fonts", "Restore the port's fonts",
                           "The Modern font's letters are pictures in the fonts folder beside the settings, for you to "
                           "redraw. This writes the port's own over them, your changes included."},

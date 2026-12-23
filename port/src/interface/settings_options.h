@@ -30,6 +30,8 @@ struct SettingsAccess {
     std::vector<SavedStateChoice> earlier; // newest first
     std::function<void()> restore_fonts = nullptr;
     std::function<void()> rebuild_fonts = nullptr;
+    std::function<void()> import_workbook = nullptr; // the Retranslation's
+    std::function<void()> forget_workbook = nullptr;
     std::string newer_release = {}; // its tag, or "" when none is known
     std::function<void()> open_download_page = nullptr;
     std::vector<GamepadDevice> gamepads = {}; // plugged in as the window opened

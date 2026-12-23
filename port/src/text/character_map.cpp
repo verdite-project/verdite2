@@ -1,4 +1,5 @@
 #include <kf/text/character_map.h>
+#include <kf/text/font_characters.h>
 
 #include <cJSON.h>
 
@@ -34,29 +35,6 @@ Json parse_loosely(std::string_view text) {
         strict += c;
     }
     return Json(cJSON_Parse(strict.c_str()));
-}
-
-// UTF-8 to the 16-bit characters the fonts use; a character past them, or a
-// broken one, ends it.
-std::u16string characters(std::string_view utf8) {
-    std::u16string text;
-    for (std::size_t i = 0; i < utf8.size();) {
-        const auto byte = [&](std::size_t at) { return static_cast<u8>(at < utf8.size() ? utf8[at] : 0); };
-        const u8 lead = byte(i);
-        if (lead < 0x80) {
-            text += static_cast<char16_t>(lead);
-            i += 1;
-        } else if ((lead & 0xE0) == 0xC0 && (byte(i + 1) & 0xC0) == 0x80) {
-            text += static_cast<char16_t>(((lead & 0x1F) << 6) | (byte(i + 1) & 0x3F));
-            i += 2;
-        } else if ((lead & 0xF0) == 0xE0 && (byte(i + 1) & 0xC0) == 0x80 && (byte(i + 2) & 0xC0) == 0x80) {
-            text += static_cast<char16_t>(((lead & 0x0F) << 12) | ((byte(i + 1) & 0x3F) << 6) | (byte(i + 2) & 0x3F));
-            i += 3;
-        } else {
-            break;
-        }
-    }
-    return text;
 }
 
 // ---- the picture ----
@@ -124,7 +102,7 @@ std::vector<LetterCell> listed_cells(std::string_view positions_json) {
     const cJSON *entry = nullptr;
     cJSON_ArrayForEach(entry, letters) {
         const cJSON *name = cJSON_GetObjectItemCaseSensitive(entry, "char");
-        const std::u16string letter = cJSON_IsString(name) ? characters(name->valuestring) : u"";
+        const std::u16string letter = cJSON_IsString(name) ? font_characters(name->valuestring) : u"";
         const Cell cell{whole(entry, "x"), whole(entry, "y"), whole(entry, "w"), whole(entry, "h")};
         if (letter.size() == 1 && cell.x >= 0 && cell.y >= 0)
             cells.push_back({letter.front(), cell});
@@ -186,7 +164,7 @@ std::map<std::u16string, int> read_table(const cJSON *root, const char *key, std
     std::map<std::u16string, int> table;
     const cJSON *item = nullptr;
     cJSON_ArrayForEach(item, cJSON_GetObjectItemCaseSensitive(root, key)) {
-        const std::u16string name = item->string ? characters(item->string) : u"";
+        const std::u16string name = item->string ? font_characters(item->string) : u"";
         if (const auto stored = pixels_of(item); stored && name.size() == letters)
             table[name] = *stored;
     }

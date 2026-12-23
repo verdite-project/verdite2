@@ -407,7 +407,11 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/text/disc_letters.cpp
   port/src/text/disc_text.cpp
   port/src/text/font.cpp
+  port/src/platform/zip_entry.cpp
   port/src/text/disc_fonts.cpp
+  port/src/text/font_characters.cpp
+  port/src/text/spreadsheet.cpp
+  port/src/text/workbook.cpp
   port/src/text/font_files.cpp
   port/src/text/hud_text.cpp
   port/src/text/japanese_disc.cpp
@@ -667,7 +671,7 @@ target_link_libraries(disc_test PRIVATE verdite_libchdr)
 target_compile_options(disc_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME disc COMMAND disc_test)
 add_executable(japanese_text_test tests/japanese_text_test.cpp port/src/platform/chd_source.cpp port/src/platform/disc_image.cpp
-  port/src/text/character_map.cpp port/src/text/disc_text.cpp port/src/text/font.cpp port/src/text/japanese_font.cpp
+  port/src/text/character_map.cpp port/src/text/font_characters.cpp port/src/text/disc_text.cpp port/src/text/font.cpp port/src/text/japanese_font.cpp
   port/src/text/japanese_layer.cpp port/src/text/japanese_menu.cpp port/src/text/japanese_script.cpp
   port/src/text/japanese_words.cpp port/src/text/menu_text.cpp port/src/text/program_reader.cpp
   port/src/text/song_file.cpp)
@@ -724,7 +728,15 @@ if(doctest_FOUND)
   target_compile_options(settings_options_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME settings_options COMMAND settings_options_test)
 
-  add_executable(text_test tests/text_test.cpp port/src/text/character_map.cpp port/src/text/disc_fonts.cpp port/src/text/disc_letters.cpp
+  add_executable(workbook_test tests/workbook_test.cpp port/src/platform/zip_entry.cpp port/src/text/disc_text.cpp
+    port/src/text/font.cpp port/src/text/font_characters.cpp port/src/text/menu_text.cpp port/src/text/program_reader.cpp
+    port/src/text/retranslation.cpp port/src/text/spreadsheet.cpp port/src/text/workbook.cpp)
+  target_include_directories(workbook_test PRIVATE port/include)
+  target_link_libraries(workbook_test PRIVATE verdite_libchdr doctest::doctest)
+  target_compile_options(workbook_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME workbook COMMAND workbook_test)
+
+  add_executable(text_test tests/text_test.cpp port/src/text/character_map.cpp port/src/text/font_characters.cpp port/src/text/disc_fonts.cpp port/src/text/disc_letters.cpp
     port/src/text/disc_text.cpp port/src/text/font.cpp port/src/text/hud_text.cpp port/src/text/letter_case.cpp
     port/src/text/menu_text.cpp port/src/text/picture_reader.cpp port/src/text/picture_text.cpp port/src/text/retranslation.cpp
     port/src/text/script.cpp)

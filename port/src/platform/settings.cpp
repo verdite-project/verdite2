@@ -109,6 +109,7 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"text.shadow_pictures", [](Settings &s) -> bool & { return s.text.shadow_pictures; }},
     {"text.retranslated_pictures", [](Settings &s) -> bool & { return s.text.retranslated_pictures; }},
     {"text.retranslated_labels", [](Settings &s) -> bool & { return s.text.retranslated_labels; }},
+    {"text.workbook_at_start", [](Settings &s) -> bool & { return s.text.workbook_at_start; }},
     {"text.shadow_menus", [](Settings &s) -> bool & { return s.text.shadow_menus; }},
     {"map.enabled", [](Settings &s) -> bool & { return s.map.enabled; }},
     {"map.fill_in", [](Settings &s) -> bool & { return s.map.fill_in; }},

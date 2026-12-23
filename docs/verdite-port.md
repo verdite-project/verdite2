@@ -732,7 +732,14 @@ page, `KF_LANGUAGE=retranslation` for a run. Its parts, pictures and labels, swi
 - **A label is translated as it is drawn**, by its US words; `main` rewrites the game's strings in memory. Four items
   the US release all names "A" cannot be told apart that way and keep that name.
 - **It changes at once**, the menu that is open included.
-- To do: `main`'s import of the translation's workbook (`.ods`). Its Encyclopedia names wait for an Encyclopedia.
+- **A translator's workbook** (`workbook.h`): the Mod EN column of `KF2_retranslation.ods`, in a `retranslation` folder
+  beside settings.json, over the built-in words. Read at the first text of a run (`text.workbook_at_start`, on) and from
+  the Video page, where "Use the built-in Retranslation" goes back. What was not taken is in `notes.txt` beside it.
+  It names a menu's words by their address in the US GAME.EXE, so they are read off the player's disc there. The `.ods`
+  is unpacked by libchdr's zlib and its XML read by `spreadsheet.h`; both may be anyone's file, so both are bounded.
+  The Movies and Encyclopedia sheets are not read. Checked 2026-12-22 with a workbook made in LibreOffice from `main`'s
+  tables, with mistakes in it: 909 of 914 entries as `main`'s own reader has them, the others being the four "A"s and
+  DATA, twice on the disc, where the first row counts. Not checked: PerdueEgg's own file, which is not public.
 
 Checked 2026-12-22: `tests/text_test.cpp`, with every text inside its picture at the widest spacing; in the game: two
 lines of dialogue, a sign, a place card, a message, the menu, and English and back with the menu open. Not checked:
@@ -1429,7 +1436,6 @@ port of the RecompOne patch.
 - **Gameplay**: area warp (the agent has a warp). Enemy turn speed, the map key, cursor memory, NPC conversations, the gear comparison, reload on death and the preview turn are in.
 - **Mods** and the **remaster** tools: not wanted here. `main`'s debug and map mods are built in as features.
 - **Launcher**: giving the Windows shortcuts the disc's icon.
-- **Text**: the Retranslation's workbook import.
 
 ## Order
 
