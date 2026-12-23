@@ -434,6 +434,10 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
 # The port's fonts are part of the program (#embed, a C23 directive Clang has in C++ too).
 set_source_files_properties(port/src/text/font_files.cpp PROPERTIES COMPILE_OPTIONS -Wno-c23-extensions)
 target_include_directories(kf_port PUBLIC port/include)
+if(WIN32)
+  target_sources(kf_port PRIVATE port/src/platform/shortcut_icon_windows.cpp)
+  target_link_libraries(kf_port PRIVATE ole32 shell32 uuid)
+endif()
 target_link_libraries(kf_port PUBLIC SDL3::SDL3 verdite verdite_ui cjson kf_frontend kf_vulkan PRIVATE verdite_libchdr)
 target_compile_options(kf_port PRIVATE -Wall -Wextra -Werror)
 

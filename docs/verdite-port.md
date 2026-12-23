@@ -1449,18 +1449,22 @@ console's memory card browser, read off the player's disc at each start; the por
   AppImage's entry asks for. A file that already shows the same picture is left alone. An entry,
   `applications/verdite2.desktop`, is written only for an AppImage and only when none is known; `main` writes one for a
   checkout too.
-- `KF_ICON=0`, `1` or `2` picks the frame, `off` none; `KF_ICON_INSTALL=0` keeps it out of the theme.
+- **Windows' shortcuts** (`shortcut_icon_windows.cpp`): Explorer draws a shortcut with its program's icon, and ours has
+  none. The icon goes into `icon.ico` in the user folder, and each shortcut to this program on the desktop, in the Start
+  menu or pinned to the taskbar is pointed at it, on a thread of its own. One that has it already is not written again.
+  `icon.ico` holds 16, 32, 48 and 256 pixels, all uncompressed; `main`'s largest is a PNG.
+- `KF_ICON=0`, `1` or `2` picks the frame, `off` none; `KF_ICON_INSTALL=0` keeps it out of the theme and the shortcuts.
 
 Checked: all six sizes are `main`'s pixel for pixel; a second start writes nothing; on a private KWin the window hands over
-its icon. `tests/card_icon_test.cpp`. Not checked: a real taskbar, X11, Windows.
+its icon. `tests/card_icon_test.cpp`. Under Wine: two shortcuts to the game changed, one of them with an accent in its
+name, another program's left alone, nothing written by a second start, a read-only one reported. Not checked: a real
+taskbar, X11, Windows itself.
 
 ## Not yet carried from Verdite2 (`main`)
 
-Read from `main`'s `README.md` and `NOTES.md`. Each needs its own design against the decomp, not a
-port of the RecompOne patch.
+`docs/PARITY.md` has the whole list.
 
 - **Mods** and the **remaster** tools: not wanted here. `main`'s debug and map mods are built in as features.
-- **Launcher**: giving the Windows shortcuts the disc's icon.
 
 ## Order
 

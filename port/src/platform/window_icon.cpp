@@ -105,10 +105,10 @@ bool entry_known(const fs::path &home) {
 }
 } // namespace
 
-void desktop_icon_publish(const CardIcon &icon) {
+std::future<void> desktop_icon_publish(const CardIcon &icon, const std::string &) {
     const fs::path home = data_home();
     if (home.empty())
-        return;
+        return {};
     for (const int size_px : sizes_px) {
         const std::string folder = std::format("{0}x{0}", size_px);
         const fs::path path = home / "icons/hicolor" / folder / "apps/verdite2.png";
@@ -116,19 +116,20 @@ void desktop_icon_publish(const CardIcon &icon) {
         if (!wanted || holds(path, *wanted))
             continue;
         if (!replace_file(path, [&wanted](const fs::path &to) { return SDL_SavePNG(wanted.get(), to.c_str()); }))
-            return;
+            return {};
     }
     const char *image = std::getenv("APPIMAGE");
     if (!image || !*image || entry_known(home))
-        return;
+        return {};
     replace_file(home / "applications/verdite2.desktop", [image](const fs::path &to) {
         std::ofstream file(to, std::ios::binary);
         file << desktop_entry_text(image);
         file.close();
         return !file.fail();
     });
+    return {};
 }
-#else
-void desktop_icon_publish(const CardIcon &) {}
+#elif !defined(_WIN32) // whose half is shortcut_icon_windows.cpp
+std::future<void> desktop_icon_publish(const CardIcon &, const std::string &) { return {}; }
 #endif
 } // namespace kf

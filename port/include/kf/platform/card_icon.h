@@ -35,6 +35,9 @@ private:
 
 // Nothing when the disc has none where it is looked for.
 [[nodiscard]] std::optional<CardIcon> card_icon_on(const DiscImage &disc, int frame);
+
+// The icon as a Windows .ico file, in the sizes Explorer draws.
+[[nodiscard]] std::vector<u8> windows_icon_file(const CardIcon &icon);
 } // namespace kf
 
 #endif // KF_PLATFORM_CARD_ICON_H

@@ -49,6 +49,37 @@ std::vector<u8> find_icon(const DiscImage &disc, const DiscFile &archive, std::s
     const auto start = found.begin() - static_cast<std::ptrdiff_t>(colour_bytes);
     return {start, start + static_cast<std::ptrdiff_t>(icon_bytes)};
 }
+
+// The little-endian numbers an .ico file is made of.
+void put16(std::vector<u8> &file, std::size_t value) {
+    file.push_back(static_cast<u8>(value & 0xFF));
+    file.push_back(static_cast<u8>(value >> 8 & 0xFF));
+}
+void put32(std::vector<u8> &file, std::size_t value) {
+    put16(file, value);
+    put16(file, value >> 16);
+}
+
+constexpr std::size_t picture_header_bytes = 40, bits_a_pixel = 32;
+// A bit a pixel after the colours, each row filled up to four bytes. Zero: the alpha says what is clear.
+constexpr std::size_t mask_bytes(std::size_t side) { return (side + 31) / 32 * 4 * side; }
+
+void put_picture(std::vector<u8> &file, const std::vector<u8> &rgba, std::size_t side) {
+    const std::size_t start = file.size();
+    put32(file, picture_header_bytes);
+    put32(file, side);
+    put32(file, side * 2); // the colours' rows and the mask's
+    put16(file, 1);
+    put16(file, bits_a_pixel);
+    file.resize(start + picture_header_bytes); // the rest may be zero
+    for (std::size_t row = side; row-- > 0;)   // bottom row first
+        for (std::size_t x = 0; x < side; ++x) {
+            const auto pixel = std::span(rgba).subspan((row * side + x) * 4).first<4>();
+            for (const std::size_t channel : {2, 1, 0, 3})
+                file.push_back(pixel[channel]);
+        }
+    file.resize(file.size() + mask_bytes(side));
+}
 } // namespace
 
 CardIcon::CardIcon(std::span<const u8, palette_bytes> palette, std::span<const u8, pixel_bytes> pixels, int frame) {
@@ -90,5 +121,28 @@ std::optional<CardIcon> card_icon_on(const DiscImage &disc, int frame) {
     const std::span<const u8> bytes(icon);
     return CardIcon(bytes.first<CardIcon::palette_bytes>(), bytes.subspan<pixels_after, CardIcon::pixel_bytes>(),
                     frame);
+}
+
+std::vector<u8> windows_icon_file(const CardIcon &icon) {
+    constexpr std::array<std::size_t, 4> sides = {16, 32, 48, 256};
+    constexpr std::size_t entry_bytes = 16;
+    std::vector<u8> file;
+    put16(file, 0);
+    put16(file, 1); // an icon, not a cursor
+    put16(file, sides.size());
+    std::size_t at = file.size() + entry_bytes * sides.size();
+    for (const std::size_t side : sides) {
+        const std::size_t bytes = picture_header_bytes + side * side * 4 + mask_bytes(side);
+        const auto length = static_cast<u8>(side & 0xFF); // 256 is written as 0
+        file.insert(file.end(), {length, length, 0, 0});
+        put16(file, 1);
+        put16(file, bits_a_pixel);
+        put32(file, bytes);
+        put32(file, at);
+        at += bytes;
+    }
+    for (const std::size_t side : sides)
+        put_picture(file, icon.enlarged(static_cast<int>(side) / CardIcon::side_px), side);
+    return file;
 }
 } // namespace kf

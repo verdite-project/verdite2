@@ -40,6 +40,13 @@ Pixel pixel_at(const std::vector<u8> &picture, std::size_t side, std::size_t x, 
 }
 constexpr Pixel red{255, 0, 0, 255}, green{0, 255, 0, 255}, blue{0, 0, 255, 255};
 
+std::size_t number_at(const std::vector<u8> &file, std::size_t at, std::size_t bytes) {
+    std::size_t value = 0;
+    for (std::size_t i = 0; i < bytes; ++i)
+        value |= std::size_t{file.at(at + i)} << (8 * i);
+    return value;
+}
+
 class Image {
 public:
     Image() : bytes_(std::size_t{sectors} * disc_data_bytes, '\0') {
@@ -143,4 +150,32 @@ TEST_CASE("a desktop entry for any path") {
           std::string::npos);
     CHECK(desktop_entry_text("/a b/50%/$x\"y\\z\nExec=evil")
               .find("\nExec=\"/a b/50%%/\\\\$x\\\\\"y\\\\\\\\zExec=evil\" %f\n") != std::string::npos);
+}
+
+TEST_CASE("the Windows icon file") {
+    const std::vector<u8> file = windows_icon_file(CardIcon(palette(), pixels(), 0));
+    CHECK(number_at(file, 0, 2) == 0);
+    CHECK(number_at(file, 2, 2) == 1);
+    REQUIRE(number_at(file, 4, 2) == 4);
+    std::size_t end = 6 + 4 * 16;
+    for (std::size_t entry = 0; entry < 4; ++entry) {
+        const std::size_t side = std::array<std::size_t, 4>{16, 32, 48, 256}.at(entry), at = 6 + entry * 16;
+        CAPTURE(side);
+        CHECK(number_at(file, at, 1) == side % 256);
+        CHECK(number_at(file, at + 1, 1) == side % 256);
+        CHECK(number_at(file, at + 6, 2) == 32);
+        const std::size_t picture = number_at(file, at + 12, 4);
+        CHECK(picture == end); // no gap, no overlap
+        end = picture + number_at(file, at + 8, 4);
+        REQUIRE(end <= file.size());
+        CHECK(number_at(file, picture, 4) == 40);
+        CHECK(number_at(file, picture + 4, 4) == side);
+        CHECK(number_at(file, picture + 8, 4) == side * 2);
+        // The bottom row is first, blue before red; the top left corner is clear and green next to it.
+        CHECK(number_at(file, picture + 40, 4) == 0xFFFF0000);
+        const std::size_t top = picture + 40 + (side - 1) * side * 4;
+        CHECK(number_at(file, top + 3, 1) == 0);
+        CHECK(number_at(file, top + side / 16 * 4, 4) == 0xFF00FF00);
+    }
+    CHECK(end == file.size());
 }

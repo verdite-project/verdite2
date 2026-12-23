@@ -120,7 +120,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| Launcher | in, inside the game: it asks for the disc, checks it and remembers it; it asks a new player for the language too; the check for a newer release; the icon off the disc; left out: pointing Windows shortcuts at it |
+| Launcher | in, inside the game: it asks for the disc, checks it and remembers it; it asks a new player for the language too; the check for a newer release; the icon off the disc, on Windows shortcuts too |
 | Packages: Linux, Windows; the release scripts | in: both were built from this branch and played, the Windows zip under Wine without a window; the installer and the workflows have never been run (`verdite-port.md`, "Packages") |
 | Portable install (`portable.txt`) | in |
 | MCP server over the command channel | in (`scripts/mcp_server.py`), all of `main`'s tools |
