@@ -34,6 +34,16 @@ constexpr double custom_pair = 0.5;
 constexpr double custom_sensitivity = -1;
 
 constexpr std::array<double, 2> off_on = {0, 1};
+constexpr double no_rumble = 0, motor_rumble = 1, hd_rumble = 2;
+constexpr std::array<double, 3> rumbles = {no_rumble, motor_rumble, hd_rumble};
+double rumble(const Settings &s) {
+    return !s.bow_rumble.enabled ? no_rumble : s.bow_rumble.detailed ? hd_rumble : motor_rumble;
+}
+void set_rumble(Settings &s, double value) {
+    s.bow_rumble.enabled = value != no_rumble;
+    if (s.bow_rumble.enabled) // off keeps the choice
+        s.bow_rumble.detailed = value == hd_rumble;
+}
 constexpr std::array<double, 4> shortcut_pads = {0, 1, 2, 3}; // off, then PadScheme's
 double shortcut_pad(const Settings &s) { return s.shortcuts.enabled ? 1 + static_cast<double>(s.shortcuts.pad) : 0; }
 void set_shortcut_pad(Settings &s, double value) {
@@ -264,10 +274,8 @@ constexpr std::array rows = {
     SettingsRow{SettingsTopic::controls, "SHORTCUTS", shortcut_pads,
                 [](double value) { return named(std::array{"OFF", "ORIGINAL", "MODERN", "TRIGGERS"}, value); },
                 shortcut_pad, set_shortcut_pad},
-    // main's HD waits for the HD rumble.
-    SettingsRow{SettingsTopic::controls, "RUMBLE", off_on, off_on_text,
-                [](const Settings &s) -> double { return s.bow_rumble.enabled; },
-                [](Settings &s, double value) { s.bow_rumble.enabled = value != 0; }},
+    SettingsRow{SettingsTopic::controls, "RUMBLE", rumbles,
+                [](double value) { return named(std::array{"OFF", "ON", "HD"}, value); }, rumble, set_rumble},
 
     SettingsRow{SettingsTopic::sound, "3D AUDIO", positional_modes,
                 [](double value) {

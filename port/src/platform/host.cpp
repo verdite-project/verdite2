@@ -18,6 +18,7 @@
 #include <kf/platform/interface.h>
 #include <kf/platform/look_lead.h>
 #include <kf/platform/map_key.h>
+#include <kf/platform/pad_rumble.h>
 #include <kf/platform/shortcuts.h>
 #include <kf/platform/menu_mouse.h>
 #include <kf/platform/menu_pointer.h>
@@ -56,6 +57,7 @@ struct HostState {
     bool hides_by_depth = false; // the picture has a depth buffer
     SDL_Window *window;
     SDL_Gamepad *gamepad;
+    PadRumble rumble;
     std::string gamepad_model; // controls.gamepad: the only one opened, or "" for any
     InputState input;
     std::array<SDL_Keycode, SDL_SCANCODE_COUNT> pressed_keys;
@@ -218,6 +220,7 @@ void open_available_gamepad() {
 }
 
 void close_gamepad() {
+    host.rumble.use(nullptr, RumbleDetail::motors);
     SDL_CloseGamepad(host.gamepad);
     host.gamepad = nullptr;
     input_disconnect(&host.input, InputDevice::gamepad);
@@ -320,6 +323,13 @@ void apply_window_mode(const DisplayOptions &wanted) {
 
 // KWin never gives the keyboard, and so SDL never gives the pad, to a window that covers the screen before it
 // has had the focus (seen 2026-12-22 on Wayland): the window opens small, and takes its mode once it has it.
+// While the world stands still, so does the pad.
+void update_rumble() {
+    const auto detail = settings().bow_rumble.detailed ? RumbleDetail::full : RumbleDetail::motors;
+    host.rumble.use(host.gamepad, detail);
+    host.rumble.play(host.paused ? std::nullopt : bow_rumble_wave(), SDL_GetTicks());
+}
+
 void apply_first_window_mode() {
     if (!host.covers_screen_by_ms)
         return;
@@ -810,7 +820,7 @@ void host_shutdown() {
     sound_shutdown();
     interface_stop();
     if (host.gamepad)
-        SDL_CloseGamepad(host.gamepad);
+        close_gamepad();
     renderer_stop();
     if (host.window)
         SDL_DestroyWindow(host.window);
@@ -871,6 +881,7 @@ void host_poll() {
         update_pause();
         update_mouse_capture();
         update_menu_wheel();
+        update_rumble();
         // Under turbo nothing waits for focus: the run is not a person's.
         if (!host.paused || (host.turbo && interface_claim() != InputClaim::all))
             return;
@@ -980,12 +991,6 @@ bool host_pad_button_down(int button) {
 }
 
 GyroTurn host_take_gyro() { return host.gyro.take(host_clock_ns()); }
-
-void host_rumble(u16 low, u16 high) {
-    constexpr Uint32 rumble_ms = 150; // past the next world update, which renews it
-    if (host.gamepad)
-        SDL_RumbleGamepad(host.gamepad, low, high, low || high ? rumble_ms : 0);
-}
 
 u32 host_read_pad() {
     host_poll();

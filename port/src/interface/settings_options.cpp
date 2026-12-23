@@ -566,6 +566,11 @@ OptionPage gamepad_page(const RowMaker &rows, const std::shared_ptr<const Settin
                    [](Settings &s, int value) { s.analog.mode = value == 1 ? StickMode::tank : StickMode::twin; }),
                rows.toggle({"controls.rumble", "Rumble", "The pad rumbles as you draw a bow and let the arrow fly."},
                            [](Settings &s) -> bool & { return s.bow_rumble.enabled; }),
+               rows.toggle({"controls.rumble_hd", "HD rumble",
+                            "Finer rumble on a Switch Pro Controller or a single Joy-Con, and on a DualSense plugged in "
+                            "by USB. Other pads use their two motors."},
+                           [](Settings &s) -> bool & { return s.bow_rumble.detailed; },
+                           {[](const Settings &s) { return s.bow_rumble.enabled; }, "Needs Rumble."}),
                map_button(rows),
                rows.toggle({"controls.gyro_aim", "Gyro aims a drawn bow",
                             "While a bow or the arbalest is drawn, turn and tip the "

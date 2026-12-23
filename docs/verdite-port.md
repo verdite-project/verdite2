@@ -897,15 +897,22 @@ equips a held weapon through `player_equip_weapon`, and `bow` reports the drawn 
 alone with the bow lowered and turned it 1,062 units with Square held (1.5 rad is 978; the stream's own
 timing); under the sanitizers only the known reports. Not tried with a real pad.
 
-**Rumble with the bow** (`controls.rumble`, on; `port/include/kf/platform/bow_rumble.h`), 2026-12-02:
-Verdite2's phases read off the same state once a world update (`kf_game_bow`): a click as the arrow is
-nocked, a creak rising with the tension, a strain trembling twice a second at full draw (the clock
-holding at `0x0FFF`), and a twang on the loose as strong as the draw was, dying in 200 ms. Each update
-renews the motors for 150 ms; still, the pad is left alone. Two motors only (no HD or DualSense
-actuators). The agent's virtual gamepad records what it is asked (`rumble`). Checked 2026-12-02: the
-bow drawn 3 s and loosed: the click (high 32768), the creak (high rising to about 19000), the strain,
-a full twang (low 65535), then nothing asked; `tests/bow_rumble_test.cpp`; under the sanitizers only
-the known reports. Not felt in a hand.
+**Rumble with the bow** (`controls.rumble`, on; `kf/platform/bow_rumble.h`), `main`'s waves (`verdite-core`'s
+`Rumble.cs`): a click as the arrow is nocked, a creak in 28 ms grains that rises in pitch and strength with the
+tension, a strain trembling seven times a second at full draw (the clock holding at `0x0FFF`), and a twang on the
+loose, dying in 200 ms. The bow is read once a world update (`kf_game_bow`), the wave worked out at every
+`host_poll`; 150 ms without an update (a menu) stills it, and so does the settings window.
+
+**HD rumble** (`controls.rumble_hd`, on; `kf/platform/pad_rumble.h`, the encodings in `rumble_wave.h`) plays both
+bands at their own pitch where the pad can: a Switch Pro Controller or single Joy-Con by output report `0x10`,
+written beside SDL's handle on the HID device; a DualSense over USB by its sound card, whose channels 3 and 4 are
+its actuators, in a stream named apart from the game's sound. Anything else, a DualSense over Bluetooth or one
+whose card is set to two channels keeps the two motors. The card is opened as the pad arrives (20 ms).
+
+Checked 2026-12-22, plain and sanitized: the bow drawn and loosed on the agent's virtual pad (`rumble` says what
+the motors were asked), and on a virtual DualSense (`plugpad NAME dualsense`) beside a private PipeWire with a
+four-channel sink of that name, recorded: the wave on channels 3 and 4 alone and no motor asked; HD off, the motors
+and no sound. The Switch report is unit tested only (its neutral report and the table's top). Not felt in a hand.
 
 ## Gear comparison
 
@@ -1317,7 +1324,7 @@ The Windows build under Wine: the window opened, a key rebound and saved. Not ch
   `main`. The list is read as the window opens. Checked 2026-12-22 with two virtual pads (the agent's `plugpad`): only the
   chosen one turned the player, and a change while a button was held let it go. Not checked: real pads.
 
-To do, from `main`'s: a language, HD rumble.
+To do, from `main`'s: a language.
 
 ## The first run's setup
 
@@ -1344,7 +1351,7 @@ the player changes something on it.
 
 Not as `main`: a re-run left at Custom keeps its own turning unless the Gameplay page is changed; the enemy turn speed for
 accelerated turning is x2.25, a step of its row, where `main` writes x2.2; there is no Motion row, as the frame rate is
-the one switch for it here; HD rumble waits for its feature; English only.
+the one switch for it here; English only.
 
 ## Checking a feature
 

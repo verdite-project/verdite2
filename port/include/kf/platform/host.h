@@ -82,9 +82,6 @@ bool host_key_down(u32 key);
 bool host_pad_button_down(int button);
 // The pad's gyroscope turn since the last call (gyro.h); empty without one.
 GyroTurn host_take_gyro();
-// Sets the pad's two motors (0..0xFFFF) for a little longer than a world
-// update; nothing without a pad that rumbles.
-void host_rumble(u16 low, u16 high);
 // A finished picture, for the renderer. A world picture is then shown by the frames drawn
 // between updates, while the game waits, if the frame rate is above the world's.
 void host_submit(const GameFrame &frame);

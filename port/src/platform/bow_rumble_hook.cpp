@@ -7,18 +7,14 @@
 namespace kf {
 namespace {
 BowRumble rumble;
-Rumble last;
 } // namespace
 
 void bow_rumble_set_options(const BowRumbleOptions &options) { rumble = BowRumble(options); }
 
-// Game thread.
 void bow_rumble_between_updates() {
     const KfBow bow = kf_game_bow();
-    const Rumble now = rumble.update({bow.held != 0, bow.loosed != 0, bow.clock}, host_clock_ns());
-    if (now.low == 0 && now.high == 0 && last.low == 0 && last.high == 0)
-        return; // still: leave the pad alone
-    host_rumble(now.low, now.high);
-    last = now;
+    rumble.update({bow.held != 0, bow.loosed != 0, bow.clock}, host_clock_ns());
 }
+
+std::optional<RumbleWave> bow_rumble_wave() { return rumble.wave(host_clock_ns()); }
 } // namespace kf

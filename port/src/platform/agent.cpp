@@ -278,11 +278,17 @@ std::optional<PadControl> pad_control_named(const std::string &name) {
     return PadControl{button, SDL_GAMEPAD_AXIS_INVALID};
 }
 
+struct UsbIds {
+    Uint16 vendor = 0, product = 0; // what SDL knows a pad's make by; 0 for none
+};
+
 // Plugs one in; 0 when it could not be.
-SDL_JoystickID plug_in_virtual_pad(const char *name) {
+SDL_JoystickID plug_in_virtual_pad(const char *name, UsbIds ids) {
     SDL_VirtualJoystickDesc desc;
     SDL_INIT_INTERFACE(&desc);
     desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.vendor_id = ids.vendor;
+    desc.product_id = ids.product;
     desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
     desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
     desc.button_mask = (1u << SDL_GAMEPAD_BUTTON_COUNT) - 1;
@@ -299,7 +305,7 @@ SDL_JoystickID plug_in_virtual_pad(const char *name) {
 bool attach_virtual_pad() {
     if (virtual_pad)
         return true;
-    const SDL_JoystickID id = plug_in_virtual_pad("kf2 agent gamepad");
+    const SDL_JoystickID id = plug_in_virtual_pad("kf2 agent gamepad", {});
     if (id == 0)
         return false;
     virtual_pad = SDL_OpenJoystick(id);
@@ -329,9 +335,11 @@ std::string do_pad_button(verdite::AgentArgs args) {
 }
 
 std::string do_plug_pad(verdite::AgentArgs args) {
-    if (args.size() != 1)
-        return verdite::json_error("plugpad <name>");
-    if (plug_in_virtual_pad(args[0].c_str()) == 0)
+    constexpr UsbIds dualsense{0x054C, 0x0CE6};
+    const bool is_dualsense = args.size() == 2 && args[1] == "dualsense";
+    if (args.size() != 1 && !is_dualsense)
+        return verdite::json_error("plugpad <name> [dualsense]");
+    if (plug_in_virtual_pad(args[0].c_str(), is_dualsense ? dualsense : UsbIds{}) == 0)
         return verdite::json_error(std::string("no virtual gamepad: ") + SDL_GetError());
     std::string list;
     for (const GamepadDevice &pad : host_gamepads()) {
@@ -779,7 +787,7 @@ void agent_start() {
         {"stick", "stick <leftX> <leftY> <rightX> <rightY> [holdMs=150] - hold the analog sticks, -1..1, right and down positive", do_stick},
         {"key", "key [shift+]<SDL key name> [holdMs=150] - press a keyboard key through the window's events, as a person would", do_key},
         {"padbutton", "padbutton <SDL gamepad button or trigger name> [holdMs=150] - press a button of a virtual gamepad, as a person would", do_pad_button},
-        {"plugpad", "plugpad <name> - plug in another virtual gamepad, which nothing presses, and list them as [model, name] (testing)", do_plug_pad},
+        {"plugpad", "plugpad <name> [dualsense] - plug in another virtual gamepad, which nothing presses, one SDL takes for a DualSense if asked, and list them as [model, name] (testing)", do_plug_pad},
         {"padgyro", "padgyro <pitch rad/s> <yaw rad/s> <ms> - turn the virtual gamepad's gyroscope", do_pad_gyro},
         {"equip", "equip <weapon id> - equip a weapon the player holds (testing)", do_equip},
         {"spell", "spell <spell id> - put a spell on the cast button, with the magic and the charge for it (testing)", do_spell},

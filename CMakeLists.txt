@@ -348,6 +348,8 @@ add_library(kf_port STATIC ${KF_SYSTEM_SOURCES}
   port/src/platform/gyro.cpp
   port/src/platform/bow_rumble.cpp
   port/src/platform/bow_rumble_hook.cpp
+  port/src/platform/pad_rumble.cpp
+  port/src/platform/rumble_wave.cpp
   port/src/platform/item_turn_hook.cpp
   port/src/platform/gear_compare.cpp
   port/src/platform/settings.cpp
@@ -624,7 +626,7 @@ target_include_directories(gyro_test PRIVATE port/include)
 target_compile_options(gyro_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME gyro COMMAND gyro_test)
 
-add_executable(bow_rumble_test tests/bow_rumble_test.cpp port/src/platform/bow_rumble.cpp)
+add_executable(bow_rumble_test tests/bow_rumble_test.cpp port/src/platform/bow_rumble.cpp port/src/platform/rumble_wave.cpp)
 target_include_directories(bow_rumble_test PRIVATE port/include)
 target_compile_options(bow_rumble_test PRIVATE -Wall -Wextra -Werror)
 add_test(NAME bow_rumble COMMAND bow_rumble_test)
@@ -733,6 +735,11 @@ if(doctest_FOUND)
   target_compile_options(debug_pages_test PRIVATE -Wall -Wextra -Werror)
   add_test(NAME debug_pages COMMAND debug_pages_test)
 
+  add_executable(rumble_wave_test tests/rumble_wave_test.cpp port/src/platform/rumble_wave.cpp)
+  target_include_directories(rumble_wave_test PRIVATE port/include)
+  target_link_libraries(rumble_wave_test PRIVATE doctest::doctest)
+  target_compile_options(rumble_wave_test PRIVATE -Wall -Wextra -Werror)
+  add_test(NAME rumble_wave COMMAND rumble_wave_test)
   add_executable(language_choice_test tests/language_choice_test.cpp port/src/platform/language_choice.cpp)
   target_include_directories(language_choice_test PRIVATE port/include)
   target_link_libraries(language_choice_test PRIVATE doctest::doctest)

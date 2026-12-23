@@ -80,7 +80,7 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 | Inverted camera; stick and mouse sensitivity | off; x1 | in |
 | Keyboard and mouse layout: W A S D, Space attacks, F uses, Q casts, Tab and Escape the menu | | in since 2026-12-22; before that a layout of its own, in which a left click did not attack |
 | Gyro: held item, drawn bow | on | in |
-| Rumble; HD rumble | on; on | in without HD |
+| Rumble; HD rumble | on; on | in; HD not felt on a real pad |
 | Item turned by hand on pickup and in the preview | on | in; to do: dragging the menu's preview with the mouse |
 | Menu pointer: pointing at a row, clicks, the wheel | on | in |
 | Rebinding from a page | | in, the settings window's, where the gamepad is chosen too |
@@ -100,10 +100,10 @@ Defaults are `main`'s, from `patches/PortSettings.cs`.
 
 | feature | status |
 |---|---|
-| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question. Row waiting for its feature: RUMBLE's HD |
+| The port's settings in the game's own menu (six pages) | in, the five pages that have rows: `main`'s rows, values, buttons and question |
 | The settings window | in, F1 (`verdite-port.md`, "The settings window"); the game stands still behind it, which `main`'s does not. `main`'s colour presets, without its free colour pickers. To do: rows waiting for their feature |
 | Show FPS | in, off |
-| First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: its row for HD rumble, other languages |
+| First-run setup with its tiers | in ("The first run's setup" in the port doc says what differs); to do: other languages |
 | Fonts: classic, modern (menus, signs, dialogue, HUD messages) | in, modern by default, with `main`'s finer switches ("The text's fonts" in the port doc); to do: its button that rebuilds them from the disc's letters |
 | Languages: English, Retranslation, Japanese | in, English by default; Japanese from the player's own disc, at the next start ("Japanese" in the port doc). To do: importing the Retranslation's workbook, and setup asking for the language and the Japanese disc |
 

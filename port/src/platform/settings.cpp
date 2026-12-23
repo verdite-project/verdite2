@@ -116,6 +116,7 @@ constexpr auto toggles = std::to_array<ToggleOption>({
     {"debug.noclip_invert_vertical", [](Settings &s) -> bool & { return s.debug.flight.invert_rise; }},
     {"debug.noclip_invert_strafe", [](Settings &s) -> bool & { return s.debug.flight.invert_strafe; }},
     {"controls.rumble", [](Settings &s) -> bool & { return s.bow_rumble.enabled; }},
+    {"controls.rumble_hd", [](Settings &s) -> bool & { return s.bow_rumble.detailed; }},
     {"controls.gyro_aim", [](Settings &s) -> bool & { return s.mouse.gyro_aim; }},
     {"gameplay.enemy_track", [](Settings &s) -> bool & { return s.enemy_turn.track; }},
     {"gameplay.gear_compare", [](Settings &s) -> bool & { return s.gear_compare.enabled; }},
